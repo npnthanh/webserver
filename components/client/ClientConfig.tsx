@@ -1799,12 +1799,12 @@ export function CostPanel({
             Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
           </p>
           <div className="mt-4 overflow-x-auto rounded-md border border-slate-200">
-            <table className="w-full min-w-[560px] text-left text-sm">
+            <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-400">
                 <tr>
                   <th className="px-3 py-2">TÊN KHUNG GIỜ</th>
-                  <th className="w-32 px-3 py-2">TỪ</th>
-                  <th className="w-32 px-3 py-2">ĐẾN</th>
+                  <th className="w-44 px-3 py-2">TỪ (GIỜ : PHÚT)</th>
+                  <th className="w-44 px-3 py-2">ĐẾN (GIỜ : PHÚT)</th>
                   <th className="w-48 px-3 py-2">ĐƠN GIÁ ({priceUnit})</th>
                   <th className="w-12 px-3 py-2" />
                 </tr>
@@ -1958,27 +1958,58 @@ export function CostPanel({
   );
 }
 
-/** Mốc giờ 24h, bước 30 phút: "Từ" 00:00 → 23:30, "Đến" 00:30 → 24:00 (hết ngày). Giờ lẻ đã lưu vẫn giữ. */
+/**
+ * Chọn giờ : phút tự do (giờ 00–23, phút 00–59). Ô "Đến" có thêm giờ 24 = 24:00 (hết ngày), khi đó phút cố định 00.
+ * Giá trị lưu dạng "HH:MM"; chưa chọn = "".
+ */
 function TimeSelect({ value, onChange, end }: { value: string; onChange: (value: string) => void; end: boolean }) {
-  const options: string[] = [];
-  for (let minutes = end ? 30 : 0; minutes <= (end ? 1440 : 1410); minutes += 30) {
-    options.push(`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
-  }
-  if (value && !options.includes(value)) options.unshift(value);
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  const hour = match ? match[1].padStart(2, "0") : "";
+  const minute = match ? match[2] : "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hours = Array.from({ length: end ? 25 : 24 }, (_, i) => pad(i));
+  const minutes = Array.from({ length: 60 }, (_, i) => pad(i));
+  const selectClass =
+    "h-9 w-full rounded-md border border-slate-200 bg-white px-2 font-mono text-sm text-slate-800 outline-none focus:border-emerald-500";
   return (
-    <CustomSelect
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 font-mono text-sm text-slate-800 outline-none focus:border-emerald-500"
-    >
-      <option value="">--:--</option>
-      {options.map((item) => (
-        <option key={item} value={item}>
-          {item}
-          {item === "24:00" ? " (hết ngày)" : ""}
-        </option>
-      ))}
-    </CustomSelect>
+    <div className="flex items-center gap-1" title={value === "24:00" ? "24:00 = hết ngày" : undefined}>
+      <div className="min-w-0 flex-1">
+        <CustomSelect
+          value={hour}
+          aria-label="Giờ"
+          onChange={(e) => {
+            const nextHour = e.target.value;
+            if (!nextHour) return onChange("");
+            onChange(`${nextHour}:${nextHour === "24" ? "00" : minute || "00"}`);
+          }}
+          className={selectClass}
+        >
+          <option value="">--</option>
+          {hours.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </CustomSelect>
+      </div>
+      <span className="font-mono text-sm font-semibold text-slate-400">:</span>
+      <div className="min-w-0 flex-1">
+        <CustomSelect
+          value={minute}
+          aria-label="Phút"
+          disabled={!hour || hour === "24"}
+          onChange={(e) => onChange(`${hour || "00"}:${e.target.value || "00"}`)}
+          className={selectClass}
+        >
+          <option value="">--</option>
+          {minutes.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </CustomSelect>
+      </div>
+    </div>
   );
 }
 
