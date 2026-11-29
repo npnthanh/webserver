@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { AppFrame } from "@/components/layout/AppFrame";
+import { Toaster } from "@/components/ui/Toaster";
 import "./globals.css";
 
 const inter = Inter({
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="vi" className={`${inter.variable} h-full antialiased`}>
       <body className={`${inter.className} h-full overflow-hidden text-slate-800`}>
         <AppFrame>{children}</AppFrame>
+        <Toaster />
       </body>
     </html>
   );

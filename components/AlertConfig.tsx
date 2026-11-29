@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { toast } from "@/lib/toast";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadAlertTemplates, type AlertTemplate } from "@/lib/alert-library";
@@ -477,15 +478,22 @@ export function AlertConfig({
       onLibraryAlarmsChange?.(picked);
       return;
     }
-    void saveProjectSettings(projectId, {
-      ...(loadProjectSettings(projectId) ?? {}),
-      alertConfig: {
-        categoriesByUtility: categoriesPayload,
-        activeUtility,
-        alarmsByCategory,
-        templateByUtility,
+    // Tự lưu sau mỗi lần sửa: không báo khi thành công (tránh thông báo dồn dập), chỉ báo khi lỗi.
+    void saveProjectSettings(
+      projectId,
+      {
+        ...(loadProjectSettings(projectId) ?? {}),
+        alertConfig: {
+          categoriesByUtility: categoriesPayload,
+          activeUtility,
+          alarmsByCategory,
+          templateByUtility,
+        },
       },
-    });
+      { silent: true },
+    ).catch((error) =>
+      toast.error("Lưu cấu hình cảnh báo thất bại", error instanceof Error ? error.message : undefined),
+    );
     // onLibraryAlarmsChange: hàm của trang cha, không cần chạy lại khi đổi tham chiếu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeUtility, alarmsByCategory, categoriesByUtility, projectId, settingsReady, isLibrary, templateByUtility]);
@@ -625,10 +633,19 @@ export function AlertConfig({
       if (response.ok && !quiet) {
         setSyncNotice(`Đã lưu ngưỡng ${alarm.parameterKey} xuống bộ kiểm tra tức thời của Gateway.`);
         setTimeout(() => setSyncNotice(""), 3500);
+        toast.success(`Đã lưu ngưỡng ${alarm.parameterKey} xuống Gateway`);
         await loadGatewayLive();
+      } else if (!response.ok && !quiet) {
+        const payload = (await response.json().catch(() => ({}))) as { error?: string };
+        toast.error(`Lưu ngưỡng ${alarm.parameterKey} xuống Gateway thất bại`, payload.error);
       }
-    } catch {
-      // Ignore error
+    } catch (error) {
+      if (!quiet) {
+        toast.error(
+          `Lưu ngưỡng ${alarm.parameterKey} xuống Gateway thất bại`,
+          error instanceof Error ? error.message : undefined,
+        );
+      }
     }
   }
 

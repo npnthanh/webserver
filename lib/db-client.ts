@@ -1,8 +1,33 @@
+import { requestToastText, shouldToastRequest, toast } from "@/lib/toast";
+
 export async function dbFetch<T>(
   resource: string,
-  options: RequestInit & { query?: Record<string, string | undefined> } = {},
+  options: RequestInit & {
+    query?: Record<string, string | undefined>;
+    /** true: không hiện thông báo góc phải (lưu ngầm / tự lưu). Lỗi vẫn ném ra cho nơi gọi xử lý. */
+    silent?: boolean;
+  } = {},
 ): Promise<T> {
-  const { query, ...init } = options;
+  const { query, silent, ...init } = options;
+  const method = (init.method ?? "GET").toUpperCase();
+  const notify = !silent && shouldToastRequest(resource, method);
+  try {
+    const result = await dbRequest<T>(resource, query, init);
+    if (notify) toast.success(requestToastText(resource, method, true));
+    return result;
+  } catch (error) {
+    if (notify) {
+      toast.error(requestToastText(resource, method, false), error instanceof Error ? error.message : undefined);
+    }
+    throw error;
+  }
+}
+
+async function dbRequest<T>(
+  resource: string,
+  query: Record<string, string | undefined> | undefined,
+  init: RequestInit,
+): Promise<T> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== "") params.set(key, value);

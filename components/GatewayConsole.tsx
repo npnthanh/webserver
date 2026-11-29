@@ -8,6 +8,7 @@ import {
   gatewayErrorText,
 } from "@/lib/gateway-protocol";
 import { formatStoredVietnam } from "@/lib/vietnam-time";
+import { toast } from "@/lib/toast";
 
 type GatewayDeviceView = {
   gatewayId: string;
@@ -159,9 +160,11 @@ export function GatewayConsole() {
       setSelectedId(draftId.trim());
       setPicked(true);
       setConfigMessage("Đã lưu cấu hình cho Gateway.");
+      toast.success("Đã lưu cấu hình Gateway");
       await load();
     } catch (error) {
       setConfigError(error instanceof Error ? error.message : "Không lưu được cấu hình.");
+      toast.error("Lưu cấu hình Gateway thất bại", error instanceof Error ? error.message : undefined);
     } finally {
       setSavingConfig(false);
     }

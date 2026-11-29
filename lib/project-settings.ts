@@ -29,10 +29,15 @@ export function hydrateProjectSettings(projectId: string, options?: { force?: bo
   return hydration[projectId]!;
 }
 
-export async function saveProjectSettings(projectId: string, payload: ProjectSettingsPayload) {
+export async function saveProjectSettings(
+  projectId: string,
+  payload: ProjectSettingsPayload,
+  options?: { silent?: boolean },
+) {
   const rows = await dbFetch<Array<{ payload?: ProjectSettingsPayload }>>("project-settings", {
     method: "POST",
     body: JSON.stringify({ projectId, payload }),
+    silent: options?.silent,
   });
   const next =
     rows[0]?.payload && typeof rows[0].payload === "object" && !Array.isArray(rows[0].payload)
