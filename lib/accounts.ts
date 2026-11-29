@@ -1,7 +1,8 @@
 import { dbFetch, emitDbChange } from "@/lib/db-client";
 import { vietnamTodayLabel } from "@/lib/vietnam-time";
 
-export type AccountRole = "Admin" | "Manage";
+/** "Admin" (toàn quyền) hoặc mã một vai trò ở Cấu hình phân quyền (VD "Manage"). */
+export type AccountRole = string;
 
 export type Account = {
   id: string;
@@ -28,11 +29,14 @@ export const ACCOUNT_ROLE_LABELS: Record<AccountRole, string> = {
 };
 
 export function normalizeAccountRole(role: string | undefined | null): AccountRole {
-  const normalized = (role ?? "").trim().toLowerCase();
+  const raw = (role ?? "").trim();
+  const normalized = raw.toLowerCase();
   if (normalized === "admin" || normalized === "quản trị viên") {
     return "Admin";
   }
-  return "Manage";
+  if (!raw || normalized === "manage" || normalized === "quản lý") return "Manage";
+  // Vai trò tự tạo ở Cấu hình phân quyền: giữ nguyên mã.
+  return raw;
 }
 
 let accountsCache: Account[] = [];

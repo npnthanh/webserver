@@ -4,7 +4,15 @@ import { NextRequest } from "next/server";
 import { normalizeAccountRole } from "@/lib/accounts";
 import { getProjectsListTelemetry } from "@/lib/gateway-store";
 import { PROTOCOL_VERSION } from "@/lib/gateway-protocol";
-import { canAccessAdminProject, canManageAccountRole, isAdminRole } from "@/lib/permissions";
+import {
+  canAccessAdminProject,
+  canManageAccountRole,
+  hasPermission,
+  isAdminRole,
+  type Permission,
+  type PermissionModuleId,
+} from "@/lib/permissions";
+import { deleteRole, listRoles, roleExists, RoleError, saveRole } from "@/lib/server-roles";
 import { ensureAccountProjectsSchema, ensureCustomerAccountsSchema, getServerSession, requirePermission } from "@/lib/server-auth";
 import {
   dismissResetSuspect,
@@ -70,6 +78,7 @@ type Row = Record<string, any>;
 
 const RESOURCE_NAMES = new Set([
   "accounts",
+  "roles",
   "customer-accounts",
   "projects",
   "devices",
@@ -492,7 +501,7 @@ async function getProjectManagers(projectId: string) {
     [projectId],
   );
   return rows
-    .filter((row) => normalizeAccountRole(asString(row.role)) === "Manage")
+    .filter((row) => normalizeAccountRole(asString(row.role)) !== "Admin")
     .map((row) => ({
       id: asString(row.id),
       username: asString(row.username),
@@ -556,7 +565,7 @@ async function getProjects(projectId?: string, allowedProjectIds?: string[]) {
   );
   const managersByProject = new Map<string, Row[]>();
   for (const row of managerRows) {
-    if (normalizeAccountRole(asString(row.role)) !== "Manage") continue;
+    if (normalizeAccountRole(asString(row.role)) === "Admin") continue;
     const id = asString(row.projectId);
     managersByProject.set(id, [
       ...(managersByProject.get(id) ?? []),
@@ -1004,11 +1013,18 @@ async function saveResource(resource: string, body: Row) {
         const rawPassword = asString(item.password).trim();
         const insertPassword = rawPassword || "123456";
         const role = normalizeAccountRole(asString(item.role));
+        if (!(await roleExists(role))) {
+          throw new UserFacingError(`Vai trò "${role}" không tồn tại. Tạo vai trò ở Cấu hình phân quyền trước.`);
+        }
         const [found] = await connection.execute<RowDataPacket[]>(
           "SELECT password_hash AS passwordHash, role FROM accounts WHERE id = ? LIMIT 1",
           [item.id],
         );
         const existingRole = found[0] ? normalizeAccountRole(asString(found[0].role)) : null;
+        // Chỉ Admin được gán vai trò Admin (vai trò khác có quyền quản lý người dùng không tự nâng quyền được).
+        if (role === "Admin" && existingRole !== "Admin" && !isAdminRole(session)) {
+          throw new UserFacingError("Chỉ Admin được gán vai trò Admin.");
+        }
         if (existingRole && existingRole !== role) {
           // Đổi vai trò: chỉ người cấp cao hơn tài khoản đó mới được làm, không ai tự đổi vai trò của mình.
           if (session?.userId === asString(item.id)) {
@@ -1062,7 +1078,7 @@ async function saveResource(resource: string, body: Row) {
         if (role === "Admin" || Array.isArray(item.projectIds)) {
           await connection.execute("DELETE FROM account_projects WHERE account_id = ?", [item.id]);
         }
-        if (role === "Manage" && Array.isArray(item.projectIds)) {
+        if (role !== "Admin" && Array.isArray(item.projectIds)) {
           const uniqueProjectIds = Array.from(
             new Set(item.projectIds.map((pid: unknown) => asString(pid).trim()).filter(Boolean)),
           );
@@ -1083,7 +1099,7 @@ async function saveResource(resource: string, body: Row) {
       const role = normalizeAccountRole(asString(item.role));
       const before = previousProjects.get(accountId) ?? new Set<string>();
       const after = new Set(
-        role === "Manage" && Array.isArray(item.projectIds)
+        role !== "Admin" && Array.isArray(item.projectIds)
           ? (item.projectIds as unknown[]).map((pid) => asString(pid).trim()).filter(Boolean)
           : role === "Admin"
             ? []
@@ -1695,17 +1711,65 @@ function pointNameFromAlertMessage(message: string) {
   return at ? at[1].trim() : "";
 }
 
+/** Tài nguyên ghi trực tiếp vào bảng của một chức năng trong ma trận phân quyền (POST = thêm / sửa, DELETE = xoá). */
+const RESOURCE_MODULE: Record<string, { module: PermissionModuleId; table: string }> = {
+  projects: { module: "projects", table: "projects" },
+  devices: { module: "devices", table: "devices" },
+  "emission-factors": { module: "emissionFactors", table: "emission_factor_groups" },
+  "meter-types": { module: "meterTypes", table: "meter_types" },
+};
+
+/**
+ * Kiểm tra ma trận phân quyền với tài khoản quản trị (phiên khách hàng giữ nguyên quy tắc cũ).
+ * POST: mã chưa có trong bảng = Thêm, đã có = Sửa. Trả về Response khi bị chặn, null khi được phép.
+ */
+async function gateModuleWrite(resource: string, method: "POST" | "DELETE", body?: Row): Promise<Response | null> {
+  const target = RESOURCE_MODULE[resource];
+  if (!target) return null;
+  const session = await getServerSession();
+  if (!session || session.portal !== "admin" || isAdminRole(session)) return null;
+  const need = (action: "create" | "update" | "delete") => `${target.module}.${action}` as Permission;
+  if (method === "DELETE") {
+    return hasPermission(session, need("delete")) ? null : forbidden("Vai trò của bạn không có quyền xoá mục này.");
+  }
+  const items = (Array.isArray(body?.items) ? (body?.items as unknown[]) : [body]).filter(
+    (item): item is Row => Boolean(item) && typeof item === "object",
+  );
+  const ids = items.map((item) => asString(item.id).trim()).filter(Boolean);
+  const existing = ids.length
+    ? new Set(
+        (
+          await queryRows<Row>(
+            `SELECT id FROM ${target.table} WHERE id IN (${ids.map(() => "?").join(",")})`,
+            ids,
+          )
+        ).map((row) => asString(row.id)),
+      )
+    : new Set<string>();
+  const creating = items.some((item) => !existing.has(asString(item.id).trim()));
+  const updating = items.some((item) => existing.has(asString(item.id).trim()));
+  if (creating && !hasPermission(session, need("create"))) return forbidden("Vai trò của bạn không có quyền thêm mới mục này.");
+  if (updating && !hasPermission(session, need("update"))) return forbidden("Vai trò của bạn không có quyền sửa mục này.");
+  return null;
+}
+
 export async function GET(request: NextRequest, context: Params) {
   try {
     const resource = await resourceName(context);
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
+    if (resource === "roles") {
+      // Danh sách vai trò: trang phân quyền (Admin) và ô chọn vai trò khi tạo tài khoản.
+      const gate = await requirePermission("users.view");
+      if (!gate.ok) return forbidden();
+      return Response.json(await listRoles());
+    }
     if (resource === "notifications") {
-      const gate = await requirePermission("viewProjects");
+      const gate = await requirePermission("projects.view");
       if (!gate.ok || !gate.session) return forbidden();
       return Response.json(await listNotifications(gate.session));
     }
     if (resource === "alert-library" || resource === "cost-library") {
-      const gate = await requirePermission("viewProjects");
+      const gate = await requirePermission("projects.view");
       if (!gate.ok) return forbidden();
     }
     if (resource === "report-templates") {
@@ -1714,8 +1778,8 @@ export async function GET(request: NextRequest, context: Params) {
       return Response.json(await listReportTemplates());
     }
     if (resource === "notification-settings" || resource === "telegram-chats" || resource === "notification-test") {
-      const gate = await requirePermission("manageUsers");
-      if (!gate.ok) return forbidden("Chỉ Quản trị viên được cấu hình thông báo.");
+      const gate = await requirePermission("notifications.view");
+      if (!gate.ok) return forbidden("Vai trò của bạn không có quyền xem cấu hình thông báo.");
       if (resource === "notification-settings") return Response.json(await getMaskedSettings());
       if (resource === "telegram-chats") {
         try {
@@ -1727,12 +1791,12 @@ export async function GET(request: NextRequest, context: Params) {
       return badRequest("Dùng POST để gửi thử.");
     }
     if (resource === "project-managers") {
-      const gate = await requirePermission("viewProjects");
+      const gate = await requirePermission("projects.view");
       const projectId = request.nextUrl.searchParams.get("projectId") ?? "";
       if (!gate.ok || !canAccessAdminProject(gate.session, projectId)) return forbidden();
     }
     if (resource === "meter-replacements") {
-      const gate = await requirePermission("viewProjects");
+      const gate = await requirePermission("projects.view");
       const projectId = request.nextUrl.searchParams.get("projectId") ?? "";
       if (!gate.ok || !canAccessAdminProject(gate.session, projectId)) return forbidden();
       return Response.json(await listMeterReplacements(projectId));
@@ -1747,16 +1811,31 @@ export async function POST(request: NextRequest, context: Params) {
   try {
     const resource = await resourceName(context);
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
+    if (resource === "roles") {
+      // Chỉ Admin phân quyền cho các vai trò khác.
+      const session = await getServerSession();
+      if (!isAdminRole(session)) return forbidden("Chỉ Admin được cấu hình phân quyền.");
+      try {
+        return Response.json(await saveRole((await request.json()) as Row));
+      } catch (error) {
+        if (error instanceof RoleError) return badRequest(error.message);
+        throw error;
+      }
+    }
     if (resource === "accounts" || resource === "project-managers") {
-      const gate = await requirePermission("manageUsers");
-      if (!gate.ok) return forbidden("Chỉ Quản trị viên được quản lý người dùng.");
+      const session = await getServerSession();
+      const allowed =
+        resource === "project-managers"
+          ? hasPermission(session, "users.update")
+          : hasPermission(session, "users.create") || hasPermission(session, "users.update");
+      if (!allowed) return forbidden("Vai trò của bạn không có quyền quản lý người dùng.");
     }
     if (resource === "alert-library") {
-      const gate = await requirePermission("manageDevices");
+      const gate = await requirePermission("libraries.update");
       if (!gate.ok) return forbidden("Không có quyền chỉnh sửa thư viện cảnh báo.");
     }
     if (resource === "cost-library") {
-      const gate = await requirePermission("manageDevices");
+      const gate = await requirePermission("libraries.update");
       if (!gate.ok) return forbidden("Không có quyền chỉnh sửa thư viện chi phí.");
       const body = (await request.json()) as Row;
       await ensureAlertLibrarySchema();
@@ -1779,11 +1858,13 @@ export async function POST(request: NextRequest, context: Params) {
       return Response.json(await getCostLibrary());
     }
     if (resource === "report-templates") {
-      const gate = await requirePermission("manageDevices");
+      const gate = await requirePermission("libraries.update");
       if (!gate.ok) return forbidden("Không có quyền chỉnh sửa thư viện báo cáo.");
       return Response.json(await saveReportTemplate(await request.json()));
     }
     const body = (await request.json()) as Row;
+    const moduleGate = await gateModuleWrite(resource, "POST", body);
+    if (moduleGate) return moduleGate;
     if (resource === "alert-library") {
       await ensureAlertLibrarySchema();
       // Nhiều mẫu có tên theo loại điểm đo; dữ liệu cũ (một bộ ngưỡng) vẫn nhận để tương thích.
@@ -1815,8 +1896,8 @@ export async function POST(request: NextRequest, context: Params) {
       return Response.json(await getAlertLibrary());
     }
     if (resource === "notification-settings" || resource === "notification-test" || resource === "telegram-chats") {
-      const gate = await requirePermission("manageUsers");
-      if (!gate.ok) return forbidden("Chỉ Quản trị viên được cấu hình thông báo.");
+      const gate = await requirePermission(resource === "notification-settings" ? "notifications.update" : "notifications.view");
+      if (!gate.ok) return forbidden("Vai trò của bạn không có quyền cấu hình thông báo.");
       if (resource === "notification-settings") return Response.json(await saveNotificationSettings(body));
       if (resource === "notification-test") {
         const channel = asString(body.channel) as NotificationChannel;
@@ -1830,13 +1911,13 @@ export async function POST(request: NextRequest, context: Params) {
       return badRequest("Dùng GET để lấy danh sách Telegram.");
     }
     if (resource === "notifications") {
-      const gate = await requirePermission("viewProjects");
+      const gate = await requirePermission("projects.view");
       if (!gate.ok || !gate.session) return forbidden();
       await markNotificationsSeen(gate.session);
       return Response.json(await listNotifications(gate.session));
     }
     if (resource === "project-deletions") {
-      const gate = await requirePermission("viewProjects");
+      const gate = await requirePermission("projects.view");
       if (!gate.ok || !gate.session) return forbidden();
       const decision = asString(body.decision);
       if (decision !== "approve" && decision !== "reject" && decision !== "cancel") {
@@ -1845,7 +1926,7 @@ export async function POST(request: NextRequest, context: Params) {
       return Response.json(await decideProjectDeletion(gate.session, Number(body.requestId), decision));
     }
     if (resource === "meter-replacements") {
-      const gate = await requirePermission("manageProjects");
+      const gate = await requirePermission("projects.update");
       const projectId = asString(body.projectId).trim();
       if (!gate.ok || !canAccessAdminProject(gate.session, projectId)) {
         return forbidden("Bạn không có quyền ghi biên bản thay đồng hồ cho dự án này.");
@@ -1862,12 +1943,12 @@ export async function POST(request: NextRequest, context: Params) {
       }
     }
     if (resource === "meter-models") {
-      const gate = await requirePermission("manageDevices");
+      const gate = await requirePermission("libraries.update");
       if (!gate.ok) return forbidden("Bạn không có quyền chỉnh sửa thư viện đồng hồ.");
       return Response.json(await saveMeterModel(body));
     }
     if (resource === "ghg-templates") {
-      const gate = await requirePermission("manageEmissionFactors");
+      const gate = await requirePermission("emissionFactors.update");
       if (!gate.ok) return forbidden("Bạn không có quyền cấu hình nguồn phát thải.");
       await ensureGhgTemplatesTable();
       const name = asString(body.name).trim();
@@ -1906,9 +1987,21 @@ export async function DELETE(request: NextRequest, context: Params) {
   try {
     const resource = await resourceName(context);
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
+    if (resource === "roles") {
+      const session = await getServerSession();
+      if (!isAdminRole(session)) return forbidden("Chỉ Admin được cấu hình phân quyền.");
+      try {
+        return Response.json(await deleteRole(request.nextUrl.searchParams.get("id") ?? ""));
+      } catch (error) {
+        if (error instanceof RoleError) return badRequest(error.message);
+        throw error;
+      }
+    }
+    const moduleGate = await gateModuleWrite(resource, "DELETE");
+    if (moduleGate) return moduleGate;
     if (resource === "accounts") {
-      const gate = await requirePermission("manageUsers");
-      if (!gate.ok) return forbidden("Chỉ Quản trị viên được quản lý người dùng.");
+      const gate = await requirePermission("users.delete");
+      if (!gate.ok) return forbidden("Vai trò của bạn không có quyền xoá tài khoản.");
       const id = request.nextUrl.searchParams.get("id") ?? "";
       if (id === gate.session?.userId) return forbidden("Bạn không thể tự xoá tài khoản của chính mình.");
       const [target] = await queryRows<Row>("SELECT id, role FROM accounts WHERE id = ? LIMIT 1", [id]);
@@ -1917,24 +2010,24 @@ export async function DELETE(request: NextRequest, context: Params) {
       }
     }
     if (resource === "report-templates") {
-      const gate = await requirePermission("manageDevices");
-      if (!gate.ok) return forbidden("Không có quyền chỉnh sửa thư viện báo cáo.");
+      const gate = await requirePermission("libraries.delete");
+      if (!gate.ok) return forbidden("Không có quyền xoá mẫu báo cáo.");
       return Response.json(await deleteReportTemplate(request.nextUrl.searchParams.get("id") ?? ""));
     }
     if (resource === "projects") {
-      const gate = await requirePermission("manageProjects");
+      const gate = await requirePermission("projects.delete");
       const id = request.nextUrl.searchParams.get("id") ?? "";
       if (!gate.ok || !gate.session || !canAccessAdminProject(gate.session, id)) return forbidden();
       return Response.json({ pending: true, ...(await requestProjectDeletion(gate.session, id)) });
     }
     if (resource === "meter-models") {
-      const gate = await requirePermission("manageDevices");
-      if (!gate.ok) return forbidden("Bạn không có quyền chỉnh sửa thư viện đồng hồ.");
+      const gate = await requirePermission("libraries.delete");
+      if (!gate.ok) return forbidden("Bạn không có quyền xoá model trong thư viện đồng hồ.");
       return Response.json(await deleteMeterModel(request.nextUrl.searchParams.get("id") ?? ""));
     }
     if (resource === "ghg-templates") {
-      const gate = await requirePermission("manageEmissionFactors");
-      if (!gate.ok) return forbidden("Bạn không có quyền cấu hình nguồn phát thải.");
+      const gate = await requirePermission("emissionFactors.delete");
+      if (!gate.ok) return forbidden("Bạn không có quyền xoá mẫu nguồn phát thải.");
       await ensureGhgTemplatesTable();
       await emsDb.execute("DELETE FROM ghg_manual_templates WHERE id = ?", [
         request.nextUrl.searchParams.get("id") ?? "",

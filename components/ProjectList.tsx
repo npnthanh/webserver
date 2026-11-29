@@ -39,7 +39,9 @@ const PAGE_SIZE = 10;
 
 export function ProjectList() {
   const { session } = useAuth();
-  const canManageProjects = hasPermission(session, "manageProjects");
+  const canCreateProjects = hasPermission(session, "projects.create");
+  const canEditProjects = hasPermission(session, "projects.update");
+  const canDeleteProjects = hasPermission(session, "projects.delete");
   const [items, setItems] = useState<Project[]>([]);
   const [telemetry, setTelemetry] = useState<Record<string, ProjectTelemetry>>({});
   const [searchQuery, setSearchQuery] = useState("");
@@ -145,7 +147,7 @@ export function ProjectList() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          {canManageProjects ? (
+          {canCreateProjects ? (
             <Link
               href="/tao-du-an"
               className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 sm:px-4 text-xs font-semibold text-white shadow-md shadow-emerald-700/20 hover:from-emerald-500 hover:to-teal-500 transition-all"
@@ -274,8 +276,8 @@ export function ProjectList() {
                           </span>
                           <div>
                             <Link
-                              href={`/sua-du-an/${project.id}/chinh-sua`}
-                              title="Sửa thông tin dự án"
+                              href={canEditProjects ? `/sua-du-an/${project.id}/chinh-sua` : `/du-an/${project.id}`}
+                              title={canEditProjects ? "Sửa thông tin dự án" : "Xem dự án"}
                               className="font-bold text-slate-900 group-hover:text-emerald-600 transition-colors text-[13px]"
                             >
                               {project.name}
@@ -356,6 +358,7 @@ export function ProjectList() {
                           >
                             <EyeSmallIcon className="h-4 w-4" />
                           </Link>
+                          {canEditProjects ? (
                           <Link
                             href={`/sua-du-an/${project.id}/chinh-sua`}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
@@ -363,6 +366,8 @@ export function ProjectList() {
                           >
                             <EditIcon className="h-3.5 w-3.5" />
                           </Link>
+                          ) : null}
+                          {canDeleteProjects ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -375,6 +380,7 @@ export function ProjectList() {
                           >
                             <TrashIcon className="h-3.5 w-3.5" />
                           </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

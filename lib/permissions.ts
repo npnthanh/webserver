@@ -1,52 +1,130 @@
 import type { AuthSession } from "@/lib/auth";
-import { normalizeAccountRole, type AccountRole } from "@/lib/accounts";
+import { normalizeAccountRole } from "@/lib/accounts";
 
-export type Permission =
-  | "manageUsers"
-  | "manageProjects"
-  | "manageDevices"
-  | "manageGateway"
-  | "manageEmissionFactors"
-  | "viewProjects";
+/**
+ * Ma trận phân quyền: mỗi quyền = <chức năng>.<thao tác> (VD "devices.update").
+ * Vai trò Admin luôn đủ mọi quyền (không lưu, không sửa được). Các vai trò khác lưu danh sách quyền trong bảng
+ * `roles` (trang Cấu hình → Cấu hình phân quyền, chỉ Admin vào được); phiên đăng nhập mang theo danh sách đó.
+ */
+export type PermissionAction = "view" | "create" | "update" | "delete";
 
-const ROLE_PERMISSIONS: Record<AccountRole, Permission[]> = {
-  Admin: [
-    "manageUsers",
-    "manageProjects",
-    "manageDevices",
-    "manageGateway",
-    "manageEmissionFactors",
-    "viewProjects",
-  ],
-  Manage: [
-    "manageProjects",
-    "manageDevices",
-    "manageGateway",
-    "manageEmissionFactors",
-    "viewProjects",
-  ],
-};
+export const PERMISSION_ACTIONS: { id: PermissionAction; label: string }[] = [
+  { id: "view", label: "Xem" },
+  { id: "create", label: "Thêm" },
+  { id: "update", label: "Sửa" },
+  { id: "delete", label: "Xoá" },
+];
 
-export function permissionsForRole(role: string | undefined | null): Permission[] {
-  if (!role) return [];
-  return ROLE_PERMISSIONS[normalizeAccountRole(role)] ?? [];
+export const PERMISSION_MODULES = [
+  {
+    id: "projects",
+    label: "Dự án",
+    description: "Danh sách dự án, tạo / sửa / xoá dự án và các mục cấu hình trong dự án",
+    actions: ["view", "create", "update", "delete"],
+  },
+  {
+    id: "devices",
+    label: "Danh sách đồng hồ",
+    description: "Đồng hồ (thiết bị), serial, hàm nhận dữ liệu từ gateway",
+    actions: ["view", "create", "update", "delete"],
+  },
+  {
+    id: "gateway",
+    label: "Máy chủ Gateway",
+    description: "Theo dõi gateway, gói tin, ngưỡng đồng bộ xuống gateway",
+    actions: ["view", "update"],
+  },
+  {
+    id: "emissionFactors",
+    label: "Hệ số phát thải",
+    description: "Hệ số phát thải và thư viện công thức nguồn phát thải",
+    actions: ["view", "create", "update", "delete"],
+  },
+  {
+    id: "meterTypes",
+    label: "Cấu hình loại đồng hồ (MT)",
+    description: "Loại điểm đo và mã nhận dạng MT",
+    actions: ["view", "create", "update", "delete"],
+  },
+  {
+    id: "libraries",
+    label: "Thư viện mẫu",
+    description: "Thư viện đồng hồ, cảnh báo, chi phí, báo cáo",
+    actions: ["view", "create", "update", "delete"],
+  },
+  {
+    id: "users",
+    label: "Quản trị người dùng",
+    description: "Tài khoản quản trị, giao dự án cho người quản lý",
+    actions: ["view", "create", "update", "delete"],
+  },
+  {
+    id: "notifications",
+    label: "Cấu hình thông báo",
+    description: "Tài khoản gửi Email / Telegram / Zalo / SMS (chứa mật khẩu dịch vụ)",
+    actions: ["view", "update"],
+  },
+] as const satisfies readonly { id: string; label: string; description: string; actions: readonly PermissionAction[] }[];
+
+export type PermissionModuleId = (typeof PERMISSION_MODULES)[number]["id"];
+export type Permission = `${PermissionModuleId}.${PermissionAction}`;
+
+/** Mọi quyền hợp lệ (theo thao tác mà từng chức năng có). */
+export const ALL_PERMISSIONS: Permission[] = PERMISSION_MODULES.flatMap((module) =>
+  module.actions.map((action) => `${module.id}.${action}` as Permission),
+);
+
+export function isPermission(value: unknown): value is Permission {
+  return typeof value === "string" && (ALL_PERMISSIONS as string[]).includes(value);
 }
 
-export function hasPermission(session: AuthSession | null | undefined, permission: Permission) {
-  if (!session || session.portal !== "admin") return false;
-  return permissionsForRole(session.role).includes(permission);
+/** Chuẩn hoá danh sách quyền: bỏ quyền lạ; có Thêm / Sửa / Xoá thì tự có Xem của chức năng đó. */
+export function normalizePermissions(values: unknown): Permission[] {
+  const picked = new Set((Array.isArray(values) ? values : []).filter(isPermission));
+  for (const permission of [...picked]) {
+    const [moduleId] = permission.split(".");
+    picked.add(`${moduleId}.view` as Permission);
+  }
+  return ALL_PERMISSIONS.filter((permission) => picked.has(permission));
+}
+
+/** Quyền mặc định của vai trò Manage (bằng quyền cũ: mọi chức năng trừ người dùng và cấu hình thông báo). */
+export const DEFAULT_MANAGE_PERMISSIONS: Permission[] = ALL_PERMISSIONS.filter(
+  (permission) => !permission.startsWith("users.") && !permission.startsWith("notifications."),
+);
+
+export const ADMIN_ROLE_ID = "Admin";
+
+/** Quyền của một vai trò khi phiên chưa mang danh sách quyền (phiên cũ): Admin đủ, Manage theo mặc định. */
+export function permissionsForRole(role: string | undefined | null): Permission[] {
+  if (!role) return [];
+  const normalized = normalizeAccountRole(role);
+  if (normalized === ADMIN_ROLE_ID) return [...ALL_PERMISSIONS];
+  if (normalized === "Manage") return [...DEFAULT_MANAGE_PERMISSIONS];
+  return [];
 }
 
 export function isAdminRole(session: AuthSession | null | undefined) {
   if (!session || session.portal !== "admin") return false;
-  return normalizeAccountRole(session.role) === "Admin";
+  return normalizeAccountRole(session.role) === ADMIN_ROLE_ID;
 }
 
-/** Cấp bậc vai trò: số lớn hơn = cấp cao hơn. */
-const ROLE_RANK: Record<AccountRole, number> = { Admin: 2, Manage: 1 };
+export function hasPermission(session: AuthSession | null | undefined, permission: Permission) {
+  if (!session || session.portal !== "admin") return false;
+  if (isAdminRole(session)) return true;
+  const list = Array.isArray(session.permissions) ? session.permissions : permissionsForRole(session.role);
+  return list.includes(permission);
+}
 
+/** Có ít nhất một trong các quyền. */
+export function hasAnyPermission(session: AuthSession | null | undefined, permissions: Permission[]) {
+  return permissions.some((permission) => hasPermission(session, permission));
+}
+
+/** Cấp bậc vai trò: Admin cao nhất, mọi vai trò khác ngang nhau. */
 export function roleRank(role: string | undefined | null) {
-  return role ? ROLE_RANK[normalizeAccountRole(role)] ?? 0 : 0;
+  if (!role) return 0;
+  return normalizeAccountRole(role) === ADMIN_ROLE_ID ? 2 : 1;
 }
 
 /**
@@ -62,7 +140,7 @@ export function canManageAccountRole(
   return roleRank(session.role) > roleRank(target.role);
 }
 
-/** Kiểm tra tài khoản quản trị (Admin/Manage) có quyền truy cập vào dự án cụ thể hay không. */
+/** Kiểm tra tài khoản quản trị có quyền truy cập vào dự án cụ thể hay không (vai trò khác Admin: dự án được giao). */
 export function canAccessAdminProject(
   session: AuthSession | null | undefined,
   projectId: string | undefined | null,
@@ -80,32 +158,29 @@ function extractAdminProjectId(pathname: string): string | null {
   return null;
 }
 
+/** Trang chỉ dành cho Admin (không phân quyền được). */
+export function isAdminOnlyPath(pathname: string) {
+  return pathname === "/cau-hinh/phan-quyen" || pathname.startsWith("/cau-hinh/phan-quyen/");
+}
+
 /** Quyền tối thiểu để mở từng khu vực quản trị. */
 export function permissionForPath(pathname: string): Permission | null {
-  if (pathname === "/tai-khoan" || pathname.startsWith("/tai-khoan/")) return "manageUsers";
-  if (
-    pathname === "/tao-du-an" ||
-    pathname.startsWith("/tao-du-an/") ||
-    pathname.startsWith("/sua-du-an/") ||
-    pathname.startsWith("/chinh-sua-du-an/")
-  ) {
-    return "manageProjects";
-  }
-  if (pathname === "/gateway" || pathname.startsWith("/gateway/")) return "manageGateway";
-  if (pathname === "/thiet-bi" || pathname.startsWith("/thiet-bi/")) return "manageDevices";
-  // Cấu hình thông báo chứa thông tin đăng nhập dịch vụ gửi tin: chỉ Quản trị viên.
-  if (pathname === "/cau-hinh/thong-bao" || pathname.startsWith("/cau-hinh/thong-bao/")) return "manageUsers";
-  if (pathname === "/cau-hinh/nguon-phat-thai" || pathname.startsWith("/cau-hinh/nguon-phat-thai/")) {
-    return "manageEmissionFactors";
-  }
-  if (pathname === "/cau-hinh" || pathname.startsWith("/cau-hinh/")) return "manageDevices";
-  if (pathname === "/he-so-phat-thai" || pathname.startsWith("/he-so-phat-thai/")) {
-    return "manageEmissionFactors";
-  }
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (under("/tai-khoan")) return "users.view";
+  if (under("/tao-du-an")) return "projects.create";
+  if (pathname.startsWith("/sua-du-an/") || pathname.startsWith("/chinh-sua-du-an/")) return "projects.update";
+  if (under("/gateway")) return "gateway.view";
+  if (under("/thiet-bi")) return "devices.view";
+  if (under("/cau-hinh/thong-bao")) return "notifications.view";
+  if (under("/cau-hinh/nguon-phat-thai")) return "emissionFactors.view";
+  if (under("/cau-hinh/loai-diem-do")) return "meterTypes.view";
+  if (under("/cau-hinh")) return "libraries.view";
+  if (under("/he-so-phat-thai")) return "emissionFactors.view";
   return null;
 }
 
 export function canAccessPath(session: AuthSession | null | undefined, pathname: string) {
+  if (isAdminOnlyPath(pathname)) return isAdminRole(session);
   const required = permissionForPath(pathname);
   if (required && !hasPermission(session, required)) return false;
   const targetProjectId = extractAdminProjectId(pathname);

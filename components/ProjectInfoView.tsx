@@ -23,7 +23,7 @@ function formatDate(value?: string) {
 
 export function ProjectInfoView({ project }: { project: Project }) {
   const { session } = useAuth();
-  const canEdit = hasPermission(session, "manageProjects");
+  const canEdit = hasPermission(session, "projects.update");
   const [managerState, setManagerState] = useState<ProjectManagerState | null>(null);
   const [meterCatalog, setMeterCatalog] = useState<MeterTypeDef[]>(loadMeterTypeDefs);
   const adminUserId = session?.portal === "admin" ? session.userId : null;

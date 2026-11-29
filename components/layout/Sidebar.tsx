@@ -6,13 +6,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/lib/auth";
 import { useAuth } from "@/components/auth/useAuth";
 import { useSidebar } from "@/components/layout/SidebarContext";
-import { hasPermission, type Permission } from "@/lib/permissions";
+import { hasPermission, isAdminRole, type Permission } from "@/lib/permissions";
 import { matchProjectConfig, projectConfigPath, type ProjectConfigModule } from "@/lib/project-config";
 import { getProject, hydrateProjects, type Project } from "@/lib/projects";
 
 const navGroups: {
   group: string;
-  items: { href: string; label: string; icon: typeof ChartIcon; permission?: Permission }[];
+  items: { href: string; label: string; icon: typeof ChartIcon; permission?: Permission; adminOnly?: boolean }[];
 }[] = [
   {
     group: "VẬN HÀNH & GIÁM SÁT",
@@ -26,13 +26,13 @@ const navGroups: {
         href: "/thiet-bi",
         label: "Danh sách đồng hồ",
         icon: DeviceIcon,
-        permission: "manageDevices",
+        permission: "devices.view",
       },
       {
         href: "/gateway",
         label: "Máy chủ Gateway",
         icon: GatewayIcon,
-        permission: "manageGateway",
+        permission: "gateway.view",
       },
     ],
   },
@@ -43,13 +43,13 @@ const navGroups: {
         href: "/he-so-phat-thai",
         label: "Hệ số phát thải",
         icon: EmissionIcon,
-        permission: "manageEmissionFactors",
+        permission: "emissionFactors.view",
       },
       {
         href: "/tai-khoan",
         label: "Quản trị người dùng",
         icon: AccountIcon,
-        permission: "manageUsers",
+        permission: "users.view",
       },
     ],
   },
@@ -60,37 +60,44 @@ const navGroups: {
         href: "/cau-hinh/loai-diem-do",
         label: "Cấu hình loại đồng hồ (MT)",
         icon: EditProjectIcon,
-        permission: "manageDevices",
+        permission: "meterTypes.view",
       },
       {
         href: "/cau-hinh/loai-dong-ho",
         label: "Thư viện đồng hồ",
         icon: MeterConfigIcon,
-        permission: "manageDevices",
+        permission: "libraries.view",
       },
       {
         href: "/cau-hinh/thu-vien-canh-bao",
         label: "Thư viện cảnh báo",
         icon: AlertLibraryIcon,
-        permission: "manageDevices",
+        permission: "libraries.view",
       },
       {
         href: "/cau-hinh/thu-vien-chi-phi",
         label: "Thư viện chi phí",
         icon: CostLibraryIcon,
-        permission: "manageDevices",
+        permission: "libraries.view",
       },
       {
         href: "/cau-hinh/thu-vien-bao-cao",
         label: "Thư viện báo cáo",
         icon: ReportConfigIcon,
-        permission: "manageDevices",
+        permission: "libraries.view",
       },
       {
         href: "/cau-hinh/thong-bao",
         label: "Cấu hình thông báo",
         icon: AlertConfigIcon,
-        permission: "manageUsers",
+        permission: "notifications.view",
+      },
+      {
+        // Ma trận phân quyền cho các vai trò: chỉ Admin (Admin luôn đủ quyền, không hiện trong trang).
+        href: "/cau-hinh/phan-quyen",
+        label: "Cấu hình phân quyền",
+        icon: PermissionIcon,
+        adminOnly: true,
       },
     ],
   },
@@ -310,7 +317,8 @@ function SidebarBody({
         ) : (
           navGroups.map((group) => {
             const items = group.items.filter(
-              (item) => !item.permission || hasPermission(session, item.permission),
+              (item) =>
+                (!item.adminOnly || isAdminRole(session)) && (!item.permission || hasPermission(session, item.permission)),
             );
             if (!items.length) return null;
             return (
@@ -539,6 +547,15 @@ function AccountIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
       <circle cx="12" cy="7" r="4" />
+    </svg>
+  );
+}
+
+function PermissionIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6l-7-3Z" />
+      <path d="m9.5 12 1.8 1.8 3.4-3.6" />
     </svg>
   );
 }

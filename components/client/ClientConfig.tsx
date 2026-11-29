@@ -203,7 +203,7 @@ export function ClientConfig() {
 
   /** Thêm điểm đo dùng form quản trị: chỉ hiện với tài khoản quản trị có quyền quản lý dự án. */
   const addMeterHref = useMemo(() => {
-    if (!hasPermission(session, "manageProjects")) return undefined;
+    if (!hasPermission(session, "projects.update")) return undefined;
     const id = encodeURIComponent(projectId);
     const returnTo = `/du-an/${id}/cau-hinh?tab=meters`;
     return `/chinh-sua-du-an/${id}/them-diem-do?returnTo=${encodeURIComponent(returnTo)}`;

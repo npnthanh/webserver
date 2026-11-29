@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useAuth } from "@/components/auth/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
   EMPTY_NOTIFICATION_SETTINGS,
   loadNotificationSettings,
@@ -28,6 +30,9 @@ const TEST_PLACEHOLDER: Record<ChannelKey, string> = {
 };
 
 export function NotificationConfig() {
+  // Quyền Sửa (Cấu hình phân quyền → Cấu hình thông báo) mới được lưu; quyền Xem chỉ xem.
+  const { session } = useAuth();
+  const canEdit = hasPermission(session, "notifications.update");
   const [settings, setSettings] = useState<NotificationSettings>(EMPTY_NOTIFICATION_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -131,6 +136,7 @@ export function NotificationConfig() {
     <div className="mx-auto max-w-[1100px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Cấu hình thông báo</h1>
+        {canEdit ? (
         <button
           type="button"
           onClick={() => void save()}
@@ -139,6 +145,9 @@ export function NotificationConfig() {
         >
           {saving ? "Đang lưu..." : "Lưu cấu hình"}
         </button>
+        ) : (
+          <span className="text-xs font-medium text-slate-400">Chỉ xem</span>
+        )}
       </div>
       {message ? (
         <p

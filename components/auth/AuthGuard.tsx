@@ -43,7 +43,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (session?.portal === "admin") {
     if (!canAccessPath(session, pathname)) {
-      return <Forbidden role={session.role} />;
+      return <Forbidden role={session.roleName || session.role} />;
     }
     return children;
   }

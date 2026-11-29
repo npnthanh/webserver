@@ -101,7 +101,7 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
   const [error, setError] = useState("");
   const [recipientToDelete, setRecipientToDelete] = useState<AlertRecipient | null>(null);
   const { session } = useAuth();
-  const canAssignManagers = hasPermission(session, "manageUsers");
+  const canAssignManagers = hasPermission(session, "users.update");
   const [managerState, setManagerState] = useState<ProjectManagerState | null>(null);
   const [managerId, setManagerId] = useState("");
   const [managersError, setManagersError] = useState("");

@@ -2,6 +2,8 @@
 
 import { EmissionTabs } from "@/components/EmissionTabs";
 import Link from "next/link";
+import { useAuth } from "@/components/auth/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   formatFactorValue,
@@ -30,6 +32,11 @@ function normalizeGasName(value: string) {
 }
 
 export function EmissionFactors() {
+  // Nút Thêm / Sửa / Xoá theo Cấu hình phân quyền (server cũng chặn).
+  const { session } = useAuth();
+  const canCreate = hasPermission(session, "emissionFactors.create");
+  const canEdit = hasPermission(session, "emissionFactors.update");
+  const canDelete = hasPermission(session, "emissionFactors.delete");
   const [groups, setGroups] = useState<FactorGroup[]>([]);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -62,6 +69,7 @@ export function EmissionFactors() {
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
           Quản lý hệ số phát thải
         </h1>
+        {canCreate ? (
         <Link
           href="/he-so-phat-thai/them-moi"
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors shrink-0"
@@ -69,6 +77,7 @@ export function EmissionFactors() {
           <span className="text-base leading-none font-bold">+</span>
           Thêm hệ số
         </Link>
+        ) : null}
       </div>
 
       {/* Search Bar */}
@@ -152,6 +161,7 @@ export function EmissionFactors() {
                           </td>
                           <td rowSpan={group.gases.length} className="px-5 py-4 align-middle text-right">
                             <div className="flex justify-end gap-1">
+                              {canEdit ? (
                               <Link
                                 href={`/he-so-phat-thai/them-moi?id=${group.id}`}
                                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
@@ -159,6 +169,8 @@ export function EmissionFactors() {
                               >
                                 <EditIcon className="h-3.5 w-3.5" />
                               </Link>
+                              ) : null}
+                              {canDelete ? (
                               <button
                                 type="button"
                                 onClick={() => setGroupToDelete(group)}
@@ -167,6 +179,7 @@ export function EmissionFactors() {
                               >
                                 <TrashIcon className="h-3.5 w-3.5" />
                               </button>
+                              ) : null}
                             </div>
                           </td>
                         </>

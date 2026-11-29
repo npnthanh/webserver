@@ -4,6 +4,7 @@ import { normalizeAccountRole } from "@/lib/accounts";
 import type { AuthSession } from "@/lib/auth";
 import { hasPermission, type Permission } from "@/lib/permissions";
 import { emsDb, queryRows } from "@/lib/server-db";
+import { resolveRole } from "@/lib/server-roles";
 import { applyDueManagerSchedules } from "@/lib/server-project-manager";
 
 const SESSION_COOKIE = "ems-session";
@@ -84,7 +85,9 @@ export async function getServerSession(): Promise<AuthSession | null> {
     const userId = String(row.userId);
     const role = row.portal === "admin" ? normalizeAccountRole(row.role) : String(row.role ?? "");
     let managedProjectIds: string[] | undefined;
+    let roleInfo: { name: string; permissions: string[] } | undefined;
     if (row.portal === "admin") {
+      roleInfo = await resolveRole(role);
       await ensureAccountProjectsSchema();
       // Đến ngày hẹn chuyển giao người quản lý thì áp dụng trước khi tính quyền theo dự án.
       await applyDueManagerSchedules();
@@ -101,6 +104,7 @@ export async function getServerSession(): Promise<AuthSession | null> {
       displayName: String(row.displayName ?? row.username ?? ""),
       email: String(row.email ?? ""),
       role,
+      ...(roleInfo ? { roleName: roleInfo.name, permissions: roleInfo.permissions } : {}),
       ...(row.projectId ? { projectId: String(row.projectId) } : {}),
       ...(managedProjectIds !== undefined ? { managedProjectIds } : {}),
     };

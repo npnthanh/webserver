@@ -12,6 +12,10 @@ export type AuthSession = {
   displayName: string;
   email: string;
   role: string;
+  /** Tên hiển thị của vai trò (vai trò tự tạo ở Cấu hình phân quyền). */
+  roleName?: string;
+  /** Quyền của vai trò (tài khoản quản trị); Admin = đủ quyền. */
+  permissions?: string[];
   projectId?: string;
   managedProjectIds?: string[];
 };

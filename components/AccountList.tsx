@@ -10,21 +10,24 @@ import {
   normalizeAccountRole,
   removeAccount,
   type Account,
-  type AccountRole,
 } from "@/lib/accounts";
 import { canManageAccountRole, hasPermission } from "@/lib/permissions";
 import { hydrateProjects, loadProjects, type Project } from "@/lib/projects";
+import { hydrateRoles, roleDisplayName, type RoleDefinition } from "@/lib/roles";
 
 const PAGE_SIZE = 6;
 
-const ROLE_STYLE: Record<AccountRole, string> = {
+const ROLE_STYLE: Record<"Admin" | "other", string> = {
   Admin: "bg-slate-900 text-white shadow-xs",
-  Manage: "bg-emerald-50 text-emerald-700 border border-emerald-200/60",
+  other: "bg-emerald-50 text-emerald-700 border border-emerald-200/60",
 };
 
 export function AccountList() {
   const { session } = useAuth();
-  const canManage = hasPermission(session, "manageUsers");
+  const canCreate = hasPermission(session, "users.create");
+  const canEdit = hasPermission(session, "users.update");
+  const canDelete = hasPermission(session, "users.delete");
+  const [roles, setRoles] = useState<RoleDefinition[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [query, setQuery] = useState("");
@@ -42,6 +45,11 @@ export function AccountList() {
     void hydrateProjects().then((items) => {
       if (active) setProjects(items);
     });
+    void hydrateRoles()
+      .then((items) => {
+        if (active) setRoles(items);
+      })
+      .catch(() => undefined);
     const onChanged = () => {
       if (active) setAccounts(loadAccounts());
     };
@@ -65,9 +73,10 @@ export function AccountList() {
       (item) =>
         item.username.toLowerCase().includes(q) ||
         item.email.toLowerCase().includes(q) ||
-        item.role.toLowerCase().includes(q),
+        item.role.toLowerCase().includes(q) ||
+        roleDisplayName(normalizeAccountRole(item.role), roles).toLowerCase().includes(q),
     );
-  }, [accounts, query]);
+  }, [accounts, query, roles]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -86,7 +95,7 @@ export function AccountList() {
             </h1>
           </div>
         </div>
-        {canManage ? (
+        {canCreate ? (
           <Link
             href="/tai-khoan/them-moi"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors shrink-0"
@@ -155,9 +164,9 @@ export function AccountList() {
                   </td>
                   <td className="px-5 py-3.5">
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${ROLE_STYLE[role]}`}
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${ROLE_STYLE[role === "Admin" ? "Admin" : "other"]}`}
                     >
-                      {role}
+                      {roleDisplayName(role, roles)}
                     </span>
                   </td>
                   <td className="px-5 py-3.5">
@@ -188,8 +197,9 @@ export function AccountList() {
                     {account.createdAt}
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    {canManage ? (
+                    {canEdit || canDelete ? (
                       <div className="flex justify-end gap-1">
+                        {canEdit ? (
                         <Link
                           href={`/tai-khoan/them-moi?id=${account.id}`}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
@@ -197,6 +207,8 @@ export function AccountList() {
                         >
                           <EditIcon className="h-3.5 w-3.5" />
                         </Link>
+                        ) : null}
+                        {canDelete ? (
                         <button
                           type="button"
                           onClick={() => setAccountToDelete(account)}
@@ -212,6 +224,7 @@ export function AccountList() {
                         >
                           <TrashIcon className="h-3.5 w-3.5" />
                         </button>
+                        ) : null}
                       </div>
                     ) : (
                       <span className="text-[11px] text-slate-400">Chỉ xem</span>

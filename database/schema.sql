@@ -596,3 +596,17 @@ CREATE TABLE IF NOT EXISTS report_templates (
   PRIMARY KEY (id),
   KEY idx_report_templates_type (meter_type, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Vai trò tài khoản quản trị (trừ Admin: luôn toàn quyền) và ma trận quyền (Cấu hình → Cấu hình phân quyền).
+CREATE TABLE IF NOT EXISTS roles (
+  id VARCHAR(64) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  description VARCHAR(255) NULL,
+  permissions_json LONGTEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO roles (id, name, description, permissions_json)
+VALUES ('Manage', 'Manage', 'Quản trị theo dự án được giao', '["projects.view","projects.create","projects.update","projects.delete","devices.view","devices.create","devices.update","devices.delete","gateway.view","gateway.update","emissionFactors.view","emissionFactors.create","emissionFactors.update","emissionFactors.delete","meterTypes.view","meterTypes.create","meterTypes.update","meterTypes.delete","libraries.view","libraries.create","libraries.update","libraries.delete"]');

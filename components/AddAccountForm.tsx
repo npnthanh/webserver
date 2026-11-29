@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import {
-  ACCOUNT_ROLES,
   ACCOUNT_ROLE_LABELS,
   hydrateAccounts,
   normalizeAccountRole,
@@ -16,21 +15,39 @@ import {
   type AccountRole,
 } from "@/lib/accounts";
 import { DEFAULT_PASSWORD } from "@/lib/auth";
-import { canManageAccountRole, hasPermission } from "@/lib/permissions";
+import { canManageAccountRole, hasPermission, isAdminRole } from "@/lib/permissions";
 import { hydrateProjects, loadProjects, type Project } from "@/lib/projects";
+import { hydrateRoles, type RoleDefinition } from "@/lib/roles";
 
 export function AddAccountForm() {
   const router = useRouter();
   const { session } = useAuth();
-  const canManage = hasPermission(session, "manageUsers");
   const searchParams = useSearchParams();
   const editingId = searchParams.get("id");
+  // Tạo mới cần quyền Thêm, sửa tài khoản có sẵn cần quyền Sửa (Cấu hình phân quyền → Quản trị người dùng).
+  const canManage = hasPermission(session, editingId ? "users.update" : "users.create");
 
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AccountRole>("Manage");
+  /** Vai trò đã tạo ở Cấu hình phân quyền (Admin luôn có sẵn). */
+  const [roles, setRoles] = useState<RoleDefinition[]>([]);
+  useEffect(() => {
+    let active = true;
+    void hydrateRoles()
+      .then((items) => {
+        if (!active) return;
+        setRoles(items);
+        // Tạo mới: vai trò mặc định "Manage" đã bị xoá thì chọn vai trò đầu tiên còn lại.
+        if (!editingId) setRole((current) => (items.some((item) => item.id === current) ? current : items[0]?.id ?? current));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [editingId]);
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectSearch, setProjectSearch] = useState("");
@@ -190,7 +207,7 @@ export function AddAccountForm() {
     return (
       <div className="mx-auto max-w-[640px] p-6 lg:p-8">
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
-          Chỉ Quản trị viên được thêm hoặc sửa tài khoản người dùng.
+          Vai trò của bạn không có quyền {editingId ? "sửa" : "thêm"} tài khoản người dùng.
           <div className="mt-4">
             <Link href="/" className="font-semibold text-emerald-700 hover:underline">
               Về danh sách dự án
@@ -276,11 +293,18 @@ export function AddAccountForm() {
                 disabled={roleLocked}
                 title={roleLockReason || undefined}
               >
-                {ACCOUNT_ROLES.map((item) => (
-                  <option key={item} value={item}>
-                    {ACCOUNT_ROLE_LABELS[item]}
+                {isAdminRole(session) || role === "Admin" ? (
+                  <option value="Admin">{ACCOUNT_ROLE_LABELS.Admin}</option>
+                ) : null}
+                {roles.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                    {item.description ? ` (${item.description})` : ""}
                   </option>
                 ))}
+                {role !== "Admin" && !roles.some((item) => item.id === role) ? (
+                  <option value={role}>{role}</option>
+                ) : null}
               </CustomSelect>
               <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             </div>

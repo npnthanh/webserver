@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { normalizeAccountRole } from "@/lib/accounts";
+import { resolveRole } from "@/lib/server-roles";
 import { ensureAccountProjectsSchema, ensureCustomerAccountsSchema } from "@/lib/server-auth";
 import { emsDb, queryRows } from "@/lib/server-db";
 
@@ -116,7 +117,9 @@ export async function POST(request: Request) {
 
     const role = resolvedPortal === "admin" ? normalizeAccountRole(account.role) : String(account.role ?? "");
     let managedProjectIds: string[] | undefined;
+    let roleInfo: { name: string; permissions: string[] } | undefined;
     if (resolvedPortal === "admin") {
+      roleInfo = await resolveRole(role);
       await ensureAccountProjectsSchema();
       const projectRows = await queryRows<{ projectId: string }>(
         "SELECT project_id AS projectId FROM account_projects WHERE account_id = ? ORDER BY project_id",
@@ -133,6 +136,7 @@ export async function POST(request: Request) {
         displayName: account.displayName,
         email: account.email,
         role,
+        ...(roleInfo ? { roleName: roleInfo.name, permissions: roleInfo.permissions } : {}),
         ...(account.projectId ? { projectId: account.projectId } : {}),
         ...(managedProjectIds !== undefined ? { managedProjectIds } : {}),
       },

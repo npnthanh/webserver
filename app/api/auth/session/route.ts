@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { queryRows } from "@/lib/server-db";
+import { normalizeAccountRole } from "@/lib/accounts";
 import { ensureAccountProjectsSchema } from "@/lib/server-auth";
+import { resolveRole } from "@/lib/server-roles";
 
 const SESSION_COOKIE = "ems-session";
 
@@ -36,6 +38,11 @@ export async function GET() {
     // Tài khoản Manage chỉ thấy các dự án được giao: client lọc theo managedProjectIds,
     // nên phiên khôi phục sau khi tải lại trang phải mang đủ danh sách này như lúc đăng nhập.
     if (session.portal === "admin") {
+      // Quyền theo ma trận phân quyền của vai trò (Admin = đủ quyền).
+      session.role = normalizeAccountRole(String(session.role ?? ""));
+      const roleInfo = await resolveRole(String(session.role));
+      session.roleName = roleInfo.name;
+      session.permissions = roleInfo.permissions;
       await ensureAccountProjectsSchema();
       const projectRows = await queryRows<{ projectId: string }>(
         "SELECT project_id AS projectId FROM account_projects WHERE account_id = ? ORDER BY project_id",

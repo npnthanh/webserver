@@ -4,6 +4,8 @@ import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useAuth } from "@/components/auth/useAuth";
+import { hasPermission } from "@/lib/permissions";
 import {
   hydrateDevices,
   loadDevices,
@@ -15,6 +17,11 @@ import {
 const PAGE_SIZE = 10;
 
 export function DeviceList() {
+  // Nút Thêm / Sửa / Xoá theo Cấu hình phân quyền (server cũng chặn).
+  const { session } = useAuth();
+  const canCreate = hasPermission(session, "devices.create");
+  const canEdit = hasPermission(session, "devices.update");
+  const canDelete = hasPermission(session, "devices.delete");
   const [brand, setBrand] = useState("all");
   const [type, setType] = useState("all");
   /** "all" | "none" (chưa gắn dự án nào) | mã dự án */
@@ -90,6 +97,7 @@ export function DeviceList() {
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
           Danh sách đồng hồ
         </h1>
+        {canCreate ? (
         <Link
           href="/thiet-bi/them-moi"
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors shrink-0"
@@ -97,6 +105,7 @@ export function DeviceList() {
           <span className="text-base leading-none font-bold">+</span>
           Thêm đồng hồ
         </Link>
+        ) : null}
       </div>
 
       {/* KPI Cards */}
@@ -238,6 +247,7 @@ export function DeviceList() {
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <div className="flex justify-end gap-1">
+                            {canEdit ? (
                             <Link
                               href={`/thiet-bi/them-moi?id=${device.id}`}
                               className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
@@ -245,6 +255,8 @@ export function DeviceList() {
                             >
                               <EditIcon className="h-3.5 w-3.5" />
                             </Link>
+                            ) : null}
+                            {canDelete ? (
                             <button
                               type="button"
                               onClick={() => setDeviceToDelete(device)}
@@ -258,6 +270,7 @@ export function DeviceList() {
                             >
                               <TrashIcon className="h-3.5 w-3.5" />
                             </button>
+                            ) : null}
                           </div>
                         </td>
                       </tr>

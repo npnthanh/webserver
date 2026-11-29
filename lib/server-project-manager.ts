@@ -89,7 +89,7 @@ async function manageAccounts(): Promise<ManagerAccount[]> {
     "SELECT id, username, full_name AS fullName, email, phone, role FROM accounts ORDER BY username, id",
   );
   return rows
-    .filter((row) => normalizeAccountRole(text(row.role)) === "Manage")
+    .filter((row) => normalizeAccountRole(text(row.role)) !== "Admin")
     .map((row) => ({
       id: text(row.id),
       username: text(row.username),
@@ -115,7 +115,7 @@ export async function syncProjectContact(
       ORDER BY a.username`,
     [projectId],
   );
-  const manager = rows.find((row) => normalizeAccountRole(text(row.role)) === "Manage");
+  const manager = rows.find((row) => normalizeAccountRole(text(row.role)) !== "Admin");
   // Dự án cũ chưa có người quản lý: giữ thông tin liên hệ đã nhập tay trước đây.
   if (!manager && options?.keepIfNone) return;
   await run("UPDATE projects SET contact_name = ?, email = ?, phone = ? WHERE id = ?", [
