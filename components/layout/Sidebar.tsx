@@ -378,19 +378,7 @@ function SidebarBody({
             <ChartIcon className="h-4 w-4 text-slate-400 shrink-0" />
             {!collapsed && <span>Về danh sách dự án</span>}
           </Link>
-        ) : (
-          <Link
-            href="/ho-tro"
-            onClick={onLinkClick}
-            title={collapsed ? "Trung tâm hỗ trợ" : undefined}
-            className={`flex items-center rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors ${
-              collapsed ? "h-9 w-9 mx-auto justify-center" : "gap-2.5 px-3 py-2"
-            }`}
-          >
-            <SupportIcon className="h-4 w-4 text-slate-400 shrink-0" />
-            {!collapsed && <span>Trung tâm hỗ trợ</span>}
-          </Link>
-        )}
+        ) : null}
 
         {/* User Card with One-Click Logout */}
         <div
@@ -556,16 +544,6 @@ function PermissionIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6l-7-3Z" />
       <path d="m9.5 12 1.8 1.8 3.4-3.6" />
-    </svg>
-  );
-}
-
-function SupportIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="10" />
-      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
     </svg>
   );
 }
