@@ -3,21 +3,26 @@
 import { useEffect, useState } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { hydrateClientMeters } from "@/lib/client-meters";
-import { declaredParamsForType, hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
+import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
+import { configuredParamsForType, loadParamSources, type ParamSources } from "@/lib/utility-params";
 import { hydrateProjectSettings, saveProjectSettings } from "@/lib/project-settings";
 import { hydrateProjects } from "@/lib/projects";
+import { loadReportTemplates } from "@/lib/report-templates";
 import {
   PARAM_FIELD_PREFIX,
+  copyTemplateIntoConfig,
   REPORTS,
   REPORT_FIELDS,
   defaultSelectedFieldsByReport,
   isElectricMeterType,
   isReportFieldAllowed,
+  isReportConfigured,
   readReportConfig,
   reportFieldsFor,
   reportsForMeterType,
   type ReportConfig,
   type ReportHeaderFooterConfig,
+  type ReportTemplate,
   type ReportTypeId,
 } from "@/lib/report-config";
 
@@ -42,6 +47,15 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
   const [meterTypes, setMeterTypes] = useState<string[]>([]);
   const [fieldUtility, setFieldUtility] = useState("Điện");
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
+  /** Mẫu cảnh báo / chi phí trong thư viện: gom thêm thông số đã cấu hình ở đó (VD Vm3). */
+  const [paramSources, setParamSources] = useState<ParamSources>({ alerts: [], costs: [] });
+  /** Mẫu Thư viện báo cáo (chọn để CHÉP vào cấu hình dự án). */
+  const [templates, setTemplates] = useState<ReportTemplate[]>([]);
+  const [pickedTemplate, setPickedTemplate] = useState("");
+
+  useEffect(() => {
+    void loadParamSources().then(setParamSources);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -68,13 +82,32 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     let active = true;
-    void hydrateProjectSettings(projectId, { force: true })
-      .then((settings) => {
-        if (active) setConfig(readReportConfig(settings as Record<string, unknown>));
-      })
-      .catch(() => {
-        if (active) setConfig(readReportConfig(null));
-      });
+    void Promise.all([
+      hydrateProjectSettings(projectId, { force: true }).catch(() => null),
+      loadReportTemplates().catch(() => [] as ReportTemplate[]),
+    ]).then(([settings, list]) => {
+      if (!active) return;
+      setTemplates(list);
+      const loaded = readReportConfig(settings as Record<string, unknown> | null);
+      // Dự án cũ đang liên kết trực tiếp với mẫu (sửa mẫu là dự án đổi theo): chuyển thành bản chép riêng.
+      const linked = loaded.templateId ? list.find((item) => item.id === loaded.templateId) : undefined;
+      if (linked) {
+        setConfig(copyTemplateIntoConfig(loaded, linked));
+        setNotice({
+          ok: true,
+          text: `Dự án đang liên kết trực tiếp với mẫu "${linked.name}". Đã chép mẫu vào cấu hình riêng của dự án — bấm Lưu cấu hình báo cáo để cố định.`,
+        });
+      } else if (!isReportConfigured(settings as Record<string, unknown> | null)) {
+        // Dự án mới: chưa có loại báo cáo nào cho đến khi chọn mẫu (hoặc tự tích) và lưu.
+        setConfig({ ...loaded, enabledReports: [] });
+        setNotice({
+          ok: true,
+          text: "Dự án chưa cấu hình báo cáo: khách hàng chưa thấy báo cáo nào. Chọn mẫu từ Thư viện báo cáo (hoặc tích loại báo cáo) rồi bấm Lưu cấu hình báo cáo.",
+        });
+      } else {
+        setConfig(loaded.templateId ? { ...loaded, templateId: undefined } : loaded);
+      }
+    });
     return () => {
       active = false;
     };
@@ -117,12 +150,25 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
     update({ hiddenParamFields: { ...config.hiddenParamFields, [id]: next } });
   }
 
+  /** Chép mẫu đang chọn vào form (bấm Lưu cấu hình báo cáo để ghi vào dự án). */
+  function applyTemplate() {
+    const tpl = templates.find((item) => item.id === pickedTemplate);
+    if (!config || !tpl) return;
+    setConfig(copyTemplateIntoConfig(config, tpl));
+    setNotice({ ok: true, text: `Đã điền theo mẫu "${tpl.name}". Bấm Lưu cấu hình báo cáo để áp dụng cho dự án.` });
+  }
+
   async function save() {
     if (!config) return;
+    if (!config.enabledReports.length) {
+      setNotice({ ok: false, text: "Chọn mẫu từ Thư viện báo cáo hoặc tích ít nhất một loại báo cáo trước khi lưu." });
+      return;
+    }
     setSaving(true);
     setNotice(null);
     try {
-      await saveProjectSettings(projectId, { reportConfig: config });
+      // Cấu hình dự án là bản riêng: bỏ liên kết trực tiếp với mẫu thư viện (nếu có từ trước).
+      await saveProjectSettings(projectId, { reportConfig: { ...config, templateId: undefined } });
       setNotice({ ok: true, text: "Đã lưu cấu hình báo cáo." });
     } catch (error) {
       setNotice({ ok: false, text: error instanceof Error ? error.message : "Không lưu được cấu hình báo cáo." });
@@ -135,7 +181,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
   const inputClass =
     "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-emerald-500";
   const electricFields = isElectricMeterType(fieldUtility);
-  const declaredParams = electricFields ? [] : declaredParamsForType(devices, fieldUtility);
+  const declaredParams = electricFields ? [] : configuredParamsForType(devices, fieldUtility, paramSources);
   const fieldReports = REPORTS.filter((item) => reportsForMeterType(fieldUtility).includes(item.id));
   const activeFieldTab = fieldReports.some((item) => item.id === fieldTab) ? fieldTab : fieldReports[0]?.id ?? "overview";
   const fieldsOf = (id: ReportTypeId) => reportFieldsFor(id, fieldUtility, declaredParams);
@@ -144,6 +190,46 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-5">
+      {/* 0. Mẫu từ Thư viện báo cáo (chép vào dự án) */}
+      <section className={cardClass}>
+        <h2 className="text-base font-bold text-slate-900">Mẫu từ Thư viện báo cáo</h2>
+        <p className="mt-0.5 text-sm text-slate-500">
+          Chọn mẫu để điền sẵn loại báo cáo, tiêu đề, trường dữ liệu, header / footer và bố cục. Mẫu được chép vào dự án:
+          khách hàng sửa trong dự án không ảnh hưởng mẫu, sửa mẫu trong thư viện cũng không ảnh hưởng dự án.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <div className="w-full sm:w-96">
+            <CustomSelect
+              value={pickedTemplate}
+              onChange={(event) => setPickedTemplate(event.target.value)}
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+            >
+              <option value="">
+                {templates.length ? "-- Chọn mẫu báo cáo --" : "Thư viện báo cáo chưa có mẫu"}
+              </option>
+              {templates
+                .filter((item) => !meterTypes.length || meterTypes.includes(item.meterType))
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {item.meterType}
+                  </option>
+                ))}
+            </CustomSelect>
+          </div>
+          <button
+            type="button"
+            onClick={applyTemplate}
+            disabled={!pickedTemplate}
+            className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Điền theo mẫu
+          </button>
+          <span className="text-xs text-slate-500">
+            Mẫu đã chép: <strong className="text-slate-700">{config.sourceTemplateName || "Chưa chọn"}</strong>
+          </span>
+        </div>
+      </section>
+
       {/* 1. Loại báo cáo + tiêu đề */}
       <section className={cardClass}>
         <h2 className="text-base font-bold text-slate-900">Loại báo cáo khách hàng được xem</h2>

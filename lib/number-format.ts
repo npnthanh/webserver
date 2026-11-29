@@ -305,6 +305,42 @@ function detectMonthFromLabel(text: string): number | null {
 }
 
 /**
+ * Đọc bảng số liệu nhiều cột (A, B, C…) từ file Excel (.xlsx) hoặc CSV: mỗi dòng có cột đầu là tháng
+ * ("Tháng 1", "T1", "1", "2026-01"…), sau đó `columnCount` cột số liệu. Một tháng có thể có nhiều dòng.
+ * Trả về tháng (1..12) → các dòng (ô trống = null).
+ */
+export async function parseMonthlyRowsFile(
+  file: File,
+  columnCount: number,
+): Promise<Record<number, Array<Array<number | null>>>> {
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  let rows: string[][] = [];
+  if (ext === "xlsx") {
+    rows = extractRowsFromXlsxXml(await unzipXlsxEntries(await file.arrayBuffer()));
+  } else {
+    rows = (await file.text())
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => line.split(line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",").map((c) => c.trim()));
+  }
+  const result: Record<number, Array<Array<number | null>>> = {};
+  for (const row of rows) {
+    const month = detectMonthFromLabel(row[0] ?? "");
+    if (!month || month < 1 || month > 12) continue;
+    const values = Array.from({ length: columnCount }, (_, index) => {
+      const cell = (row[index + 1] ?? "").trim();
+      if (!cell || !/\d/.test(cell)) return null;
+      const value = parseAppNumber(cell, Number.NaN);
+      return Number.isFinite(value) ? value : null;
+    });
+    if (values.every((value) => value === null)) continue;
+    (result[month] ??= []).push(values);
+  }
+  return result;
+}
+
+/**
  * Đọc bảng số liệu 12 tháng từ file Excel (.xlsx) hoặc CSV (.csv, .txt)
  * và trả về Map tháng (1..12) -> giá trị số đã chuẩn hóa.
  */

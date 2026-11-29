@@ -25,6 +25,7 @@ import {
   defaultSelectedFieldsByReport,
   isElectricMeterType,
   isReportFieldAllowed,
+  isReportConfigured,
   readReportConfig,
   reportFieldsFor,
   reportTitle,
@@ -66,7 +67,8 @@ import { METER_PARAMETERS, readMeterValue, registerToKwh } from "@/lib/meter-par
 import { hydrateProjectSettings, saveProjectSettings } from "@/lib/project-settings";
 import { hydrateProjects, loadProjects } from "@/lib/projects";
 import { formatStoredVietnam, vietnamFromStored, vietnamNow } from "@/lib/vietnam-time";
-import { declaredParamsForType, hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
+import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
+import { configuredParamsForType, loadParamSources, type ParamSources } from "@/lib/utility-params";
 import { buildUtilityReport, computeUtilityCalcs } from "@/components/client/utilityReport";
 
 type YesNo = "Có" | "Không";
@@ -157,6 +159,8 @@ export function ClientReports({
   const [templateId, setTemplateId] = useState("");
   /** Cấu hình báo cáo của dự án như đã lưu (trước khi áp mẫu) — để quay lại và để lưu không ghi đè phần quản trị. */
   const [baseConfig, setBaseConfig] = useState<ReportConfig | null>(null);
+  /** Quản trị viên đã chọn mẫu / cấu hình báo cáo cho dự án chưa (null = đang tải). */
+  const [reportConfigured, setReportConfigured] = useState<boolean | null>(null);
   const [projectMeterTypes, setProjectMeterTypes] = useState<string[]>([]);
   const [reportIdState, setReportId] = useState<ReportTypeId>(
     REPORTS.some((r) => r.id === initialId) ? initialId : "overview",
@@ -212,6 +216,12 @@ export function ClientReports({
   const [unknownPrice, setUnknownPrice] = useState<number | null>(null);
   const [userAlertSettings, setUserAlertSettings] = useState<unknown>(null);
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
+  /** Mẫu cảnh báo / chi phí trong thư viện: gom thêm thông số đã cấu hình ở đó (VD Vm3). */
+  const [paramSources, setParamSources] = useState<ParamSources>({ alerts: [], costs: [] });
+
+  useEffect(() => {
+    void loadParamSources().then(setParamSources);
+  }, []);
   /** Mẫu gateway trong kỳ (chỉ tải cho loại điểm đo không phải điện). */
   const [utilitySamples, setUtilitySamples] = useState<ProjectGatewaySample[]>([]);
 
@@ -293,6 +303,7 @@ export function ClientReports({
       // Dự án đã lưu mẫu thư viện → mở lại trang tự áp mẫu đó. Loại báo cáo mở ban đầu không được bật
       // cho dự án thì chuyển sang loại đầu tiên được bật.
       const savedTemplate = templateList.find((item) => item.id === base.templateId) ?? null;
+      setReportConfigured(isReportConfigured(settingsObj) || Boolean(savedTemplate));
       setReportUtility(
         savedTemplate && meterTypes.includes(savedTemplate.meterType)
           ? savedTemplate.meterType
@@ -384,40 +395,7 @@ export function ClientReports({
     [libraryTemplates, projectMeterTypes],
   );
   const selectedTemplate = availableTemplates.find((item) => item.id === templateId) ?? null;
-  const templateLabel = selectedTemplate?.name ?? PROJECT_TEMPLATE_LABEL;
-
-  /**
-   * Áp mẫu thư viện lên trang báo cáo. Giới hạn của quản trị viên vẫn giữ: chỉ loại báo cáo được bật và
-   * trường dữ liệu được phép xem của dự án. Chọn "" = quay về cấu hình riêng của dự án.
-   */
-  const applyTemplate = (id: string) => {
-    if (!baseConfig) return;
-    const tpl = libraryTemplates.find((item) => item.id === id) ?? null;
-    if (tpl && projectMeterTypes.includes(tpl.meterType)) setReportUtility(tpl.meterType);
-    const state = buildTemplateState(baseConfig, tpl, reportId);
-    setTemplateId(tpl?.id ?? "");
-    setReportConfig(state.config);
-    setFieldsByReport(state.config.fieldsByReport);
-    setChart(state.config.layout.chart ? "Có" : "Không");
-    setSummary(state.config.layout.summary ? "Có" : "Không");
-    setDetail(state.config.layout.detail ? "Có" : "Không");
-    setFormat(state.config.layout.format);
-    setReportId(state.openReport.id);
-    setTitle(reportTitle(state.config, state.openReport.id));
-    setHeaderFooter(state.headerFooter);
-    // Lưu lựa chọn mẫu cho dự án (chỉ thêm templateId, giữ nguyên phần quản trị viên đã cấu hình).
-    const savedBase: ReportConfig = { ...baseConfig, templateId: tpl?.id || undefined };
-    setBaseConfig(savedBase);
-    void saveProjectSettings(projectId, { reportConfig: savedBase })
-      .then(() => {
-        setSaveNotice(tpl ? `Đã áp dụng mẫu "${tpl.name}" cho dự án` : "Đã chuyển về cấu hình báo cáo của dự án");
-        window.setTimeout(() => setSaveNotice(""), 2500);
-      })
-      .catch(() => {
-        setSaveNotice("Đã áp dụng mẫu cho lần xem này (không lưu được lựa chọn cho dự án)");
-        window.setTimeout(() => setSaveNotice(""), 3500);
-      });
-  };
+  const templateLabel = selectedTemplate?.name ?? reportConfig.sourceTemplateName ?? PROJECT_TEMPLATE_LABEL;
 
   const pickReport = (id: ReportTypeId) => {
     const next = REPORTS.find((item) => item.id === id) ?? REPORTS[0];
@@ -459,8 +437,8 @@ export function ClientReports({
 
   /** Thông số khai báo của đồng hồ cùng loại (loại không phải điện). */
   const declaredParams = useMemo(
-    () => (electricReport ? [] : declaredParamsForType(devices, reportUtility)),
-    [devices, electricReport, reportUtility],
+    () => (electricReport ? [] : configuredParamsForType(devices, reportUtility, paramSources)),
+    [devices, electricReport, reportUtility, paramSources],
   );
   const utilityUnit = consumptionUnitWith(reportUtility, declaredParams);
 
@@ -1422,24 +1400,30 @@ export function ClientReports({
 
   const maxPreviewBar = Math.max(...builtReportData.chartBars.map((b) => b.value), 1);
 
+  // Dự án mới: quản trị viên chưa chọn mẫu báo cáo → chưa có loại báo cáo / trường dữ liệu nào.
+  if (reportConfigured === false) {
+    return (
+      <div className="flex h-full min-h-0 items-center justify-center bg-[#f4f6f9] p-6">
+        <div className="max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center shadow-xs">
+          <h1 className="text-base font-bold text-slate-800">Dự án chưa có mẫu báo cáo</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-500">
+            Quản trị viên chưa chọn mẫu báo cáo cho dự án này. Vui lòng liên hệ quản trị viên để được cấu hình
+            (Sửa dự án → Cấu hình báo cáo → chọn mẫu từ Thư viện báo cáo).
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col md:flex-row bg-[#f4f6f9]">
       {/* Thanh chọn 6 loại báo cáo & mẫu trên Mobile */}
       <div className="flex shrink-0 flex-col gap-2 border-b border-slate-200 bg-white px-3 py-2.5 md:hidden">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-800">Danh Sách Báo Cáo</span>
-          <CustomSelect
-            value={templateId}
-            onChange={(e) => applyTemplate(e.target.value)}
-            className="h-8 max-w-[210px] rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500"
-          >
-            <option value="">{PROJECT_TEMPLATE_LABEL}</option>
-            {availableTemplates.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </CustomSelect>
+          <span className="max-w-[210px] truncate text-[11px] text-slate-500" title={templateLabel}>
+            Mẫu: {templateLabel}
+          </span>
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
           {visibleReports.map((item, index) => {
@@ -1473,23 +1457,12 @@ export function ClientReports({
           </p>
         </div>
         <div className="px-4 py-3">
+          {/* Mẫu do quản trị viên chọn (Sửa dự án → Cấu hình báo cáo), đã chép vào cấu hình của dự án. */}
           <p className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
             Mẫu báo cáo áp dụng
           </p>
-          <CustomSelect
-            value={templateId}
-            onChange={(e) => applyTemplate(e.target.value)}
-            className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500"
-          >
-            <option value="">{PROJECT_TEMPLATE_LABEL}</option>
-            {availableTemplates.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} · {item.meterType}
-              </option>
-            ))}
-          </CustomSelect>
-          <p className="mt-1.5 text-[10.5px] leading-snug text-slate-400">
-            Mẫu lấy từ Thư viện báo cáo theo loại điểm đo của dự án.
+          <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+            {templateLabel}
           </p>
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
@@ -1719,7 +1692,7 @@ export function ClientReports({
                 {declaredParams.length === 0
                   ? `Đồng hồ loại ${reportUtility} chưa khai báo thông số đo nào. `
                   : `Đồng hồ loại ${reportUtility} chưa có thông số đánh dấu "Cộng dồn" nên chưa tính được sản lượng tiêu thụ. `}
-                Khai báo ở Thư viện loại đồng hồ → đồng hồ loại {reportUtility} → Hàm nhận dữ liệu từ gateway.
+                Khai báo ở Danh sách đồng hồ → đồng hồ loại {reportUtility} → Hàm nhận dữ liệu từ gateway.
               </p>
             ) : null}
             <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">

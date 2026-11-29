@@ -68,7 +68,7 @@ export type GatewayDeviceView = {
   packetNumber: string | null;
   meterType: string | null;
   meterModel: string | null;
-  /** Tên loại / model dịch từ mã MT/MM theo trang Cấu hình loại đồng hồ (null nếu chưa cấu hình mã). */
+  /** Tên loại / model dịch từ mã MT/MM theo trang Thư viện đồng hồ (null nếu chưa cấu hình mã). */
   meterTypeName?: string | null;
   meterModelName?: string | null;
   meterId: string | null;

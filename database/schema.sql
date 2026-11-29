@@ -211,6 +211,16 @@ ALTER TABLE ghg_emission_sources
 ALTER TABLE ghg_emission_sources
   ADD COLUMN IF NOT EXISTS manual_unit VARCHAR(40) NULL AFTER manual_value;
 
+ALTER TABLE ghg_emission_sources
+  ADD COLUMN IF NOT EXISTS manual_monthly_json JSON NULL AFTER manual_unit;
+
+-- Biến số liệu A, B, C… và các dòng nhập theo tháng ({"YYYY-MM": [{"A": 1, "B": 2}, …]})
+ALTER TABLE ghg_emission_sources
+  ADD COLUMN IF NOT EXISTS variables_json LONGTEXT NULL AFTER manual_monthly_json;
+
+ALTER TABLE ghg_emission_sources
+  ADD COLUMN IF NOT EXISTS manual_entries_json LONGTEXT NULL AFTER variables_json;
+
 CREATE TABLE IF NOT EXISTS alert_recipients (
   id VARCHAR(64) NOT NULL,
   project_id VARCHAR(64) NOT NULL,

@@ -23,6 +23,7 @@ import { UnbalanceChart } from "@/components/client/UnbalanceChart";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { hydrateClientMeters, loadClientMeters, orderMetersByTree } from "@/lib/client-meters";
 import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
+import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
 import { formatAppNumber } from "@/lib/number-format";
 import { hydrateProjects, loadProjects, resolveMeterTypes } from "@/lib/projects";
 import {
@@ -66,8 +67,8 @@ type MeterPoint = {
   deviceId?: string;
 };
 
-/** Thông số khai báo ở "Hàm nhận dữ liệu từ gateway" của đồng hồ: tên (key), mô tả, đơn vị. */
-type DeclaredParam = { key: string; label: string; unit: string };
+/** Thông số khai báo ở "Hàm nhận dữ liệu từ gateway" của đồng hồ: tên (key), mô tả, đơn vị, cộng dồn. */
+type DeclaredParam = { key: string; label: string; unit: string; cumulative: boolean };
 
 function declaredParamsFor(point: MeterPoint | null | undefined, devices: CatalogDevice[]): DeclaredParam[] {
   const device = point?.deviceId ? devices.find((item) => item.id === point.deviceId) : undefined;
@@ -75,9 +76,45 @@ function declaredParamsFor(point: MeterPoint | null | undefined, devices: Catalo
   for (const row of device?.registers ?? []) {
     const key = row.address?.trim();
     if (!key || list.some((item) => item.key === key)) continue;
-    list.push({ key, label: row.name?.trim() || "", unit: row.unit?.trim() || "" });
+    list.push({ key, label: row.name?.trim() || "", unit: row.unit?.trim() || "", cumulative: Boolean(row.cumulative) });
   }
   return list;
+}
+
+/** Tên hiển thị của thông số: mô tả (viết hoa chữ đầu), không có mô tả thì dùng tên. */
+function paramTitle(param: DeclaredParam) {
+  const text = param.label || param.key;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Chia kỳ lọc (tháng / năm / tùy chọn) thành các cột theo bộ lọc thời gian. */
+function periodLayout(filter: TimeFilterValue): BucketLayout {
+  const periods = getTimeFilterPeriods(filter);
+  return { periods, indexOf: (at) => periodIndexForInstant(filter, at, periods.length) };
+}
+
+/**
+ * Sản lượng theo cột từ chỉ số cộng dồn (giá trị gốc gateway gửi): cộng phần tăng giữa 2 mẫu liên tiếp vào cột
+ * của mẫu sau; chỉ số giảm (thay / reset đồng hồ) thì bắt đầu lại từ giá trị mới, không trừ ra âm.
+ */
+function utilityBarsFromSamples(samples: ProjectGatewaySample[], key: string, layout: BucketLayout): BarPoint[] {
+  const buckets = layout.periods.map(() => 0);
+  const ordered = [...samples].sort((a, b) => a.at.localeCompare(b.at));
+  let last: number | null = null;
+  for (const sample of ordered) {
+    const value = sample.values[key];
+    if (typeof value !== "number" || !Number.isFinite(value)) continue;
+    if (last !== null && value > last) {
+      const index = layout.indexOf(sample.at);
+      if (index >= 0) buckets[index] += value - last;
+    }
+    last = value;
+  }
+  return layout.periods.map((period, index) => ({
+    minute: index,
+    label: period.label,
+    kwh: Number(buckets[index].toFixed(4)),
+  }));
 }
 
 const POINT_COLORS = ["#059669", "#22c55e", "#a16207", "#ef4444", "#8b5cf6", "#06b6d4", "#f59e0b"];
@@ -464,6 +501,8 @@ export function EnergyCharts() {
   const [energyKinds, setEnergyKinds] = useState<EnergyKind[]>(["Điện", "Nước", "Nhiệt", "Hơi"]);
   const [energy, setEnergy] = useState<EnergyKind>("Điện");
   const [metricChoice, setMetric] = useState<MetricId>("energy");
+  /** Thông số đang xem ở tab không phải điện (Nhiệt, Nước, …): theo tên khai báo của đồng hồ. */
+  const [utilityParamChoice, setUtilityParamChoice] = useState("");
   const [view, setView] = useState<ViewMode>("chart");
   const [zoom, setZoom] = useState(1);
   const [hover, setHover] = useState<number | null>(null);
@@ -742,7 +781,9 @@ export function EnergyCharts() {
     return allHaveSlots ? 15 : 30;
   }, [energySlots, selectedPoints, slotInterval]);
 
-  const multiBars = useMemo(
+  const isElectric = energy === "Điện";
+
+  const electricBars = useMemo(
     () =>
       selectedPoints.map((point) => {
         const samples = gatewayByPoint.get(point.id);
@@ -767,6 +808,52 @@ export function EnergyCharts() {
     [dailyRows, effectiveInterval, energySlots, filterSpan.hourly, gatewayByPoint, isDayMode, readings, selectedPoints, timeFilter],
   );
 
+  /**
+   * Thông số của tab không phải điện: lấy từ "Hàm nhận dữ liệu từ gateway" của các đồng hồ thuộc loại này
+   * (đồng hồ chưa khai báo thì lấy theo bản tin gateway), bỏ các thông số ẩn ở Cấu hình → Tham số biểu đồ.
+   */
+  const utilityParams = useMemo<DeclaredParam[]>(() => {
+    if (isElectric) return [];
+    const list: DeclaredParam[] = [];
+    for (const point of pointsForEnergy) {
+      for (const param of declaredParamsFor(point, devices)) {
+        if (!list.some((item) => item.key === param.key)) list.push(param);
+      }
+    }
+    if (!list.length) {
+      const pointIds = new Set(pointsForEnergy.map((point) => point.id));
+      for (const sample of gatewaySamples) {
+        if (!pointIds.has(sample.meterPointId)) continue;
+        for (const [key, value] of Object.entries(sample.values)) {
+          if (typeof value !== "number" || !Number.isFinite(value) || list.some((item) => item.key === key)) continue;
+          const known = METER_PARAMETERS.find((item) => item.key === key);
+          list.push({ key, label: known?.name ?? "", unit: known?.unit ?? "", cumulative: false });
+        }
+      }
+    }
+    const hidden = utilityHidden[energy] ?? [];
+    return list.filter((item) => !hidden.includes(item.key));
+  }, [devices, energy, gatewaySamples, isElectric, pointsForEnergy, utilityHidden]);
+
+  const utilityParam =
+    utilityParams.find((item) => item.key === utilityParamChoice) ??
+    utilityParams.find((item) => item.cumulative) ??
+    utilityParams[0] ??
+    null;
+  const utilityKey = utilityParam?.cumulative ? utilityParam.key : "";
+
+  /** Thông số cộng dồn: biểu đồ cột sản lượng theo kỳ cho từng điểm đo đang chọn. */
+  const utilityBars = useMemo(() => {
+    if (!utilityKey) return [];
+    const layout = isDayMode ? dayBucketLayout(timeFilter.date, slotInterval) : periodLayout(timeFilter);
+    return selectedPoints.map((point) => ({
+      point,
+      bars: utilityBarsFromSamples(gatewayByPoint.get(point.id) ?? [], utilityKey, layout),
+    }));
+  }, [gatewayByPoint, isDayMode, selectedPoints, slotInterval, timeFilter, utilityKey]);
+
+  const multiBars = isElectric ? electricBars : utilityBars;
+
   /** Điểm đo (node) cung cấp dữ liệu thời gian thực: điểm đầu tiên đang chọn có mẫu gateway. */
   const livePoint = useMemo(
     () => selectedPoints.find((point) => (gatewayByPoint.get(point.id)?.length ?? 0) > 0) ?? null,
@@ -787,7 +874,6 @@ export function EnergyCharts() {
   const pstKeys = useMemo(() => flickerKeys(liveSamples), [liveSamples]);
   const metric: MetricId = metricChoice === "pst" && pstKeys.length === 0 ? "energy" : metricChoice;
 
-  const isElectric = energy === "Điện";
   /** Tiêu thụ năng lượng/hạ tầng — áp dụng mọi loại (Điện, Nước, …) */
   const isConsumptionChart = metric === "energy";
   const isEnergyChart = isElectric && isConsumptionChart;
@@ -809,8 +895,9 @@ export function EnergyCharts() {
     }
   }, [isElectric, metric]);
 
-  const consumptionUnit =
-    energy === "Nước"
+  const consumptionUnit = !isElectric && utilityParam
+    ? utilityParam.unit
+    : energy === "Nước"
       ? "m³"
       : energy === "Khí nén"
         ? "Nm³"
@@ -820,7 +907,13 @@ export function EnergyCharts() {
             ? "kWh"
             : "kWh";
 
-  const primaryBars = multiBars[0]?.bars ?? energyBarsFromReadings(timeFilter, selectedPoints[0]?.id, readings);
+  const primaryBars =
+    multiBars[0]?.bars ?? (isElectric ? energyBarsFromReadings(timeFilter, selectedPoints[0]?.id, readings) : emptyEnergyBars(timeFilter));
+  const consumptionTitle = isElectric
+    ? "Chi tiết tiêu thụ điện năng"
+    : `Chi tiết ${(utilityParam ? paramTitle(utilityParam) : energy).toLowerCase()}`;
+  /** Bảng dữ liệu theo từng bản tin (chế độ Ngày) chỉ dùng cho điện (chỉ số EPaed). */
+  const realtimeTable = isElectric && filterSpan.hourly && liveSamples.length > 0;
   const visibleBars = primaryBars.slice(range.start, range.end + 1);
   const barSum = multiBars.reduce(
     (sum, series) =>
@@ -1109,10 +1202,30 @@ export function EnergyCharts() {
             />
           </div>
           <div className="mt-2 flex items-center gap-1 overflow-x-auto border-t border-slate-100 pt-2 pb-0.5 scrollbar-none sm:flex-wrap">
-            {(isElectric
-              ? METRICS.filter((m) => m.id !== "pst" || pstKeys.length > 0)
-              : METRICS.filter((m) => m.id === "energy")
-            ).map(
+            {!isElectric ? (
+              utilityParams.length ? (
+                utilityParams.map((param) => (
+                  <button
+                    key={param.key}
+                    type="button"
+                    onClick={() => setUtilityParamChoice(param.key)}
+                    title={`${param.key}${param.cumulative ? " · cộng dồn (biểu đồ cột)" : " · biểu đồ đường"}`}
+                    className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-medium whitespace-nowrap transition-colors ${
+                      utilityParam?.key === param.key
+                        ? "bg-emerald-600 text-white shadow-xs"
+                        : "bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:bg-white"
+                    }`}
+                  >
+                    {paramTitle(param)}
+                    {param.unit ? ` (${param.unit})` : ""}
+                  </button>
+                ))
+              ) : (
+                <span className="text-[11.5px] text-slate-400">
+                  Chưa có thông số: khai báo ở Danh sách đồng hồ → đồng hồ loại {energy} → Hàm nhận dữ liệu từ gateway.
+                </span>
+              )
+            ) : METRICS.filter((m) => m.id !== "pst" || pstKeys.length > 0).map(
               (item) => (
                 <button
                   key={item.id}
@@ -1153,17 +1266,24 @@ export function EnergyCharts() {
           <HarmonicsChart timeFilter={timeFilter} samples={liveSamples} onRefresh={handleRefresh} chartParams={chartParams} />
         ) : isUnbChart ? (
           <UnbalanceChart timeFilter={timeFilter} samples={liveSamples} onRefresh={handleRefresh} chartParams={chartParams} />
+        ) : !isElectric && !utilityParam ? (
+          <section className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-400 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            Đồng hồ loại {energy} chưa có thông số đo. Khai báo ở Danh sách đồng hồ → Hàm nhận dữ liệu từ gateway.
+          </section>
+        ) : !isElectric && utilityParam && !utilityParam.cumulative ? (
+          <UtilityParamTrend
+            param={utilityParam}
+            nodeName={livePoint ? livePoint.name : selectedPoints[0]?.name}
+            samples={liveSamples}
+            onRefresh={handleRefresh}
+          />
         ) : isConsumptionChart ? (
           <>
             <div className="flex w-full min-w-0 flex-col gap-4">
               <article className="w-full min-w-0 rounded-lg border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-[15px] font-semibold text-slate-800">
-                      {energy === "Điện"
-                        ? "Chi tiết tiêu thụ điện năng"
-                        : `Chi tiết tiêu thụ ${energy.toLowerCase()}`}
-                    </h2>
+                    <h2 className="text-[15px] font-semibold text-slate-800">{consumptionTitle}</h2>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
                       {selectedPoints.length === 0 ? (
                         <span className="text-slate-400">Chọn điểm đo bên trái để hiển thị</span>
@@ -1258,26 +1378,22 @@ export function EnergyCharts() {
                 ) : (
                   <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
                     <ChartDataTable
-                      title={
-                        energy === "Điện"
-                          ? "Chi tiết tiêu thụ điện năng"
-                          : `Chi tiết tiêu thụ ${energy.toLowerCase()}`
-                      }
+                      title={consumptionTitle}
                       subtitle={`Kỳ lọc: ${getTimeFilterLabel(timeFilter)} · Đơn vị: ${consumptionUnit}${
-                        filterSpan.hourly && liveSamples.length > 0
+                        realtimeTable
                           ? ` · Thời gian thực (${formatAppNumber(liveSamples.length, 0)} bản ghi)`
                           : ""
                       }`}
                       filename={`tieu-thu-${energy.toLowerCase()}`}
                       columns={[
-                        { header: filterSpan.hourly && liveSamples.length > 0 ? "Time (Thời gian thực)" : "Thời điểm" },
+                        { header: realtimeTable ? "Time (Thời gian thực)" : "Thời điểm" },
                         ...selectedPoints.map((p) => ({
                           header: `(${p.code}) ${p.name} (${consumptionUnit})`,
                           color: p.color,
                         })),
                       ]}
                       rows={
-                        filterSpan.hourly && liveSamples.length > 0
+                        realtimeTable
                           ? liveSamples.slice(-500).map((sample) => ({
                               label: formatStoredVietnam(sample.at) ?? sample.at,
                               values: selectedPoints.map((p) => {
@@ -1326,20 +1442,13 @@ export function EnergyCharts() {
                   onRefresh={handleRefresh}
                   chartParams={chartParams}
                 />
-              ) : (
-                <DynamicUtilityTrend
-                  energy={energy}
-                  params={declaredParamsFor(livePoint ?? selectedPoints[0], devices)}
-                  hidden={utilityHidden[energy] ?? []}
-                  samples={liveSamples}
-                  onRefresh={handleRefresh}
-                />
-              )}
+              ) : null}
 
+              {isElectric ? (
               <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
                 <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                   <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
-                    {energy === "Điện" ? "TỔNG ĐIỆN NĂNG TIÊU THỤ" : `TỔNG ${energy.toUpperCase()} TIÊU THỤ`}
+                    TỔNG ĐIỆN NĂNG TIÊU THỤ
                   </h2>
                   <ConsumptionDonut
                     value={grandTotal}
@@ -1385,6 +1494,7 @@ export function EnergyCharts() {
                   </article>
                 ) : null}
               </div>
+              ) : null}
             </div>
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -1552,24 +1662,23 @@ function MultiConsumptionBarChart({
   yMaxHint?: number;
 }) {
   const { ref, width: W, height: H } = useChartSize();
-  const pad = { l: 48, r: 16, t: 28, b: 32 };
-  const innerW = W - pad.l - pad.r;
-  const innerH = H - pad.t - pad.b;
   const base = series[0]?.bars ?? [];
   const visibleLen = Math.max(range.end - range.start + 1, 1);
   // Cột xếp chồng: mỗi mốc thời gian là một cột, mỗi điểm đo là một đoạn của cột.
   const valueAt = (item: { bars: BarPoint[] }, index: number) => Math.max(0, item.bars[index]?.kwh ?? 0);
   const totalAt = (index: number) => series.reduce((sum, item) => sum + valueAt(item, index), 0);
   const rawMax = Math.max(0, ...Array.from({ length: visibleLen }, (_, i) => totalAt(range.start + i)));
-  const yMax =
-    rawMax > 0 && rawMax < 50 ? rawMax * 1.25 : Math.max(yMaxHint, Math.ceil(Math.max(rawMax, 1) / 50) * 50);
+  // Trục tung ~5 vạch "tròn" (số lớn tới hàng tỷ không vẽ hàng trăm nhãn chồng nhau); lề trái theo nhãn dài nhất.
+  const axis = niceAxis(rawMax > 0 && rawMax < 50 ? rawMax * 1.1 : Math.max(yMaxHint, rawMax * 1.05));
+  const yMax = axis.max;
+  const yTicks = axis.ticks;
+  const pad = { l: axisLabelPad(yTicks.map(axis.format), 48), r: 16, t: 28, b: 32 };
+  const innerW = W - pad.l - pad.r;
+  const innerH = H - pad.t - pad.b;
   const yAt = (v: number) => pad.t + ((yMax - v) / yMax) * innerH;
   const groupW = innerW / visibleLen;
   const colW = Math.max(2, groupW * 0.7);
   const tipW = 250;
-  const tickStep =
-    yMax <= 0.01 ? yMax / 4 : yMax <= 1 ? 0.2 : yMax <= 10 ? 2 : yMax <= 100 ? 20 : yMax <= 300 ? 50 : 100;
-  const yTicks = Array.from({ length: Math.floor(yMax / tickStep) + 1 }, (_, i) => i * tickStep);
 
   return (
     <div ref={ref} className="mt-1 h-[240px] w-full min-w-0 sm:h-[360px] lg:h-[420px]">
@@ -1584,12 +1693,7 @@ function MultiConsumptionBarChart({
         </text>
         {yTicks.map((v, tickIndex) => {
           const y = yAt(v);
-          const label =
-            yMax < 1
-              ? formatAppNumber(v, { minDecimals: 3, maxDecimals: 3 })
-              : yMax < 10
-                ? formatAppNumber(v, { minDecimals: 1, maxDecimals: 1 })
-                : formatAppNumber(Math.round(v), 0);
+          const label = axis.format(v);
           return (
             <g key={tickIndex}>
               <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="#eceff3" />
@@ -1743,7 +1847,12 @@ function ConsumptionDonut({
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center px-2 text-center">
-        <p className="text-[20px] font-bold leading-none text-slate-800">{formatNum(value)}</p>
+        <p
+          className="font-bold leading-none whitespace-nowrap text-slate-800"
+          style={{ fontSize: fitTextSize(formatNum(value), 20, 90) }}
+        >
+          {formatNum(value)}
+        </p>
         <p className="mt-1 text-[12px] text-slate-500">{unit}</p>
       </div>
     </div>
@@ -2213,52 +2322,35 @@ function BidirectionalEnergyTrend({
   );
 }
 
-function DynamicUtilityTrend({
-  energy,
-  params,
-  hidden,
+/** Thông số không cộng dồn (nhiệt độ, áp suất, lưu lượng tức thời…): biểu đồ đường theo bản tin gateway. */
+function UtilityParamTrend({
+  param,
+  nodeName,
   samples,
   onRefresh,
 }: {
-  energy: string;
-  /** Thông số khai báo của đồng hồ (tên, mô tả, đơn vị); rỗng thì lấy theo bản tin gateway. */
-  params: DeclaredParam[];
-  /** Tham số ẩn theo Cấu hình → Tham số biểu đồ. */
-  hidden: string[];
+  param: DeclaredParam;
+  nodeName?: string;
   samples?: ProjectGatewaySample[];
   onRefresh?: () => void;
 }) {
-  const series = useMemo<TrendSeriesConfig[]>(() => {
-    const keys: string[] = params.map((item) => item.key);
-    if (!keys.length) {
-      for (const s of samples ?? []) {
-        for (const [k, v] of Object.entries(s.values)) {
-          if (typeof v === "number" && Number.isFinite(v) && !keys.includes(k)) keys.push(k);
-        }
-      }
-    }
-    return keys.filter((k) => !hidden.includes(k)).slice(0, 8).map((k, idx) => {
-      const declared = params.find((item) => item.key === k);
-      const known = METER_PARAMETERS.find((p) => p.key === k);
-      const name = declared?.label || known?.name || "";
-      return {
-        key: k,
-        label: name && name !== k ? `${k} (${name})` : k,
-        color: SERIES_PALETTE[idx % SERIES_PALETTE.length],
-        unit: declared?.unit || known?.unit || "",
+  const series = useMemo<TrendSeriesConfig[]>(
+    () => [
+      {
+        key: param.key,
+        label: param.label && param.label !== param.key ? `${param.key} (${param.label})` : param.key,
+        color: SERIES_PALETTE[0],
+        unit: param.unit,
         digits: 2,
-      };
-    });
-  }, [params, samples, hidden]);
-
-  // Trục tung: ghi đơn vị khi mọi thông số cùng đơn vị; khác đơn vị thì xem đơn vị từng thông số trong chú giải.
-  const units = [...new Set(series.map((item) => item.unit).filter((unit): unit is string => Boolean(unit)))];
-  const axisUnit = units.length === 1 ? units[0] : "";
-
+      },
+    ],
+    [param],
+  );
+  const title = paramTitle(param);
   return (
     <SampleTrendChart
-      title={`Biểu đồ thông số đo ${energy} theo mẫu thời gian thực`}
-      unitLabel={axisUnit}
+      title={nodeName ? `${title} ${nodeName} theo thời gian thực` : `${title} theo thời gian thực`}
+      unitLabel={param.unit}
       series={series}
       samples={samples}
       onRefresh={onRefresh}

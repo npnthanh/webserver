@@ -40,6 +40,74 @@ export type GhgMultiplier = {
   unit: string;
 };
 
+/**
+ * Biến số liệu nhập tay của nguồn phát thải (cột A, B, C… trong hộp Nhập số liệu).
+ * Công thức dùng {A}, {B}…; A thay cho token cũ {Giá trị thủ công}.
+ */
+export type GhgVariable = {
+  key: string;
+  label: string;
+  unit: string;
+  defaultValue: number | null;
+};
+
+/** Ký hiệu biến theo thứ tự cột: A, B, C, …, Z. */
+export function variableKeyAt(index: number) {
+  return String.fromCharCode(65 + Math.max(0, Math.min(25, index)));
+}
+
+/** Biến của nguồn; dữ liệu cũ (1 giá trị) = một biến A theo đơn vị đã cấu hình. */
+export function sourceVariables(source: Pick<GhgEmissionSource, "variables" | "manualUnit">): GhgVariable[] {
+  if (source.variables?.length) return source.variables;
+  return [{ key: "A", label: "Số liệu", unit: source.manualUnit || "lít", defaultValue: null }];
+}
+
+/**
+ * Kiểm tra công thức trước khi lưu: ngoặc cân bằng, token {…} / […] có trong danh sách được phép, phép tính đúng
+ * cú pháp (VD không "* *", không kết thúc bằng toán tử). Trả về thông báo lỗi tiếng Việt, rỗng nếu hợp lệ.
+ */
+export function validateGhgFormula(formula: string, allowedTokens: string[]): string {
+  const text = formula.trim();
+  if (!text) return "Vui lòng nhập công thức tính.";
+  let depth = 0;
+  for (const ch of text.replace(/(\{[^}]*\}|\[[^\]]*\])/g, "")) {
+    if (ch === "(") depth += 1;
+    if (ch === ")") depth -= 1;
+    if (depth < 0) return "Dấu ngoặc đóng ')' thừa hoặc đặt trước ngoặc mở.";
+  }
+  if (depth > 0) return `Thiếu ${depth} dấu ngoặc đóng ')'.`;
+  if (/[{[]/.test(text.replace(/(\{[^{}[\]]*\}|\[[^{}[\]]*\])/g, ""))) return "Có dấu { hoặc [ chưa đóng.";
+  const allowed = new Set(allowedTokens.map((token) => normalizeTokenExact(token)));
+  const unknown: string[] = [];
+  const replaced = text.replace(/(\{[^}]+\}|\[[^\]]+\])/g, (token) => {
+    const inner = token.slice(1, -1);
+    if (!allowed.has(normalizeTokenExact(inner))) unknown.push(token);
+    return "(1)";
+  });
+  if (unknown.length) return `Không có tham số ${[...new Set(unknown)].join(", ")}. Chỉ dùng các nút tham số bên dưới.`;
+  const expr = replaced
+    .replace(/[×xX]/g, "*")
+    .replace(/÷/g, "/")
+    .replace(/(\d)\s+(?=\d)/g, "$1")
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .replace(/\^/g, "**");
+  if (!/^[0-9+\-*/().\s]+$/.test(expr)) return "Công thức chỉ được gồm số, tham số và các phép + − × ÷ ^ ( ).";
+  if (/[+\-*/]\s*$/.test(expr)) return "Công thức không được kết thúc bằng phép tính.";
+  if (/\(\s*\)/.test(expr)) return "Có cặp ngoặc rỗng '( )'.";
+  try {
+    const result = Function(`"use strict"; return (${expr});`)();
+    if (typeof result !== "number" || Number.isNaN(result)) return "Công thức không tính được.";
+  } catch {
+    return "Công thức sai cú pháp (VD hai phép tính liền nhau hoặc thiếu toán hạng).";
+  }
+  return "";
+}
+
+/** Công thức cũ dùng {Giá trị thủ công}: hiển thị / lưu thành {A}. */
+export function modernizeFormula(formula: string) {
+  return formula.replace(/\{\s*Giá trị thủ công\s*\}/gi, "{A}");
+}
+
 export type GhgGasFactor = {
   key: string;
   label: string;
@@ -61,8 +129,12 @@ export type GhgEmissionSource = {
   meterPointId?: string;
   manualValue?: number;
   manualUnit?: string;
-  /** Số liệu hoạt động theo từng tháng, key dạng "YYYY-MM" (VD: "2026-01": 120, "2026-11": 59) */
+  /** Số liệu hoạt động theo từng tháng, key dạng "YYYY-MM" (VD: "2026-01": 120, "2026-11": 59) — tổng biến A. */
   manualMonthly?: Record<string, number>;
+  /** Biến số liệu (cột A, B, C…) lấy từ mẫu công thức. */
+  variables?: GhgVariable[];
+  /** Các dòng nhập theo tháng ("YYYY-MM" → mỗi dòng { A: số, B: số }); các dòng cùng tháng được cộng lại. */
+  manualEntries?: Record<string, Array<Record<string, number>>>;
   tons?: number;
 };
 
@@ -138,6 +210,7 @@ export function evaluateGhgFormula(
   multipliers: GhgMultiplier[] | undefined,
   gases?: GhgGasFactor[],
   factorId?: string,
+  variables?: Record<string, number>,
 ): number | null {
   if (!formula || !formula.trim()) return null;
 
@@ -193,6 +266,11 @@ export function evaluateGhgFormula(
     registerToken(m.label, mVal);
   }
 
+  // Biến số liệu {A}, {B}… (ưu tiên hơn hệ số nhân trùng ký hiệu).
+  for (const [key, value] of Object.entries(variables ?? {})) {
+    registerToken(key, Number.isFinite(value) ? value : 0);
+  }
+
   const safeActivity = Number.isFinite(activityValue) ? activityValue : 0;
 
   // Thay thế toàn bộ token {...} và [...]
@@ -200,6 +278,11 @@ export function evaluateGhgFormula(
     const isBracket = token.startsWith("[");
     const inner = token.slice(1, -1).trim();
     if (!inner) return "(0)";
+
+    if (variables && Object.prototype.hasOwnProperty.call(variables, inner.trim().toUpperCase())) {
+      const v = variables[inner.trim().toUpperCase()];
+      return `(${Number.isFinite(v) ? v : 0})`;
+    }
 
     if (isActivityTokenName(inner)) {
       return `(${safeActivity})`;
@@ -341,6 +424,61 @@ export function computeManualTons(
   return Number(tons.toFixed(6));
 }
 
+/** Tổng từng biến của một tháng (cộng các dòng nhập); dữ liệu cũ chỉ có 1 số/tháng = biến A. */
+export function getSourceMonthVars(source: GhgEmissionSource, year: number, month: number): Record<string, number> {
+  const key = `${year}-${String(month).padStart(2, "0")}`;
+  const vars: Record<string, number> = {};
+  for (const variable of sourceVariables(source)) vars[variable.key] = 0;
+  const rows = source.manualEntries?.[key];
+  if (source.manualEntries && Object.keys(source.manualEntries).length > 0) {
+    for (const row of rows ?? []) {
+      for (const [name, value] of Object.entries(row)) {
+        if (Number.isFinite(value)) vars[name] = (vars[name] ?? 0) + value;
+      }
+    }
+    return vars;
+  }
+  vars.A = getSourceMonthActivity(source, year, month);
+  return vars;
+}
+
+function isDefaultSimpleManualFormula(formula: string | undefined) {
+  const trimmed = (formula ?? "").replace(/\s+/g, " ").trim();
+  return (
+    !trimmed ||
+    trimmed === "{Giá trị thủ công} * {Hệ số phát thải}" ||
+    trimmed === "{Giá trị thủ công} * [CO2]" ||
+    trimmed === "{A} * {Hệ số phát thải}" ||
+    trimmed === "{A} * [CO2]"
+  );
+}
+
+/** Tấn CO₂e của một bộ giá trị biến (một tháng, hoặc một dòng / tổng tháng trong hộp nhập số liệu). */
+export function computeVarsTons(source: GhgEmissionSource, vars: Record<string, number>): number {
+  const values = Object.values(vars);
+  if (!values.some((value) => Number.isFinite(value) && value !== 0)) return 0;
+  const a = Number.isFinite(vars.A) ? vars.A : 0;
+  const factor = Number.isFinite(source.factorValue) ? source.factorValue : 0;
+  if (!isDefaultSimpleManualFormula(source.formula)) {
+    const fromFormula = evaluateGhgFormula(
+      source.formula,
+      a,
+      factor,
+      source.multipliers,
+      source.gases,
+      source.factorId,
+      vars,
+    );
+    if (fromFormula != null) return Number(fromFormula.toFixed(6));
+  }
+  return Number(((a * factor) / factorUnitDivisor(source.factorId)).toFixed(6));
+}
+
+/** Tấn CO₂e của nguồn nhập số liệu trong một tháng (month: 1..12). */
+export function computeSourceMonthTons(source: GhgEmissionSource, year: number, month: number): number {
+  return computeVarsTons(source, getSourceMonthVars(source, year, month));
+}
+
 export function computeMeterSourceTons(
   source: Pick<
     GhgEmissionSource,
@@ -391,8 +529,10 @@ export function computeSourceTons(
   if (period) {
     const y = period.year ?? vietnamNow().year;
     if (period.mode === "year") {
-      const act = getSourceYearActivity(source, y);
-      return computeManualTons(source, act) ?? 0;
+      // Cộng tấn từng tháng (công thức nhiều biến không cộng số liệu cả năm rồi mới tính được).
+      let sum = 0;
+      for (let m = 1; m <= 12; m += 1) sum += computeSourceMonthTons(source, y, m);
+      return Number(sum.toFixed(6));
     }
     if (period.month !== undefined) {
       const m =
@@ -400,8 +540,7 @@ export function computeSourceTons(
           ? Number(period.month.split("-")[1])
           : Number(period.month);
       if (Number.isFinite(m) && m >= 1 && m <= 12) {
-        const act = getSourceMonthActivity(source, y, m);
-        return computeManualTons(source, act) ?? 0;
+        return computeSourceMonthTons(source, y, m);
       }
     }
   }

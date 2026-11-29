@@ -65,6 +65,32 @@ export interface AlertItem {
 }
 
 
+/** Trạng thái hiển thị của cảnh báo: chỉ "Bình thường" (đã trở lại, VD có kết nối lại) hoặc "Vượt ngưỡng". */
+type AlertState = "normal" | "exceeded";
+
+function alertState(item: Pick<AlertItem, "parameter">): AlertState {
+  return item.parameter === "Kết nối trở lại" ? "normal" : "exceeded";
+}
+
+const ALERT_STATE_LABEL: Record<AlertState, string> = { normal: "Bình thường", exceeded: "Vượt ngưỡng" };
+
+function AlertStateBadge({ item, size = "md" }: { item: Pick<AlertItem, "parameter">; size?: "sm" | "md" }) {
+  const state = alertState(item);
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase ${
+        size === "sm" ? "text-[10px]" : "text-[10.5px]"
+      } ${
+        state === "normal"
+          ? "border border-emerald-200 bg-emerald-50 text-emerald-700"
+          : "border border-rose-200 bg-rose-100 text-rose-700"
+      }`}
+    >
+      {ALERT_STATE_LABEL[state]}
+    </span>
+  );
+}
+
 function extractMonthKey(rawAt: string): string {
   const vn = vietnamFromStored(rawAt);
   if (vn) return vn.monthKey;
@@ -286,22 +312,20 @@ export function ClientAlerts({ project }: { project: Project }) {
     return alerts.filter((item) => item.monthKey === selectedMonth);
   }, [alerts, selectedMonth]);
 
-  // Thống kê số lượng cảnh báo trong tháng chia theo mức độ đã cấu hình
+  // Thống kê số lượng cảnh báo trong tháng (vượt ngưỡng / bình thường) và trạng thái gửi
   const stats = useMemo(() => {
     const total = monthlyAlerts.length;
-    const critical = monthlyAlerts.filter((a) => a.severity === "critical").length;
-    const warning = monthlyAlerts.filter((a) => a.severity === "warning").length;
-    const info = monthlyAlerts.filter((a) => a.severity === "info").length;
+    const exceeded = monthlyAlerts.filter((a) => alertState(a) === "exceeded").length;
     const sentSuccess = monthlyAlerts.filter(
       (a) => a.deliveries.length > 0 && a.deliveries.every((d) => d.delivered),
     ).length;
-    return { total, critical, warning, info, sentSuccess };
+    return { total, exceeded, normal: total - exceeded, sentSuccess };
   }, [monthlyAlerts]);
 
   // Bộ lọc chi tiết trên bảng
   const filteredAlerts = useMemo(() => {
     return monthlyAlerts.filter((item) => {
-      if (selectedSeverity !== "all" && item.severity !== selectedSeverity) return false;
+      if (selectedSeverity !== "all" && alertState(item) !== selectedSeverity) return false;
       if (selectedCategory !== "all" && item.category !== selectedCategory) return false;
       if (selectedPoint !== "all" && item.pointCode !== selectedPoint) return false;
       if (selectedDelivery === "sent") {
@@ -341,10 +365,10 @@ export function ClientAlerts({ project }: { project: Project }) {
       filename: `canh-bao-${project.id}-${selectedMonth}`,
       sheetName: `Cảnh báo ${monthLabel}`,
       title: `Nhật ký cảnh báo dự án ${project.name} — ${monthLabel}`,
-      subtitle: `Tổng số: ${filteredAlerts.length} cảnh báo (Nghiêm trọng: ${stats.critical}, Cảnh báo: ${stats.warning}, Thông tin: ${stats.info})`,
+      subtitle: `Tổng số: ${filteredAlerts.length} cảnh báo (Vượt ngưỡng: ${stats.exceeded}, Bình thường: ${stats.normal})`,
       columns: [
         { header: "Thời điểm xảy ra", width: 22 },
-        { header: "Mức độ", width: 16 },
+        { header: "Trạng thái", width: 16 },
         { header: "Mã điểm đo", width: 18 },
         { header: "Tên điểm đo", width: 24 },
         { header: "Thông số", width: 22 },
@@ -363,7 +387,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                 .join(" | ");
         return [
           a.timestamp,
-          a.severity === "critical" ? "Nghiêm trọng" : a.severity === "warning" ? "Cảnh báo" : "Thông tin",
+          ALERT_STATE_LABEL[alertState(a)],
           a.pointCode,
           a.pointName,
           `${a.parameter} (${a.paramName})`,
@@ -393,7 +417,7 @@ export function ClientAlerts({ project }: { project: Project }) {
               <p className="mt-0.5 text-xs text-slate-500">
                 <span className="sm:hidden">{monthLabel}</span>
                 <span className="hidden sm:inline">
-                  Thống kê thời điểm phát sinh cảnh báo trong tháng, phân loại mức độ theo cấu hình và trạng thái gửi thông báo qua Zalo / Telegram
+                  Thời điểm phát sinh cảnh báo trong tháng và trạng thái gửi thông báo qua Zalo / Telegram
                 </span>
               </p>
             </div>
@@ -420,14 +444,14 @@ export function ClientAlerts({ project }: { project: Project }) {
               <span className="hidden sm:inline">{liveMode ? "Tự động cập nhật" : "Tạm dừng cập nhật"}</span>
             </button>
 
-            {/* Nút Cấu hình mức độ & ngưỡng */}
+            {/* Nút Cấu hình ngưỡng & kênh gửi */}
             <Link
               href={`/du-an/${project.id}/cau-hinh?tab=alerts`}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 sm:px-3.5 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50"
             >
               <GearIcon className="h-3.5 w-3.5 shrink-0 text-slate-500" />
               <span className="truncate sm:hidden">Cấu hình</span>
-              <span className="hidden sm:inline">Cấu hình mức độ & kênh gửi</span>
+              <span className="hidden sm:inline">Cấu hình ngưỡng & kênh gửi</span>
             </Link>
 
             {/* Nút Xuất Excel */}
@@ -443,8 +467,8 @@ export function ClientAlerts({ project }: { project: Project }) {
           </div>
         </div>
 
-        {/* Thống kê số lượng cảnh báo trong tháng theo mức độ cấu hình & trạng thái gửi Zalo/Tele */}
-        <div className="mt-3 sm:mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-5">
+        {/* Thống kê số lượng cảnh báo trong tháng & trạng thái gửi Zalo/Tele */}
+        <div className="mt-3 sm:mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 lg:max-w-2xl">
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-2.5 sm:p-3">
             <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
               Tổng cảnh báo<span className="hidden sm:inline"> ({monthLabel})</span>
@@ -455,40 +479,7 @@ export function ClientAlerts({ project }: { project: Project }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 p-2.5 sm:p-3">
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-rose-700 uppercase">
-              <span className="h-2 w-2 rounded-full bg-rose-500" />
-              <span><span className="hidden sm:inline">Mức độ </span>Nghiêm trọng</span>
-            </span>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold sm:text-2xl text-rose-600">{stats.critical}</span>
-              <span className="hidden text-[11px] text-rose-500 sm:inline">theo cấu hình</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-2.5 sm:p-3">
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-amber-700 uppercase">
-              <span className="h-2 w-2 rounded-full bg-amber-500" />
-              <span><span className="hidden sm:inline">Mức độ </span>Cảnh báo</span>
-            </span>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold sm:text-2xl text-amber-600">{stats.warning}</span>
-              <span className="hidden text-[11px] text-amber-600 sm:inline">theo cấu hình</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 sm:p-3">
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-slate-600 uppercase">
-              <span className="h-2 w-2 rounded-full bg-slate-400" />
-              <span><span className="hidden sm:inline">Mức độ </span>Thông tin</span>
-            </span>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold sm:text-2xl text-slate-800">{stats.info}</span>
-              <span className="hidden text-[11px] text-slate-500 sm:inline">theo cấu hình</span>
-            </div>
-          </div>
-
-          <div className="col-span-2 rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-2.5 sm:col-span-1 sm:p-3">
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-2.5 sm:p-3">
             <span className="text-[11px] font-semibold tracking-wider text-emerald-700 uppercase">
               Đã gửi Zalo / Telegram
             </span>
@@ -560,16 +551,15 @@ export function ClientAlerts({ project }: { project: Project }) {
             <div
               className={`${filtersOpen ? "grid" : "hidden"} col-span-2 grid-cols-2 gap-2 sm:contents [&>*]:min-w-0`}
             >
-            {/* Lọc theo Mức độ */}
+            {/* Lọc theo trạng thái (Vượt ngưỡng / Bình thường) */}
             <CustomSelect
               value={selectedSeverity}
               onChange={(e) => setSelectedSeverity(e.target.value)}
               className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 sm:w-auto"
             >
-              <option value="all">Tất cả mức độ</option>
-              <option value="critical">Nghiêm trọng</option>
-              <option value="warning">Cảnh báo</option>
-              <option value="info">Thông tin</option>
+              <option value="all">Tất cả trạng thái</option>
+              <option value="exceeded">Vượt ngưỡng</option>
+              <option value="normal">Bình thường</option>
             </CustomSelect>
 
             {/* Lọc theo Nhóm thông số */}
@@ -667,21 +657,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                   <span className="font-mono text-xs font-bold text-slate-800">
                     {item.timestamp}
                   </span>
-                  <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${
-                      item.severity === "critical"
-                        ? "border border-rose-200 bg-rose-100 text-rose-700"
-                        : item.severity === "warning"
-                          ? "border border-amber-200 bg-amber-100 text-amber-800"
-                          : "border border-slate-200 bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {item.severity === "critical"
-                      ? "Nghiêm trọng"
-                      : item.severity === "warning"
-                        ? "Cảnh báo"
-                        : "Thông tin"}
-                  </span>
+                  <AlertStateBadge item={item} size="sm" />
                 </div>
 
                 <div className="flex items-baseline justify-between gap-2 border-t border-slate-100 pt-2">
@@ -701,13 +677,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                   </div>
                   <div className="shrink-0 text-right font-mono">
                     <span
-                      className={`text-sm font-bold ${
-                        item.severity === "critical"
-                          ? "text-rose-600"
-                          : item.severity === "warning"
-                            ? "text-amber-600"
-                            : "text-slate-800"
-                      }`}
+                      className={`text-sm font-bold ${alertState(item) === "exceeded" ? "text-rose-600" : "text-emerald-700"}`}
                     >
                       {item.actualValue}
                     </span>
@@ -760,7 +730,7 @@ export function ClientAlerts({ project }: { project: Project }) {
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
                   <th className="px-4 py-3.5">Thời điểm phát sinh</th>
-                  <th className="px-3 py-3.5">Mức độ cảnh báo</th>
+                  <th className="px-3 py-3.5">Trạng thái</th>
                   <th className="px-3 py-3.5">Điểm đo</th>
                   <th className="px-3 py-3.5">Thông số vượt ngưỡng</th>
                   <th className="px-3 py-3.5">Giá trị đo / Ngưỡng</th>
@@ -791,23 +761,9 @@ export function ClientAlerts({ project }: { project: Project }) {
                         {item.timestamp}
                       </td>
 
-                      {/* Mức độ cảnh báo (từ cấu hình) */}
+                      {/* Trạng thái: Vượt ngưỡng / Bình thường */}
                       <td className="px-3 py-3.5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-bold tracking-wider uppercase ${
-                            item.severity === "critical"
-                              ? "border border-rose-200 bg-rose-100 text-rose-700"
-                              : item.severity === "warning"
-                                ? "border border-amber-200 bg-amber-100 text-amber-800"
-                                : "border border-slate-200 bg-slate-100 text-slate-700"
-                          }`}
-                        >
-                          {item.severity === "critical"
-                            ? "Nghiêm trọng"
-                            : item.severity === "warning"
-                              ? "Cảnh báo"
-                              : "Thông tin"}
-                        </span>
+                        <AlertStateBadge item={item} />
                       </td>
 
                       {/* Điểm đo */}
@@ -835,13 +791,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                       <td className="px-3 py-3.5 whitespace-nowrap">
                         <div className="flex items-baseline gap-1 font-mono">
                           <span
-                            className={`text-sm font-bold ${
-                              item.severity === "critical"
-                                ? "text-rose-600"
-                                : item.severity === "warning"
-                                  ? "text-amber-600"
-                                  : "text-slate-800"
-                            }`}
+                            className={`text-sm font-bold ${alertState(item) === "exceeded" ? "text-rose-600" : "text-emerald-700"}`}
                           >
                             {item.actualValue}
                           </span>

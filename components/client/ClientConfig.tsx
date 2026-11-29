@@ -36,7 +36,6 @@ import {
 } from "@/lib/devices";
 import { vietnamNow } from "@/lib/vietnam-time";
 import { bandIssues, defaultUtilityBands, readUtilityBands, type UtilityBand } from "@/lib/utility-tariff";
-import { loadCostTemplates, type CostTemplate } from "@/lib/cost-library";
 import { hasPermission, isAdminRole } from "@/lib/permissions";
 import { hydrateProjects, loadProjects, resolveMeterTypes, type Project } from "@/lib/projects";
 import {
@@ -70,12 +69,7 @@ import {
   type UserAlertRule,
 } from "@/lib/alert-config";
 import { hydrateAlertEvents } from "@/lib/alert-events";
-import {
-  alertGroupIdsForUtility,
-  loadAlertTemplates,
-  utilityForAlertGroup,
-  type AlertTemplate,
-} from "@/lib/alert-library";
+import { utilityForAlertGroup } from "@/lib/alert-library";
 import { loadProjectGatewayLatest } from "@/lib/gateway-series";
 import { METER_PARAMETERS, readMeterValue } from "@/lib/meter-parameters";
 import { hydrateProjectSettings, saveProjectSettings, type ProjectSettingsPayload } from "@/lib/project-settings";
@@ -186,9 +180,8 @@ export function ClientConfig() {
   const [flatPrices, setFlatPrices] = useState<Record<string, string>>({});
   /** Khung giờ tính chi phí theo loại không phải điện (chưa cấu hình = 1 khung cả ngày theo đơn giá cũ). */
   const [utilityBands, setUtilityBands] = useState<Record<string, UtilityBand[]>>({});
-  const [costTemplates, setCostTemplates] = useState<CostTemplate[]>([]);
+  /** Mẫu Thư viện chi phí quản trị viên đã áp (trang Sửa dự án → Cấu hình chi phí): giữ nguyên khi lưu. */
   const [costTemplateByUtility, setCostTemplateByUtility] = useState<Record<string, string>>({});
-  const [costTemplateNotice, setCostTemplateNotice] = useState("");
   const [voltageLevel, setVoltageLevel] = useState<VoltageLevelId>(DEFAULT_VOLTAGE_LEVEL);
   const [touPrices, setTouPrices] = useState<TouPriceInputs>(() => tariffInputs(DEFAULT_VOLTAGE_LEVEL));
   const [accounts, setAccounts] = useState<CustomerAccount[]>(() =>
@@ -236,7 +229,6 @@ export function ClientConfig() {
   const [activeAlertGroupId, setActiveAlertGroupId] = useState<UserAlertGroupId>("energy");
   /** Thư viện cảnh báo của dự án (alertConfig do quản trị viên / mẫu thư viện) — để chọn mẫu theo loại điểm đo. */
   const [adminAlertConfig, setAdminAlertConfig] = useState<Record<string, unknown>>({});
-  const [alertTemplates, setAlertTemplates] = useState<AlertTemplate[]>([]);
   const [alertUtility, setAlertUtility] = useState("Điện");
   const [alertRulesByGroup, setAlertRulesByGroup] = useState<Record<string, UserAlertRule[]>>(() =>
     cloneDefaultRulesByGroup(),
@@ -409,12 +401,6 @@ export function ClientConfig() {
       .catch(() => undefined);
     setDevices(loadDevices());
     void hydrateDevices().then(setDevices);
-    void loadAlertTemplates()
-      .then(setAlertTemplates)
-      .catch(() => undefined);
-    void loadCostTemplates()
-      .then(setCostTemplates)
-      .catch(() => undefined);
   }, [projectId]);
 
   useEffect(() => {
@@ -422,71 +408,6 @@ export function ClientConfig() {
     window.addEventListener("ems-devices-changed", reloadDevices);
     return () => window.removeEventListener("ems-devices-changed", reloadDevices);
   }, []);
-
-  /**
-   * Áp mẫu thư viện cảnh báo cho một loại điểm đo: thay nhóm ngưỡng của loại đó trong thư viện cảnh báo của dự án
-   * (alertConfig), giữ nguyên các loại khác và phần khách đã chỉnh (bật/tắt, mức độ, ngưỡng riêng điểm đo).
-   */
-  const applyAlertTemplate = async (utilityName: string, template: AlertTemplate) => {
-    const groupIds = alertGroupIdsForUtility(utilityName);
-    const rawAlarms = adminAlertConfig.alarmsByCategory;
-    // Dự án chưa từng lưu thư viện riêng = đang dùng bộ ngưỡng điện mặc định: giữ bộ đó cho các loại khác.
-    const baseAlarms: Record<string, unknown[]> =
-      rawAlarms && typeof rawAlarms === "object" && !Array.isArray(rawAlarms)
-        ? { ...(rawAlarms as Record<string, unknown[]>) }
-        : (cloneDefaultRulesByGroup() as Record<string, unknown[]>);
-    for (const id of groupIds) delete baseAlarms[id];
-    for (const id of groupIds) baseAlarms[id] = [];
-    for (const [id, list] of Object.entries(template.alarmsByCategory)) baseAlarms[id] = list;
-
-    const rawCategories = adminAlertConfig.categoriesByUtility;
-    const categoriesByUtility: Record<string, Array<{ id: string; label: string }>> =
-      rawCategories && typeof rawCategories === "object" && !Array.isArray(rawCategories)
-        ? { ...(rawCategories as Record<string, Array<{ id: string; label: string }>>) }
-        : {};
-    if (!categoriesByUtility[utilityName]?.length && utilityName !== "Điện") {
-      categoriesByUtility[utilityName] = Object.keys(template.alarmsByCategory)
-        .concat(groupIds)
-        .filter((id, index, list) => list.indexOf(id) === index)
-        .map((id) => ({ id, label: utilityName }));
-    }
-    const rawTemplateByUtility = adminAlertConfig.templateByUtility;
-    const nextAdmin: Record<string, unknown> = {
-      ...adminAlertConfig,
-      alarmsByCategory: baseAlarms,
-      categoriesByUtility,
-      templateByUtility: {
-        ...(rawTemplateByUtility && typeof rawTemplateByUtility === "object" ? (rawTemplateByUtility as Record<string, string>) : {}),
-        [utilityName]: template.id,
-      },
-    };
-    await saveProjectSettings(projectId, { alertConfig: nextAdmin });
-    setAdminAlertConfig(nextAdmin);
-    const normalized = normalizeAlertConfig(
-      { activeGroupId: activeAlertGroupId, ruleOverrides: buildRuleOverrides(alertRulesByGroup) },
-      nextAdmin,
-    );
-    setAlertCategories(normalized.categories);
-    setAlertRulesByGroup(normalized.rulesByGroup);
-  };
-
-  /** Điền biểu giá của mẫu Thư viện chi phí vào form của loại đang chọn (bấm Lưu cấu hình để áp dụng). */
-  const applyCostTemplate = (template: CostTemplate) => {
-    if (template.meterType === "Điện" && template.electricity) {
-      const levelId = template.electricity.voltageLevel as VoltageLevelId;
-      setVoltageLevel(levelId);
-      setTouPrices({ ...tariffInputs(levelId), ...template.electricity.prices });
-      setSlots(template.electricity.slots.map((slot) => ({ ...slot })));
-    } else {
-      setUtilityBands((current) => ({
-        ...current,
-        [template.meterType]: (template.bands?.length ? template.bands : defaultUtilityBands()).map((band) => ({ ...band })),
-      }));
-    }
-    setCostTemplateByUtility((current) => ({ ...current, [template.meterType]: template.id }));
-    setCostTemplateNotice(`Đã điền biểu giá theo mẫu "${template.name}". Bấm Lưu cấu hình để áp dụng cho dự án.`);
-    window.setTimeout(() => setCostTemplateNotice(""), 5000);
-  };
 
   const markSaved = async () => {
     setSaveError("");
@@ -795,44 +716,6 @@ export function ClientConfig() {
                 onTouPrice={(band, value) => setTouPrices((current) => ({ ...current, [band]: value }))}
                 bands={utilityBands[utility] ?? defaultUtilityBands(flatPrices[utility] ?? "")}
                 onBands={(next) => setUtilityBands((current) => ({ ...current, [utility]: next }))}
-                templatePicker={
-                  <div className="mt-4 rounded-lg border border-emerald-100 bg-emerald-50/50 px-4 py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-slate-800">Mẫu chi phí áp dụng ({utility})</p>
-                        <p className="text-[11px] text-slate-500">
-                          Chọn mẫu trong Thư viện chi phí để điền sẵn biểu giá; vẫn chỉnh tay được trước khi lưu.
-                        </p>
-                      </div>
-                      <div className="w-full sm:w-72">
-                        <CustomSelect
-                          value={costTemplateByUtility[utility] ?? ""}
-                          onChange={(e) => {
-                            const picked = costTemplates.find((item) => item.id === e.target.value);
-                            if (picked) applyCostTemplate(picked);
-                          }}
-                          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
-                        >
-                          <option value="">
-                            {costTemplates.some((item) => item.meterType === utility)
-                              ? "-- Chọn mẫu từ Thư viện chi phí --"
-                              : "Thư viện chưa có mẫu cho loại này"}
-                          </option>
-                          {costTemplates
-                            .filter((item) => item.meterType === utility)
-                            .map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.name}
-                              </option>
-                            ))}
-                        </CustomSelect>
-                      </div>
-                    </div>
-                    {costTemplateNotice ? (
-                      <p className="mt-2 text-[12px] font-medium text-emerald-700">{costTemplateNotice}</p>
-                    ) : null}
-                  </div>
-                }
                 indexSources={meters
                   .filter((meter) => meter.utility === utility)
                   .map((meter) => ({
@@ -875,9 +758,7 @@ export function ClientConfig() {
                 utilities={utilities}
                 alertUtility={utilities.includes(alertUtility) ? alertUtility : utilities[0] ?? "Điện"}
                 onAlertUtility={setAlertUtility}
-                templates={alertTemplates}
                 adminAlertConfig={adminAlertConfig}
-                onApplyTemplate={applyAlertTemplate}
                 meters={meters}
                 liveMeterValues={liveMeterValues}
                 severityByCategory={severityByCategory}
@@ -1372,7 +1253,7 @@ function MetersPanel({
                               );
                             })}
                           </CustomSelect>
-                          {/* Serial lấy theo đồng hồ đã chọn (khai báo ở Thư viện loại đồng hồ); không cho gõ tay
+                          {/* Serial lấy theo đồng hồ đã chọn (khai báo ở Danh sách đồng hồ); không cho gõ tay
                               để serial trên điểm đo không lệch với đồng hồ được gắn. */}
                           {canRemoveDevice && (item.deviceId || item.serialNumber) && confirmRemoveId !== item.id ? (
                             <button
@@ -1522,6 +1403,9 @@ export function CostPanel({
   onPickIndex,
   libraryMode = false,
   templatePicker,
+  indexOptions = [],
+  indexKey = "",
+  onIndexKey,
 }: {
   utility: Utility;
   utilities: string[];
@@ -1546,6 +1430,10 @@ export function CostPanel({
   libraryMode?: boolean;
   /** Ô chọn mẫu thư viện (trang Chi phí của dự án). */
   templatePicker?: ReactNode;
+  /** Thư viện chi phí: thông số đo khai báo của loại này (chọn chỉ số tính sản lượng). */
+  indexOptions?: { key: string; label: string; unit: string; cumulative?: boolean }[];
+  indexKey?: string;
+  onIndexKey?: (key: string) => void;
 }) {
   const isElectric = utility === "Điện";
   const [indexError, setIndexError] = useState("");
@@ -1582,6 +1470,9 @@ export function CostPanel({
     defaultPrice: "0",
   };
   const issues = bandIssues(bands);
+  // Đơn vị đơn giá theo chỉ số tính sản lượng đã chọn (VD Vm3 tính theo m³ → VNĐ/m³).
+  const indexParam = indexOptions.find((item) => item.key === indexKey);
+  const priceUnit = indexParam?.unit ? `VNĐ/${indexParam.unit}` : meta.unit;
   const missingPrice = bands.some((band) => !band.price.trim());
   const patchBand = (id: string, patch: Partial<UtilityBand>) =>
     onBands(bands.map((band) => (band.id === id ? { ...band, ...patch } : band)));
@@ -1872,8 +1763,39 @@ export function CostPanel({
         <div className="mt-5">
           <p className="text-[15px] font-semibold text-slate-800">{meta.title}</p>
           <p className="mt-1 text-[12px] text-slate-500">{meta.hint}</p>
-          <p className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-[12px] text-slate-500">
-            Chia ngày thành các khung giờ, mỗi khung một đơn giá ({meta.unit}). Chỉ có một giá thì để một khung 00:00 – 24:00.
+          {libraryMode ? (
+            <div className="mt-4 max-w-xl rounded-md border border-slate-200 p-4">
+              <p className="text-[13px] font-semibold text-slate-800">Chỉ số tính sản lượng</p>
+              <p className="mt-0.5 text-[11.5px] text-slate-500">
+                Thông số gateway gửi lên là chỉ số cộng dồn (VD tổng m³). Chi phí = phần chỉ số tăng thêm × đơn giá. Khi áp
+                mẫu cho dự án, đồng hồ {utility.toLowerCase()} của dự án tính sản lượng theo chỉ số này.
+              </p>
+              {indexOptions.length === 0 ? (
+                <p className="mt-2 text-[12px] text-amber-700">
+                  Chưa có thông số đo nào cho loại {utility}: khai báo ở Danh sách đồng hồ → đồng hồ loại {utility} → Hàm
+                  nhận dữ liệu từ gateway.
+                </p>
+              ) : (
+                <CustomSelect
+                  value={indexKey}
+                  onChange={(e) => onIndexKey?.(e.target.value)}
+                  className="mt-2 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                >
+                  <option value="">-- Chưa chọn (không tính được tiền) --</option>
+                  {indexOptions.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.key}
+                      {item.label && item.label !== item.key ? ` — ${item.label}` : ""}
+                      {item.unit ? ` (${item.unit})` : ""}
+                      {item.cumulative ? " · cộng dồn" : ""}
+                    </option>
+                  ))}
+                </CustomSelect>
+              )}
+            </div>
+          ) : null}
+          <p className="mt-4 rounded-md bg-slate-50 px-3 py-2 text-[12px] text-slate-500">
+            Chia ngày thành các khung giờ, mỗi khung một đơn giá ({priceUnit}). Chỉ có một giá thì để một khung 00:00 – 24:00.
             Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
           </p>
           <div className="mt-4 overflow-x-auto rounded-md border border-slate-200">
@@ -1883,7 +1805,7 @@ export function CostPanel({
                   <th className="px-3 py-2">TÊN KHUNG GIỜ</th>
                   <th className="w-32 px-3 py-2">TỪ</th>
                   <th className="w-32 px-3 py-2">ĐẾN</th>
-                  <th className="w-48 px-3 py-2">ĐƠN GIÁ ({meta.unit})</th>
+                  <th className="w-48 px-3 py-2">ĐƠN GIÁ ({priceUnit})</th>
                   <th className="w-12 px-3 py-2" />
                 </tr>
               </thead>
@@ -1899,22 +1821,10 @@ export function CostPanel({
                       />
                     </td>
                     <td className="px-3 py-2">
-                      <input
-                        type="time"
-                        value={band.from}
-                        onChange={(e) => patchBand(band.id, { from: e.target.value })}
-                        className="h-9 w-full rounded-md border border-slate-200 px-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
-                      />
+                      <TimeSelect value={band.from} onChange={(value) => patchBand(band.id, { from: value })} end={false} />
                     </td>
                     <td className="px-3 py-2">
-                      {/* "24:00" (hết ngày) không chọn được bằng ô giờ nên dùng ô chữ HH:MM */}
-                      <input
-                        value={band.to}
-                        onChange={(e) => patchBand(band.id, { to: e.target.value })}
-                        placeholder="24:00"
-                        inputMode="numeric"
-                        className="h-9 w-full rounded-md border border-slate-200 px-2.5 font-mono text-sm text-slate-800 outline-none focus:border-emerald-500"
-                      />
+                      <TimeSelect value={band.to} onChange={(value) => patchBand(band.id, { to: value })} end />
                     </td>
                     <td className="px-3 py-2">
                       <input
@@ -2048,6 +1958,30 @@ export function CostPanel({
   );
 }
 
+/** Mốc giờ 24h, bước 30 phút: "Từ" 00:00 → 23:30, "Đến" 00:30 → 24:00 (hết ngày). Giờ lẻ đã lưu vẫn giữ. */
+function TimeSelect({ value, onChange, end }: { value: string; onChange: (value: string) => void; end: boolean }) {
+  const options: string[] = [];
+  for (let minutes = end ? 30 : 0; minutes <= (end ? 1440 : 1410); minutes += 30) {
+    options.push(`${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`);
+  }
+  if (value && !options.includes(value)) options.unshift(value);
+  return (
+    <CustomSelect
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 font-mono text-sm text-slate-800 outline-none focus:border-emerald-500"
+    >
+      <option value="">--:--</option>
+      {options.map((item) => (
+        <option key={item} value={item}>
+          {item}
+          {item === "24:00" ? " (hết ngày)" : ""}
+        </option>
+      ))}
+    </CustomSelect>
+  );
+}
+
 function AlertsPanel({
   classify,
   onClassify,
@@ -2059,9 +1993,7 @@ function AlertsPanel({
   utilities,
   alertUtility,
   onAlertUtility,
-  templates,
   adminAlertConfig,
-  onApplyTemplate,
   meters: allMeters,
   liveMeterValues,
   severityByCategory,
@@ -2083,9 +2015,7 @@ function AlertsPanel({
   utilities: string[];
   alertUtility: string;
   onAlertUtility: (utility: string) => void;
-  templates: AlertTemplate[];
   adminAlertConfig: Record<string, unknown>;
-  onApplyTemplate: (utility: string, template: AlertTemplate) => Promise<void>;
   meters: ClientMeter[];
   liveMeterValues: Record<string, { at: string; values: Record<string, number> }>;
   severityByCategory: Record<AlertCategoryId, AlertSeverityLevel>;
@@ -2100,8 +2030,6 @@ function AlertsPanel({
   const [showSeverityDefaults, setShowSeverityDefaults] = useState(false);
   /** Ngưỡng đang mở danh sách điểm đo. */
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [pendingTemplate, setPendingTemplate] = useState<AlertTemplate | null>(null);
-  const [templateNotice, setTemplateNotice] = useState("");
 
   // Nhóm ngưỡng & điểm đo theo loại điểm đo đang xem (Điện / Nước / …).
   const isElectricUtility = alertUtility === "Điện";
@@ -2113,13 +2041,11 @@ function AlertsPanel({
   const meters = isElectricUtility
     ? allMeters.filter((meter) => (meter.utility || "Điện") === "Điện")
     : allMeters.filter((meter) => meter.utility === alertUtility);
-  const utilityTemplates = templates.filter((item) => item.meterType === alertUtility);
-  const appliedTemplateId =
-    (adminAlertConfig.templateByUtility as Record<string, string> | undefined)?.[alertUtility] ?? "";
 
   const activeCategory = categories.find((c) => c.id === activeGroupId) ?? categories[0];
-  const currentGroupId = activeCategory?.id ?? "energy";
-  const rulesInGroup = rulesByGroup[currentGroupId] ?? [];
+  // Loại chưa có nhóm ngưỡng nào (VD Nước chưa chọn mẫu): không mượn nhóm "energy" của điện.
+  const currentGroupId = activeCategory?.id ?? (isElectricUtility ? "energy" : "");
+  const rulesInGroup = currentGroupId ? rulesByGroup[currentGroupId] ?? [] : [];
 
   function updateRule(ruleId: string, patch: Partial<UserAlertRule>) {
     onRulesByGroupChange({
@@ -2201,7 +2127,7 @@ function AlertsPanel({
         </div>
       </div>
 
-      {/* Loại điểm đo + mẫu thư viện áp dụng cho loại đó */}
+      {/* Loại điểm đo (mẫu cảnh báo do quản trị viên chọn ở trang quản trị: Sửa dự án → Cảnh báo) */}
       <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -2223,61 +2149,7 @@ function AlertsPanel({
               ))}
             </div>
           </div>
-          <div className="w-full sm:w-80">
-            <p className="mb-1.5 text-[11px] font-semibold tracking-[0.08em] text-slate-400">
-              MẪU CẢNH BÁO ÁP DỤNG ({alertUtility.toUpperCase()})
-            </p>
-            <CustomSelect
-              value={appliedTemplateId}
-              onChange={(e) => {
-                const picked = utilityTemplates.find((item) => item.id === e.target.value);
-                if (picked) setPendingTemplate(picked);
-              }}
-              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
-            >
-              <option value="">
-                {utilityTemplates.length ? "-- Chọn mẫu từ Thư viện cảnh báo --" : "Thư viện chưa có mẫu cho loại này"}
-              </option>
-              {utilityTemplates.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </CustomSelect>
-          </div>
         </div>
-        {pendingTemplate ? (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] text-amber-900">
-            <span>
-              Thay toàn bộ ngưỡng cảnh báo loại {alertUtility} bằng mẫu <strong>{pendingTemplate.name}</strong>? Bật / tắt,
-              mức độ và ngưỡng riêng của điểm đo cho ngưỡng cùng mã vẫn giữ.
-            </span>
-            <span className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingTemplate(null)}
-                className="h-8 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const template = pendingTemplate;
-                  setPendingTemplate(null);
-                  void onApplyTemplate(alertUtility, template)
-                    .then(() => setTemplateNotice(`Đã áp dụng mẫu "${template.name}" cho loại ${alertUtility}.`))
-                    .catch(() => setTemplateNotice("Không áp dụng được mẫu cảnh báo. Hãy thử lại."))
-                    .finally(() => window.setTimeout(() => setTemplateNotice(""), 3500));
-                }}
-                className="h-8 rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
-              >
-                Áp dụng
-              </button>
-            </span>
-          </div>
-        ) : null}
-        {templateNotice ? <p className="mt-2 text-[12px] font-medium text-emerald-700">{templateNotice}</p> : null}
       </div>
 
       {/* Nhóm cảnh báo của thư viện */}
@@ -2370,7 +2242,7 @@ function AlertsPanel({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
           <div>
             <h3 className="text-sm font-bold text-slate-800">
-              Danh sách ngưỡng cảnh báo · {activeCategory?.label ?? currentGroupId}
+              Danh sách ngưỡng cảnh báo · {activeCategory?.label ?? alertUtility}
             </h3>
             <p className="mt-0.5 text-[11px] text-slate-500">
               Bật ngưỡng để chọn điểm đo áp dụng. Min / Max riêng của từng điểm đo để trống thì dùng ngưỡng mặc định.
@@ -2392,7 +2264,7 @@ function AlertsPanel({
             {activeCategory
               ? `Thư viện cảnh báo của dự án chưa có ngưỡng nào trong nhóm ${activeCategory.label}.`
               : `Chưa có ngưỡng cảnh báo nào cho loại ${alertUtility}.`}{" "}
-            Chọn một mẫu ở ô &quot;Mẫu cảnh báo áp dụng&quot; phía trên.
+            Liên hệ quản trị viên để chọn mẫu cảnh báo cho dự án.
           </p>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -3176,7 +3048,7 @@ function ChartParamsPanel({
           </div>
           {declared.length === 0 ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Đồng hồ loại {activeUtility} chưa khai báo thông số đo. Khai báo ở Thư viện loại đồng hồ → đồng hồ loại{" "}
+              Đồng hồ loại {activeUtility} chưa khai báo thông số đo. Khai báo ở Danh sách đồng hồ → đồng hồ loại{" "}
               {activeUtility} → Hàm nhận dữ liệu từ gateway (tên, mô tả, đơn vị).
             </p>
           ) : (

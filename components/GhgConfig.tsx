@@ -16,9 +16,11 @@ import {
   hydrateGhgSources,
   loadGhgSources,
   saveGhgSources,
+  validateGhgFormula,
   type GhgEmissionSource,
   type GhgInputMethod,
   type GhgMultiplier,
+  type GhgVariable,
   type ScopeId,
 } from "@/lib/ghg-sources";
 import {
@@ -53,7 +55,7 @@ const METHOD_LABEL: Record<InputMethod, string> = {
 };
 
 const DEFAULT_METER_FORMULA = "{Giá trị điểm đo} * {Hệ số phát thải}";
-const DEFAULT_MANUAL_FORMULA = "{Giá trị thủ công} * {Hệ số phát thải}";
+const DEFAULT_MANUAL_FORMULA = "{A} * {Hệ số phát thải}";
 /** Giá trị chọn "giữ cấu hình hiện tại" khi sửa nguồn thủ công tạo trước khi có danh mục nguồn mẫu. */
 const KEEP_CURRENT = "__current__";
 
@@ -74,6 +76,16 @@ function plainGasLabel(gas: Pick<GasValue, "key" | "label">) {
   return fromLabel || gas.key.toUpperCase();
 }
 
+/** Nút phép tính chèn nhanh vào công thức. */
+const FORMULA_OPERATORS: { label: string; insert: string }[] = [
+  { label: "+", insert: " + " },
+  { label: "−", insert: " - " },
+  { label: "×", insert: " * " },
+  { label: "÷", insert: " / " },
+  { label: "(", insert: "(" },
+  { label: ")", insert: ")" },
+];
+
 function gasToken(gas: Pick<GasValue, "key" | "label">) {
   return `[${plainGasLabel(gas)}]`;
 }
@@ -85,7 +97,7 @@ function groupIdFromFactor(factorId: string) {
 }
 
 function activityToken(method: InputMethod) {
-  return method === "meter" ? "{Giá trị điểm đo}" : "{Giá trị thủ công}";
+  return method === "meter" ? "{Giá trị điểm đo}" : "{A}";
 }
 
 function draftsFromMultipliers(rows: GhgMultiplier[] | undefined): MultiplierDraft[] {
@@ -138,6 +150,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
   const [meterPointId, setMeterPointId] = useState("");
   const [manualValue, setManualValue] = useState("");
   const [manualUnit, setManualUnit] = useState("lít");
+  /** Cột số liệu A, B, C… của nguồn nhập tay (chép từ công thức phát thải đã chọn). */
+  const [variables, setVariables] = useState<GhgVariable[] | undefined>(undefined);
   const [factorGroupId, setFactorGroupId] = useState("");
   const [multipliers, setMultipliers] = useState<MultiplierDraft[]>([]);
   const [formula, setFormula] = useState(DEFAULT_METER_FORMULA);
@@ -241,6 +255,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       setMeterPointId("");
       setManualValue("");
       setManualUnit("lít");
+      setVariables(undefined);
       setFactorGroupId("");
       setMultipliers([]);
       setFormula(DEFAULT_METER_FORMULA);
@@ -313,6 +328,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
     setMeterPointId("");
     setManualValue("");
     setManualUnit("lít");
+    setVariables(undefined);
     setFactorGroupId("");
     setMultipliers([]);
     setFormula(DEFAULT_METER_FORMULA);
@@ -325,6 +341,18 @@ export function GhgConfig({ projectId }: { projectId: string }) {
   function handleCancel() {
     closeForm();
   }
+
+  /** Tham số dùng được trong công thức của nguồn đang sửa (để cảnh báo sai định dạng). */
+  const allowedFormulaTokens = [
+    ...(method === "meter"
+      ? ["Giá trị điểm đo"]
+      : [...(variables ?? [{ key: "A" }]).map((variable) => variable.key), "Giá trị thủ công"]),
+    ...(selectedGroup?.gases ?? []).flatMap((gas) => [plainGasLabel(gas), gas.key, gas.label]),
+    ...multipliers.filter((row) => row.symbol.trim()).map((row) => row.symbol.trim()),
+    "Hệ số phát thải",
+    "EF",
+  ];
+  const formulaError = validateGhgFormula(formula, allowedFormulaTokens);
 
   function insertToken(token: string) {
     const el = formulaRef.current;
@@ -381,6 +409,11 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       setFormError("Chọn hệ số phát thải hoặc thêm ít nhất một hệ số nhân để tính toán.");
       return;
     }
+    // Nguồn "Nhập số liệu" lấy công thức từ mẫu (đã kiểm tra khi lưu mẫu) nên chỉ kiểm tra khi ô công thức hiển thị.
+    if (method !== "manual" && formulaError) {
+      setFormError(`Công thức: ${formulaError}`);
+      return;
+    }
     const primary = selectedGroup
       ? selectedGroup.gases.find((gas) => gas.key === "co2") ?? selectedGroup.gases[0]
       : undefined;
@@ -412,6 +445,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       manualValue: effectiveManualValue,
       manualUnit: method !== "meter" ? manualUnit.trim() || "lít" : undefined,
       manualMonthly: method !== "meter" ? existing?.manualMonthly : undefined,
+      variables: method !== "meter" ? variables : undefined,
+      manualEntries: method !== "meter" ? existing?.manualEntries : undefined,
       tons:
         method !== "meter"
           ? computeManualTons({
@@ -445,6 +480,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       source.manualValue == null ? "" : formatAppNumber(source.manualValue, { maxDecimals: 6 }),
     );
     setManualUnit(source.manualUnit ?? "lít");
+    setVariables(source.variables);
     setFactorGroupId(groupIdFromFactor(source.factorId));
     setMultipliers(draftsFromMultipliers(source.multipliers));
     setFormula(source.formula);
@@ -462,6 +498,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
     if (!template) return;
     setName((current) => current.trim() || template.name);
     setManualUnit(template.unit);
+    setVariables(template.variables.map((variable) => ({ ...variable })));
     setManualValue(template.defaultValue == null ? "" : formatAppNumber(template.defaultValue, { maxDecimals: 6 }));
     setFactorGroupId(template.factorGroupId);
     setMultipliers(draftsFromMultipliers(template.multipliers));
@@ -664,10 +701,11 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                 {templateId ? (
                   <div className="mt-3 grid gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-xs sm:grid-cols-2">
                     <div>
-                      <span className="block text-slate-500">Đơn vị</span>
+                      <span className="block text-slate-500">Cột số liệu</span>
                       <strong className="mt-0.5 block text-slate-800">
-                        {manualUnit || "—"}
-                        {manualValue ? ` · mặc định ${manualValue}` : ""}
+                        {(variables ?? [{ key: "A", label: "Số liệu", unit: manualUnit, defaultValue: null }])
+                          .map((variable) => `${variable.key}: ${variable.label && variable.label !== "Số liệu" ? `${variable.label} ` : ""}(${variable.unit || "—"})`)
+                          .join(" · ")}
                       </strong>
                     </div>
                     <div>
@@ -872,7 +910,18 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                   placeholder={`${activityToken(method)} * [CO2] * {kCO2}`}
                   className="w-full resize-none bg-white px-3 pt-3 pb-2 font-mono text-sm text-slate-800 outline-none placeholder:text-slate-400"
                 />
-                <div className="flex flex-wrap justify-end gap-2 px-3 pb-3">
+                <div className="flex flex-wrap items-center justify-end gap-2 px-3 pb-3">
+                  {FORMULA_OPERATORS.map((op) => (
+                    <button
+                      key={op.label}
+                      type="button"
+                      onClick={() => insertToken(op.insert)}
+                      className="h-7 min-w-7 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      {op.label}
+                    </button>
+                  ))}
+                  <span className="mx-1 h-5 w-px bg-slate-200" />
                   {(selectedGroup?.gases ?? []).map((gas) => (
                     <button
                       key={gas.key}
@@ -895,15 +944,33 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         [{row.symbol.trim()}]
                       </button>
                     ))}
-                  <button
-                    type="button"
-                    onClick={() => insertToken(activityToken(method))}
-                    className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
-                  >
-                    {method === "meter" ? "[Điểm đo]" : "[Giá trị thủ công]"}
-                  </button>
+                  {method === "meter" ? (
+                    <button
+                      type="button"
+                      onClick={() => insertToken(activityToken(method))}
+                      className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                    >
+                      [Điểm đo]
+                    </button>
+                  ) : (
+                    (variables ?? [{ key: "A", label: "", unit: manualUnit, defaultValue: null }]).map((variable) => (
+                      <button
+                        key={variable.key}
+                        type="button"
+                        onClick={() => insertToken(`{${variable.key}}`)}
+                        className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                      >
+                        [{variable.key}]
+                      </button>
+                    ))
+                  )}
                 </div>
               </div>
+              {formulaError ? (
+                <p className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">⚠ {formulaError}</p>
+              ) : (
+                <p className="mt-1.5 text-xs font-medium text-emerald-700">✓ Công thức hợp lệ</p>
+              )}
             </Field>
             </>
             ) : null}

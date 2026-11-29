@@ -7,8 +7,10 @@ export type MeterTypeDef = {
   description: string;
   icon: MeterTypeIconId;
   builtin: boolean;
-  /** Mã nhận dạng loại (MT) gateway gửi lên, cấu hình ở trang Cấu hình loại đồng hồ. */
+  /** Mã nhận dạng loại (MT) gateway gửi lên, cấu hình ở trang Thư viện đồng hồ. */
   gatewayCode?: number | null;
+  /** Dự án đang dùng loại này (server trả về): có dự án thì không đổi tên / mã MT, không xóa được. */
+  projects?: string[];
 };
 
 let meterTypeCache: MeterTypeDef[] = [];
@@ -139,7 +141,7 @@ export function removeMeterTypeDef(name: string) {
   return next;
 }
 
-/** Lưu một loại đồng hồ từ trang Cấu hình loại đồng hồ (kèm mã nhận dạng MT). */
+/** Lưu một loại đồng hồ từ trang Thư viện đồng hồ (kèm mã nhận dạng MT). */
 export async function saveMeterTypeConfig(input: {
   name: string;
   description: string;

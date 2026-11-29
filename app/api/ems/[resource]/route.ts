@@ -45,6 +45,8 @@ import {
   CatalogUserError,
   assertTypeCodeAvailable,
   assertTypeDeletable,
+  assertTypeEditable,
+  meterTypeProjectUsage,
   deleteMeterModel,
   ensureMeterCatalogSchema,
   invalidateCatalogCache,
@@ -272,10 +274,13 @@ function ensureGhgTemplatesTable() {
          factor_group_id VARCHAR(100) NULL,
          multipliers_json LONGTEXT NULL,
          formula VARCHAR(500) NOT NULL,
+         variables_json LONGTEXT NULL,
          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
          PRIMARY KEY (id)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     )
+    // Bảng đã có từ trước: thêm cột biến số liệu (A, B, C…).
+    .then(() => emsDb.query("ALTER TABLE ghg_manual_templates ADD COLUMN variables_json LONGTEXT NULL").catch(() => undefined))
     .then(() => undefined)
     .catch((error) => {
       ghgTemplatesReady = null;
@@ -288,7 +293,7 @@ async function listGhgTemplates() {
   await ensureGhgTemplatesTable();
   const rows = await queryRows<Row>(
     `SELECT id, name, unit, default_value AS defaultValue, factor_group_id AS factorGroupId,
-            multipliers_json AS multipliers, formula
+            multipliers_json AS multipliers, formula, variables_json AS variables
        FROM ghg_manual_templates ORDER BY name, id`,
   );
   return rows.map((row) => ({
@@ -299,6 +304,7 @@ async function listGhgTemplates() {
     factorGroupId: asString(row.factorGroupId),
     multipliers: jsonField<unknown[]>(row.multipliers, []),
     formula: asString(row.formula),
+    variables: asGhgVariables(row.variables),
   }));
 }
 
@@ -336,6 +342,8 @@ function ensureGhgColumns() {
         "ALTER TABLE ghg_emission_sources ADD COLUMN manual_value DECIMAL(18,6) NULL",
         "ALTER TABLE ghg_emission_sources ADD COLUMN manual_unit VARCHAR(40) NULL",
         "ALTER TABLE ghg_emission_sources ADD COLUMN manual_monthly_json JSON NULL",
+        "ALTER TABLE ghg_emission_sources ADD COLUMN variables_json LONGTEXT NULL",
+        "ALTER TABLE ghg_emission_sources ADD COLUMN manual_entries_json LONGTEXT NULL",
         "ALTER TABLE ghg_emission_sources DROP FOREIGN KEY fk_ghg_sources_factor",
         "ALTER TABLE ghg_emission_sources MODIFY COLUMN factor_group_id VARCHAR(100) NULL",
         "ALTER TABLE ghg_emission_sources MODIFY COLUMN gas_key VARCHAR(10) NULL",
@@ -346,6 +354,43 @@ function ensureGhgColumns() {
     })();
   }
   return ghgColumnsReady;
+}
+
+/** Biến số liệu A, B, C… (ký hiệu 1 chữ cái in hoa). */
+function asGhgVariables(value: unknown) {
+  const rows = jsonField<Row[]>(value, []);
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((row) => row && typeof row === "object")
+    .map((row) => ({
+      key: asString(row.key).trim().toUpperCase().slice(0, 1),
+      label: asString(row.label).trim().slice(0, 120),
+      unit: asString(row.unit).trim().slice(0, 40),
+      defaultValue: row.defaultValue == null || row.defaultValue === "" ? null : asNumber(row.defaultValue),
+    }))
+    .filter((row) => /^[A-Z]$/.test(row.key));
+}
+
+/** Các dòng nhập theo tháng: { "YYYY-MM": [ { A: số, B: số }, … ] }. */
+function asManualEntries(value: unknown): Record<string, Array<Record<string, number>>> | undefined {
+  const raw = jsonField<Record<string, unknown> | null>(value, null);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, Array<Record<string, number>>> = {};
+  for (const [month, rows] of Object.entries(raw)) {
+    if (!/^\d{4}-\d{2}$/.test(month) || !Array.isArray(rows)) continue;
+    const clean = rows
+      .filter((row) => row && typeof row === "object" && !Array.isArray(row))
+      .map((row) => {
+        const entry: Record<string, number> = {};
+        for (const [key, v] of Object.entries(row as Record<string, unknown>)) {
+          const num = Number(v);
+          if (/^[A-Z]$/.test(key) && Number.isFinite(num)) entry[key] = num;
+        }
+        return entry;
+      });
+    if (clean.length) out[month] = clean;
+  }
+  return out;
 }
 
 function asManualMonthly(value: unknown): Record<string, number> | undefined {
@@ -638,10 +683,13 @@ async function getResource(resource: string, request: NextRequest) {
     const rows = await queryRows<Row>(
       "SELECT name, description, icon, builtin, gateway_code AS gatewayCode FROM meter_types ORDER BY builtin DESC, name",
     );
+    const usage = await meterTypeProjectUsage().catch(() => new Map<string, string[]>());
     return rows.map((row) => ({
       ...row,
       builtin: Boolean(Number(row.builtin)),
       gatewayCode: row.gatewayCode == null ? null : Number(row.gatewayCode),
+      // Dự án đang dùng loại này: trang cấu hình khóa đổi tên / mã MT và nút xóa.
+      projects: usage.get(asString(row.name)) ?? [],
     }));
   }
   if (resource === "meter-models") {
@@ -732,6 +780,7 @@ async function getResource(resource: string, request: NextRequest) {
                 multipliers_json AS multipliers,
                 manual_value AS manualValue, manual_unit AS manualUnit,
                 manual_monthly_json AS manualMonthly,
+                variables_json AS variables, manual_entries_json AS manualEntries,
                 DATE_FORMAT(applied_at, '%Y-%m-%d') AS appliedAt,
                 tons_co2e AS tons
            FROM ghg_emission_sources ${projectId ? "WHERE project_id = ?" : ""}
@@ -770,6 +819,8 @@ async function getResource(resource: string, request: NextRequest) {
       manualValue: row.manualValue == null ? undefined : asNumber(row.manualValue),
       manualUnit: asString(row.manualUnit) || undefined,
       manualMonthly: asManualMonthly(row.manualMonthly),
+      variables: asGhgVariables(row.variables).length ? asGhgVariables(row.variables) : undefined,
+      manualEntries: asManualEntries(row.manualEntries),
       tons: row.tons == null ? undefined : asNumber(row.tons),
     }));
   }
@@ -1249,6 +1300,7 @@ async function saveResource(resource: string, body: Row) {
     const hasGatewayCode = Object.prototype.hasOwnProperty.call(body, "gatewayCode");
     const gatewayCode = hasGatewayCode ? parseTypeCode(body.gatewayCode) : null;
     if (hasGatewayCode) await assertTypeCodeAvailable(previousName || name, gatewayCode);
+    if (previousName) await assertTypeEditable(previousName, name, gatewayCode, hasGatewayCode);
     await transaction(async (connection) => {
       if (previousName && previousName !== name) {
         await connection.execute(
@@ -1487,12 +1539,14 @@ async function saveResource(resource: string, body: Row) {
         const gasKey = !rawGasKey || rawGasKey === "none" ? null : rawGasKey;
         const multipliers = asMultipliers(source.multipliers);
         const manualMonthly = asManualMonthly(source.manualMonthly);
+        const variables = asGhgVariables(source.variables);
+        const manualEntries = asManualEntries(source.manualEntries);
         await connection.execute(
           `INSERT INTO ghg_emission_sources
             (id, project_id, scope_id, name, input_method, factor_group_id, gas_key,
              factor_value, formula, multipliers_json, applied_at, meter_point_id,
-             manual_value, manual_unit, manual_monthly_json, tons_co2e)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             manual_value, manual_unit, manual_monthly_json, variables_json, manual_entries_json, tons_co2e)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [source.id, projectId, asNumber(source.scope), source.name, source.method,
             factorGroupId, gasKey, asNumber(source.factorValue),
             source.formula || "", multipliers.length ? JSON.stringify(multipliers) : null,
@@ -1500,6 +1554,8 @@ async function saveResource(resource: string, body: Row) {
             source.manualValue == null ? null : asNumber(source.manualValue),
             asString(source.manualUnit) || null,
             manualMonthly ? JSON.stringify(manualMonthly) : null,
+            variables.length ? JSON.stringify(variables) : null,
+            manualEntries && Object.keys(manualEntries).length ? JSON.stringify(manualEntries) : null,
             source.tons == null ? null : asNumber(source.tons)],
         );
       }
@@ -1712,6 +1768,7 @@ export async function POST(request: NextRequest, context: Params) {
           meterType: asString(item.meterType).trim().slice(0, 100),
           ...(item.electricity && typeof item.electricity === "object" ? { electricity: item.electricity } : {}),
           ...(Array.isArray(item.bands) ? { bands: item.bands } : {}),
+          ...(asString(item.indexKey).trim() ? { indexKey: asString(item.indexKey).trim().slice(0, 64) } : {}),
         }))
         .filter((item) => item.id && item.name && item.meterType);
       await emsDb.execute(
@@ -1806,7 +1863,7 @@ export async function POST(request: NextRequest, context: Params) {
     }
     if (resource === "meter-models") {
       const gate = await requirePermission("manageDevices");
-      if (!gate.ok) return forbidden("Bạn không có quyền cấu hình loại đồng hồ.");
+      if (!gate.ok) return forbidden("Bạn không có quyền chỉnh sửa thư viện đồng hồ.");
       return Response.json(await saveMeterModel(body));
     }
     if (resource === "ghg-templates") {
@@ -1819,11 +1876,13 @@ export async function POST(request: NextRequest, context: Params) {
       if (!name || !unit || !formula) return badRequest("Vui lòng nhập tên nguồn, đơn vị và công thức tính.");
       const defaultValue = body.defaultValue == null || body.defaultValue === "" ? null : Number(body.defaultValue);
       if (defaultValue != null && !Number.isFinite(defaultValue)) return badRequest("Giá trị mặc định không hợp lệ.");
+      const variables = asGhgVariables(body.variables);
       await emsDb.execute(
-        `INSERT INTO ghg_manual_templates (id, name, unit, default_value, factor_group_id, multipliers_json, formula)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ghg_manual_templates (id, name, unit, default_value, factor_group_id, multipliers_json, formula, variables_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE name = VALUES(name), unit = VALUES(unit), default_value = VALUES(default_value),
-           factor_group_id = VALUES(factor_group_id), multipliers_json = VALUES(multipliers_json), formula = VALUES(formula)`,
+           factor_group_id = VALUES(factor_group_id), multipliers_json = VALUES(multipliers_json), formula = VALUES(formula),
+           variables_json = VALUES(variables_json)`,
         [
           asString(body.id).trim() || `ghgt-${Date.now()}`,
           name.slice(0, 255),
@@ -1832,6 +1891,7 @@ export async function POST(request: NextRequest, context: Params) {
           asString(body.factorGroupId).trim() || null,
           JSON.stringify(Array.isArray(body.multipliers) ? body.multipliers : []),
           formula.slice(0, 500),
+          variables.length ? JSON.stringify(variables) : null,
         ],
       );
       return Response.json(await listGhgTemplates());
@@ -1869,7 +1929,7 @@ export async function DELETE(request: NextRequest, context: Params) {
     }
     if (resource === "meter-models") {
       const gate = await requirePermission("manageDevices");
-      if (!gate.ok) return forbidden("Bạn không có quyền cấu hình loại đồng hồ.");
+      if (!gate.ok) return forbidden("Bạn không có quyền chỉnh sửa thư viện đồng hồ.");
       return Response.json(await deleteMeterModel(request.nextUrl.searchParams.get("id") ?? ""));
     }
     if (resource === "ghg-templates") {

@@ -6,6 +6,7 @@ import { ChartTimeline } from "@/components/client/ChartTimeline";
 import { ChartDataTable, type ChartViewMode } from "@/components/client/ChartViewToolbar";
 import { useChartSize } from "@/components/client/useChartSize";
 import { exportToExcel } from "@/lib/excel-export";
+import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
 import { formatAppNumber } from "@/lib/number-format";
 import {
   DEFAULT_TIME_FILTER,
@@ -43,7 +44,7 @@ import {
 import { registerToKwh } from "@/lib/meter-parameters";
 import { hydrateProjectSettings } from "@/lib/project-settings";
 import { hydrateProjects, resolveMeterTypes, type MeterType } from "@/lib/projects";
-import { vietnamFromStored, type VietnamParts } from "@/lib/vietnam-time";
+import { vietnamFromDate, vietnamFromStored, type VietnamParts } from "@/lib/vietnam-time";
 
 type CostPoint = {
   id: string;
@@ -567,19 +568,6 @@ export function CostCharts() {
     },
     [rateSource, slots, selectedPoints, timeFilter, isElectric, devices, utilitySamples, utilityBands],
   );
-  /** Chi phí theo khung giờ, gộp các điểm đo đang chọn (loại không phải điện). */
-  const bandTotals = useMemo(() => {
-    const map = new Map<string, BandCost>();
-    for (const item of series) {
-      for (const band of item.bandCosts) {
-        const current = map.get(band.id) ?? { ...band, amount: 0, cost: 0 };
-        current.amount += band.amount;
-        current.cost += band.cost;
-        map.set(band.id, current);
-      }
-    }
-    return [...map.values()].filter((band) => band.id !== "none" || band.amount > 0);
-  }, [series]);
   /** Điểm đo không phải điện chưa chọn chỉ số tính sản lượng (chi phí sẽ bằng 0). */
   const pointsWithoutIndex = isElectric ? [] : series.filter((item) => !item.hasIndex).map((item) => item.point);
 
@@ -633,6 +621,9 @@ export function CostCharts() {
     ),
     [series],
   );
+  /** Đơn giá phần "Không xác định": bình quân thực tế trong kỳ; kỳ chưa có phần này thì lấy giá cài đặt hiện hành. */
+  const unknownPrice =
+    kwh.none > 0 ? tou.none / kwh.none : unknownRateAt(rateSource, vietnamFromDate(new Date()));
 
   const voltageLabel = voltageLevelById(voltageLevel).label;
 
@@ -962,6 +953,7 @@ export function CostCharts() {
             )}
           </article>
 
+          {isElectric ? (
           <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
             <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
@@ -994,8 +986,7 @@ export function CostCharts() {
               </div>
             </article>
 
-            {energy === "Điện" ? (
-              <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
                   TIỀN ĐIỆN THEO KHUNG GIỜ
                 </h2>
@@ -1016,23 +1007,31 @@ export function CostCharts() {
                         ["normal", "Bình thường"],
                         ["off", "Thấp điểm"],
                         ["peak", "Cao điểm"],
+                        ["none", "Không xác định"],
                       ] as const
                     ).map(([band, label]) => (
                       <tr key={band} className="border-t border-slate-100">
-                        <td className="py-1.5">{label}</td>
+                        <td className="py-1.5">
+                          {label}
+                          {band === "none" ? (
+                            <span className="block text-[10px] text-slate-400">Mất dữ liệu vắt qua nhiều khung giờ</span>
+                          ) : null}
+                        </td>
                         <td className="py-1.5 text-right font-mono">{formatKwh(kwh[band])}</td>
-                        <td className="py-1.5 text-right font-mono">{formatTariffPrice(touPrices[band])}</td>
+                        <td className="py-1.5 text-right font-mono">
+                          {formatTariffPrice(band === "none" ? unknownPrice : touPrices[band])}
+                        </td>
                         <td className="py-1.5 text-right font-mono">{formatVnd(tou[band])}</td>
                       </tr>
                     ))}
                     <tr className="border-t border-slate-200 font-semibold text-slate-800">
                       <td className="py-1.5">Tổng</td>
                       <td className="py-1.5 text-right font-mono">
-                        {formatKwh(kwh.normal + kwh.off + kwh.peak)}
+                        {formatKwh(kwh.normal + kwh.off + kwh.peak + kwh.none)}
                       </td>
                       <td />
                       <td className="py-1.5 text-right font-mono">
-                        {formatVnd(tou.normal + tou.off + tou.peak)}
+                        {formatVnd(tou.normal + tou.off + tou.peak + tou.none)}
                       </td>
                     </tr>
                   </tbody>
@@ -1041,50 +1040,8 @@ export function CostCharts() {
                   Tiền điện năng trước thuế. Chưa gồm VAT và công suất phản kháng.
                 </p>
               </article>
-            ) : (
-              <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
-                  TIỀN {energy.toUpperCase()} THEO KHUNG GIỜ
-                </h2>
-                <table className="mt-3 w-full text-left text-[11px]">
-                  <thead className="text-slate-400">
-                    <tr>
-                      <th className="py-1 font-semibold">Khung giờ</th>
-                      <th className="py-1 text-right font-semibold">Sản lượng ({amountUnit})</th>
-                      <th className="py-1 text-right font-semibold">Đơn giá</th>
-                      <th className="py-1 text-right font-semibold">Thành tiền</th>
-                    </tr>
-                  </thead>
-                  <tbody className="text-slate-700">
-                    {bandTotals.map((band) => (
-                      <tr key={band.id} className="border-t border-slate-100">
-                        <td className="py-1.5">
-                          {band.label}
-                          <span className="block text-[10px] text-slate-400">{band.range}</span>
-                        </td>
-                        <td className="py-1.5 text-right font-mono">{formatKwh(band.amount)}</td>
-                        <td className="py-1.5 text-right font-mono">{formatVnd(band.price)}</td>
-                        <td className="py-1.5 text-right font-mono">{formatVnd(band.cost)}</td>
-                      </tr>
-                    ))}
-                    <tr className="border-t border-slate-200 font-semibold text-slate-800">
-                      <td className="py-1.5">Tổng</td>
-                      <td className="py-1.5 text-right font-mono">
-                        {formatKwh(bandTotals.reduce((sum, band) => sum + band.amount, 0))}
-                      </td>
-                      <td />
-                      <td className="py-1.5 text-right font-mono">
-                        {formatVnd(bandTotals.reduce((sum, band) => sum + band.cost, 0))}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-                <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
-                  Khung giờ và đơn giá cài ở Cấu hình → Chi phí → {energy}.
-                </p>
-              </article>
-            )}
           </div>
+          ) : null}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500">
@@ -1115,9 +1072,6 @@ function MultiCostBarChart({
   onHover: (index: number | null) => void;
 }) {
   const { ref, width: W, height: H } = useChartSize();
-  const pad = { l: 52, r: 16, t: 28, b: 32 };
-  const innerW = W - pad.l - pad.r;
-  const innerH = H - pad.t - pad.b;
   const all = series[0]?.bars ?? [];
   const visibleLen = Math.max(range.end - range.start + 1, 1);
   const base = all.slice(range.start, range.end + 1);
@@ -1125,11 +1079,13 @@ function MultiCostBarChart({
   const costAt = (item: { bars: CostBar[] }, index: number) => Math.max(0, item.bars[index]?.dark ?? 0);
   const totalAt = (index: number) => series.reduce((sum, item) => sum + costAt(item, index), 0);
   const maxValue = Math.max(0, ...base.map((_, i) => totalAt(range.start + i)));
-  const yMax = maxValue <= 0
-    ? 1000
-    : maxValue < 1000
-      ? Math.ceil(maxValue / 100) * 100
-      : Math.ceil(maxValue / 2000) * 2000;
+  // Trục tung ~5 vạch "tròn"; lề trái đủ chỗ cho nhãn tiền lớn (hàng triệu / tỷ đồng).
+  const axis = niceAxis(maxValue <= 0 ? 1000 : maxValue * 1.05);
+  const yMax = axis.max;
+  const ticks = axis.ticks;
+  const pad = { l: axisLabelPad(ticks.map(axis.format), 52), r: 16, t: 28, b: 32 };
+  const innerW = W - pad.l - pad.r;
+  const innerH = H - pad.t - pad.b;
   const yAt = (v: number) => pad.t + ((yMax - v) / yMax) * innerH;
   const groupW = innerW / visibleLen;
   const colW = Math.max(3, groupW * 0.7);
@@ -1137,8 +1093,6 @@ function MultiCostBarChart({
   const maxLabels = Math.max(3, Math.floor(innerW / 46));
   const labelStep = Math.max(1, Math.ceil(visibleLen / maxLabels));
   const lastStepIdx = Math.floor(Math.max(0, visibleLen - 1) / labelStep) * labelStep;
-  const tickCount = 5;
-  const ticks = Array.from({ length: tickCount + 1 }, (_, i) => (yMax * i) / tickCount);
 
   return (
     <div ref={ref} className="mt-2 h-[240px] w-full min-w-0 sm:h-[360px] lg:h-[420px]">
@@ -1157,7 +1111,7 @@ function MultiCostBarChart({
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="#eceff3" />
             <text x={pad.l - 8} y={y + 4} textAnchor="end" className="fill-slate-400" fontSize="11">
-              {v === 0 ? "0" : formatAppNumber(v, { maxDecimals: 0 })}
+              {axis.format(v)}
             </text>
           </g>
         );
@@ -1307,7 +1261,12 @@ function Donut({
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <p className="text-[22px] font-bold leading-none text-slate-800">{formatVnd(value)}</p>
+        <p
+          className="font-bold leading-none whitespace-nowrap text-slate-800"
+          style={{ fontSize: fitTextSize(formatVnd(value), 22, 90) }}
+        >
+          {formatVnd(value)}
+        </p>
         <p className="mt-1 text-[12px] text-slate-500">VND</p>
       </div>
     </div>
@@ -1326,7 +1285,7 @@ function TouChart({ values }: { values: { peak: number; normal: number; off: num
     { label: "Thường", color: TOU[1].color, value: values.normal },
     { label: "Thấp", color: TOU[2].color, value: values.off },
     { label: "Không xác định", color: TOU[3].color, value: values.none },
-  ].filter((item) => item.label !== "Không xác định" || item.value > 0);
+  ];
   const groupW = innerW / items.length;
   const barW = 28;
 

@@ -501,6 +501,12 @@ INSERT INTO `ghg_emission_sources` VALUES ('src-1791773331421','PRJ-2401',1,'Ph�
 /*!40000 ALTER TABLE `ghg_emission_sources` ENABLE KEYS */;
 UNLOCK TABLES;
 
+-- Cột thêm sau bản dump (server cũng tự thêm khi chạy): số liệu theo tháng, biến A/B/C… và các dòng nhập.
+ALTER TABLE `ghg_emission_sources`
+  ADD COLUMN IF NOT EXISTS `manual_monthly_json` longtext DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `variables_json` longtext DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `manual_entries_json` longtext DEFAULT NULL;
+
 --
 -- Table structure for table `meter_points`
 --

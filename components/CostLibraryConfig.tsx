@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadCostTemplates, saveCostTemplates, type CostTemplate } from "@/lib/cost-library";
 import { DEFAULT_VOLTAGE_LEVEL, type VoltageLevelId } from "@/lib/industrial-electricity";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
+import { declaredParamsForType, hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { defaultUtilityBands, type UtilityBand } from "@/lib/utility-tariff";
 
 function blankTemplate(meterType: string): CostTemplate {
@@ -32,6 +33,11 @@ export function CostLibraryConfig() {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
+
+  useEffect(() => {
+    void hydrateDevices().then(setDevices);
+  }, []);
   const templatesRef = useRef<CostTemplate[]>([]);
   const saveTimer = useRef<number | null>(null);
 
@@ -154,7 +160,7 @@ export function CostLibraryConfig() {
       ) : types === null ? (
         <p className="text-sm text-slate-400">Đang tải…</p>
       ) : types.length === 0 ? (
-        <p className="text-sm text-slate-500">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Loại điểm đo.</p>
+        <p className="text-sm text-slate-500">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Cấu hình loại đồng hồ (MT).</p>
       ) : (
         <>
           <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
@@ -207,7 +213,7 @@ export function CostLibraryConfig() {
                     <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
                       {item.electricity
                         ? `${item.electricity.slots.length ? `${item.electricity.slots.length} khung tùy chỉnh` : "3 khung giờ"}`
-                        : `${item.bands?.length ?? 0} khung giờ`}
+                        : `${item.bands?.length ?? 0} khung giờ${item.indexKey ? ` · theo ${item.indexKey}` : " · chưa chọn chỉ số"}`}
                     </span>
                   </button>
                 ))
@@ -307,6 +313,9 @@ export function CostLibraryConfig() {
                     onBands={(bands: UtilityBand[]) => patch({ bands })}
                     indexSources={[]}
                     onPickIndex={async () => undefined}
+                    indexOptions={declaredParamsForType(devices, draft.meterType)}
+                    indexKey={draft.indexKey ?? ""}
+                    onIndexKey={(key) => patch({ indexKey: key || undefined })}
                   />
                 </section>
               </div>

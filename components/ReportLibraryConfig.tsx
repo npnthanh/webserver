@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
-import { declaredParamsForType, hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
+import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
+import { configuredParamsForType, loadParamSources, type ParamSources } from "@/lib/utility-params";
 import {
   DEFAULT_HEADER_FOOTER,
   DEFAULT_REPORT_LAYOUT,
@@ -54,6 +55,12 @@ export function ReportLibraryConfig() {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
+  /** Mẫu cảnh báo / chi phí trong thư viện: gom thêm thông số đã cấu hình ở đó (VD Vm3). */
+  const [paramSources, setParamSources] = useState<ParamSources>({ alerts: [], costs: [] });
+
+  useEffect(() => {
+    void loadParamSources().then(setParamSources);
+  }, []);
 
   useEffect(() => {
     const reloadDevices = () => void hydrateDevices().then(setDevices);
@@ -93,7 +100,10 @@ export function ReportLibraryConfig() {
   // Báo cáo / trường dữ liệu theo loại điểm đo của mẫu đang sửa (loại không phải điện: bỏ trường riêng của điện,
   // thêm trường theo thông số khai báo ở Hàm nhận dữ liệu của đồng hồ cùng loại).
   const draftType = draft?.meterType ?? activeType;
-  const declaredParams = useMemo(() => declaredParamsForType(devices, draftType), [devices, draftType]);
+  const declaredParams = useMemo(
+    () => configuredParamsForType(devices, draftType, paramSources),
+    [devices, draftType, paramSources],
+  );
   const availableReports = useMemo(() => reportsForMeterType(draftType), [draftType]);
   const fieldsFor = (id: ReportTypeId) => reportFieldsFor(id, draftType, declaredParams);
 
@@ -252,7 +262,7 @@ export function ReportLibraryConfig() {
               )}
               <button
                 type="button"
-                onClick={() => openTemplate(blankTemplate(activeType, declaredParamsForType(devices, activeType)))}
+                onClick={() => openTemplate(blankTemplate(activeType, configuredParamsForType(devices, activeType, paramSources)))}
                 disabled={!activeType}
                 className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50"
               >
@@ -333,7 +343,7 @@ export function ReportLibraryConfig() {
                         Loại {draftType}: chỉ có các báo cáo và trường dữ liệu dùng được cho loại này (không có khung giờ
                         giá điện, chi phí 3 giá, khí nhà kính, điện áp, dòng điện).
                         {declaredParams.length === 0
-                          ? ` Chưa có thông số đo nào: khai báo ở Thư viện loại đồng hồ → đồng hồ loại ${draftType} → Hàm nhận dữ liệu từ gateway.`
+                          ? ` Chưa có thông số đo nào: khai báo ở Danh sách đồng hồ → đồng hồ loại ${draftType} → Hàm nhận dữ liệu từ gateway.`
                           : ""}
                       </p>
                     )}

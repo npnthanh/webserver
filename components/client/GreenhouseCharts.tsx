@@ -3,17 +3,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { hydrateFactorGroups } from "@/lib/emission-factors";
-import { exportToExcel } from "@/lib/excel-export";
+import { exportToExcel, type ExcelCellValue } from "@/lib/excel-export";
 import {
   GHG_SCOPES,
-  computeManualTons,
   computeMeterSourceTons,
+  computeSourceMonthTons,
+  computeVarsTons,
   getSourceMonthActivity,
   getSourceYearActivity,
   hydrateGhgSources,
   loadGhgSources,
   saveGhgSources,
+  sourceVariables,
   type GhgEmissionSource,
+  type GhgVariable,
   type ScopeId,
 } from "@/lib/ghg-sources";
 import {
@@ -29,6 +32,7 @@ import {
   formatLiveNumberInput,
   parseAppNumber,
   parseMonthlyExcelOrCsvFile,
+  parseMonthlyRowsFile,
 } from "@/lib/number-format";
 import {
   DEFAULT_TIME_FILTER,
@@ -40,6 +44,47 @@ import {
   type TimeFilterMode,
   type TimeFilterValue,
 } from "./TimeFilterBar";
+
+/** Một dòng nhập trong hộp Nhập số liệu: ký hiệu biến (A, B…) → chuỗi số đang gõ. */
+type DraftRow = Record<string, string>;
+/** "YYYY-MM" → các dòng nhập của tháng (một tháng có thể nhiều dòng, được cộng dồn). */
+type DraftEntries = Record<string, DraftRow[]>;
+
+const NUMERIC_CELL = /^[-+]?[\d\s\u00A0.,]+$/;
+
+function monthKeyOf(year: number, month: number) {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+function formatDraftNumber(value: number) {
+  return formatAppNumber(value, { maxDecimals: 6 });
+}
+
+/** Giá trị số của một dòng; dòng trống trả về null, ô trống trong dòng có số liệu lấy giá trị mặc định của biến. */
+function draftRowValues(row: DraftRow | undefined, variables: GhgVariable[]): Record<string, number> | null {
+  if (!row || !variables.some((variable) => (row[variable.key] ?? "").trim())) return null;
+  const values: Record<string, number> = {};
+  for (const variable of variables) {
+    const raw = (row[variable.key] ?? "").trim();
+    const parsed = raw ? parseAppNumber(raw, Number.NaN) : Number.NaN;
+    values[variable.key] = Number.isFinite(parsed) ? parsed : (variable.defaultValue ?? 0);
+  }
+  return values;
+}
+
+/** Tổng từng biến của các dòng trong tháng. */
+function draftMonthVars(rows: DraftRow[] | undefined, variables: GhgVariable[]) {
+  const vars: Record<string, number> = {};
+  for (const variable of variables) vars[variable.key] = 0;
+  let count = 0;
+  for (const row of rows ?? []) {
+    const values = draftRowValues(row, variables);
+    if (!values) continue;
+    count += 1;
+    for (const [key, value] of Object.entries(values)) vars[key] = (vars[key] ?? 0) + value;
+  }
+  return { vars, count };
+}
 
 function formatNumber(n: number, maxDecimals = 6): string {
   return formatAppNumber(n, { maxDecimals });
@@ -93,7 +138,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
   // State cho modal Nhập số liệu 12 tháng
   const [editingSource, setEditingSource] = useState<GhgEmissionSource | null>(null);
   const [modalYear, setModalYear] = useState<number>(DEFAULT_TIME_FILTER.year);
-  const [draftMonthly, setDraftMonthly] = useState<Record<string, string>>({});
+  const [draftEntries, setDraftEntries] = useState<DraftEntries>({});
   const [importNotice, setImportNotice] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -199,7 +244,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           for (let m = 1; m <= 12; m += 1) {
             const mAct = getSourceMonthActivity(source, activeYearAndMonth.year, m);
             sumAct += mAct;
-            sumTons += computeManualTons(source, mAct) ?? 0;
+            sumTons += computeSourceMonthTons(source, activeYearAndMonth.year, m);
           }
           activityValue = Number(sumAct.toFixed(6));
           rawTons = Number(sumTons.toFixed(6));
@@ -210,7 +255,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             activeYearAndMonth.month,
           );
           activityValue = Number(mAct.toFixed(6));
-          rawTons = computeManualTons(source, mAct) ?? 0;
+          rawTons = computeSourceMonthTons(source, activeYearAndMonth.year, activeYearAndMonth.month);
         }
       }
 
@@ -284,8 +329,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
         for (const src of manualSources) {
           const buckets = bucketOf(src.id);
           for (let m = 1; m <= Math.min(12, len); m += 1) {
-            const act = getSourceMonthActivity(src, activeYearAndMonth.year, m);
-            buckets[m - 1] += computeManualTons(src, act) ?? 0;
+            buckets[m - 1] += computeSourceMonthTons(src, activeYearAndMonth.year, m);
           }
         }
       }
@@ -420,103 +464,152 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
     setExpandedScopes((prev) => ({ ...prev, [scope]: !prev[scope] }));
   }
 
+  const editingVariables = editingSource ? sourceVariables(editingSource) : [];
+
   function openManualEdit(source: GhgEmissionSource) {
     const initialYear = activeYearAndMonth.year;
+    const variables = sourceVariables(source);
     setEditingSource(source);
     setModalYear(initialYear);
     setImportNotice("");
 
-    // Khởi tạo dữ liệu nháp từ manualMonthly hiện có (hoặc tương thích manualValue cũ)
-    const draft: Record<string, string> = {};
-    if (source.manualMonthly && Object.keys(source.manualMonthly).length > 0) {
-      for (const [k, v] of Object.entries(source.manualMonthly)) {
-        if (Number.isFinite(v) && v > 0) {
-          draft[k] = formatAppNumber(v, { maxDecimals: 6 });
-        }
+    // Dữ liệu nháp: các dòng đã nhập (A, B, C…); dữ liệu cũ chỉ có 1 số/tháng → một dòng cột A.
+    const draft: DraftEntries = {};
+    if (source.manualEntries && Object.keys(source.manualEntries).length > 0) {
+      for (const [key, rows] of Object.entries(source.manualEntries)) {
+        draft[key] = rows.map((row) => {
+          const draftRow: DraftRow = {};
+          for (const variable of variables) {
+            const value = row[variable.key];
+            draftRow[variable.key] = Number.isFinite(value) ? formatDraftNumber(value) : "";
+          }
+          return draftRow;
+        });
+      }
+    } else if (source.manualMonthly && Object.keys(source.manualMonthly).length > 0) {
+      for (const [key, value] of Object.entries(source.manualMonthly)) {
+        if (Number.isFinite(value) && value > 0) draft[key] = [{ A: formatDraftNumber(value) }];
       }
     } else if (source.manualValue != null && source.manualValue > 0) {
       const fallbackKey =
         source.appliedAt && /^\d{4}-\d{2}/.test(source.appliedAt)
           ? source.appliedAt.slice(0, 7)
-          : `${initialYear}-${String(activeYearAndMonth.month).padStart(2, "0")}`;
-      draft[fallbackKey] = formatAppNumber(source.manualValue, { maxDecimals: 6 });
+          : monthKeyOf(initialYear, activeYearAndMonth.month);
+      draft[fallbackKey] = [{ A: formatDraftNumber(source.manualValue) }];
     }
-    setDraftMonthly(draft);
+    setDraftEntries(draft);
   }
 
-  function updateMonthDraft(year: number, month: number, rawInput: string) {
-    const key = `${year}-${String(month).padStart(2, "0")}`;
-    setDraftMonthly((prev) => ({
-      ...prev,
-      [key]: formatLiveNumberInput(rawInput),
-    }));
-  }
-
-  function blurMonthDraft(year: number, month: number) {
-    const key = `${year}-${String(month).padStart(2, "0")}`;
-    setDraftMonthly((prev) => {
-      const current = prev[key] ?? "";
-      if (!current.trim()) return prev;
-      return {
-        ...prev,
-        [key]: formatAppNumberInput(current, 6),
-      };
+  function updateDraftCell(key: string, rowIndex: number, varKey: string, rawInput: string) {
+    setDraftEntries((prev) => {
+      const rows = [...(prev[key] ?? [{}])];
+      while (rows.length <= rowIndex) rows.push({});
+      rows[rowIndex] = { ...rows[rowIndex], [varKey]: formatLiveNumberInput(rawInput) };
+      return { ...prev, [key]: rows };
     });
   }
 
-  function handlePasteIntoMonth(startMonth: number, e: React.ClipboardEvent<HTMLInputElement>) {
+  function blurDraftCell(key: string, rowIndex: number, varKey: string) {
+    setDraftEntries((prev) => {
+      const current = prev[key]?.[rowIndex]?.[varKey] ?? "";
+      if (!current.trim()) return prev;
+      const rows = [...(prev[key] ?? [])];
+      rows[rowIndex] = { ...rows[rowIndex], [varKey]: formatAppNumberInput(current, 6) };
+      return { ...prev, [key]: rows };
+    });
+  }
+
+  function addDraftRow(key: string) {
+    setDraftEntries((prev) => ({ ...prev, [key]: [...(prev[key]?.length ? prev[key] : [{}]), {}] }));
+  }
+
+  function removeDraftRow(key: string, rowIndex: number) {
+    setDraftEntries((prev) => {
+      const rows = (prev[key] ?? []).filter((_, index) => index !== rowIndex);
+      return { ...prev, [key]: rows.length ? rows : [{}] };
+    });
+  }
+
+  /** Dán từ Excel: mỗi dòng sang tháng kế tiếp, các ô cách nhau bằng Tab lần lượt vào cột A, B, C… */
+  function handlePasteIntoCell(
+    startMonth: number,
+    rowIndex: number,
+    varIndex: number,
+    e: React.ClipboardEvent<HTMLInputElement>,
+  ) {
     const text = e.clipboardData.getData("text/plain");
     if (!text || (!text.includes("\n") && !text.includes("\t"))) return;
     e.preventDefault();
-    const lines = text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+    const lines = text.split(/\r?\n/).filter((line) => line.trim());
     if (lines.length === 0) return;
+    const variables = editingVariables;
 
-    setDraftMonthly((prev) => {
+    setDraftEntries((prev) => {
       const next = { ...prev };
-      let mCursor = startMonth;
-      for (const line of lines) {
-        if (mCursor > 12) break;
-        const cells = line.split(/\t|;/).map((c) => c.trim());
-        for (const cell of cells) {
-          if (!/\d/.test(cell)) continue;
-          const num = parseAppNumber(cell, Number.NaN);
-          if (Number.isFinite(num) && num >= 0) {
-            const key = `${modalYear}-${String(mCursor).padStart(2, "0")}`;
-            next[key] = num > 0 ? formatAppNumber(num, { maxDecimals: 6 }) : "";
-            mCursor += 1;
-            break;
+      lines.forEach((line, lineIndex) => {
+        const month = startMonth + lineIndex;
+        if (month > 12) return;
+        const key = monthKeyOf(modalYear, month);
+        const targetRow = lineIndex === 0 ? rowIndex : 0;
+        const cells = line.split(/\t|;/).map((cell) => cell.trim());
+        // Bỏ cột nhãn đầu dòng (VD "Tháng 1") nếu có
+        while (cells.length && cells[0] && !NUMERIC_CELL.test(cells[0])) cells.shift();
+        const rows = [...(next[key] ?? [{}])];
+        while (rows.length <= targetRow) rows.push({});
+        const row = { ...rows[targetRow] };
+        cells.forEach((cell, cellIndex) => {
+          const variable = variables[varIndex + cellIndex];
+          if (!variable) return;
+          if (!cell) {
+            row[variable.key] = "";
+            return;
           }
-        }
-      }
+          if (!NUMERIC_CELL.test(cell)) return;
+          const num = parseAppNumber(cell, Number.NaN);
+          row[variable.key] = Number.isFinite(num) ? formatDraftNumber(num) : "";
+        });
+        rows[targetRow] = row;
+        next[key] = rows;
+      });
       return next;
     });
     setImportNotice("Đã dán và tự động chuẩn hóa định dạng số liệu từ Clipboard.");
   }
 
   async function handleImportExcelFile(file: File) {
+    const variables = editingVariables;
+    if (!variables.length) return;
     try {
-      const monthMap = await parseMonthlyExcelOrCsvFile(file);
-      const count = Object.keys(monthMap).length;
-      if (count === 0) {
+      let monthRows = await parseMonthlyRowsFile(file, variables.length);
+      if (Object.keys(monthRows).length === 0 && variables.length === 1) {
+        // File mẫu cũ / bảng ngang: đọc theo cách cũ (1 số mỗi tháng)
+        const legacy = await parseMonthlyExcelOrCsvFile(file);
+        monthRows = {};
+        for (const [month, value] of Object.entries(legacy)) monthRows[Number(month)] = [[value]];
+      }
+      const months = Object.keys(monthRows).map(Number);
+      if (months.length === 0) {
         setImportNotice("Không tìm thấy dữ liệu số hợp lệ trong file đã chọn.");
         return;
       }
-      setDraftMonthly((prev) => {
+      let rowCount = 0;
+      setDraftEntries((prev) => {
         const next = { ...prev };
-        for (let m = 1; m <= 12; m += 1) {
-          const val = monthMap[m];
-          if (val !== undefined && Number.isFinite(val)) {
-            const key = `${modalYear}-${String(m).padStart(2, "0")}`;
-            next[key] = val > 0 ? formatAppNumber(val, { maxDecimals: 6 }) : "";
-          }
+        for (const month of months) {
+          next[monthKeyOf(modalYear, month)] = monthRows[month].map((values) => {
+            const row: DraftRow = {};
+            variables.forEach((variable, index) => {
+              const value = values[index];
+              row[variable.key] = value == null ? "" : formatDraftNumber(value);
+            });
+            return row;
+          });
         }
         return next;
       });
+      for (const month of months) rowCount += monthRows[month].length;
       setImportNotice(
-        `Đã nhập ${count} tháng cho năm ${modalYear} từ file "${file.name}" và chuẩn hóa định dạng số.`,
+        `Đã nhập ${rowCount} dòng (${months.length} tháng) cho năm ${modalYear} từ file "${file.name}" và chuẩn hóa định dạng số.`,
       );
     } catch {
       setImportNotice("Không thể đọc file. Vui lòng sử dụng file .xlsx hoặc .csv hợp lệ.");
@@ -525,23 +618,34 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
 
   function handleDownloadTemplate() {
     if (!editingSource) return;
-    const fixedUnit = editingSource.manualUnit || "lít";
-    const rows = Array.from({ length: 12 }, (_, idx) => {
-      const m = idx + 1;
-      const key = `${modalYear}-${String(m).padStart(2, "0")}`;
-      const rawStr = draftMonthly[key] ?? "";
-      const val = rawStr.trim() ? parseAppNumber(rawStr, 0) : 0;
-      return [`Tháng ${m}`, val > 0 ? formatAppNumber(val, { maxDecimals: 6 }) : "0", fixedUnit];
-    });
+    const variables = editingVariables;
+    const rows: ExcelCellValue[][] = [];
+    for (let m = 1; m <= 12; m += 1) {
+      const filled = (draftEntries[monthKeyOf(modalYear, m)] ?? []).filter((row) =>
+        variables.some((variable) => (row[variable.key] ?? "").trim()),
+      );
+      for (const row of filled.length ? filled : [{} as DraftRow]) {
+        rows.push([
+          `Tháng ${m}`,
+          ...variables.map((variable) => {
+            const raw = (row[variable.key] ?? "").trim();
+            const num = raw ? parseAppNumber(raw, Number.NaN) : Number.NaN;
+            return Number.isFinite(num) ? formatDraftNumber(num) : "";
+          }),
+        ]);
+      }
+    }
     exportToExcel({
-      filename: `Mau-so-lieu-12-thang-${modalYear}.xlsx`,
+      filename: `Mau-so-lieu-${modalYear}.xlsx`,
       sheetName: `Nam_${modalYear}`,
       title: `BẢNG SỐ LIỆU HOẠT ĐỘNG 12 THÁNG - NĂM ${modalYear}`,
-      subtitle: `${editingSource.name} (Đơn vị cố định: ${fixedUnit})`,
+      subtitle: `${editingSource.name} · Một tháng nhiều lần nhập thì thêm dòng cùng tên tháng (các dòng được cộng dồn)`,
       columns: [
-        { header: "Tháng", width: 16 },
-        { header: "Số liệu hoạt động", width: 24 },
-        { header: "Đơn vị cố định", width: 18 },
+        { header: "Tháng", width: 14 },
+        ...variables.map((variable) => ({
+          header: `${variable.key}${variable.label ? ` - ${variable.label}` : ""} (${variable.unit || "—"})`,
+          width: Math.max(18, variable.label.length + variable.unit.length + 10),
+        })),
       ],
       rows,
     });
@@ -549,38 +653,40 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
 
   function saveManualEdit() {
     if (!editingSource) return;
+    const variables = editingVariables;
 
-    const nextMonthly: Record<string, number> = {};
-    for (const [k, raw] of Object.entries(draftMonthly)) {
-      if (!/^\d{4}-\d{2}$/.test(k)) continue;
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
-      const num = parseAppNumber(trimmed, Number.NaN);
-      if (Number.isFinite(num) && num >= 0) {
-        nextMonthly[k] = num;
-      }
+    const manualEntries: Record<string, Array<Record<string, number>>> = {};
+    const manualMonthly: Record<string, number> = {};
+    for (const [key, rows] of Object.entries(draftEntries)) {
+      if (!/^\d{4}-\d{2}$/.test(key)) continue;
+      const clean = rows
+        .map((row) => draftRowValues(row, variables))
+        .filter((row): row is Record<string, number> => row != null);
+      if (!clean.length) continue;
+      manualEntries[key] = clean;
+      manualMonthly[key] = Number(clean.reduce((sum, row) => sum + (row.A ?? 0), 0).toFixed(6));
     }
 
-    // Tính tổng năm hiện tại để đồng bộ vào trường manualValue / tons dự phòng
+    const activeKey = monthKeyOf(activeYearAndMonth.year, activeYearAndMonth.month);
     let modalYearSum = 0;
-    for (let m = 1; m <= 12; m += 1) {
-      const k = `${modalYear}-${String(m).padStart(2, "0")}`;
-      modalYearSum += nextMonthly[k] ?? 0;
-    }
-    const activeMonthKey = `${activeYearAndMonth.year}-${String(activeYearAndMonth.month).padStart(2, "0")}`;
-    const representativeVal = nextMonthly[activeMonthKey] ?? modalYearSum;
+    for (let m = 1; m <= 12; m += 1) modalYearSum += manualMonthly[monthKeyOf(modalYear, m)] ?? 0;
+    const representativeVal = manualMonthly[activeKey] ?? modalYearSum;
 
     const next = rawSources.map((src) => {
       if (src.id !== editingSource.id) return src;
       const updated: GhgEmissionSource = {
         ...src,
-        manualMonthly: nextMonthly,
+        manualEntries,
+        manualMonthly,
         manualValue: Number(representativeVal.toFixed(6)),
       };
-      return {
-        ...updated,
-        tons: computeManualTons(updated, representativeVal) ?? src.tons,
-      };
+      let tons = 0;
+      if (manualEntries[activeKey]) {
+        tons = computeSourceMonthTons(updated, activeYearAndMonth.year, activeYearAndMonth.month);
+      } else {
+        for (let m = 1; m <= 12; m += 1) tons += computeSourceMonthTons(updated, modalYear, m);
+      }
+      return { ...updated, tons: Number(tons.toFixed(6)) };
     });
     setRawSources(next);
     saveGhgSources(next, projectId);
@@ -981,7 +1087,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           onClick={() => setEditingSource(null)}
         >
           <div
-            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Modal: Tiêu đề bên trái + Chọn năm ở góc trên bên phải */}
@@ -991,12 +1097,22 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 <p className="mt-0.5 text-xs text-slate-500">
                   {editingSource.name} · Phạm vi {editingSource.scope}
                 </p>
-                <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-                  <span>Đơn vị cố định (cấu hình Quản trị):</span>
-                  <strong className="font-semibold text-emerald-700">
-                    {editingSource.manualUnit || "lít"}
-                  </strong>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                  {editingVariables.map((variable) => (
+                    <span key={variable.key} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5">
+                      <strong className="font-mono text-emerald-700">{variable.key}</strong>
+                      <span>
+                        {variable.label || "Số liệu"} ({variable.unit || "—"})
+                        {variable.defaultValue != null ? ` · mặc định ${formatDraftNumber(variable.defaultValue)}` : ""}
+                      </span>
+                    </span>
+                  ))}
                 </div>
+                {editingSource.formula ? (
+                  <p className="mt-1 font-mono text-[11px] text-slate-500">
+                    Công thức: {editingSource.formula.replace(/\{Giá trị thủ công\}/g, "{A}")}
+                  </p>
+                ) : null}
               </div>
 
               {/* Góc trên bên phải: Lựa chọn năm nhập số liệu */}
@@ -1065,101 +1181,136 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               </div>
             ) : null}
 
-            {/* Bảng nhập số liệu 12 tháng */}
+            {/* Bảng nhập số liệu 12 tháng: cột A, B, C…; mỗi tháng có thể nhiều dòng (được cộng dồn) */}
             <div className="flex-1 overflow-y-auto px-5 py-3">
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase">
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full min-w-[560px] text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
                     <tr>
-                      <th className="w-28 px-3.5 py-2.5">Tháng</th>
-                      <th className="px-3.5 py-2.5">Khối lượng / Số liệu</th>
-                      <th className="w-28 px-3.5 py-2.5 text-center">Đơn vị</th>
-                      <th className="w-40 px-3.5 py-2.5 text-right">Phát thải (Tấn CO₂e)</th>
+                      <th className="w-28 px-3 py-2.5 uppercase">Tháng</th>
+                      {editingVariables.map((variable) => (
+                        <th key={variable.key} className="min-w-[140px] px-3 py-2.5">
+                          <span className="font-mono text-emerald-700">{variable.key}</span>
+                          {variable.label ? <span className="ml-1 normal-case">· {variable.label}</span> : null}
+                        </th>
+                      ))}
+                      <th className="w-36 px-3 py-2.5 text-right uppercase">Phát thải (tấn CO₂e)</th>
+                      <th className="w-9 px-1 py-2.5" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {Array.from({ length: 12 }, (_, idx) => {
-                      const m = idx + 1;
-                      const key = `${modalYear}-${String(m).padStart(2, "0")}`;
-                      const rawStr = draftMonthly[key] ?? "";
-                      const parsedVal = rawStr.trim() ? parseAppNumber(rawStr, 0) : 0;
-                      const monthTons =
-                        parsedVal > 0 ? (computeManualTons(editingSource, parsedVal) ?? 0) : 0;
-                      const isCurrentActiveMonth =
-                        modalYear === activeYearAndMonth.year &&
-                        m === activeYearAndMonth.month;
-                      const fixedUnit = editingSource.manualUnit || "lít";
-
-                      return (
-                        <tr
-                          key={m}
-                          className={
-                            isCurrentActiveMonth
-                              ? "bg-emerald-50/35"
-                              : "hover:bg-slate-50/60"
-                          }
-                        >
-                          <td className="px-3.5 py-2 font-semibold text-slate-800">
-                            <span>Tháng {m}</span>
-                            {isCurrentActiveMonth ? (
-                              <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  {Array.from({ length: 12 }, (_, idx) => {
+                    const m = idx + 1;
+                    const key = monthKeyOf(modalYear, m);
+                    const rows = draftEntries[key]?.length ? draftEntries[key] : [{} as DraftRow];
+                    const { vars, count } = draftMonthVars(rows, editingVariables);
+                    const monthTons = count ? computeVarsTons(editingSource, vars) : 0;
+                    const isCurrentActiveMonth =
+                      modalYear === activeYearAndMonth.year && m === activeYearAndMonth.month;
+                    return (
+                      <tbody
+                        key={m}
+                        className={`border-b border-slate-100 last:border-b-0 ${
+                          isCurrentActiveMonth ? "bg-emerald-50/35" : "hover:bg-slate-50/60"
+                        }`}
+                      >
+                        {rows.map((row, rowIndex) => (
+                          <tr key={rowIndex}>
+                            {rowIndex === 0 ? (
+                              <td rowSpan={rows.length} className="px-3 py-2 align-top font-semibold text-slate-800">
+                                <span>Tháng {m}</span>
+                                {isCurrentActiveMonth ? (
+                                  <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                ) : null}
+                                <button
+                                  type="button"
+                                  onClick={() => addDraftRow(key)}
+                                  title="Thêm một lần nhập trong tháng (các dòng được cộng dồn)"
+                                  className="mt-1 block text-[11px] font-medium text-emerald-700 hover:underline"
+                                >
+                                  + Thêm dòng
+                                </button>
+                              </td>
                             ) : null}
-                          </td>
-                          <td className="px-3.5 py-1.5">
-                            <input
-                              value={rawStr}
-                              onChange={(e) => updateMonthDraft(modalYear, m, e.target.value)}
-                              onBlur={() => blurMonthDraft(modalYear, m)}
-                              onPaste={(e) => handlePasteIntoMonth(m, e)}
-                              inputMode="decimal"
-                              placeholder="0"
-                              className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
-                            />
-                          </td>
-                          <td className="px-3.5 py-2 text-center">
-                            <span className="inline-flex rounded-md bg-slate-100 px-2.5 py-1 font-medium text-slate-600">
-                              {fixedUnit}
-                            </span>
-                          </td>
-                          <td className="px-3.5 py-2 text-right font-mono font-semibold text-slate-800">
-                            {formatNumber(monthTons)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
+                            {editingVariables.map((variable, varIndex) => (
+                              <td key={variable.key} className="px-3 py-1.5">
+                                <div className="relative">
+                                  <input
+                                    value={row[variable.key] ?? ""}
+                                    onChange={(e) => updateDraftCell(key, rowIndex, variable.key, e.target.value)}
+                                    onBlur={() => blurDraftCell(key, rowIndex, variable.key)}
+                                    onPaste={(e) => handlePasteIntoCell(m, rowIndex, varIndex, e)}
+                                    inputMode="decimal"
+                                    placeholder={
+                                      variable.defaultValue != null ? formatDraftNumber(variable.defaultValue) : "0"
+                                    }
+                                    aria-label={`Tháng ${m} - ${variable.key}`}
+                                    className="h-8 w-full rounded-lg border border-slate-200 bg-white pr-12 pl-2.5 font-mono text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                                  />
+                                  <span className="pointer-events-none absolute top-1/2 right-2 max-w-[44px] -translate-y-1/2 truncate text-[11px] font-medium text-slate-400">
+                                    {variable.unit}
+                                  </span>
+                                </div>
+                              </td>
+                            ))}
+                            {rowIndex === 0 ? (
+                              <td
+                                rowSpan={rows.length}
+                                className="px-3 py-2 text-right align-top font-mono font-semibold text-slate-800"
+                              >
+                                {formatNumber(monthTons)}
+                              </td>
+                            ) : null}
+                            <td className="px-1 py-1.5 text-center">
+                              {rows.length > 1 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => removeDraftRow(key, rowIndex)}
+                                  title="Xóa dòng"
+                                  aria-label="Xóa dòng"
+                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                >
+                                  ×
+                                </button>
+                              ) : null}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    );
+                  })}
                   <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
                     {(() => {
-                      let sumAct = 0;
+                      const sums: Record<string, number> = {};
                       let sumTons = 0;
                       for (let m = 1; m <= 12; m += 1) {
-                        const key = `${modalYear}-${String(m).padStart(2, "0")}`;
-                        const rawStr = draftMonthly[key] ?? "";
-                        const val = rawStr.trim() ? parseAppNumber(rawStr, 0) : 0;
-                        if (val > 0) {
-                          sumAct += val;
-                          sumTons += computeManualTons(editingSource, val) ?? 0;
-                        }
+                        const { vars, count } = draftMonthVars(draftEntries[monthKeyOf(modalYear, m)], editingVariables);
+                        if (!count) continue;
+                        for (const [k, v] of Object.entries(vars)) sums[k] = (sums[k] ?? 0) + v;
+                        sumTons += computeVarsTons(editingSource, vars);
                       }
-                      const fixedUnit = editingSource.manualUnit || "lít";
                       return (
                         <tr>
-                          <td className="px-3.5 py-2.5">Tổng năm {modalYear}</td>
-                          <td className="px-3.5 py-2.5 font-mono text-emerald-700">
-                            {formatNumber(sumAct)}
-                          </td>
-                          <td className="px-3.5 py-2.5 text-center text-slate-600">
-                            {fixedUnit}
-                          </td>
-                          <td className="px-3.5 py-2.5 text-right font-mono text-emerald-700">
+                          <td className="px-3 py-2.5">Tổng năm {modalYear}</td>
+                          {editingVariables.map((variable) => (
+                            <td key={variable.key} className="px-3 py-2.5 font-mono text-emerald-700">
+                              {formatNumber(sums[variable.key] ?? 0)}{" "}
+                              <span className="font-sans text-[11px] font-medium text-slate-500">{variable.unit}</span>
+                            </td>
+                          ))}
+                          <td className="px-3 py-2.5 text-right font-mono text-emerald-700">
                             {formatNumber(sumTons)} tấn
                           </td>
+                          <td />
                         </tr>
                       );
                     })()}
                   </tfoot>
                 </table>
               </div>
+              <p className="mt-2 text-[11px] text-slate-500">
+                Một tháng nhập nhiều lần (VD nhiều hóa đơn) thì bấm <strong>+ Thêm dòng</strong>: các dòng được cộng dồn
+                theo từng cột rồi mới áp công thức. Ô để trống trong dòng có số liệu sẽ lấy giá trị mặc định.
+              </p>
             </div>
 
             {/* Footer Modal */}

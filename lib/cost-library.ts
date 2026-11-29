@@ -20,6 +20,8 @@ export type CostTemplate = {
   };
   /** Loại khác: khung giờ và đơn giá. */
   bands?: UtilityBand[];
+  /** Loại khác: chỉ số cộng dồn tính sản lượng (tên thông số gateway, VD "Vm3"). */
+  indexKey?: string;
 };
 
 function text(value: unknown) {
@@ -42,6 +44,7 @@ export function normalizeCostTemplates(payload: unknown): CostTemplate[] {
         id: text(item.id).trim(),
         name: text(item.name).trim(),
         meterType: text(item.meterType).trim(),
+        ...(text(item.indexKey).trim() ? { indexKey: text(item.indexKey).trim() } : {}),
       };
       if (item.electricity) {
         template.electricity = {

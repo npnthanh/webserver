@@ -207,20 +207,24 @@ export function reportFieldsFor(
 ): ReportFieldDef[] {
   if (isElectricMeterType(meterType)) return REPORT_FIELDS[id];
   const unit = consumptionUnitWith(meterType, params);
+  // Ghi rõ chỉ số cộng dồn dùng tính sản lượng (VD "Chỉ số đầu kỳ Vm3 (m³)").
+  const index = params.find((param) => param.cumulative)?.key;
+  const of = (label: string) => (index ? `${label} ${index}` : label);
+  const by = (label: string) => (index ? `${label} theo ${index}` : label);
   const pick = (keys: string[]) => REPORT_FIELDS[id].filter((field) => keys.includes(field.key));
   switch (id) {
     case "overview":
       return [
         ...pick(["point", "utility"]),
-        { key: "kwhTotal", label: withUnit("Tổng tiêu thụ", unit), align: "right", defaultChecked: true },
+        { key: "kwhTotal", label: withUnit(by("Tổng tiêu thụ"), unit), align: "right", defaultChecked: true },
         ...pick(["alertCount"]),
       ];
     case "energy":
       return [
         ...pick(["period", "point"]),
-        { key: "firstKwh", label: withUnit("Chỉ số đầu kỳ", unit), align: "right", defaultChecked: true },
-        { key: "lastKwh", label: withUnit("Chỉ số cuối kỳ", unit), align: "right", defaultChecked: true },
-        { key: "deltaKwh", label: withUnit("Sản lượng tiêu hao", unit), align: "right", defaultChecked: true },
+        { key: "firstKwh", label: withUnit(of("Chỉ số đầu kỳ"), unit), align: "right", defaultChecked: true },
+        { key: "lastKwh", label: withUnit(of("Chỉ số cuối kỳ"), unit), align: "right", defaultChecked: true },
+        { key: "deltaKwh", label: withUnit(by("Sản lượng tiêu hao"), unit), align: "right", defaultChecked: true },
         ...pick(["meterSwap"]),
         // Chỉ số cộng dồn đã dùng cho sản lượng: không cần thống kê trung bình / nhỏ nhất / lớn nhất.
         ...params.filter((param) => !param.cumulative).flatMap((param): ReportFieldDef[] => [
@@ -232,7 +236,7 @@ export function reportFieldsFor(
     case "comparison":
       return [
         ...pick(["target"]),
-        { key: "currentKwh", label: withUnit("Sản lượng kỳ báo cáo", unit), align: "right", defaultChecked: true },
+        { key: "currentKwh", label: withUnit(by("Sản lượng kỳ báo cáo"), unit), align: "right", defaultChecked: true },
         { key: "baseKwh", label: withUnit("Sản lượng kỳ đối chiếu", unit), align: "right", defaultChecked: true },
         { key: "diffKwh", label: withUnit("Chênh lệch tiêu hao", unit), align: "right", defaultChecked: true },
         ...pick(["diffPct", "trend"]),
@@ -291,8 +295,14 @@ export type ReportConfig = {
   /** Tiêu đề in trên báo cáo theo từng loại (bỏ trống = tiêu đề chuẩn). */
   titles: Partial<Record<ReportTypeId, string>>;
   layout: ReportLayoutDefaults;
-  /** Mẫu trong Thư viện báo cáo mà dự án đang dùng (rỗng = theo cấu hình riêng của dự án). */
+  /**
+   * Cũ: mẫu Thư viện báo cáo áp trực tiếp mỗi lần xem (sửa mẫu là dự án đổi theo). Nay quản trị viên chọn mẫu ở
+   * Cấu hình báo cáo của dự án và mẫu được CHÉP vào cấu hình dự án; lưu ở đó sẽ bỏ trường này.
+   */
   templateId?: string;
+  /** Mẫu thư viện đã chép vào dự án (chỉ để hiển thị tên, không còn liên kết với thư viện). */
+  sourceTemplateId?: string;
+  sourceTemplateName?: string;
   /**
    * Trường theo thông số đo (param:…) bị ẩn với khách. Mặc định được xem (thông số mới khai báo tự hiện),
    * quản trị viên bỏ tích ở Cấu hình báo cáo thì ghi vào đây.
@@ -331,6 +341,35 @@ export function reportTitle(config: Pick<ReportConfig, "titles">, id: ReportType
   return custom || (REPORTS.find((item) => item.id === id)?.title ?? "");
 }
 
+/**
+ * Chép mẫu Thư viện báo cáo vào cấu hình báo cáo của dự án (tiêu đề, loại báo cáo, trường dữ liệu, header/footer,
+ * bố cục). Sau khi chép, dự án độc lập với mẫu: sửa mẫu không ảnh hưởng dự án và ngược lại.
+ * Trường mẫu tích sẵn được thêm vào danh sách khách được xem.
+ */
+export function copyTemplateIntoConfig(base: ReportConfig, tpl: ReportTemplate): ReportConfig {
+  const allowedFields = { ...base.allowedFields };
+  const fieldsByReport = { ...base.fieldsByReport };
+  for (const id of REPORT_TYPE_IDS) {
+    const picked = tpl.fieldsByReport[id] ?? [];
+    const standard = picked.filter((key) => REPORT_FIELDS[id].some((field) => field.key === key));
+    allowedFields[id] = Array.from(new Set([...(allowedFields[id] ?? []), ...standard]));
+    if (picked.length) fieldsByReport[id] = [...picked];
+  }
+  const enabled = REPORT_TYPE_IDS.filter((id) => tpl.enabledReports.includes(id));
+  return {
+    ...base,
+    headerFooter: { ...tpl.headerFooter },
+    enabledReports: enabled.length ? enabled : base.enabledReports,
+    titles: { ...tpl.titles },
+    layout: { ...tpl.layout },
+    fieldsByReport,
+    allowedFields,
+    templateId: undefined,
+    sourceTemplateId: tpl.id,
+    sourceTemplateName: tpl.name,
+  };
+}
+
 /** Chuẩn hoá một mẫu báo cáo (dữ liệu thiếu / sai thì dùng mặc định). */
 export function normalizeReportTemplate(raw: unknown): ReportTemplate {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -349,6 +388,21 @@ export function normalizeReportTemplate(raw: unknown): ReportTemplate {
 }
 
 /** Đọc cấu hình báo cáo từ project settings (thiếu / sai thì dùng mặc định). */
+/**
+ * Dự án đã được quản trị viên cấu hình báo cáo chưa (đã lưu ở Sửa dự án → Cấu hình báo cáo, hoặc đã gắn mẫu thư viện).
+ * Dự án mới chưa cấu hình thì khách chưa có báo cáo nào, chờ quản trị viên chọn mẫu.
+ */
+export function isReportConfigured(settings: Record<string, unknown> | undefined | null) {
+  const raw = settings?.reportConfig;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  const config = raw as Record<string, unknown>;
+  return (
+    (Array.isArray(config.enabledReports) && config.enabledReports.length > 0) ||
+    Boolean(config.templateId) ||
+    Boolean(config.sourceTemplateId)
+  );
+}
+
 export function readReportConfig(settings: Record<string, unknown> | undefined | null): ReportConfig {
   const raw =
     settings?.reportConfig && typeof settings.reportConfig === "object" && !Array.isArray(settings.reportConfig)
@@ -432,5 +486,9 @@ export function readReportConfig(settings: Record<string, unknown> | undefined |
     layout,
     hiddenParamFields,
     ...(typeof raw.templateId === "string" && raw.templateId ? { templateId: raw.templateId } : {}),
+    ...(typeof raw.sourceTemplateId === "string" && raw.sourceTemplateId ? { sourceTemplateId: raw.sourceTemplateId } : {}),
+    ...(typeof raw.sourceTemplateName === "string" && raw.sourceTemplateName
+      ? { sourceTemplateName: raw.sourceTemplateName }
+      : {}),
   };
 }

@@ -17,6 +17,8 @@ const PAGE_SIZE = 10;
 export function DeviceList() {
   const [brand, setBrand] = useState("all");
   const [type, setType] = useState("all");
+  /** "all" | "none" (chưa gắn dự án nào) | mã dự án */
+  const [project, setProject] = useState("all");
   const [view, setView] = useState<"list" | "grid">("list");
   const [page, setPage] = useState(1);
   const [devices, setDevices] = useState<CatalogDevice[]>([]);
@@ -44,13 +46,27 @@ export function DeviceList() {
     [devices],
   );
 
+  /** Dự án có đồng hồ gắn vào (theo điểm đo). */
+  const projects = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const device of devices) {
+      for (const link of device.projects ?? []) map.set(link.projectId, link.projectName || link.projectId);
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "vi"));
+  }, [devices]);
+
   const filtered = useMemo(() => {
     return devices.filter((d) => {
       const matchBrand = brand === "all" || d.brand === brand;
       const matchType = type === "all" || d.type === type;
-      return matchBrand && matchType;
+      const links = d.projects ?? [];
+      const matchProject =
+        project === "all" ||
+        (project === "none" ? links.length === 0 : links.some((link) => link.projectId === project));
+      return matchBrand && matchType && matchProject;
     });
-  }, [brand, devices, type]);
+  }, [brand, devices, type, project]);
+  const isFiltering = brand !== "all" || type !== "all" || project !== "all";
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -63,7 +79,7 @@ export function DeviceList() {
       setDevices(await removeStoredDevice(id));
       setDeviceToDelete(null);
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : "Không xóa được loại đồng hồ.");
+      setDeleteError(error instanceof Error ? error.message : "Không xóa được đồng hồ.");
     }
   }
 
@@ -72,22 +88,23 @@ export function DeviceList() {
       {/* Header */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-          Thư viện loại đồng hồ
+          Danh sách đồng hồ
         </h1>
         <Link
           href="/thiet-bi/them-moi"
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors shrink-0"
         >
           <span className="text-base leading-none font-bold">+</span>
-          Thêm loại đồng hồ
+          Thêm đồng hồ
         </Link>
       </div>
 
       {/* KPI Cards */}
       <div className="mb-6 sm:mb-8 grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          label="TỔNG LOẠI ĐỒNG HỒ"
-          value={String(devices.length)}
+          label="TỔNG ĐỒNG HỒ"
+          value={String(filtered.length)}
+          hint={isFiltering ? `Theo bộ lọc · trên tổng ${devices.length} đồng hồ` : undefined}
           icon={<BoxIcon className="h-5 w-5 text-slate-700" />}
           iconWrap="bg-slate-100"
         />
@@ -123,6 +140,18 @@ export function DeviceList() {
                 ...types.map((item) => ({ value: item, label: item })),
               ]}
             />
+            <FilterSelect
+              value={project}
+              onChange={(v) => {
+                setProject(v);
+                setPage(1);
+              }}
+              options={[
+                { value: "all", label: "Tất cả dự án" },
+                ...projects.map(([id, name]) => ({ value: id, label: name })),
+                { value: "none", label: "Chưa gắn dự án" },
+              ]}
+            />
           </div>
 
           {/* View Toggle */}
@@ -146,10 +175,11 @@ export function DeviceList() {
 
         {view === "list" ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-xs">
+            <table className="w-full min-w-[680px] text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
                   <th className="px-5 py-3">Tên Model & Chủng loại</th>
+                  <th className="px-5 py-3">Serial</th>
                   <th className="px-5 py-3">Thương hiệu</th>
                   <th className="px-5 py-3">Phân loại</th>
                   <th className="px-5 py-3 text-right">Thao tác</th>
@@ -158,8 +188,8 @@ export function DeviceList() {
               <tbody className="divide-y divide-slate-100">
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-12 text-center text-slate-400">
-                      Không tìm thấy loại đồng hồ nào phù hợp.
+                    <td colSpan={5} className="px-5 py-12 text-center text-slate-400">
+                      Không tìm thấy đồng hồ nào phù hợp.
                     </td>
                   </tr>
                 ) : (
@@ -185,6 +215,19 @@ export function DeviceList() {
                             </span>
                           </div>
                         </td>
+                        <td className="px-5 py-3.5">
+                          <span className="font-mono font-semibold text-slate-800">{device.sn || "—"}</span>
+                          {linked.length ? (
+                            <span
+                              className="mt-0.5 block max-w-[220px] truncate text-[11px] text-slate-400"
+                              title={linked.map((link) => `${link.projectName} (${link.meterName})`).join(", ")}
+                            >
+                              {linked.map((link) => link.projectName).join(", ")}
+                            </span>
+                          ) : (
+                            <span className="mt-0.5 block text-[11px] text-slate-400">Chưa gắn dự án</span>
+                          )}
+                        </td>
                         <td className="px-5 py-3.5 font-medium text-slate-700">
                           {device.brand}
                         </td>
@@ -198,7 +241,7 @@ export function DeviceList() {
                             <Link
                               href={`/thiet-bi/them-moi?id=${device.id}`}
                               className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
-                              title="Sửa loại đồng hồ"
+                              title="Sửa đồng hồ"
                             >
                               <EditIcon className="h-3.5 w-3.5" />
                             </Link>
@@ -210,7 +253,7 @@ export function DeviceList() {
                               title={
                                 linked.length > 0
                                   ? "Đồng hồ đang gắn trong dự án. Gỡ khỏi điểm đo của dự án trước khi xóa."
-                                  : "Xóa loại đồng hồ"
+                                  : "Xóa đồng hồ"
                               }
                             >
                               <TrashIcon className="h-3.5 w-3.5" />
@@ -246,6 +289,7 @@ export function DeviceList() {
                         {device.name}
                       </p>
                       <p className="text-[11px] text-slate-400">{device.brand}</p>
+                      <p className="font-mono text-[11px] font-semibold text-slate-700">SN: {device.sn || "—"}</p>
                       <div className="mt-2.5 border-t border-slate-100 pt-2 text-[11px]">
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
                           {device.type}
@@ -263,7 +307,7 @@ export function DeviceList() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500 bg-white">
           <p>
             Hiển thị {filtered.length === 0 ? 0 : start + 1}-
-            {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} loại đồng hồ
+            {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} đồng hồ
           </p>
           <Pagination
             page={currentPage}
@@ -275,7 +319,7 @@ export function DeviceList() {
 
       <ConfirmDialog
         open={Boolean(deviceToDelete)}
-        title="Xác nhận xóa loại đồng hồ"
+        title="Xác nhận xóa đồng hồ"
         description={
           deleteError ||
           `Bạn có chắc chắn muốn xóa thiết bị "${deviceToDelete?.name}" (${deviceToDelete?.brandModel}) không? Hành động này không thể hoàn tác.`

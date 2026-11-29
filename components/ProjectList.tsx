@@ -274,7 +274,8 @@ export function ProjectList() {
                           </span>
                           <div>
                             <Link
-                              href={`/du-an/${project.id}`}
+                              href={`/sua-du-an/${project.id}/chinh-sua`}
+                              title="Sửa thông tin dự án"
                               className="font-bold text-slate-900 group-hover:text-emerald-600 transition-colors text-[13px]"
                             >
                               {project.name}

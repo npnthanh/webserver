@@ -24,7 +24,7 @@ const navGroups: {
       },
       {
         href: "/thiet-bi",
-        label: "Thư viện loại đồng hồ",
+        label: "Danh sách đồng hồ",
         icon: DeviceIcon,
         permission: "manageDevices",
       },
@@ -58,13 +58,13 @@ const navGroups: {
     items: [
       {
         href: "/cau-hinh/loai-diem-do",
-        label: "Loại điểm đo",
+        label: "Cấu hình loại đồng hồ (MT)",
         icon: EditProjectIcon,
         permission: "manageDevices",
       },
       {
         href: "/cau-hinh/loai-dong-ho",
-        label: "Cấu hình loại đồng hồ",
+        label: "Thư viện đồng hồ",
         icon: MeterConfigIcon,
         permission: "manageDevices",
       },
@@ -101,6 +101,7 @@ const configItems: { module: ProjectConfigModule; label: string; icon: typeof Ch
   { module: "points", label: "Cấu hình điểm đo", icon: MeterConfigIcon },
   { module: "ghg", label: "Cấu hình khí nhà kính", icon: EmissionIcon },
   { module: "alerts", label: "Cấu hình cảnh báo", icon: AlertConfigIcon },
+  { module: "cost", label: "Cấu hình chi phí", icon: CostLibraryIcon },
   { module: "reports", label: "Cấu hình báo cáo", icon: ReportConfigIcon },
 ];
 

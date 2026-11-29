@@ -19,24 +19,49 @@ import {
   type GhgManualTemplate,
 } from "@/lib/ghg-templates";
 import { formatAppNumber, formatAppNumberInput, formatLiveNumberInput, parseAppNumber } from "@/lib/number-format";
+import { validateGhgFormula, variableKeyAt } from "@/lib/ghg-sources";
 
 type MultiplierDraft = { id: string; label: string; symbol: string; value: string; unit: string };
+/** Biến số liệu (cột A, B, C… khi nhập số liệu). */
+type VariableDraft = { key: string; label: string; unit: string; defaultValue: string };
 
 type Draft = {
   id: string;
   name: string;
-  unit: string;
-  defaultValue: string;
+  variables: VariableDraft[];
   factorGroupId: string;
   multipliers: MultiplierDraft[];
   formula: string;
 };
 
-const ACTIVITY_TOKEN = "{Giá trị thủ công}";
-
 function emptyDraft(): Draft {
-  return { id: "", name: "", unit: "lít", defaultValue: "", factorGroupId: "", multipliers: [], formula: DEFAULT_TEMPLATE_FORMULA };
+  return {
+    id: "",
+    name: "",
+    variables: [{ key: "A", label: "", unit: "lít", defaultValue: "" }],
+    factorGroupId: "",
+    multipliers: [],
+    formula: DEFAULT_TEMPLATE_FORMULA,
+  };
 }
+
+/** Ký hiệu chữ cái chưa dùng đầu tiên (A, B, C, …). */
+function nextVariableKey(variables: VariableDraft[]) {
+  for (let index = 0; index < 26; index += 1) {
+    const key = variableKeyAt(index);
+    if (!variables.some((item) => item.key === key)) return key;
+  }
+  return "";
+}
+
+const OPERATORS: { label: string; insert: string }[] = [
+  { label: "+", insert: " + " },
+  { label: "−", insert: " - " },
+  { label: "×", insert: " * " },
+  { label: "÷", insert: " / " },
+  { label: "(", insert: "(" },
+  { label: ")", insert: ")" },
+];
 
 function plainGasLabel(gas: Pick<GasValue, "key" | "label">) {
   const fromLabel = gas.label.replaceAll("₂", "2").replaceAll("₃", "3").replaceAll("₄", "4").replace(/\s+/g, "");
@@ -87,8 +112,12 @@ export function GhgTemplateConfig() {
     setDraft({
       id: template.id,
       name: template.name,
-      unit: template.unit,
-      defaultValue: template.defaultValue == null ? "" : formatAppNumber(template.defaultValue, { maxDecimals: 6 }),
+      variables: template.variables.map((variable) => ({
+        key: variable.key,
+        label: variable.label === "Số liệu" ? "" : variable.label,
+        unit: variable.unit,
+        defaultValue: variable.defaultValue == null ? "" : formatAppNumber(variable.defaultValue, { maxDecimals: 6 }),
+      })),
       factorGroupId: template.factorGroupId,
       multipliers: template.multipliers.map((row) => ({ ...row, value: formatFactorValue(row.value) })),
       formula: template.formula,
@@ -106,7 +135,7 @@ export function GhgTemplateConfig() {
       return {
         ...current,
         factorGroupId: groupId,
-        formula: isDefault && first ? `${ACTIVITY_TOKEN} * ${gasToken(first)}` : current.formula,
+        formula: isDefault && first ? `{A} * ${gasToken(first)}` : current.formula,
       };
     });
   }
@@ -123,12 +152,36 @@ export function GhgTemplateConfig() {
     });
   }
 
+  /** Tham số dùng được trong công thức: biến A, B…, khí của hệ số phát thải, ký hiệu hệ số nhân. */
+  const allowedTokens = [
+    ...draft.variables.map((item) => item.key),
+    ...(selectedGroup?.gases ?? []).flatMap((gas) => [plainGasLabel(gas), gas.key, gas.label]),
+    ...draft.multipliers.filter((row) => row.symbol.trim()).map((row) => row.symbol.trim()),
+    "Hệ số phát thải",
+    "EF",
+    // Công thức cũ
+    "Giá trị thủ công",
+  ];
+  const formulaError = validateGhgFormula(draft.formula, allowedTokens);
+
+  function updateVariable(key: string, next: Partial<VariableDraft>) {
+    patch({ variables: draft.variables.map((item) => (item.key === key ? { ...item, ...next } : item)) });
+  }
+
   async function submit() {
     const name = draft.name.trim();
     if (!name) return setError("Vui lòng nhập tên nguồn phát thải.");
-    if (!draft.unit.trim()) return setError("Vui lòng nhập đơn vị.");
-    const defaultValue = draft.defaultValue.trim() ? parseAppNumber(draft.defaultValue, Number.NaN) : null;
-    if (defaultValue != null && !Number.isFinite(defaultValue)) return setError("Giá trị mặc định không hợp lệ.");
+    if (draft.variables.some((item) => !item.unit.trim())) return setError("Vui lòng nhập đơn vị cho mỗi cột số liệu.");
+    const variables = draft.variables.map((item) => ({
+      key: item.key,
+      label: item.label.trim() || (item.key === "A" ? "Số liệu" : item.key),
+      unit: item.unit.trim(),
+      defaultValue: item.defaultValue.trim() ? parseAppNumber(item.defaultValue, Number.NaN) : null,
+    }));
+    if (variables.some((item) => item.defaultValue != null && !Number.isFinite(item.defaultValue))) {
+      return setError("Giá trị mặc định không hợp lệ.");
+    }
+    if (formulaError) return setError(formulaError);
     const filled = draft.multipliers.filter((row) => row.label.trim() || row.symbol.trim() || row.value.trim());
     if (filled.some((row) => !row.label.trim() || !row.symbol.trim() || !row.value.trim())) {
       return setError("Mỗi hệ số nhân cần đủ tên, ký hiệu và giá trị.");
@@ -138,15 +191,16 @@ export function GhgTemplateConfig() {
     if ((!selectedGroup || selectedGroup.gases.length === 0) && filled.length === 0) {
       return setError("Chọn hệ số phát thải hoặc thêm ít nhất một hệ số nhân để tính toán.");
     }
-    if (!draft.formula.trim()) return setError("Vui lòng nhập công thức tính.");
     setSaving(true);
     try {
       setTemplates(
         await saveGhgTemplate({
           id: draft.id,
           name,
-          unit: draft.unit.trim(),
-          defaultValue,
+          // Đơn vị / giá trị mặc định cũ = biến A (các trang chưa dùng nhiều biến vẫn đọc được).
+          unit: variables[0]?.unit ?? "",
+          defaultValue: variables[0]?.defaultValue ?? null,
+          variables,
           factorGroupId: draft.factorGroupId,
           multipliers: filled.map((row) => ({
             id: row.id,
@@ -197,25 +251,90 @@ export function GhgTemplateConfig() {
               placeholder="VD: Phát thải từ tiêu thụ dầu FO cho lò hơi"
             />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
-            <Field label="ĐƠN VỊ">
-              <input
-                className="input"
-                value={draft.unit}
-                onChange={(e) => patch({ unit: e.target.value })}
-                placeholder="lít, kg, tấn, m³..."
-              />
-            </Field>
-            <Field label="GIÁ TRỊ MẶC ĐỊNH (TÙY CHỌN)">
-              <input
-                className="input"
-                inputMode="decimal"
-                value={draft.defaultValue}
-                onChange={(e) => patch({ defaultValue: formatLiveNumberInput(e.target.value) })}
-                onBlur={(e) => patch({ defaultValue: formatAppNumberInput(e.target.value) })}
-                placeholder="VD: 1 200"
-              />
-            </Field>
+          <div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-semibold tracking-wide text-slate-500">CỘT SỐ LIỆU NHẬP</span>
+                <p className="text-[11px] text-slate-400">
+                  Mỗi cột là một số liệu khách hàng nhập theo tháng (có thể nhiều dòng / tháng). Dùng trong công thức bằng
+                  ký hiệu {"{A}"}, {"{B}"}… File Excel mẫu tự có các cột này.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={draft.variables.length >= 26}
+                onClick={() =>
+                  patch({
+                    variables: [...draft.variables, { key: nextVariableKey(draft.variables), label: "", unit: "", defaultValue: "" }],
+                  })
+                }
+                className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+              >
+                + Thêm cột
+              </button>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-400">
+                  <tr>
+                    <th className="w-16 px-3 py-2">CỘT</th>
+                    <th className="px-3 py-2">TÊN SỐ LIỆU</th>
+                    <th className="w-44 px-3 py-2">GIÁ TRỊ MẶC ĐỊNH</th>
+                    <th className="w-36 px-3 py-2">ĐƠN VỊ</th>
+                    <th className="w-12 px-3 py-2" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {draft.variables.map((variable) => (
+                    <tr key={variable.key}>
+                      <td className="px-3 py-2">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 font-mono text-sm font-bold text-white">
+                          {variable.key}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          className="input h-9"
+                          value={variable.label}
+                          onChange={(e) => updateVariable(variable.key, { label: e.target.value })}
+                          placeholder={variable.key === "A" ? "VD: Lượng dầu tiêu thụ" : "VD: Số giờ chạy máy"}
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          className="input h-9"
+                          inputMode="decimal"
+                          value={variable.defaultValue}
+                          onChange={(e) => updateVariable(variable.key, { defaultValue: formatLiveNumberInput(e.target.value) })}
+                          onBlur={(e) => updateVariable(variable.key, { defaultValue: formatAppNumberInput(e.target.value) })}
+                          placeholder="Tùy chọn"
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input
+                          className="input h-9"
+                          value={variable.unit}
+                          onChange={(e) => updateVariable(variable.key, { unit: e.target.value })}
+                          placeholder="lít, kg, giờ…"
+                        />
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {variable.key !== "A" ? (
+                          <button
+                            type="button"
+                            onClick={() => patch({ variables: draft.variables.filter((item) => item.key !== variable.key) })}
+                            className="h-8 rounded-lg px-2 text-xs font-semibold text-rose-500 hover:bg-rose-50"
+                            aria-label={`Xóa cột ${variable.key}`}
+                          >
+                            Xóa
+                          </button>
+                        ) : null}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
           <Field label="HỆ SỐ PHÁT THẢI (TÙY CHỌN)">
             <CustomSelect className="input" value={draft.factorGroupId} onChange={(e) => selectGroup(e.target.value)}>
@@ -307,6 +426,26 @@ export function GhgTemplateConfig() {
                 onChange={(e) => patch({ formula: e.target.value })}
                 className="w-full resize-none bg-white px-3 pt-3 pb-2 font-mono text-sm text-slate-800 outline-none"
               />
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 px-3 py-2">
+                <span className="mr-1 text-[11px] font-semibold text-slate-400">Phép tính</span>
+                {OPERATORS.map((op) => (
+                  <button
+                    key={op.label}
+                    type="button"
+                    onClick={() => insertToken(op.insert)}
+                    className="h-8 min-w-8 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    {op.label}
+                  </button>
+                ))}
+                <span className="mr-1 ml-3 text-[11px] font-semibold text-slate-400">Số liệu</span>
+                {draft.variables.map((variable) => (
+                  <TokenButton key={variable.key} onClick={() => insertToken(`{${variable.key}}`)}>
+                    {variable.key}
+                    {variable.label ? ` · ${variable.label}` : ""}
+                  </TokenButton>
+                ))}
+              </div>
               <div className="flex flex-wrap justify-end gap-2 px-3 pb-3">
                 {(selectedGroup?.gases ?? []).map((gas) => (
                   <TokenButton key={gas.key} onClick={() => insertToken(gasToken(gas))}>
@@ -320,9 +459,13 @@ export function GhgTemplateConfig() {
                       [{row.symbol.trim()}]
                     </TokenButton>
                   ))}
-                <TokenButton onClick={() => insertToken(ACTIVITY_TOKEN)}>[Giá trị thủ công]</TokenButton>
               </div>
             </div>
+            {formulaError ? (
+              <p className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">⚠ {formulaError}</p>
+            ) : (
+              <p className="mt-1.5 text-xs font-medium text-emerald-700">✓ Công thức hợp lệ</p>
+            )}
           </Field>
 
           {error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p> : null}
@@ -352,7 +495,7 @@ export function GhgTemplateConfig() {
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 <th className="px-4 py-3">Nguồn phát thải</th>
-                <th className="px-4 py-3">Đơn vị</th>
+                <th className="px-4 py-3">Cột số liệu</th>
                 <th className="px-4 py-3">Hệ số phát thải</th>
                 <th className="px-4 py-3">Công thức</th>
                 <th className="px-4 py-3 text-right">Thao tác</th>
@@ -369,7 +512,9 @@ export function GhgTemplateConfig() {
                 templates.map((template) => (
                   <tr key={template.id} className="hover:bg-slate-50/80">
                     <td className="px-4 py-3 font-semibold text-slate-900">{template.name}</td>
-                    <td className="px-4 py-3 text-slate-700">{template.unit}</td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {template.variables.map((variable) => `${variable.key}: ${variable.unit}`).join(" · ")}
+                    </td>
                     <td className="px-4 py-3 text-slate-700">
                       {groupById.get(template.factorGroupId)?.name ?? (template.factorGroupId ? template.factorGroupId : "—")}
                     </td>

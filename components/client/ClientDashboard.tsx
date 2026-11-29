@@ -595,7 +595,7 @@ export function ClientDashboard({ project }: { project: Project }) {
             <p className="mt-2 text-center text-[11.5px] text-slate-500 sm:text-[12px]">
               {panel.hasIndex
                 ? `Tháng ${pad2(month)}/${year}: ${panel.sampledDays} ngày có số liệu · Tổng ${formatUtility(panel.total)} ${panel.unit}`
-                : `Chưa có chỉ số "Cộng dồn" nên chưa tính được ${panel.utility.toLowerCase()} tiêu thụ — khai báo ở Thư viện loại đồng hồ → Hàm nhận dữ liệu.`}
+                : `Chưa có chỉ số "Cộng dồn" nên chưa tính được ${panel.utility.toLowerCase()} tiêu thụ — khai báo ở Danh sách đồng hồ → Hàm nhận dữ liệu.`}
             </p>
           </DashboardCard>
 

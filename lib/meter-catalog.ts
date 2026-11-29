@@ -17,6 +17,8 @@ export type MeterModelDef = {
   modelName: string;
   modelCode: number | null;
   protocol: string | null;
+  /** Dự án đang dùng model (server trả về): có dự án thì không sửa / xóa được. */
+  projects?: string[];
 };
 
 let modelCache: MeterModelDef[] = [];

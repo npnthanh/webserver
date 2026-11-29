@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertConfig } from "@/components/AlertConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadAlertTemplates, saveAlertTemplates, type AlertTemplate } from "@/lib/alert-library";
@@ -21,14 +21,12 @@ export function AlertLibraryConfig() {
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const templatesRef = useRef<AlertTemplate[]>([]);
-  const draftIdRef = useRef("");
-  useEffect(() => {
-    templatesRef.current = templates;
-  }, [templates]);
-  useEffect(() => {
-    draftIdRef.current = draft?.id ?? "";
-  }, [draft?.id]);
+  /** Ngưỡng của mẫu ngay khi mở (đã chuẩn hóa) — so với bản đang sửa để biết còn thay đổi chưa lưu. */
+  const [baselineJson, setBaselineJson] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState("");
+  /** Thao tác chờ xác nhận bỏ thay đổi chưa lưu (đổi mẫu / đổi loại). */
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -57,17 +55,44 @@ export function AlertLibraryConfig() {
     window.setTimeout(() => setMessage(null), 3000);
   }
 
+  const savedTemplate = draft?.id ? templates.find((item) => item.id === draft.id) : undefined;
+  /** Còn thay đổi chưa lưu: ngưỡng khác lúc mở, hoặc tên khác bản đã lưu. */
+  const dirty = Boolean(
+    draft &&
+      draft.id &&
+      ((baselineJson !== null && JSON.stringify(draft.alarmsByCategory) !== baselineJson) ||
+        draft.name.trim() !== (savedTemplate?.name ?? "")),
+  );
+
+  // Rời trang khi còn thay đổi chưa lưu: trình duyệt hỏi lại.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   function open(template: AlertTemplate | null) {
     setDraft(template);
+    setBaselineJson(null);
+    setSavedAt("");
     setEditorKey((value) => value + 1);
   }
 
-  function selectType(type: string) {
-    setActiveType(type);
-    open(templates.find((item) => item.meterType === type) ?? null);
+  /** Đổi mẫu / loại: còn thay đổi chưa lưu thì hỏi trước. */
+  function guard(action: () => void) {
+    if (dirty) setPendingLeave(() => action);
+    else action();
   }
 
-  /** Lưu cả danh sách mẫu (mẫu đã tạo: tự lưu khi sửa ngưỡng / tên). */
+  function selectType(type: string) {
+    guard(() => {
+      setActiveType(type);
+      open(templates.find((item) => item.meterType === type) ?? null);
+    });
+  }
+
+  /** Lưu cả danh sách mẫu. */
   const persist = useCallback(async (next: AlertTemplate[], notice?: string) => {
     try {
       const saved = await saveAlertTemplates(next);
@@ -80,24 +105,13 @@ export function AlertLibraryConfig() {
     }
   }, []);
 
-  // Tự lưu mẫu đã tạo khi đổi ngưỡng (gom các lần gõ liên tiếp).
-  const saveTimer = useRef<number | null>(null);
-  const handleAlarmsChange = useCallback(
-    (alarmsByCategory: Record<string, unknown[]>) => {
-      setDraft((current) => (current ? { ...current, alarmsByCategory } : current));
-      const id = draftIdRef.current;
-      if (!id) return;
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
-      saveTimer.current = window.setTimeout(() => {
-        const list = templatesRef.current.map((item) => (item.id === id ? { ...item, alarmsByCategory } : item));
-        // Chỉ lưu khi ngưỡng thực sự khác bản đã lưu (mở mẫu cũng báo ngưỡng một lần).
-        const before = templatesRef.current.find((item) => item.id === id);
-        if (before && JSON.stringify(before.alarmsByCategory) === JSON.stringify(alarmsByCategory)) return;
-        void persist(list);
-      }, 600);
-    },
-    [persist],
-  );
+  // Khung ngưỡng báo mỗi lần sửa; lần báo đầu tiên sau khi mở mẫu là mốc "chưa thay đổi".
+  // Không tự lưu: bấm "Lưu mẫu" (tự lưu cũ có thể mất lần sửa cuối khi chuyển mẫu / rời trang quá nhanh).
+  const handleAlarmsChange = useCallback((alarmsByCategory: Record<string, unknown[]>) => {
+    const json = JSON.stringify(alarmsByCategory);
+    setBaselineJson((current) => current ?? json);
+    setDraft((current) => (current ? { ...current, alarmsByCategory } : current));
+  }, []);
 
   function nameTaken(name: string, id: string) {
     return templates.some(
@@ -115,24 +129,25 @@ export function AlertLibraryConfig() {
     if (saved) setDraft(saved.find((item) => item.id === created.id) ?? created);
   }
 
-  async function rename(name: string) {
+  function rename(name: string) {
     if (!draft) return;
     setDraft({ ...draft, name });
   }
 
-  async function commitName() {
+  /** Lưu tên + ngưỡng của mẫu đang sửa. */
+  async function saveDraft() {
     if (!draft?.id) return;
     const name = draft.name.trim();
-    const original = templates.find((item) => item.id === draft.id);
-    if (!name || name === original?.name) {
-      if (!name && original) setDraft({ ...draft, name: original.name });
-      return;
-    }
-    if (nameTaken(name, draft.id)) {
-      flash("error", `Loại ${activeType} đã có mẫu tên "${name}".`);
-      return;
-    }
-    await persist(templates.map((item) => (item.id === draft.id ? { ...item, name } : item)), "Đã đổi tên mẫu.");
+    if (!name) return flash("error", "Vui lòng nhập tên mẫu cảnh báo.");
+    if (nameTaken(name, draft.id)) return flash("error", `Loại ${activeType} đã có mẫu tên "${name}".`);
+    setSaving(true);
+    const next = { ...draft, name };
+    const saved = await persist(templates.map((item) => (item.id === draft.id ? next : item)), "Đã lưu mẫu cảnh báo.");
+    setSaving(false);
+    if (!saved) return;
+    setDraft(next);
+    setBaselineJson(JSON.stringify(next.alarmsByCategory));
+    setSavedAt(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
   }
 
   async function remove() {
@@ -166,7 +181,7 @@ export function AlertLibraryConfig() {
       ) : types === null ? (
         <p className="text-sm text-slate-400">Đang tải…</p>
       ) : types.length === 0 ? (
-        <p className="text-sm text-slate-500">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Loại điểm đo.</p>
+        <p className="text-sm text-slate-500">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Cấu hình loại đồng hồ (MT).</p>
       ) : (
         <>
           <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
@@ -208,7 +223,9 @@ export function AlertLibraryConfig() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => open(item)}
+                    onClick={() => {
+                      if (item.id !== draft?.id) guard(() => open(item));
+                    }}
                     className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                       draft?.id === item.id
                         ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-800"
@@ -224,7 +241,7 @@ export function AlertLibraryConfig() {
               )}
               <button
                 type="button"
-                onClick={() => open({ id: "", name: "", meterType: activeType, alarmsByCategory: {} })}
+                onClick={() => guard(() => open({ id: "", name: "", meterType: activeType, alarmsByCategory: {} }))}
                 className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
               >
                 <span className="text-emerald-600">+</span> Thêm mẫu
@@ -233,14 +250,13 @@ export function AlertLibraryConfig() {
 
             {draft ? (
               <div className="min-w-0 space-y-4">
-                <section className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur sm:p-5">
                   <label className="block w-full min-w-0 flex-1 sm:w-auto sm:min-w-[260px]">
                     <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">TÊN MẪU CẢNH BÁO</span>
                     <input
                       className="input"
                       value={draft.name}
-                      onChange={(e) => void rename(e.target.value)}
-                      onBlur={() => void commitName()}
+                      onChange={(e) => rename(e.target.value)}
                       placeholder={`VD: ${activeType} - tiêu chuẩn nhà máy`}
                     />
                   </label>
@@ -261,6 +277,14 @@ export function AlertLibraryConfig() {
                         >
                           Xoá mẫu
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => void saveDraft()}
+                          disabled={saving || !dirty}
+                          className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {saving ? "Đang lưu..." : "Lưu mẫu"}
+                        </button>
                       </>
                     ) : (
                       <button
@@ -273,9 +297,18 @@ export function AlertLibraryConfig() {
                     )}
                   </div>
                   <p className="w-full text-[11px] text-slate-400">
-                    {draft.id
-                      ? "Thay đổi ngưỡng được lưu tự động. Dự án đã áp dụng mẫu này cần chọn lại mẫu để nhận ngưỡng mới."
-                      : "Đặt tên rồi bấm Tạo mẫu để lưu vào thư viện."}
+                    {draft.id ? (
+                      <>
+                        {dirty ? (
+                          <span className="font-semibold text-amber-700">● Có thay đổi chưa lưu — bấm Lưu mẫu. </span>
+                        ) : savedAt ? (
+                          <span className="font-semibold text-emerald-700">✓ Đã lưu lúc {savedAt}. </span>
+                        ) : null}
+                        Dự án đã áp dụng mẫu này cần chọn lại mẫu để nhận ngưỡng mới.
+                      </>
+                    ) : (
+                      "Đặt tên rồi bấm Tạo mẫu để lưu vào thư viện."
+                    )}
                   </p>
                 </section>
 
@@ -295,6 +328,19 @@ export function AlertLibraryConfig() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingLeave)}
+        title="Bỏ thay đổi chưa lưu?"
+        description={`Mẫu "${draft?.name ?? ""}" còn thay đổi chưa lưu. Chuyển đi sẽ mất các thay đổi này.`}
+        confirmText="Bỏ thay đổi"
+        onConfirm={() => {
+          const action = pendingLeave;
+          setPendingLeave(null);
+          action?.();
+        }}
+        onCancel={() => setPendingLeave(null)}
+      />
 
       <ConfirmDialog
         open={confirmDelete}

@@ -396,7 +396,7 @@ function parseInternet(value: unknown): "W" | "S" | null {
 function parseMeterType(value: unknown): string | null {
   const code = numericCode(value);
   if (code != null && METER_TYPE_BY_CODE[code]) return METER_TYPE_BY_CODE[code];
-  // Mã loại do người dùng cấu hình thêm (trang Cấu hình loại đồng hồ): giữ nguyên chữ số, tên được dịch khi hiển thị.
+  // Mã loại do người dùng cấu hình thêm (trang Thư viện đồng hồ): giữ nguyên chữ số, tên được dịch khi hiển thị.
   // Giới hạn 1–9 vì cột gateway_*.meter_type là CHAR(1).
   if (code != null && Number.isInteger(code) && code >= 1 && code <= 9) return String(code);
   const text = String(value ?? "").trim().toLowerCase();

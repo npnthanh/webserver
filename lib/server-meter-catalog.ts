@@ -167,12 +167,46 @@ async function linkMeterPointSerialsToDevices() {
   }
 }
 
+/**
+ * Dự án đang dùng từng model: có đồng hồ thuộc model gắn vào điểm đo của dự án (theo đồng hồ hoặc serial).
+ * Model đã gán vào dự án thì không cho sửa / xóa (đổi model sẽ làm sai dữ liệu đã đo).
+ * Truy vấn từng bảng rồi ghép ở đây (JOIN giữa các bảng có thể khác collation trên MariaDB của Hostinger).
+ */
+export async function meterModelProjectUsage(): Promise<Map<string, string[]>> {
+  const [devices, points, projects] = await Promise.all([
+    queryRows<Row>("SELECT id, model_id AS modelId, serial_number AS sn FROM devices WHERE model_id IS NOT NULL"),
+    queryRows<Row>("SELECT project_id AS projectId, device_id AS deviceId, serial_number AS sn FROM meter_points"),
+    queryRows<Row>("SELECT id, name FROM projects"),
+  ]);
+  const nameById = new Map(projects.map((row) => [text(row.id), text(row.name) || text(row.id)]));
+  const serial = (value: unknown) => text(value).replace(/^SN:\s*/i, "");
+  const usage = new Map<string, string[]>();
+  for (const device of devices) {
+    const modelId = text(device.modelId);
+    const sn = serial(device.sn);
+    for (const point of points) {
+      const linked = text(point.deviceId) === text(device.id) || (sn !== "" && serial(point.sn) === sn);
+      if (!linked) continue;
+      const projectName = nameById.get(text(point.projectId));
+      if (!projectName) continue;
+      const list = usage.get(modelId) ?? [];
+      if (!list.includes(projectName)) list.push(projectName);
+      usage.set(modelId, list);
+    }
+  }
+  for (const list of usage.values()) list.sort((a, b) => a.localeCompare(b, "vi"));
+  return usage;
+}
+
 export async function listMeterModels(): Promise<MeterModelDef[]> {
   await ensureMeterCatalogSchema();
-  const rows = await queryRows<Row>(
-    `SELECT id, meter_type_name AS meterType, brand, model_name AS modelName, model_code AS modelCode, protocol
-       FROM meter_models ORDER BY meter_type_name, brand, model_name`,
-  );
+  const [rows, usage] = await Promise.all([
+    queryRows<Row>(
+      `SELECT id, meter_type_name AS meterType, brand, model_name AS modelName, model_code AS modelCode, protocol
+         FROM meter_models ORDER BY meter_type_name, brand, model_name`,
+    ),
+    meterModelProjectUsage().catch(() => new Map<string, string[]>()),
+  ]);
   return rows.map((row) => ({
     id: text(row.id),
     meterType: text(row.meterType),
@@ -180,7 +214,18 @@ export async function listMeterModels(): Promise<MeterModelDef[]> {
     modelName: text(row.modelName),
     modelCode: row.modelCode == null ? null : Number(row.modelCode),
     protocol: text(row.protocol) || null,
+    projects: usage.get(text(row.id)) ?? [],
   }));
+}
+
+/** Model đã gán vào dự án: không cho sửa / xóa. */
+async function assertModelNotInProjects(id: string, action: "sửa" | "xóa") {
+  const projects = (await meterModelProjectUsage()).get(id) ?? [];
+  if (projects.length) {
+    throw new CatalogUserError(
+      `Model đang được gán vào ${projects.length} dự án (${projects.join(", ")}): không thể ${action}. Gỡ đồng hồ thuộc model này khỏi điểm đo của các dự án trước.`,
+    );
+  }
 }
 
 export async function saveMeterModel(body: Row) {
@@ -196,6 +241,7 @@ export async function saveMeterModel(body: Row) {
   }
   const typeRows = await queryRows("SELECT name FROM meter_types WHERE name = ? LIMIT 1", [meterType]);
   if (typeRows.length === 0) throw new CatalogUserError("Loại đồng hồ không tồn tại.");
+  if (text(body.id)) await assertModelNotInProjects(id, "sửa");
 
   const sameName = await queryRows<Row>(
     "SELECT id FROM meter_models WHERE meter_type_name = ? AND brand = ? AND model_name = ? AND id <> ? LIMIT 1",
@@ -233,6 +279,7 @@ export async function saveMeterModel(body: Row) {
 
 export async function deleteMeterModel(id: string) {
   await ensureMeterCatalogSchema();
+  await assertModelNotInProjects(id, "xóa");
   const used = await queryRows<Row>("SELECT serial_number AS sn FROM devices WHERE model_id = ? LIMIT 5", [id]);
   if (used.length) {
     throw new CatalogUserError(
@@ -264,14 +311,59 @@ export function parseTypeCode(value: unknown) {
   return num;
 }
 
+/**
+ * Dự án đang dùng từng loại điểm đo (loại được chọn cho dự án hoặc có điểm đo thuộc loại đó), theo tên loại.
+ * Loại đang được dự án dùng thì không cho đổi tên / mã nhận dạng (MT) và không cho xóa.
+ */
+export async function meterTypeProjectUsage(): Promise<Map<string, string[]>> {
+  // 3 truy vấn đơn rồi ghép ở đây: UNION / JOIN giữa các bảng có thể khác collation trên MariaDB của Hostinger.
+  const [projects, selected, points] = await Promise.all([
+    queryRows<Row>("SELECT id, name FROM projects"),
+    queryRows<Row>("SELECT DISTINCT project_id AS projectId, meter_type_name AS typeName FROM project_meter_types").catch(
+      () => [] as Row[],
+    ),
+    queryRows<Row>("SELECT DISTINCT project_id AS projectId, utility AS typeName FROM meter_points"),
+  ]);
+  const nameById = new Map(projects.map((row) => [text(row.id), text(row.name) || text(row.id)]));
+  const usage = new Map<string, string[]>();
+  for (const row of [...selected, ...points]) {
+    const projectName = nameById.get(text(row.projectId));
+    if (!projectName) continue;
+    const typeName = text(row.typeName);
+    const list = usage.get(typeName) ?? [];
+    if (!list.includes(projectName)) list.push(projectName);
+    usage.set(typeName, list);
+  }
+  for (const list of usage.values()) list.sort((a, b) => a.localeCompare(b, "vi"));
+  return usage;
+}
+
+/** Không cho đổi tên / mã nhận dạng (MT) của loại đang được dự án dùng (chỉ sửa được mô tả). */
+export async function assertTypeEditable(previousName: string, nextName: string, nextCode: number | null, codeSent: boolean) {
+  const [current] = await queryRows<Row>("SELECT gateway_code AS code FROM meter_types WHERE name = ? LIMIT 1", [previousName]);
+  if (!current) return;
+  const currentCode = current.code == null ? null : Number(current.code);
+  const renamed = nextName !== previousName;
+  const recoded = codeSent && nextCode !== currentCode;
+  if (!renamed && !recoded) return;
+  const projects = (await meterTypeProjectUsage()).get(previousName) ?? [];
+  if (projects.length) {
+    throw new CatalogUserError(
+      `Loại "${previousName}" đang được dùng trong ${projects.length} dự án (${projects.join(", ")}): không thể đổi ${
+        renamed && recoded ? "tên và mã nhận dạng" : renamed ? "tên" : "mã nhận dạng (MT)"
+      }. Chỉ sửa được mô tả.`,
+    );
+  }
+}
+
 /** Không cho xóa loại đồng hồ đang được dự án hoặc model sử dụng. */
 export async function assertTypeDeletable(name: string) {
   await ensureMeterCatalogSchema();
-  const [projects, models] = await Promise.all([
-    queryRows<Row>("SELECT COUNT(*) AS cnt FROM project_meter_types WHERE meter_type_name = ?", [name]),
+  const [usage, models] = await Promise.all([
+    meterTypeProjectUsage(),
     queryRows<Row>("SELECT COUNT(*) AS cnt FROM meter_models WHERE meter_type_name = ?", [name]),
   ]);
-  const projectCount = Number(projects[0]?.cnt ?? 0);
+  const projectCount = (usage.get(name) ?? []).length;
   const modelCount = Number(models[0]?.cnt ?? 0);
   if (projectCount || modelCount) {
     const parts = [

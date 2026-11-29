@@ -28,7 +28,7 @@ const EMPTY_MODEL: ModelDraft = { meterType: "", brand: "", modelName: "", code:
 
 type PendingDelete = { kind: "type"; name: string } | { kind: "model"; model: MeterModelDef };
 
-/** "types": trang Cấu hình → Loại điểm đo; "models": trang Cấu hình → Loại đồng hồ (model). */
+/** "types": trang Cấu hình → Cấu hình loại đồng hồ (MT); "models": trang Cấu hình → Loại đồng hồ (model). */
 export function MeterCatalogConfig({ section }: { section: "types" | "models" }) {
   const [types, setTypes] = useState<MeterTypeDef[]>([]);
   const [models, setModels] = useState<MeterModelDef[]>([]);
@@ -94,6 +94,9 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
     [models],
   );
   const editingTypeDef = types.find((item) => item.name === editingType);
+  /** Loại đang sửa đã được dự án dùng: khóa tên và mã MT (chỉ sửa mô tả). */
+  const editingTypeProjects = editingTypeDef?.projects ?? [];
+  const typeLocked = editingTypeProjects.length > 0;
 
   function resetType() {
     setTypeDraft(EMPTY_TYPE);
@@ -190,7 +193,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
       <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-        {section === "types" ? "Loại điểm đo" : "Cấu hình loại đồng hồ"}
+        {section === "types" ? "Cấu hình loại đồng hồ (MT)" : "Thư viện đồng hồ"}
       </h1>
 
       {/* ---------------- Loại điểm đo (dùng chung cho dự án và đồng hồ) ---------------- */}
@@ -201,7 +204,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             <input
               className="input"
               value={typeDraft.name}
-              disabled={Boolean(editingTypeDef?.builtin)}
+              disabled={Boolean(editingTypeDef?.builtin) || typeLocked}
               onChange={(e) => setTypeDraft({ ...typeDraft, name: e.target.value })}
               placeholder="VD: Khí nén"
             />
@@ -211,6 +214,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
               className="input"
               inputMode="numeric"
               value={typeDraft.code}
+              disabled={typeLocked}
               onChange={(e) => setTypeDraft({ ...typeDraft, code: e.target.value })}
               placeholder="1–9"
             />
@@ -225,6 +229,12 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           </Field>
           <FormButtons editing={Boolean(editingType)} saving={savingType} onSubmit={submitType} onCancel={resetType} />
         </div>
+        {typeLocked ? (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Loại <strong>{editingType}</strong> đang được dùng trong {editingTypeProjects.length} dự án (
+            {editingTypeProjects.join(", ")}) nên không đổi được tên và mã nhận dạng (MT), chỉ sửa được mô tả.
+          </p>
+        ) : null}
         {typeError ? <ErrorText text={typeError} /> : null}
 
         <Table
@@ -237,7 +247,17 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
         >
           {sortedTypes.map((item) => (
             <tr key={item.name} className={editingType === item.name ? "bg-emerald-50/50" : "hover:bg-slate-50/80"}>
-              <td className="px-4 py-3 font-semibold text-slate-900">{item.name}</td>
+              <td className="px-4 py-3">
+                <span className="font-semibold text-slate-900">{item.name}</span>
+                {item.projects?.length ? (
+                  <span
+                    className="mt-0.5 block max-w-[240px] truncate text-[11px] text-slate-400"
+                    title={item.projects.join(", ")}
+                  >
+                    Đang dùng: {item.projects.length} dự án
+                  </span>
+                ) : null}
+              </td>
               <td className="px-4 py-3">
                 <CodeBadge code={item.gatewayCode} />
               </td>
@@ -258,8 +278,14 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                     setDeleteError("");
                     setPendingDelete({ kind: "type", name: item.name });
                   }}
-                  deleteDisabled={item.builtin}
-                  deleteTitle={item.builtin ? "Loại mặc định không xóa được" : "Xóa loại điểm đo"}
+                  deleteDisabled={item.builtin || Boolean(item.projects?.length)}
+                  deleteTitle={
+                    item.builtin
+                      ? "Loại mặc định không xóa được"
+                      : item.projects?.length
+                        ? `Đang dùng trong dự án: ${item.projects.join(", ")}. Gỡ khỏi dự án trước khi xóa.`
+                        : "Xóa loại điểm đo"
+                  }
                 />
               </td>
             </tr>
@@ -359,7 +385,17 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
               <tr key={item.id} className={editingModel === item.id ? "bg-emerald-50/50" : "hover:bg-slate-50/80"}>
                 <td className="px-4 py-3 font-semibold text-slate-900">{item.meterType}</td>
                 <td className="px-4 py-3 text-slate-700">{item.brand}</td>
-                <td className="px-4 py-3 font-medium text-slate-900">{item.modelName}</td>
+                <td className="px-4 py-3">
+                  <span className="font-medium text-slate-900">{item.modelName}</span>
+                  {item.projects?.length ? (
+                    <span
+                      className="mt-0.5 block max-w-[240px] truncate text-[11px] text-slate-400"
+                      title={item.projects.join(", ")}
+                    >
+                      Đang dùng: {item.projects.length} dự án
+                    </span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-1.5">
                     <CodeBadge code={typeCodeByName.get(item.meterType) ?? null} prefix="MT" />
@@ -385,7 +421,19 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                       setDeleteError("");
                       setPendingDelete({ kind: "model", model: item });
                     }}
-                    deleteTitle="Xóa model"
+                    // Model đã gán vào dự án (có đồng hồ thuộc model gắn vào điểm đo): không sửa / xóa.
+                    editDisabled={Boolean(item.projects?.length)}
+                    editTitle={
+                      item.projects?.length
+                        ? `Đang gán vào dự án: ${item.projects.join(", ")}. Gỡ đồng hồ khỏi điểm đo trước khi sửa.`
+                        : "Sửa"
+                    }
+                    deleteDisabled={Boolean(item.projects?.length)}
+                    deleteTitle={
+                      item.projects?.length
+                        ? `Đang gán vào dự án: ${item.projects.join(", ")}. Gỡ đồng hồ khỏi điểm đo trước khi xóa.`
+                        : "Xóa model"
+                    }
                   />
                 </td>
               </tr>
@@ -554,11 +602,15 @@ function CodeBadge({ code, prefix }: { code: number | null | undefined; prefix?:
 function RowActions({
   onEdit,
   onDelete,
+  editDisabled,
+  editTitle,
   deleteDisabled,
   deleteTitle,
 }: {
   onEdit: () => void;
   onDelete: () => void;
+  editDisabled?: boolean;
+  editTitle?: string;
   deleteDisabled?: boolean;
   deleteTitle: string;
 }) {
@@ -567,8 +619,9 @@ function RowActions({
       <button
         type="button"
         onClick={onEdit}
-        title="Sửa"
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800"
+        disabled={editDisabled}
+        title={editTitle ?? "Sửa"}
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-500"
       >
         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
