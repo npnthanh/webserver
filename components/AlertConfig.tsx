@@ -236,6 +236,21 @@ function newAlarmId(categoryId: string) {
   return `${categoryId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** Dòng trống: quản trị viên chọn "Tham số gateway bắn về" rồi nhập ngưỡng. */
+function blankAlarm(categoryId: string): Alarm {
+  return {
+    id: newAlarmId(categoryId),
+    parameterKey: "",
+    alarmId: "",
+    name: "",
+    description: "Chọn tham số gateway bắn về để đặt ngưỡng cảnh báo",
+    minValue: "",
+    threshold: "",
+    unit: "",
+    current: "",
+  };
+}
+
 function defaultUnitForCategory(categoryId: string) {
   return alarmUnitHint(null, categoryId) || "";
 }
@@ -417,13 +432,20 @@ export function AlertConfig({
         setActiveUtility(restoredUtility);
         setTemplateByUtility(saved?.templateByUtility && typeof saved.templateByUtility === "object" ? saved.templateByUtility : {});
         if (saved?.alarmsByCategory) {
-          const next: Record<string, Alarm[]> = buildDefaultAlarmsByCategory();
+          // Mẫu thư viện chỉ có các dòng đã lưu (mẫu mới = 1 dòng trống); dự án cũ chưa lưu nhóm nào thì bù mặc định.
+          const next: Record<string, Alarm[]> = isLibrary ? {} : buildDefaultAlarmsByCategory();
           for (const [categoryId, rows] of Object.entries(saved.alarmsByCategory)) {
             if (!Array.isArray(rows)) continue;
             // Danh sách rỗng đã lưu = người dùng đã xoá hết, không nạp lại ngưỡng mặc định.
             next[categoryId] = rows
               .map((row, idx) => normalizeAlarm(row, categoryId, idx))
               .filter((row): row is Alarm => Boolean(row));
+          }
+          if (isLibrary) {
+            const ids = (defaults[restoredUtility] ?? categoriesForUtility(restoredUtility)).map((item) => item.id as string);
+            const hasRows = ids.some((id) => (next[id] ?? []).length > 0);
+            const firstId = ids[0];
+            if (!hasRows && firstId) next[firstId] = [blankAlarm(firstId)];
           }
           setAlarmsByCategory(next);
         }
@@ -774,7 +796,7 @@ export function AlertConfig({
               )}
             </div>
 
-            {utilityParameters.length > 0 ? (
+            {!isLibrary && utilityParameters.length > 0 ? (
               <div className="@container mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1064,19 +1086,34 @@ export function AlertConfig({
 
               {alarms.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-400">
-                  Chưa có cảnh báo tức thời nào cho {activeUtility}. Bấm vào một tham số bên trên hoặc nút bên dưới để thêm ngưỡng cảnh báo.
+                  {isLibrary
+                    ? `Mẫu chưa có dòng cảnh báo nào cho ${activeUtility}. Bấm "Thêm dòng" để thêm.`
+                    : `Chưa có cảnh báo tức thời nào cho ${activeUtility}. Bấm vào một tham số bên trên hoặc nút bên dưới để thêm ngưỡng cảnh báo.`}
                 </p>
               ) : null}
             </div>
 
             <button
               type="button"
-              onClick={() => addAlarmForParameter()}
+              onClick={() =>
+                isLibrary
+                  ? setAlarmsByCategory((current) => ({
+                      ...current,
+                      [fallbackCategoryId]: [...(current[fallbackCategoryId] ?? []), blankAlarm(fallbackCategoryId)],
+                    }))
+                  : addAlarmForParameter()
+              }
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-[#f8fafc] py-3.5 text-sm font-semibold text-slate-600 transition-colors hover:border-emerald-500 hover:bg-emerald-50/30 hover:text-emerald-700"
             >
               <span className="text-base leading-none text-emerald-600">+</span>
-              <span className="sm:hidden">Thêm cảnh báo</span>
-              <span className="hidden sm:inline">Thêm cảnh báo tức thời từ tham số Gateway</span>
+              {isLibrary ? (
+                <span>Thêm dòng</span>
+              ) : (
+                <>
+                  <span className="sm:hidden">Thêm cảnh báo</span>
+                  <span className="hidden sm:inline">Thêm cảnh báo tức thời từ tham số Gateway</span>
+                </>
+              )}
             </button>
           </section>
 
