@@ -308,7 +308,11 @@ export function AlertConfig({
   mode?: "project" | "library";
 }) {
   const isLibrary = mode === "library";
-  const utilities = useMemo(() => uniqueUtilities(initialUtilities), [initialUtilities]);
+  // Theo NỘI DUNG danh sách loại điểm đo (không theo tham chiếu mảng): trang cha truyền mảng mới mỗi lần render
+  // (VD [draft.meterType]) thì không được tải lại cấu hình — tải lại sẽ ghi đè ô đang nhập và báo ngược lên
+  // trang cha, tạo vòng lặp vô hạn làm treo trang.
+  const utilitiesKey = uniqueUtilities(initialUtilities).join("|");
+  const utilities = useMemo(() => (utilitiesKey ? utilitiesKey.split("|") : []), [utilitiesKey]);
   const firstUtility = utilities[0] ?? "Điện";
   const [activeUtility, setActiveUtility] = useState<MeterType>(firstUtility);
   const [categoriesByUtility, setCategoriesByUtility] = useState<Record<string, Category[]>>(() =>

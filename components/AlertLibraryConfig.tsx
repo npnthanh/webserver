@@ -110,8 +110,14 @@ export function AlertLibraryConfig() {
   const handleAlarmsChange = useCallback((alarmsByCategory: Record<string, unknown[]>) => {
     const json = JSON.stringify(alarmsByCategory);
     setBaselineJson((current) => current ?? json);
-    setDraft((current) => (current ? { ...current, alarmsByCategory } : current));
+    // Không đổi gì thì giữ nguyên draft (tránh render lại vô ích).
+    setDraft((current) =>
+      current && JSON.stringify(current.alarmsByCategory) !== json ? { ...current, alarmsByCategory } : current,
+    );
   }, []);
+  /** Loại điểm đo của mẫu đang sửa: mảng cố định theo loại (không tạo mảng mới mỗi lần render). */
+  const draftMeterType = draft?.meterType ?? "";
+  const editorUtilities = useMemo(() => (draftMeterType ? [draftMeterType] : []), [draftMeterType]);
 
   function nameTaken(name: string, id: string) {
     return templates.some(
@@ -315,7 +321,7 @@ export function AlertLibraryConfig() {
                 <AlertConfig
                   key={editorKey}
                   mode="library"
-                  initialUtilities={[draft.meterType]}
+                  initialUtilities={editorUtilities}
                   libraryAlarms={draft.alarmsByCategory}
                   onLibraryAlarmsChange={handleAlarmsChange}
                 />
