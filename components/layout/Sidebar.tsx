@@ -229,13 +229,15 @@ function SidebarBody({
           collapsed ? "justify-center px-2" : "justify-between px-5 sm:px-6"
         }`}
       >
-        <SidebarBrand
-          site={site}
-          collapsed={collapsed}
-          subtitle={
-            config?.module === "project-info" ? "QUẢN LÝ DỰ ÁN" : config ? "CẤU HÌNH DỰ ÁN" : site.tagline
-          }
-        />
+        <Link href="/" onClick={onLinkClick} aria-label={`${site.name} – về trang chủ`} className="min-w-0 rounded-lg transition-opacity hover:opacity-80">
+          <SidebarBrand
+            site={site}
+            collapsed={collapsed}
+            subtitle={
+              config?.module === "project-info" ? "QUẢN LÝ DỰ ÁN" : config ? "CẤU HÌNH DỰ ÁN" : site.tagline
+            }
+          />
+        </Link>
 
         {/* Close Button on Mobile Drawer */}
         {isMobile && (
