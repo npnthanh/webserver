@@ -1,0 +1,234 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { dbFetch } from "@/lib/db-client";
+
+type Source = "xff-1" | "xff-2" | "xff-3" | "x-real-ip" | "peer";
+type State = {
+  settings: { ipLimit: boolean; source: Source };
+  sources: Record<Source, string>;
+  blocked: {
+    kind: "pair" | "ip" | "account";
+    accountKey: string | null;
+    label: string | null;
+    ip: string | null;
+    fails: number;
+    retryAfter: number;
+    lastAt: number;
+  }[];
+};
+
+/** IP dành riêng cho tài liệu (RFC 5737), không thuộc ai: dùng để thử giả mạo. */
+const PROBE = "203.0.113.77";
+const PROBE_HEADERS = { "X-Forwarded-For": PROBE, "X-Real-IP": PROBE, "X-Ems-Peer": PROBE, "X-Ems-Ip-Probe": PROBE };
+const SOURCE_LABELS: Record<Source, string> = {
+  "xff-1": "X-Forwarded-For, vị trí 1 từ phải",
+  "xff-2": "X-Forwarded-For, vị trí 2 từ phải",
+  "xff-3": "X-Forwarded-For, vị trí 3 từ phải",
+  "x-real-ip": "X-Real-IP",
+  peer: "Kết nối trực tiếp",
+};
+
+function waitLabel(seconds: number) {
+  return seconds >= 60 ? `${Math.ceil(seconds / 60)} phút` : `${seconds} giây`;
+}
+
+/** Quản trị người dùng → Bảo vệ đăng nhập (chỉ Admin): ai đang bị chặn, gỡ chặn, bật giới hạn theo IP. */
+export function LoginGuardPanel() {
+  const [state, setState] = useState<State | null>(null);
+  /** Kết quả thử giả mạo: nguồn trả lại đúng IP giả là không tin được. */
+  const [forged, setForged] = useState<Record<Source, string> | null>(null);
+  const [source, setSource] = useState<Source | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(
+    () =>
+      dbFetch<State>("login-guard")
+        .then(setState)
+        .catch(() => undefined),
+    [],
+  );
+
+  useEffect(() => {
+    const first = window.setTimeout(() => void refresh(), 0);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 15_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [refresh]);
+
+  async function send(body: Record<string, unknown>, headers?: Record<string, string>) {
+    setBusy(true);
+    try {
+      setState(await dbFetch<State>("login-guard", { method: "POST", body: JSON.stringify(body), headers }));
+    } catch {
+      // dbFetch đã báo lỗi ở góc phải.
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function probe() {
+    setBusy(true);
+    try {
+      setForged((await dbFetch<State>("login-guard", { headers: PROBE_HEADERS })).sources);
+    } catch {
+      setForged(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!state) return null;
+  const { settings, sources, blocked } = state;
+  const available = (Object.keys(SOURCE_LABELS) as Source[]).filter((key) => sources[key] || (forged && forged[key]));
+  const unsafe = (key: Source) => forged !== null && forged[key] === PROBE;
+  const chosen = source ?? settings.source;
+
+  return (
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">Bảo vệ đăng nhập</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Sai 5 lần phải chờ 1 phút, sai tiếp chờ 5 rồi 15 phút. Giới hạn theo IP:{" "}
+            <b className={settings.ipLimit ? "text-emerald-700" : "text-amber-700"}>{settings.ipLimit ? "đang bật" : "đang tắt"}</b>.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+        >
+          {open ? "Đóng thiết lập IP" : "Thiết lập giới hạn theo IP"}
+        </button>
+      </div>
+
+      {open ? (
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600">
+          <ol className="list-decimal space-y-1 pl-4">
+            <li>Tìm &quot;what is my ip&quot; trên Google để biết IP thật của bạn.</li>
+            <li>
+              Bấm <b>Kiểm tra giả mạo</b>: web gửi kèm một IP giả để xem nguồn nào tin được.
+            </li>
+            <li>
+              Chọn nguồn có nhãn <b>Tin được</b> và hiện <b>đúng IP thật của bạn</b>, rồi bật.
+            </li>
+          </ol>
+          <div className="mt-3 space-y-1.5">
+            {available.length === 0 ? <p className="text-amber-700">Server chưa nhận được địa chỉ IP nào.</p> : null}
+            {available.map((key) => (
+              <label key={key} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                <input
+                  type="radio"
+                  name="ip-source"
+                  checked={chosen === key}
+                  onChange={() => setSource(key)}
+                  className="accent-emerald-600"
+                />
+                <span className="font-medium text-slate-700">{SOURCE_LABELS[key]}</span>
+                <code className="rounded bg-slate-100 px-1.5 py-0.5">{sources[key] || "không có"}</code>
+                {forged ? (
+                  <span className={unsafe(key) ? "font-semibold text-rose-600" : "font-semibold text-emerald-700"}>
+                    {unsafe(key) ? "Giả mạo được" : "Tin được"}
+                  </span>
+                ) : null}
+              </label>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void probe()}
+              className="h-9 rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Kiểm tra giả mạo
+            </button>
+            <button
+              type="button"
+              disabled={busy || !forged || unsafe(chosen) || !sources[chosen]}
+              onClick={() => void send({ action: "settings", ipLimit: true, source: chosen }, PROBE_HEADERS)}
+              className="h-9 rounded-lg bg-emerald-600 px-3 font-semibold text-white hover:bg-emerald-700 disabled:opacity-40"
+            >
+              {settings.ipLimit ? "Cập nhật nguồn IP" : "Bật giới hạn theo IP"}
+            </button>
+            {settings.ipLimit ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void send({ action: "settings", ipLimit: false, source: chosen })}
+                className="h-9 rounded-lg border border-rose-200 bg-white px-3 font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+              >
+                Tắt
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {blocked.length === 0 ? (
+        <p className="mt-3 text-xs text-slate-400">Không có ai đang bị chặn.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full min-w-[560px] text-left text-xs">
+            <thead className="bg-slate-50 text-[11px] font-semibold text-slate-500">
+              <tr>
+                <th className="px-3 py-2">Bị chặn</th>
+                <th className="px-3 py-2">IP gần nhất</th>
+                <th className="px-3 py-2">Còn chờ</th>
+                <th className="px-3 py-2 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {blocked.map((item, index) => (
+                <tr key={`${item.kind}-${item.accountKey ?? item.ip}-${index}`}>
+                  <td className="px-3 py-2 text-slate-700">
+                    {item.kind === "ip" ? (
+                      "Địa chỉ IP"
+                    ) : (
+                      <>
+                        <b>{item.label || "—"}</b>{" "}
+                        <span className="text-slate-400">
+                          {item.accountKey?.startsWith("x:")
+                            ? "(tài khoản không tồn tại)"
+                            : item.kind === "account"
+                              ? `(đang bị dò, ${item.fails} lần sai / giờ)`
+                              : item.accountKey?.startsWith("c:")
+                                ? "(khách hàng)"
+                                : "(quản trị)"}
+                        </span>
+                      </>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-slate-500">{item.ip ?? "—"}</td>
+                  <td className="px-3 py-2 text-slate-600">{item.retryAfter > 0 ? waitLabel(item.retryAfter) : "—"}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void send(
+                          item.kind === "ip"
+                            ? { action: "unblock", ip: item.ip }
+                            : { action: "unblock", accountKey: item.accountKey },
+                        )
+                      }
+                      className="font-semibold text-emerald-700 hover:underline disabled:opacity-50"
+                    >
+                      Gỡ chặn
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

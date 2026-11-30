@@ -13,6 +13,16 @@ import {
   type PermissionModuleId,
 } from "@/lib/permissions";
 import { authorizeEms, filterForSession } from "@/lib/server-access";
+import {
+  LoginGuardError,
+  loginGuardState,
+  releaseAttempt,
+  reserveAttempt,
+  saveLoginGuardSettings,
+  unblockLogin,
+  waitText,
+  type GuardResult,
+} from "@/lib/server-login-guard";
 import { deleteRole, listRoles, resolveRole, roleExists, RoleError, saveRole } from "@/lib/server-roles";
 import { ensureAccountProjectsSchema, ensureCustomerAccountsSchema, getServerSession, requirePermission } from "@/lib/server-auth";
 import {
@@ -106,6 +116,7 @@ const RESOURCE_NAMES = new Set([
   "meter-replacements",
   "report-templates",
   "project-public",
+  "login-guard",
 ]);
 
 /** Lỗi nghiệp vụ: thông điệp được trả nguyên văn cho người dùng với HTTP 400. */
@@ -1015,12 +1026,44 @@ async function saveResource(resource: string, body: Row) {
       ]);
       previousProjects.set(asString(item.id), new Set(rows.map((row) => asString(row.projectId))));
     }
+    // Tra trước khi mở giao dịch: gọi pool trong lúc đang giữ kết nối của giao dịch có thể làm cạn pool (4 kết nối).
+    const roleInfo = new Map<string, { exists: boolean; permissions: Permission[] }>();
+    for (const item of items as Row[]) {
+      const role = normalizeAccountRole(asString(item.role));
+      if (roleInfo.has(role)) continue;
+      roleInfo.set(role, { exists: await roleExists(role), permissions: (await resolveRole(role)).permissions });
+    }
+    // Đổi mật khẩu bằng mật khẩu cũ cũng là một đường dò mật khẩu: dùng chung giới hạn số lần sai.
+    const passwordAttempts: { attempt: GuardResult; key: string }[] = [];
+    const releaseAll = async (success: boolean) => {
+      for (const { attempt, key } of passwordAttempts) await releaseAttempt(attempt, success ? key : null);
+    };
+    for (const item of items as Row[]) {
+      if (!asString(item.password).trim() || item.resetPassword === true || !asString(item.currentPassword)) continue;
+      // Lấy id đúng như trong database: id gửi lên khác hoa/thường vẫn khớp, không được tính thành bộ đếm mới.
+      const [target] = await queryRows<Row>("SELECT id, username FROM accounts WHERE id = ? LIMIT 1", [asString(item.id)]);
+      if (!target) continue;
+      const key = `a:${asString(target.id)}`;
+      const attempt = await reserveAttempt({
+        accounts: [{ key, label: asString(target.username) }],
+        identity: `s:${session?.userId ?? ""}`,
+        ip: "unknown",
+        known: true,
+        ipLimit: false,
+      });
+      if (attempt.blocked) {
+        await releaseAll(false);
+        throw new UserFacingError(`Nhập sai mật khẩu hiện tại quá nhiều lần. Thử lại sau ${waitText(attempt.retryAfter)}.`);
+      }
+      passwordAttempts.push({ attempt, key });
+    }
+    const WRONG_CURRENT_PASSWORD = "Mật khẩu hiện tại không đúng.";
     await transaction(async (connection) => {
       for (const item of items as Row[]) {
         const rawPassword = asString(item.password).trim();
         const insertPassword = rawPassword || "123456";
         const role = normalizeAccountRole(asString(item.role));
-        if (!(await roleExists(role))) {
+        if (!roleInfo.get(role)?.exists) {
           throw new UserFacingError(`Vai trò "${role}" không tồn tại. Tạo vai trò ở Cấu hình phân quyền trước.`);
         }
         const [found] = await connection.execute<RowDataPacket[]>(
@@ -1047,7 +1090,7 @@ async function saveResource(resource: string, body: Row) {
           if (item.resetPassword === true) throw new UserFacingError("Chỉ Admin được đặt lại mật khẩu tài khoản khác.");
           // Không cấp cho người khác quyền mà chính mình không có.
           if (!existingRole) {
-            const granted = (await resolveRole(role)).permissions;
+            const granted = roleInfo.get(role)?.permissions ?? [];
             if (granted.some((permission) => !hasPermission(session, permission))) {
               throw new UserFacingError("Không thể gán vai trò có quyền cao hơn vai trò của bạn.");
             }
@@ -1092,7 +1135,7 @@ async function saveResource(resource: string, body: Row) {
             const currentPassword = asString(item.currentPassword);
             if (!currentPassword) throw new UserFacingError("Vui lòng nhập mật khẩu hiện tại.");
             const provided = createHash("sha256").update(currentPassword, "utf8").digest("hex");
-            if (provided !== currentHash) throw new UserFacingError("Mật khẩu hiện tại không đúng.");
+            if (provided !== currentHash) throw new UserFacingError(WRONG_CURRENT_PASSWORD);
           }
           // Mật khẩu của tài khoản đã có bị đổi: đăng xuất các phiên cũ của tài khoản đó
           // (trừ khi đang tự đổi cho chính mình, để không tự đăng xuất).
@@ -1139,7 +1182,12 @@ async function saveResource(resource: string, body: Row) {
           }
         }
       }
+    }).catch(async (error: unknown) => {
+      // Lỗi khác (trùng email, thiếu quyền...) không phải đoán mật khẩu nên hoàn lại lượt đã ghi.
+      if (!(error instanceof Error) || error.message !== WRONG_CURRENT_PASSWORD) await releaseAll(false);
+      throw error;
     });
+    await releaseAll(true);
     // Mỗi dự án một người quản lý: dự án vừa giao cho tài khoản Manage này thì gỡ người cũ;
     // dự án bị bỏ khỏi tài khoản thì cập nhật lại thông tin liên hệ.
     const today = vietnamNow().date;
@@ -1826,6 +1874,8 @@ export async function GET(request: NextRequest, context: Params) {
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
     const access = await authorizeEms(resource, "GET", request.nextUrl.searchParams);
     if (access.response) return access.response;
+    // Bảo vệ đăng nhập: không khai báo trong server-access nên chỉ Admin gọi được.
+    if (resource === "login-guard") return Response.json(await loginGuardState(request.headers));
     if (resource === "roles") {
       // Danh sách vai trò: trang phân quyền (Admin) và ô chọn vai trò khi tạo tài khoản.
       const gate = await requirePermission("users.view");
@@ -1884,6 +1934,17 @@ export async function POST(request: NextRequest, context: Params) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return badRequest("Dữ liệu gửi lên không hợp lệ.");
     const access = await authorizeEms(resource, "POST", request.nextUrl.searchParams, body);
     if (access.response) return access.response;
+    if (resource === "login-guard") {
+      try {
+        if (body.action === "settings") await saveLoginGuardSettings(body, request.headers);
+        else if (body.action === "unblock") await unblockLogin(body);
+        else return badRequest("Thao tác không hợp lệ.");
+      } catch (error) {
+        if (error instanceof LoginGuardError) return badRequest(error.message);
+        throw error;
+      }
+      return Response.json(await loginGuardState(request.headers));
+    }
     if (resource === "roles") {
       // Chỉ Admin phân quyền cho các vai trò khác.
       const session = await getServerSession();
@@ -2068,6 +2129,7 @@ export async function DELETE(request: NextRequest, context: Params) {
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
     const access = await authorizeEms(resource, "DELETE", request.nextUrl.searchParams);
     if (access.response) return access.response;
+    if (resource === "login-guard") return badRequest("Thao tác không hợp lệ.");
     if (resource === "roles") {
       const session = await getServerSession();
       if (!isAdminRole(session)) return forbidden("Chỉ Admin được cấu hình phân quyền.");

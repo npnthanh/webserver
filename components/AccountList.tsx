@@ -11,7 +11,8 @@ import {
   removeAccount,
   type Account,
 } from "@/lib/accounts";
-import { canManageAccountRole, hasPermission } from "@/lib/permissions";
+import { LoginGuardPanel } from "@/components/LoginGuardPanel";
+import { canManageAccountRole, hasPermission, isAdminRole } from "@/lib/permissions";
 import { hydrateProjects, loadProjects, type Project } from "@/lib/projects";
 import { hydrateRoles, roleDisplayName, type RoleDefinition } from "@/lib/roles";
 
@@ -274,6 +275,8 @@ export function AccountList() {
           </div>
         </div>
       </section>
+
+      {isAdminRole(session) ? <LoginGuardPanel /> : null}
 
       <ConfirmDialog
         open={Boolean(accountToDelete)}

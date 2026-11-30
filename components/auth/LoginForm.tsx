@@ -25,6 +25,19 @@ export function LoginForm({
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  /** Sai quá nhiều lần: số giây còn phải chờ của đúng tài khoản vừa nhập (đổi tài khoản khác thì không chặn nút). */
+  const [wait, setWait] = useState<{ identifier: string; seconds: number } | null>(null);
+  const waiting = wait && wait.seconds > 0 && wait.identifier === identifier.trim().toLowerCase() ? wait.seconds : 0;
+  const counting = Boolean(wait && wait.seconds > 0);
+
+  useEffect(() => {
+    if (!counting) return;
+    const timer = window.setInterval(
+      () => setWait((current) => (current && current.seconds > 1 ? { ...current, seconds: current.seconds - 1 } : null)),
+      1000,
+    );
+    return () => window.clearInterval(timer);
+  }, [counting]);
   const [project, setProject] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
@@ -48,7 +61,8 @@ export function LoginForm({
     const result = await login(identifier, password, projectId, rememberMe);
 
     if (!result.ok) {
-      setError(result.message);
+      if (result.retryAfter) setWait({ identifier: identifier.trim().toLowerCase(), seconds: result.retryAfter });
+      setError(result.retryAfter ? "" : result.message);
       setSubmitting(false);
       return;
     }
@@ -221,6 +235,18 @@ export function LoginForm({
               </label>
             </div>
 
+            {waiting > 0 ? (
+              <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                <AlertCircleIcon className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  Đăng nhập sai quá nhiều lần. Thử lại sau{" "}
+                  <b className="tabular-nums">
+                    {Math.floor(waiting / 60)}:{String(waiting % 60).padStart(2, "0")}
+                  </b>
+                </span>
+              </div>
+            ) : null}
+
             {/* Error Message Alert */}
             {error && (
               <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 animate-fadeIn">
@@ -232,7 +258,7 @@ export function LoginForm({
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || waiting > 0}
               className="group relative flex h-12 w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 p-px font-medium text-white shadow-lg shadow-emerald-950/50 hover:shadow-emerald-900/80 active:scale-[0.99] disabled:opacity-60 transition-all duration-200 mt-2 cursor-pointer"
             >
               <span className="flex h-full w-full items-center justify-center rounded-[11px] bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-6 text-sm font-semibold transition-all group-hover:bg-opacity-90">

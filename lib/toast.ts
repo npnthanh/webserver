@@ -60,6 +60,7 @@ export function shouldToastRequest(resource: string, method: string) {
 export function requestToastText(resource: string, method: string, ok: boolean) {
   const label = RESOURCE_LABELS[resource];
   if (resource === "notification-test") return ok ? "Đã gửi thử thành công" : "Gửi thử thất bại";
+  if (resource === "login-guard") return ok ? "Đã cập nhật bảo vệ đăng nhập" : "Cập nhật bảo vệ đăng nhập thất bại";
   if (resource === "project-deletions") return ok ? "Đã cập nhật yêu cầu xoá dự án" : "Xử lý yêu cầu xoá dự án thất bại";
   if (resource === "projects" && method === "DELETE") {
     return ok ? "Đã gửi yêu cầu xoá dự án" : "Gửi yêu cầu xoá dự án thất bại";

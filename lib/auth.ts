@@ -22,7 +22,7 @@ export type AuthSession = {
 
 export type AuthResult =
   | { ok: true; session: AuthSession }
-  | { ok: false; message: string };
+  | { ok: false; message: string; /** Số giây phải chờ trước khi thử lại (đăng nhập sai quá nhiều lần). */ retryAfter?: number };
 
 let sessionCache: AuthSession | null = null;
 let sessionHydration: Promise<AuthSession | null> | null = null;
@@ -156,7 +156,14 @@ async function loginRequest(input: {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
-    const result = (await response.json()) as { session?: AuthSession; error?: string };
+    const result = (await response.json()) as { session?: AuthSession; error?: string; retryAfter?: number };
+    if (response.status === 429) {
+      return {
+        ok: false,
+        message: result.error || "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau.",
+        retryAfter: Math.max(1, Math.ceil(Number(result.retryAfter) || 60)),
+      };
+    }
     if (!response.ok || !result.session) throw new Error(result.error || "Tài khoản hoặc mật khẩu không đúng.");
     writeSession(result.session);
     return { ok: true, session: result.session };

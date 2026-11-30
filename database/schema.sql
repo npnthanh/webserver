@@ -610,3 +610,35 @@ CREATE TABLE IF NOT EXISTS roles (
 
 INSERT IGNORE INTO roles (id, name, description, permissions_json)
 VALUES ('Manage', 'Manage', 'Quản trị theo dự án được giao', '["projects.view","projects.create","projects.update","projects.delete","devices.view","devices.create","devices.update","devices.delete","gateway.view","gateway.update","emissionFactors.view","emissionFactors.create","emissionFactors.update","emissionFactors.delete","meterTypes.view","meterTypes.create","meterTypes.update","meterTypes.delete","libraries.view","libraries.create","libraries.update","libraries.delete"]');
+
+-- Giới hạn số lần đăng nhập sai (lib/server-login-guard.ts; server cũng tự tạo khi chạy).
+CREATE TABLE IF NOT EXISTS login_attempts (
+  key_hash CHAR(64) NOT NULL,
+  kind VARCHAR(10) NOT NULL,
+  account_key VARCHAR(80) NULL,
+  label VARCHAR(160) NULL,
+  ip VARCHAR(64) NULL,
+  fails INT NOT NULL DEFAULT 0,
+  level INT NOT NULL DEFAULT 0,
+  window_at BIGINT NOT NULL DEFAULT 0,
+  blocked_until BIGINT NOT NULL DEFAULT 0,
+  last_at BIGINT NOT NULL DEFAULT 0,
+  notified_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (key_hash),
+  KEY idx_login_attempts_last (last_at),
+  KEY idx_login_attempts_account (account_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS login_devices (
+  token_hash CHAR(64) NOT NULL,
+  account_key VARCHAR(80) NOT NULL,
+  last_at BIGINT NOT NULL,
+  PRIMARY KEY (token_hash, account_key),
+  KEY idx_login_devices_last (last_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS login_guard_settings (
+  id INT NOT NULL,
+  payload LONGTEXT NOT NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

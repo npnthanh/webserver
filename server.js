@@ -20,6 +20,8 @@ app.prepare()
     const server = createServer((req, res) => {
       try {
         const parsedUrl = parse(req.url, true);
+        // IP của kết nối thật (bảo vệ đăng nhập): luôn ghi đè để người gọi không tự khai được.
+        req.headers["x-ems-peer"] = req.socket.remoteAddress || "";
         // Bản tin gateway (POST /api/gateway, hoặc POST / được middleware chuyển về đó): gửi xong ACK thì
         // đóng kết nối luôn, thay cho header "Connection: close" (không còn ghi từ này vào ACK).
         if (req.method === "POST" && (parsedUrl.pathname === "/api/gateway" || parsedUrl.pathname === "/")) {
