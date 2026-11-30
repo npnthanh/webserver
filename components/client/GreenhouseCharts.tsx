@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@/components/auth/useAuth";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { canEditCustomerConfig } from "@/lib/customer-accounts";
+import { hasPermission } from "@/lib/permissions";
 import { hydrateFactorGroups } from "@/lib/emission-factors";
 import { exportToExcel, type ExcelCellValue } from "@/lib/excel-export";
 import {
@@ -136,6 +139,10 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
   const [timeFilter, setTimeFilter] = useState<TimeFilterValue>(DEFAULT_TIME_FILTER);
 
   // State cho modal Nhập số liệu 12 tháng
+  const { session } = useAuth();
+  /** Người chỉ xem không nhập số liệu (server cũng từ chối lưu). */
+  const canEnterData =
+    session?.portal === "admin" ? hasPermission(session, "projects.update") : Boolean(session) && canEditCustomerConfig(session, projectId);
   const [editingSource, setEditingSource] = useState<GhgEmissionSource | null>(null);
   const [modalYear, setModalYear] = useState<number>(DEFAULT_TIME_FILTER.year);
   const [draftEntries, setDraftEntries] = useState<DraftEntries>({});
@@ -969,7 +976,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                           <td
                             className="py-3 pr-2"
                             onClick={(e) => {
-                              if (row.method !== "meter") {
+                              if (row.method !== "meter" && canEnterData) {
                                 e.stopPropagation();
                                 openManualEdit(row);
                               }
@@ -977,6 +984,12 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                           >
                             {row.method === "meter" ? (
                               <span className="text-[11px] text-slate-400">Từ điểm đo</span>
+                            ) : !canEnterData ? (
+                              <span className="text-[11px] font-medium text-slate-600">
+                                {row.activityValue != null && row.activityValue > 0
+                                  ? `${formatNumber(row.activityValue)} ${fixedUnit}`
+                                  : "Chưa nhập"}
+                              </span>
                             ) : (
                               <button
                                 type="button"

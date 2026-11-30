@@ -375,6 +375,12 @@ function upstreamBaseUrl() {
   return raw.replace(/\/+$/, "");
 }
 
+/** Mã đồng bộ giữa hai server (GATEWAY_SYNC_TOKEN đặt giống nhau ở cả hai); chưa đặt thì gọi như trước. */
+function upstreamHeaders(): Record<string, string> {
+  const token = process.env.GATEWAY_SYNC_TOKEN?.trim();
+  return token ? { "x-ems-sync-token": token } : {};
+}
+
 export function ensureGatewaySchema() {
   schemaReady ??= createSchema().catch((error) => {
     schemaReady = null;
@@ -808,7 +814,7 @@ async function ensureUpstreamHistoryBackfill(base: string) {
       for (const day of days) {
         const res = await fetch(
           `${base}/api/gateway/series?projectId=PRJ-2401&from=${day}&to=${day}&limit=8000`,
-          { cache: "no-store", signal: AbortSignal.timeout(12000) },
+          { cache: "no-store", headers: upstreamHeaders(), signal: AbortSignal.timeout(12000) },
         ).catch(() => null);
         if (!res || !res.ok) continue;
         const samples = (await res.json()) as Array<{
@@ -882,6 +888,7 @@ async function syncFromUpstreamGateway() {
       lastUpstreamSyncAt = Date.now();
       const res = await fetch(`${base}/api/gateway/console`, {
         cache: "no-store",
+        headers: upstreamHeaders(),
         signal: AbortSignal.timeout(4500),
       });
       if (!res.ok) return;
@@ -1811,11 +1818,13 @@ async function syncUpstreamDayIfNeeded(day: string) {
             const url = `${base}/api/gateway/console?from=${encodeURIComponent(wStartIso)}&to=${encodeURIComponent(wEndIso)}`;
             let res = await fetch(url, {
               cache: "no-store",
+              headers: upstreamHeaders(),
               signal: AbortSignal.timeout(8000),
             }).catch(() => null);
             if (!res || !res.ok) {
               res = await fetch(url, {
                 cache: "no-store",
+                headers: upstreamHeaders(),
                 signal: AbortSignal.timeout(8000),
               }).catch(() => null);
             }

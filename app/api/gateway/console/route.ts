@@ -6,6 +6,8 @@ import {
   saveGatewayThreshold,
 } from "@/lib/gateway-store";
 
+import { authorizeGatewayConsole, authorizeGatewayWrite } from "@/lib/server-access";
+
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -22,12 +24,19 @@ function isoParam(value: string | null) {
 
 export async function GET(request: NextRequest) {
   try {
+    const access = await authorizeGatewayConsole(request.headers);
+    if ("response" in access) return access.response;
     const data = await getGatewayConsole({
       from: isoParam(request.nextUrl.searchParams.get("from")),
       to: isoParam(request.nextUrl.searchParams.get("to")),
       gatewayId: request.nextUrl.searchParams.get("gatewayId")?.trim() || undefined,
     });
-    return Response.json(data);
+    return Response.json({
+      ...data,
+      // Mật khẩu WiFi và khoá HMAC chỉ trả cho người được sửa gateway.
+      gateways: access.secrets ? data.gateways : data.gateways.map((item) => ({ ...item, passWifi: null, hmacSecret: null })),
+      ...(access.packets ? {} : { packets: [], logs: [] }),
+    });
   } catch (error) {
     console.error("Gateway console error", error);
     return Response.json({ error: "Không thể tải dữ liệu gateway." }, { status: 500 });
@@ -37,6 +46,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
+    const blocked = await authorizeGatewayWrite(body);
+    if (blocked) return blocked;
     const action = typeof body.action === "string" ? body.action : "";
 
     if (action === "config") {

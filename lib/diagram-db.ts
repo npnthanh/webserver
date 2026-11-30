@@ -1,3 +1,6 @@
+import { readSession } from "@/lib/auth";
+import { canEditCustomerConfig } from "@/lib/customer-accounts";
+import { hasPermission } from "@/lib/permissions";
 import { dbFetch, emitDbChange } from "@/lib/db-client";
 
 export type SavedDiagramDisplay = {
@@ -44,10 +47,18 @@ export function hydrateDiagramState(projectId: string, utility: string) {
   return request;
 }
 
-export function saveDiagramState(state: SavedDiagramState) {
+/** Người chỉ xem vẫn kéo / phóng sơ đồ trên máy mình nhưng không ghi vào dự án (server cũng từ chối). */
+function canSaveDiagram(projectId: string) {
+  const session = readSession();
+  if (!session) return false;
+  return session.portal === "admin" ? hasPermission(session, "projects.update") : canEditCustomerConfig(session, projectId);
+}
+
+export function saveDiagramState(state: SavedDiagramState): Promise<void> {
   const cacheKey = key(state.projectId, state.utility);
   stateCache.set(cacheKey, state);
   emitDbChange("diagram-states");
+  if (!canSaveDiagram(state.projectId)) return Promise.resolve();
   const previous = pendingSaves.get(cacheKey) ?? Promise.resolve();
   const request = previous
     .catch(() => undefined)

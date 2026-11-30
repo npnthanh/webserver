@@ -7,6 +7,8 @@ import {
   getProjectGatewaySeries,
 } from "@/lib/gateway-store";
 
+import { authorizeGatewaySeries } from "@/lib/server-access";
+
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -14,6 +16,13 @@ export async function GET(request: NextRequest) {
   const projectId = request.nextUrl.searchParams.get("projectId")?.trim() ?? "";
   if (!projectId) {
     return Response.json({ error: "Thiếu mã dự án." }, { status: 400 });
+  }
+  try {
+    const blocked = await authorizeGatewaySeries(request.headers, projectId);
+    if (blocked) return blocked;
+  } catch (error) {
+    console.error("Gateway series auth error", error);
+    return Response.json({ error: "Không thể kiểm tra phiên đăng nhập." }, { status: 500 });
   }
   const year = Number(request.nextUrl.searchParams.get("year"));
   const month = Number(request.nextUrl.searchParams.get("month"));

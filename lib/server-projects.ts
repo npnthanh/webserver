@@ -1,5 +1,7 @@
 import "server-only";
 import type { Project } from "@/lib/projects";
+import { canReadProject } from "@/lib/server-access";
+import { getServerSession } from "@/lib/server-auth";
 import { queryRows } from "@/lib/server-db";
 
 export async function getProjectFromDb(id: string): Promise<Project | undefined> {
@@ -12,6 +14,21 @@ export async function getProjectFromDb(id: string): Promise<Project | undefined>
   );
   const row = rows[0];
   if (!row) return undefined;
+  // Dữ liệu trang được gửi kèm trong HTML kể cả khi trình duyệt chỉ hiện form đăng nhập: chưa có quyền xem dự án thì
+  // chỉ trả phần vỏ (tên, màu), không kèm liên hệ, người nhận cảnh báo…
+  if (!canReadProject(await getServerSession(), id)) {
+    return {
+      id: row.id as string,
+      initials: row.initials as string,
+      accent: row.accent as string,
+      name: row.name as string,
+      customer: "",
+      status: row.status as Project["status"],
+      startDate: "",
+      meterTypes: [],
+      recipients: [],
+    };
+  }
   const meterTypes = await queryRows<Record<string, unknown>>(
     `SELECT meter_type_name AS name FROM project_meter_types
       WHERE project_id = ? ORDER BY meter_type_name`,

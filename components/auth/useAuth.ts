@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AUTH_EVENT, hydrateSession, type AuthSession } from "@/lib/auth";
+import { AUTH_EVENT, hydrateSession, readSession, type AuthSession } from "@/lib/auth";
 
 export function useAuth() {
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -13,7 +13,8 @@ export function useAuth() {
       void hydrateSession().then((next) => {
         if (active) setSession(next);
       }).catch(() => {
-        if (active) setSession(null);
+        // Lỗi mạng / máy chủ tạm thời: giữ phiên đang có, không đá người dùng ra form đăng nhập.
+        if (active) setSession(readSession());
       });
     };
     sync();

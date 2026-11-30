@@ -97,6 +97,11 @@ export function hydrateProjects() {
   return projectsHydration;
 }
 
+/** Tên dự án cho trang đăng nhập (chưa có phiên nên không tải được danh sách dự án). */
+export function loadPublicProject(projectId: string) {
+  return dbFetch<{ id: string; name: string } | null>("project-public", { query: { projectId } }).catch(() => null);
+}
+
 export async function upsertProject(project: Project) {
   const saved = await dbFetch<Project[]>("projects", {
     method: "POST",

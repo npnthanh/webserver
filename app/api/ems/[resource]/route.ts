@@ -12,6 +12,7 @@ import {
   type Permission,
   type PermissionModuleId,
 } from "@/lib/permissions";
+import { authorizeEms, filterForSession } from "@/lib/server-access";
 import { deleteRole, listRoles, resolveRole, roleExists, RoleError, saveRole } from "@/lib/server-roles";
 import { ensureAccountProjectsSchema, ensureCustomerAccountsSchema, getServerSession, requirePermission } from "@/lib/server-auth";
 import {
@@ -104,6 +105,7 @@ const RESOURCE_NAMES = new Set([
   "cost-library",
   "meter-replacements",
   "report-templates",
+  "project-public",
 ]);
 
 /** Lỗi nghiệp vụ: thông điệp được trả nguyên văn cho người dùng với HTTP 400. */
@@ -654,6 +656,11 @@ async function getResource(resource: string, request: NextRequest) {
       projectId ? [projectId] : [],
     );
   }
+  if (resource === "project-public") {
+    // Trang đăng nhập của dự án (chưa có phiên): chỉ mã và tên dự án.
+    const [row] = projectId ? await queryRows<Row>("SELECT id, name FROM projects WHERE id = ? LIMIT 1", [projectId]) : [];
+    return row ? { id: asString(row.id), name: asString(row.name) } : null;
+  }
   if (resource === "projects") {
     const session = await getServerSession();
     const allowedProjectIds =
@@ -1194,6 +1201,12 @@ async function saveResource(resource: string, body: Row) {
     const rawPassword = asString(body.password).trim();
     const insertPassword = rawPassword || "123456";
     const role = asString(body.role).trim() || "Admin";
+    // Trùng username / email với tài khoản khác: ON DUPLICATE KEY bên dưới sẽ ghi đè (chiếm) tài khoản đó.
+    const [clash] = await queryRows<Row>(
+      "SELECT id FROM customer_accounts WHERE (username = ? OR email = ?) AND id <> ? LIMIT 1",
+      [asString(body.username), asString(body.email), asString(body.id)],
+    );
+    if (clash) throw new UserFacingError("Tên đăng nhập hoặc email đã được tài khoản khác sử dụng.");
     await emsDb.execute(
       `INSERT INTO customer_accounts (id, username, email, display_name, role, project_id, password_hash)
        VALUES (?, ?, ?, ?, ?, ?, SHA2(?, 256))
@@ -1754,11 +1767,12 @@ function pointNameFromAlertMessage(message: string) {
 }
 
 /** Tài nguyên ghi trực tiếp vào bảng của một chức năng trong ma trận phân quyền (POST = thêm / sửa, DELETE = xoá). */
-const RESOURCE_MODULE: Record<string, { module: PermissionModuleId; table: string }> = {
-  projects: { module: "projects", table: "projects" },
-  devices: { module: "devices", table: "devices" },
-  "emission-factors": { module: "emissionFactors", table: "emission_factor_groups" },
-  "meter-types": { module: "meterTypes", table: "meter_types" },
+const RESOURCE_MODULE: Record<string, { module: PermissionModuleId; table: string; key: "id" | "name" }> = {
+  projects: { module: "projects", table: "projects", key: "id" },
+  devices: { module: "devices", table: "devices", key: "id" },
+  "emission-factors": { module: "emissionFactors", table: "emission_factor_groups", key: "id" },
+  // Loại đồng hồ khoá theo tên; đổi tên thì tên cũ nằm ở previousName.
+  "meter-types": { module: "meterTypes", table: "meter_types", key: "name" },
 };
 
 /**
@@ -1784,19 +1798,23 @@ async function gateModuleWrite(resource: string, method: "POST" | "DELETE", body
   const items = (Array.isArray(body?.items) ? (body?.items as unknown[]) : [body]).filter(
     (item): item is Row => Boolean(item) && typeof item === "object",
   );
-  const ids = items.map((item) => asString(item.id).trim()).filter(Boolean);
+  const keyOf = (item: Row) =>
+    target.key === "name"
+      ? asString(item.previousName).trim() || asString(item.name).trim()
+      : asString(item.id).trim();
+  const ids = items.map(keyOf).filter(Boolean);
   const existing = ids.length
     ? new Set(
         (
           await queryRows<Row>(
-            `SELECT id FROM ${target.table} WHERE id IN (${ids.map(() => "?").join(",")})`,
+            `SELECT ${target.key} AS id FROM ${target.table} WHERE ${target.key} IN (${ids.map(() => "?").join(",")})`,
             ids,
           )
         ).map((row) => asString(row.id)),
       )
     : new Set<string>();
-  const creating = items.some((item) => !existing.has(asString(item.id).trim()));
-  const updating = items.some((item) => existing.has(asString(item.id).trim()));
+  const creating = items.some((item) => !existing.has(keyOf(item)));
+  const updating = items.some((item) => existing.has(keyOf(item)));
   if (creating && !hasPermission(session, need("create"))) return forbidden("Vai trò của bạn không có quyền thêm mới mục này.");
   if (updating && !hasPermission(session, need("update"))) return forbidden("Vai trò của bạn không có quyền sửa mục này.");
   return null;
@@ -1806,6 +1824,8 @@ export async function GET(request: NextRequest, context: Params) {
   try {
     const resource = await resourceName(context);
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
+    const access = await authorizeEms(resource, "GET", request.nextUrl.searchParams);
+    if (access.response) return access.response;
     if (resource === "roles") {
       // Danh sách vai trò: trang phân quyền (Admin) và ô chọn vai trò khi tạo tài khoản.
       const gate = await requirePermission("users.view");
@@ -1850,7 +1870,7 @@ export async function GET(request: NextRequest, context: Params) {
       if (!gate.ok || !canAccessAdminProject(gate.session, projectId)) return forbidden();
       return Response.json(await listMeterReplacements(projectId));
     }
-    return Response.json(await getResource(resource, request));
+    return Response.json(filterForSession(resource, access.session, await getResource(resource, request)));
   } catch (error) {
     return serverError(error);
   }
@@ -1860,12 +1880,16 @@ export async function POST(request: NextRequest, context: Params) {
   try {
     const resource = await resourceName(context);
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
+    const body = (await request.json().catch(() => null)) as Row | null;
+    if (!body || typeof body !== "object" || Array.isArray(body)) return badRequest("Dữ liệu gửi lên không hợp lệ.");
+    const access = await authorizeEms(resource, "POST", request.nextUrl.searchParams, body);
+    if (access.response) return access.response;
     if (resource === "roles") {
       // Chỉ Admin phân quyền cho các vai trò khác.
       const session = await getServerSession();
       if (!isAdminRole(session)) return forbidden("Chỉ Admin được cấu hình phân quyền.");
       try {
-        return Response.json(await saveRole((await request.json()) as Row));
+        return Response.json(await saveRole(body));
       } catch (error) {
         if (error instanceof RoleError) return badRequest(error.message);
         throw error;
@@ -1886,7 +1910,6 @@ export async function POST(request: NextRequest, context: Params) {
     if (resource === "cost-library") {
       const gate = await requirePermission("libraries.update");
       if (!gate.ok) return forbidden("Không có quyền chỉnh sửa thư viện chi phí.");
-      const body = (await request.json()) as Row;
       await ensureAlertLibrarySchema();
       const templates = (Array.isArray(body.templates) ? (body.templates as unknown[]) : [])
         .filter((item): item is Row => Boolean(item) && typeof item === "object" && !Array.isArray(item))
@@ -1909,9 +1932,8 @@ export async function POST(request: NextRequest, context: Params) {
     if (resource === "report-templates") {
       const gate = await requirePermission("libraries.update");
       if (!gate.ok) return forbidden("Không có quyền chỉnh sửa thư viện báo cáo.");
-      return Response.json(await saveReportTemplate(await request.json()));
+      return Response.json(await saveReportTemplate(body));
     }
-    const body = (await request.json()) as Row;
     const moduleGate = await gateModuleWrite(resource, "POST", body);
     if (moduleGate) return moduleGate;
     if (
@@ -2032,7 +2054,9 @@ export async function POST(request: NextRequest, context: Params) {
       );
       return Response.json(await listGhgTemplates());
     }
-    return Response.json(await saveResource(resource, body));
+    const saved = await saveResource(resource, body);
+    // Tra lại phiên: tài khoản vừa tạo dự án thì dự án mới đã thuộc phạm vi của họ.
+    return Response.json(filterForSession(resource, await getServerSession(), saved));
   } catch (error) {
     return serverError(error);
   }
@@ -2042,6 +2066,8 @@ export async function DELETE(request: NextRequest, context: Params) {
   try {
     const resource = await resourceName(context);
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
+    const access = await authorizeEms(resource, "DELETE", request.nextUrl.searchParams);
+    if (access.response) return access.response;
     if (resource === "roles") {
       const session = await getServerSession();
       if (!isAdminRole(session)) return forbidden("Chỉ Admin được cấu hình phân quyền.");

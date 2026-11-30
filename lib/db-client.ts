@@ -1,4 +1,14 @@
+import { AUTH_EVENT } from "@/lib/auth-constants";
 import { requestToastText, shouldToastRequest, toast } from "@/lib/toast";
+
+let lastExpiredAt = 0;
+
+/** Server báo chưa đăng nhập (401): kiểm tra lại phiên, hết hạn thật thì AuthGuard hiện form đăng nhập. */
+export function notifySessionExpired() {
+  if (typeof window === "undefined" || Date.now() - lastExpiredAt < 5_000) return;
+  lastExpiredAt = Date.now();
+  window.dispatchEvent(new Event(AUTH_EVENT));
+}
 
 export async function dbFetch<T>(
   resource: string,
@@ -50,6 +60,7 @@ async function dbRequest<T>(
     );
   }
   if (!response.ok) {
+    if (response.status === 401) notifySessionExpired();
     const message = await response.text();
     let detail = "";
     try {

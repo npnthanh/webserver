@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   homePathFor,
@@ -10,8 +10,7 @@ import {
   login,
   type AuthPortal,
 } from "@/lib/auth";
-import { hydrateCustomerAccounts } from "@/lib/customer-accounts";
-import { hydrateProjects, type Project } from "@/lib/projects";
+import { loadPublicProject } from "@/lib/projects";
 
 export function LoginForm({
   projectId,
@@ -19,7 +18,6 @@ export function LoginForm({
   portal?: AuthPortal;
   projectId?: string;
 }) {
-  const router = useRouter();
   const pathname = usePathname();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -27,14 +25,13 @@ export function LoginForm({
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [project, setProject] = useState<Project | undefined>();
+  const [project, setProject] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     let active = true;
     if (projectId) {
-      void Promise.all([hydrateProjects(), hydrateCustomerAccounts(projectId)]).then(([projects]) => {
-        if (!active) return;
-        setProject(projects.find((item) => item.id === projectId));
+      void loadPublicProject(projectId).then((item) => {
+        if (active) setProject(item);
       });
     }
     return () => {
@@ -56,12 +53,10 @@ export function LoginForm({
       return;
     }
 
-    if (isAuthPath(pathname) || isClientPath(pathname)) {
-      router.replace(homePathFor(result.session));
-      return;
-    }
-
-    setSubmitting(false);
+    // Tải lại cả trang: dữ liệu trang đã dựng khi chưa đăng nhập chỉ là phần vỏ, dùng tiếp sẽ hiện thiếu (và form sửa
+    // có thể lưu đè dữ liệu trống).
+    if (isAuthPath(pathname) || isClientPath(pathname)) window.location.assign(homePathFor(result.session));
+    else window.location.reload();
   }
 
   return (

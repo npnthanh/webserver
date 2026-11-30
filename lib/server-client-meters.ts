@@ -1,8 +1,11 @@
 import "server-only";
 import type { ClientMeter } from "@/lib/client-meters";
+import { canReadProject } from "@/lib/server-access";
+import { getServerSession } from "@/lib/server-auth";
 import { queryRows } from "@/lib/server-db";
 
 export async function getClientMeterFromDb(projectId: string, meterId: string) {
+  if (!canReadProject(await getServerSession(), projectId)) return undefined;
   const rows = await queryRows<Record<string, unknown>>(
     `SELECT id, name, code, device_type AS type, parent_id AS parentId,
             utility, device_id AS deviceId, serial_number AS serialNumber

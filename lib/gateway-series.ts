@@ -1,3 +1,4 @@
+import { notifySessionExpired } from "@/lib/db-client";
 import { vietnamFromDate } from "@/lib/vietnam-time";
 
 export type ProjectGatewaySample = {
@@ -45,6 +46,7 @@ export async function loadProjectGatewayDaily(
       month: String(month),
     });
     const response = await fetch(`/api/gateway/series?${params}`, { cache: "no-store" });
+    if (response.status === 401) notifySessionExpired();
     if (!response.ok) return fallback;
     const body = (await response.json()) as Partial<GatewayDailySummary>;
     const result: GatewayDailySummary = {
@@ -71,6 +73,7 @@ export async function loadProjectGatewayDailyRange(
   try {
     const params = new URLSearchParams({ projectId, from, to, summary: "day" });
     const response = await fetch(`/api/gateway/series?${params}`, { cache: "no-store" });
+    if (response.status === 401) notifySessionExpired();
     if (!response.ok) return fallback;
     const body = (await response.json()) as Partial<GatewayDailySummary>;
     const result: GatewayDailySummary = {
@@ -131,6 +134,7 @@ export async function loadProjectGatewayEnergySlots(
     const params = new URLSearchParams({ projectId, from, to, summary: "slot" });
     if (slotMinutes !== 30) params.set("slotMinutes", String(slotMinutes));
     const response = await fetch(`/api/gateway/series?${params}`, { cache: "no-store" });
+    if (response.status === 401) notifySessionExpired();
     if (!response.ok) return fallback;
     const body = (await response.json()) as Partial<GatewayEnergySlotSummary>;
     const result: GatewayEnergySlotSummary = {
@@ -164,6 +168,7 @@ export async function loadProjectGatewaySamples(
     // Chỉ lấy mẫu mới hơn mốc này (biểu đồ tự làm mới).
     if (range?.after) params.set("after", range.after);
     const response = await fetch(`/api/gateway/series?${params}`, { cache: "no-store" });
+    if (response.status === 401) notifySessionExpired();
     if (!response.ok) return fallback;
     const body = (await response.json()) as ProjectGatewaySample[];
     const rows = Array.isArray(body) ? body : [];
@@ -183,6 +188,7 @@ export async function loadProjectGatewayLatest(projectId: string): Promise<Proje
   try {
     const params = new URLSearchParams({ projectId, summary: "latest" });
     const response = await fetch(`/api/gateway/series?${params}`, { cache: "no-store" });
+    if (response.status === 401) notifySessionExpired();
     if (!response.ok) return fallback;
     const body = (await response.json()) as ProjectGatewaySample[];
     const rows = Array.isArray(body) ? body : [];
