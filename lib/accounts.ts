@@ -34,9 +34,8 @@ export function normalizeAccountRole(role: string | undefined | null): AccountRo
   if (normalized === "admin" || normalized === "quản trị viên") {
     return "Admin";
   }
-  if (!raw || normalized === "manage" || normalized === "quản lý") return "Manage";
-  // Vai trò tự tạo ở Cấu hình phân quyền: giữ nguyên mã.
-  return raw;
+  // Vai trò tự tạo ở Cấu hình phân quyền (mã "role-…"): giữ nguyên. Tên vai trò cũ khác = Manage như trước đây.
+  return raw.startsWith("role-") ? raw : "Manage";
 }
 
 let accountsCache: Account[] = [];

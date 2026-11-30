@@ -12,7 +12,7 @@ import {
   type Permission,
   type PermissionModuleId,
 } from "@/lib/permissions";
-import { deleteRole, listRoles, roleExists, RoleError, saveRole } from "@/lib/server-roles";
+import { deleteRole, listRoles, resolveRole, roleExists, RoleError, saveRole } from "@/lib/server-roles";
 import { ensureAccountProjectsSchema, ensureCustomerAccountsSchema, getServerSession, requirePermission } from "@/lib/server-auth";
 import {
   dismissResetSuspect,
@@ -1021,6 +1021,48 @@ async function saveResource(resource: string, body: Row) {
           [item.id],
         );
         const existingRole = found[0] ? normalizeAccountRole(asString(found[0].role)) : null;
+        // Trùng username / email với tài khoản KHÁC: ON DUPLICATE KEY bên dưới sẽ ghi đè tài khoản đó, phải chặn trước.
+        const [clash] = await connection.execute<RowDataPacket[]>(
+          "SELECT id FROM accounts WHERE (username = ? OR email = ?) AND id <> ? LIMIT 1",
+          [asString(item.username), asString(item.email), item.id],
+        );
+        if (clash[0]) throw new UserFacingError("Tên đăng nhập hoặc email đã được tài khoản khác sử dụng.");
+        if (!isAdminRole(session)) {
+          const accountId = asString(item.id);
+          const isSelfAccount = session?.userId === accountId;
+          if (existingRole && !hasPermission(session, "users.update")) {
+            throw new UserFacingError("Vai trò của bạn không có quyền sửa tài khoản.");
+          }
+          if (!existingRole && !hasPermission(session, "users.create")) {
+            throw new UserFacingError("Vai trò của bạn không có quyền thêm tài khoản.");
+          }
+          if (existingRole === "Admin") throw new UserFacingError("Chỉ Admin được sửa tài khoản Admin.");
+          if (item.resetPassword === true) throw new UserFacingError("Chỉ Admin được đặt lại mật khẩu tài khoản khác.");
+          // Không cấp cho người khác quyền mà chính mình không có.
+          if (!existingRole) {
+            const granted = (await resolveRole(role)).permissions;
+            if (granted.some((permission) => !hasPermission(session, permission))) {
+              throw new UserFacingError("Không thể gán vai trò có quyền cao hơn vai trò của bạn.");
+            }
+          }
+          // Chỉ giao được dự án mình đang quản lý, và không tự đổi danh sách dự án của chính mình.
+          if (Array.isArray(item.projectIds)) {
+            const before = previousProjects.get(accountId) ?? new Set<string>();
+            const wanted = (item.projectIds as unknown[]).map((pid) => asString(pid).trim()).filter(Boolean);
+            const changed = wanted.length !== before.size || wanted.some((pid) => !before.has(pid));
+            if (isSelfAccount && changed) {
+              throw new UserFacingError("Bạn không thể tự thay đổi dự án được giao của chính mình.");
+            }
+            const own = new Set(session?.managedProjectIds ?? []);
+            const touched = [
+              ...wanted.filter((pid) => !before.has(pid)),
+              ...[...before].filter((pid) => !wanted.includes(pid)),
+            ];
+            if (touched.some((pid) => !own.has(pid))) {
+              throw new UserFacingError("Bạn chỉ giao hoặc gỡ được các dự án mình đang quản lý.");
+            }
+          }
+        }
         // Chỉ Admin được gán vai trò Admin (vai trò khác có quyền quản lý người dùng không tự nâng quyền được).
         if (role === "Admin" && existingRole !== "Admin" && !isAdminRole(session)) {
           throw new UserFacingError("Chỉ Admin được gán vai trò Admin.");
@@ -1036,7 +1078,7 @@ async function saveResource(resource: string, body: Row) {
         }
         if (rawPassword) {
           const currentHash = found[0] ? asString(found[0].passwordHash).toLowerCase() : null;
-          // Admin "Đặt lại mật khẩu" (route này chỉ Admin gọi được) thì bỏ qua bước kiểm tra mật khẩu cũ.
+          // "Đặt lại mật khẩu" (chỉ Admin, đã chặn vai trò khác ở trên) thì bỏ qua bước kiểm tra mật khẩu cũ.
           const isReset = item.resetPassword === true;
           if (currentHash && !isReset) {
             // Đổi mật khẩu tài khoản đã có: bắt buộc đúng mật khẩu hiện tại (so sánh hash ở Node, không so chuỗi trong SQL).
@@ -1720,14 +1762,21 @@ const RESOURCE_MODULE: Record<string, { module: PermissionModuleId; table: strin
 };
 
 /**
- * Kiểm tra ma trận phân quyền với tài khoản quản trị (phiên khách hàng giữ nguyên quy tắc cũ).
+ * Kiểm tra ma trận phân quyền: chưa đăng nhập / tài khoản khách hàng bị chặn, Admin luôn được phép.
  * POST: mã chưa có trong bảng = Thêm, đã có = Sửa. Trả về Response khi bị chặn, null khi được phép.
  */
 async function gateModuleWrite(resource: string, method: "POST" | "DELETE", body?: Row): Promise<Response | null> {
   const target = RESOURCE_MODULE[resource];
   if (!target) return null;
   const session = await getServerSession();
-  if (!session || session.portal !== "admin" || isAdminRole(session)) return null;
+  if (!session) return forbidden("Vui lòng đăng nhập.");
+  // "Hàm nhận dữ liệu" của đồng hồ cũng sửa được từ cấu hình trong dự án (cả trang khách hàng).
+  const registersOnly = resource === "devices" && method === "POST" && body?.registersOnly === true;
+  if (session.portal !== "admin") {
+    return registersOnly ? null : forbidden("Tài khoản khách hàng không có quyền thay đổi mục này.");
+  }
+  if (isAdminRole(session)) return null;
+  if (registersOnly && hasPermission(session, "projects.update")) return null;
   const need = (action: "create" | "update" | "delete") => `${target.module}.${action}` as Permission;
   if (method === "DELETE") {
     return hasPermission(session, need("delete")) ? null : forbidden("Vai trò của bạn không có quyền xoá mục này.");
@@ -1865,6 +1914,12 @@ export async function POST(request: NextRequest, context: Params) {
     const body = (await request.json()) as Row;
     const moduleGate = await gateModuleWrite(resource, "POST", body);
     if (moduleGate) return moduleGate;
+    if (
+      resource === "project-managers" &&
+      !canAccessAdminProject(await getServerSession(), asString(body.projectId).trim())
+    ) {
+      return forbidden("Bạn chỉ đổi được người quản lý của dự án mình đang quản lý.");
+    }
     if (resource === "alert-library") {
       await ensureAlertLibrarySchema();
       // Nhiều mẫu có tên theo loại điểm đo; dữ liệu cũ (một bộ ngưỡng) vẫn nhận để tương thích.

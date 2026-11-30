@@ -126,6 +126,9 @@ export async function saveRole(input: Row): Promise<RoleDefinition[]> {
     id || "",
   ]);
   if (duplicate.length) throw new RoleError(`Đã có vai trò tên "${name}".`);
+  if (id && !(await queryRows<Row>("SELECT id FROM roles WHERE id = ? LIMIT 1", [id])).length) {
+    throw new RoleError("Vai trò không tồn tại (có thể vừa bị xoá).");
+  }
   if (!id) id = `role-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   await emsDb.execute(
     `INSERT INTO roles (id, name, description, permissions_json) VALUES (?, ?, ?, ?)
