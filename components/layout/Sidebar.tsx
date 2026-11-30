@@ -9,11 +9,12 @@ import { SidebarBrand, useSite } from "@/components/site/SiteProvider";
 import { useSidebar } from "@/components/layout/SidebarContext";
 import { hasPermission, isAdminRole, type Permission } from "@/lib/permissions";
 import { matchProjectConfig, projectConfigPath, type ProjectConfigModule } from "@/lib/project-config";
+import { APP_VERSION } from "@/lib/changelog";
 import { getProject, hydrateProjects, type Project } from "@/lib/projects";
 
 const navGroups: {
   group: string;
-  items: { href: string; label: string; icon: typeof ChartIcon; permission?: Permission; staffHref?: string }[];
+  items: { href: string; label: string; icon: typeof ChartIcon; permission?: Permission; staffHref?: string; badge?: string }[];
 }[] = [
   {
     group: "VẬN HÀNH & GIÁM SÁT",
@@ -35,17 +36,6 @@ const navGroups: {
         icon: GatewayIcon,
         permission: "gateway.view",
       },
-    ],
-  },
-  {
-    group: "QUẢN TRỊ & PHÁT THẢI",
-    items: [
-      {
-        href: "/he-so-phat-thai",
-        label: "Hệ số phát thải",
-        icon: EmissionIcon,
-        permission: "emissionFactors.view",
-      },
       {
         href: "/tai-khoan",
         label: "Quản trị người dùng",
@@ -55,7 +45,7 @@ const navGroups: {
     ],
   },
   {
-    group: "CẤU HÌNH",
+    group: "CẤU HÌNH & THƯ VIỆN",
     items: [
       {
         href: "/cau-hinh/loai-diem-do",
@@ -88,12 +78,29 @@ const navGroups: {
         permission: "libraries.view",
       },
       {
+        href: "/he-so-phat-thai",
+        label: "Hệ số phát thải",
+        icon: EmissionIcon,
+        permission: "emissionFactors.view",
+      },
+      {
         // Cấu hình chung + phân quyền: chỉ Admin. Vai trò chỉ có quyền thông báo thì vào thẳng tab đó.
         href: "/cau-hinh/website",
         label: "Cấu hình website",
         icon: PermissionIcon,
         permission: "notifications.view",
         staffHref: "/cau-hinh/website/thong-bao",
+      },
+    ],
+  },
+  {
+    group: "QUẢN TRỊ",
+    items: [
+      {
+        href: "/about",
+        label: "About",
+        icon: InfoIcon,
+        badge: `v${APP_VERSION}`,
       },
     ],
   },
@@ -339,6 +346,11 @@ function SidebarBody({
                     >
                       <Icon className={`h-4 w-4 shrink-0 ${active ? "text-emerald-400" : "text-slate-400"}`} />
                       {!collapsed && <span>{item.label}</span>}
+                      {!collapsed && item.badge ? (
+                        <span className={`ml-auto text-[11px] font-medium tabular-nums ${active ? "text-slate-300" : "text-slate-400"}`}>
+                          {item.badge}
+                        </span>
+                      ) : null}
                     </Link>
                   );
                 })}
@@ -436,6 +448,15 @@ function MeterConfigIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="4" y="5" width="16" height="14" rx="2" />
       <path d="M8 15V9M12 15v-4M16 15v-6" />
+    </svg>
+  );
+}
+
+function InfoIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5M12 8h.01" />
     </svg>
   );
 }

@@ -1,0 +1,128 @@
+/**
+ * Phiên bản và lịch sử cập nhật (trang About). Mỗi lần cập nhật: thêm một mục lên ĐẦU danh sách.
+ * Số thứ nhất: thay đổi lớn toàn hệ thống · số thứ hai: thêm tính năng · số thứ ba: sửa lỗi / chỉnh nhỏ.
+ * Nhớ đổi "version" trong package.json cho khớp.
+ * Tệp này nằm trong mã tải về trình duyệt: không ghi chi tiết lỗ hổng bảo mật, tên khách hàng, địa chỉ máy chủ.
+ */
+export type ChangeKind = "new" | "improve" | "fix";
+export type Release = {
+  version: string;
+  /** YYYY-MM-DD */
+  date: string;
+  changes: { kind: ChangeKind; text: string }[];
+};
+
+const add = (text: string) => ({ kind: "new" as const, text });
+const improve = (text: string) => ({ kind: "improve" as const, text });
+const fix = (text: string) => ({ kind: "fix" as const, text });
+
+export const RELEASES: Release[] = [
+  {
+    version: "1.12.0",
+    date: "2026-11-30",
+    changes: [
+      add("Trang About: phiên bản đang chạy và lịch sử cập nhật."),
+      improve("Sắp xếp lại menu: Vận hành & giám sát, Cấu hình & Thư viện, Quản trị."),
+    ],
+  },
+  { version: "1.11.1", date: "2026-11-30", changes: [improve("Bấm logo ở đầu menu để về trang chủ.")] },
+  {
+    version: "1.11.0",
+    date: "2026-11-30",
+    changes: [
+      add("Cấu hình website: đổi tên, logo, favicon, trang đăng nhập, chân trang, chữ đầu tin cảnh báo."),
+      improve("Gộp Cấu hình thông báo và Cấu hình phân quyền vào Cấu hình website."),
+    ],
+  },
+  {
+    version: "1.10.0",
+    date: "2026-11-30",
+    changes: [
+      add("Trang chủ dự án thiết kế mới: card chỉ số, biểu đồ cột / ngang, biểu đồ tròn, so sánh tháng trước."),
+      add("Cấu hình trang chủ riêng cho từng dự án, chọn dữ liệu thô hoặc đã xử lý, chọn điểm đo."),
+    ],
+  },
+  {
+    version: "1.9.0",
+    date: "2026-11-30",
+    changes: [
+      add("Giới hạn số lần đăng nhập sai; Admin xem và gỡ chặn ở Quản trị người dùng."),
+      improve("Siết kiểm tra quyền truy cập dữ liệu theo từng dự án."),
+    ],
+  },
+  { version: "1.8.0", date: "2026-11-30", changes: [add("Trình thiết kế mẫu báo cáo kéo thả.")] },
+  {
+    version: "1.7.0",
+    date: "2026-11-30",
+    changes: [
+      add("Cấu hình phân quyền: tạo vai trò và ma trận quyền Xem / Thêm / Sửa / Xoá."),
+      add("Thông báo góc trên bên phải cho mọi thao tác thêm, sửa, xoá."),
+    ],
+  },
+  {
+    version: "1.6.0",
+    date: "2026-11-30",
+    changes: [
+      add("Thư viện chi phí; chọn giờ, phút tự do cho khung giờ tính tiền."),
+      add("Công thức khí nhà kính nhiều cột, biểu đồ theo thông số của đồng hồ."),
+      improve("Trang cảnh báo gọn lại; mẫu cảnh báo mới bắt đầu bằng một dòng."),
+      fix("Treo trang khi nhập ngưỡng trong Thư viện cảnh báo."),
+    ],
+  },
+  {
+    version: "1.5.0",
+    date: "2026-11-28",
+    changes: [
+      add("Hỗ trợ đồng hồ nước và các loại khác, thư viện mẫu theo từng loại."),
+      add("Nhận dữ liệu từ gateway dùng kết nối TCP."),
+      improve("Giao diện điện thoại."),
+    ],
+  },
+  {
+    version: "1.4.0",
+    date: "2026-11-25",
+    changes: [
+      add("Thư viện cảnh báo và thư viện mẫu báo cáo dùng chung theo loại điểm đo."),
+      add("Admin gỡ đồng hồ khỏi điểm đo / dự án."),
+      improve("Khoá chỉnh sửa đồng hồ đang gắn vào dự án; chỉ chọn đồng hồ từ thư viện."),
+      improve("Bổ sung tham số biểu đồ và phần Điện năng."),
+      fix("Ngày bắt đầu áp dụng biểu giá không áp ngược về quá khứ."),
+    ],
+  },
+  {
+    version: "1.3.0",
+    date: "2026-11-20",
+    changes: [
+      add("Biên bản thay đồng hồ, cảnh báo theo từng điểm đo."),
+      add("Cấu hình báo cáo cho dự án; phần điện năng không xác định khung giờ."),
+    ],
+  },
+  {
+    version: "1.2.0",
+    date: "2026-11-17",
+    changes: [
+      add("Danh mục loại đồng hồ, người quản lý dự án, gửi cảnh báo thật."),
+      add("Trang thông tin dự án, trạng thái từng điểm đo."),
+      improve("Tối ưu tải dữ liệu."),
+    ],
+  },
+  {
+    version: "1.1.0",
+    date: "2026-11-15",
+    changes: [
+      add("Sơ đồ một sợi kiểu SCADA, phân cấp vai trò quản trị."),
+      add("Chuông thông báo dự án; xoá dự án cần Admin khác duyệt."),
+      improve("Đổi tên hệ thống thành DTS."),
+    ],
+  },
+  {
+    version: "1.0.0",
+    date: "2026-11-08",
+    changes: [
+      add("Bản đầu tiên trên máy chủ chính thức: báo cáo, cảnh báo, sơ đồ, biểu đồ, khí nhà kính, chi phí."),
+      add("Đồng bộ dữ liệu gateway tự động."),
+    ],
+  },
+];
+
+export const APP_VERSION = RELEASES[0].version;

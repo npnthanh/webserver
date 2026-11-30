@@ -37,6 +37,10 @@ DB connection env vars: `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`, with `MYS
 
 **Time.** All bucketing and display uses Vietnam time (UTC+7) via `lib/vietnam-time.ts`. Don't rely on the server's local timezone.
 
+## Versioning
+
+Every update pushed to `main` must bump the version: add an entry at the top of `RELEASES` in `lib/changelog.ts` (shown on the `/about` page and in the sidebar) and set the same number in `package.json`. Major = system-wide change, minor = new feature, patch = fix or small tweak. Write entries in Vietnamese for end users. The file ships to the browser, so never include security details, customer names or server addresses.
+
 ## Deployment (Hostinger)
 
 Production runs on Hostinger shared hosting through Passenger using the custom `server.js` (`next()` + `http.createServer`, port taken from `PORT`). `scripts/hostinger-build.mjs` fixes file permissions and runs `next build --webpack` with limited parallelism (see also `experimental.cpus: 2` in `next.config.mjs`). If the native Tailwind/LightningCSS bindings can't load on the host (old GLIBC) or `FORCE_PRECOMPILED_CSS=1` is set, it temporarily swaps `app/globals.css` for `app/globals.compiled.css` and disables PostCSS. That means `globals.compiled.css` is a checked-in, pre-built CSS bundle, and it must be regenerated and committed whenever styles or Tailwind classes change, or production styling will drift.
