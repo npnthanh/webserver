@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/useAuth";
+import { useUnsaved } from "@/components/site/WebsiteTabs";
 import { hasPermission } from "@/lib/permissions";
 import {
   EMPTY_NOTIFICATION_SETTINGS,
@@ -42,11 +43,24 @@ export function NotificationConfig() {
   const [telegramChats, setTelegramChats] = useState<{ chatId: string; name: string; type: string }[] | null>(null);
   const [telegramError, setTelegramError] = useState("");
 
+  const [saved, setSaved] = useState("");
+  const dirty = canEdit && saved !== "" && JSON.stringify(settings) !== saved;
+  useUnsaved(dirty);
+
+  /** Lưu lên server và lấy bản đã lưu làm mốc so sánh. */
+  async function persist() {
+    const next = await saveNotificationSettings(settings);
+    setSettings(next);
+    setSaved(JSON.stringify(next));
+  }
+
   useEffect(() => {
     let active = true;
     loadNotificationSettings()
       .then((data) => {
-        if (active) setSettings(data);
+        if (!active) return;
+        setSettings(data);
+        setSaved(JSON.stringify(data));
       })
       .catch((error) => {
         if (active) setMessage({ type: "error", text: error instanceof Error ? error.message : "Không tải được cấu hình." });
@@ -67,7 +81,7 @@ export function NotificationConfig() {
     setSaving(true);
     setMessage(null);
     try {
-      setSettings(await saveNotificationSettings(settings));
+      await persist();
       setMessage({ type: "ok", text: "Đã lưu cấu hình thông báo." });
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Không lưu được cấu hình." });
@@ -80,7 +94,7 @@ export function NotificationConfig() {
     setTestState((current) => ({ ...current, [channel]: { busy: true } }));
     try {
       // Lưu trước để gửi thử đúng với cấu hình đang nhập.
-      setSettings(await saveNotificationSettings(settings));
+      await persist();
       await sendTestNotification(CHANNEL_ID[channel], testTarget[channel]);
       setTestState((current) => ({ ...current, [channel]: { ok: true, text: "Đã gửi thử thành công." } }));
     } catch (error) {
@@ -94,7 +108,7 @@ export function NotificationConfig() {
   async function fetchTelegramChats() {
     setTelegramError("");
     try {
-      setSettings(await saveNotificationSettings(settings));
+      await persist();
       setTelegramChats(await loadTelegramChats());
     } catch (error) {
       setTelegramError(error instanceof Error ? error.message : "Không lấy được danh sách.");
@@ -129,13 +143,15 @@ export function NotificationConfig() {
   }
 
   if (loading) {
-    return <div className="p-8 text-sm text-slate-500">Đang tải cấu hình thông báo...</div>;
+    return <div className="py-10 text-sm text-slate-500">Đang tải cấu hình thông báo...</div>;
   }
 
   return (
-    <div className="mx-auto max-w-[1100px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Cấu hình thông báo</h1>
+        <p className="text-sm text-slate-500">
+          {dirty ? <span className="font-medium text-amber-700">Có thay đổi chưa lưu.</span> : "Tài khoản gửi cảnh báo qua Email, Telegram, Zalo, SMS."}
+        </p>
         {canEdit ? (
         <button
           type="button"

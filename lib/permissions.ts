@@ -4,7 +4,7 @@ import { normalizeAccountRole } from "@/lib/accounts";
 /**
  * Ma trận phân quyền: mỗi quyền = <chức năng>.<thao tác> (VD "devices.update").
  * Vai trò Admin luôn đủ mọi quyền (không lưu, không sửa được). Các vai trò khác lưu danh sách quyền trong bảng
- * `roles` (trang Cấu hình → Cấu hình phân quyền, chỉ Admin vào được); phiên đăng nhập mang theo danh sách đó.
+ * `roles` (trang Cấu hình website → Cấu hình phân quyền, chỉ Admin vào được); phiên đăng nhập mang theo danh sách đó.
  */
 export type PermissionAction = "view" | "create" | "update" | "delete";
 
@@ -160,7 +160,10 @@ function extractAdminProjectId(pathname: string): string | null {
 
 /** Trang chỉ dành cho Admin (không phân quyền được). */
 export function isAdminOnlyPath(pathname: string) {
-  return pathname === "/cau-hinh/phan-quyen" || pathname.startsWith("/cau-hinh/phan-quyen/");
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (under("/cau-hinh/phan-quyen")) return true;
+  // Cấu hình website: chung + phân quyền chỉ Admin; riêng tab thông báo theo quyền Cấu hình thông báo.
+  return under("/cau-hinh/website") && !under("/cau-hinh/website/thong-bao");
 }
 
 /** Quyền tối thiểu để mở từng khu vực quản trị. */
@@ -171,7 +174,7 @@ export function permissionForPath(pathname: string): Permission | null {
   if (pathname.startsWith("/sua-du-an/") || pathname.startsWith("/chinh-sua-du-an/")) return "projects.update";
   if (under("/gateway")) return "gateway.view";
   if (under("/thiet-bi")) return "devices.view";
-  if (under("/cau-hinh/thong-bao")) return "notifications.view";
+  if (under("/cau-hinh/thong-bao") || under("/cau-hinh/website/thong-bao")) return "notifications.view";
   if (under("/cau-hinh/nguon-phat-thai")) return "emissionFactors.view";
   if (under("/cau-hinh/loai-diem-do")) return "meterTypes.view";
   if (under("/cau-hinh")) return "libraries.view";

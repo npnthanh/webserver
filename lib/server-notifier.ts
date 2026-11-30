@@ -3,6 +3,7 @@ import net from "node:net";
 import tls from "node:tls";
 import { randomUUID } from "node:crypto";
 import { emsDb, queryRows } from "@/lib/server-db";
+import { getSiteInfo } from "@/lib/server-site";
 import { formatStoredVietnam } from "@/lib/vietnam-time";
 
 /**
@@ -458,14 +459,21 @@ async function logDelivery(entry: {
     .catch((error) => console.error("notification_log insert failed", error));
 }
 
+/** "[EMS] " — đổi ở Cấu hình website → Cấu hình chung. */
+async function messagePrefix() {
+  const { notifyPrefix } = await getSiteInfo();
+  return notifyPrefix ? `[${notifyPrefix}] ` : "";
+}
+
 /** Gửi thử một kênh tới một địa chỉ (email / SĐT / chat ID / Zalo user ID). */
 export async function sendTestNotification(channel: NotificationChannel, target: string) {
   const settings = await loadSettings();
   const to = target.trim();
   if (!to) throw new Error("Vui lòng nhập nơi nhận để gửi thử.");
-  const body = `[EMS] Tin nhắn thử kênh ${channel} lúc ${formatStoredVietnam(new Date().toISOString()) ?? ""}. Cấu hình thông báo hoạt động bình thường.`;
+  const prefix = await messagePrefix();
+  const body = `${prefix}Tin nhắn thử kênh ${channel} lúc ${formatStoredVietnam(new Date().toISOString()) ?? ""}. Cấu hình thông báo hoạt động bình thường.`;
   try {
-    await deliver(settings, channel, to, "[EMS] Tin nhắn thử", body);
+    await deliver(settings, channel, to, `${prefix}Tin nhắn thử`, body);
     await logDelivery({ alertEventId: null, projectId: null, channel, recipient: to, error: null });
     return { ok: true };
   } catch (error) {
@@ -512,9 +520,10 @@ export async function notifyAlertEvent(notice: AlertNotice) {
     const projectName = text(projectRows[0]?.name) || notice.projectId;
     const severity = SEVERITY_LABEL[notice.severity] ?? notice.severity.toUpperCase();
     const at = formatStoredVietnam(notice.occurredAt) ?? notice.occurredAt;
-    const subject = `[EMS] ${severity} – ${notice.parameter} – ${projectName}`;
+    const prefix = await messagePrefix();
+    const subject = `${prefix}${severity} – ${notice.parameter} – ${projectName}`;
     const body = [
-      `[EMS] ${severity}: ${notice.parameter}`,
+      `${prefix}${severity}: ${notice.parameter}`,
       `Dự án: ${projectName}`,
       `Điểm đo: ${notice.pointName}`,
       notice.message,

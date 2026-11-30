@@ -32,6 +32,7 @@ export const toast = {
 const RESOURCE_LABELS: Record<string, string> = {
   accounts: "tài khoản",
   roles: "vai trò",
+  "site-settings": "cấu hình website",
   "customer-accounts": "tài khoản khách hàng",
   projects: "dự án",
   devices: "đồng hồ",

@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/useAuth";
 import { logout } from "@/lib/auth";
+import { useSite } from "@/components/site/SiteProvider";
 import { hydrateProjects, type Project } from "@/lib/projects";
+import { vietnamNow } from "@/lib/vietnam-time";
 
 const navItems = [
   { href: "", label: "Trang chủ", icon: HomeIcon },
@@ -28,6 +30,7 @@ export function ClientShell({
   const pathname = usePathname();
   const router = useRouter();
   const { session } = useAuth();
+  const site = useSite();
   const [resolved, setResolved] = useState(project);
   // Lưới chuyển trang nhớ trang lúc mở: sang trang khác là tự đóng (không cần effect đặt lại state).
   const [menuOpenedAt, setMenuOpenedAt] = useState<string | null>(null);
@@ -232,7 +235,8 @@ export function ClientShell({
 
       <footer className="hidden sm:flex h-9 shrink-0 items-center justify-between gap-4 border-t border-slate-200/80 bg-white px-4 text-[11px] text-slate-400 sm:px-6">
         <p className="truncate">
-          © 2026 {resolved.customer} • DTS – Giám sát năng lượng
+          © {vietnamNow().year} {resolved.customer} • {site.name}
+          {site.tagline ? ` – ${site.tagline}` : ""}
         </p>
         <p className="hidden shrink-0 items-center gap-1.5 sm:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

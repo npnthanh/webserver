@@ -1,5 +1,6 @@
-import { RolePermissionConfig } from "@/components/RolePermissionConfig";
+import { redirect } from "next/navigation";
 
-export default function RolePermissionPage() {
-  return <RolePermissionConfig />;
+/** Đường dẫn cũ: đã gộp vào Cấu hình website. */
+export default function OldConfigPage() {
+  redirect("/cau-hinh/website/phan-quyen");
 }

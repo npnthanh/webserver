@@ -10,7 +10,10 @@ import {
   login,
   type AuthPortal,
 } from "@/lib/auth";
+import { LoginBrand, useSite } from "@/components/site/SiteProvider";
 import { loadPublicProject } from "@/lib/projects";
+import { assetUrl, copyrightText } from "@/lib/site-settings";
+import { vietnamNow } from "@/lib/vietnam-time";
 
 export function LoginForm({
   projectId,
@@ -19,6 +22,8 @@ export function LoginForm({
   projectId?: string;
 }) {
   const pathname = usePathname();
+  const site = useSite();
+  const background = assetUrl(site, "loginImage");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -80,33 +85,37 @@ export function LoginForm({
       {/* Cột trái (laptop / desktop): ảnh nền tối + thương hiệu, tối giản */}
       <div className="relative hidden h-full flex-col justify-between overflow-hidden p-10 lg:flex lg:w-7/12 xl:w-3/5 xl:p-14">
         <div className="absolute inset-0 z-0">
-          <Image
-            src="/images/login-hero.jpg"
-            alt="Nhà máy công nghiệp"
-            fill
-            priority
-            sizes="60vw"
-            className="object-cover object-center"
-          />
+          {background ? (
+            <img src={background} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+          ) : (
+            <Image
+              src="/images/login-hero.jpg"
+              alt="Nhà máy công nghiệp"
+              fill
+              priority
+              sizes="60vw"
+              className="object-cover object-center"
+            />
+          )}
           {/* Phủ tối đậm để ảnh chỉ còn là nền, không tranh chú ý với nội dung */}
           <div className="absolute inset-0 bg-[#070b14]/85" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#0b1120]" />
         </div>
 
-        <BrandMark />
+        <LoginBrand site={site} />
 
         <div className="relative z-10 max-w-lg">
           <h2 className="text-3xl font-bold leading-tight tracking-tight text-white xl:text-4xl">
-            Quản lý năng lượng
-            <br />
-            <span className="text-emerald-400">và phát thải carbon</span>
+            {site.loginTitle}
+            {site.loginTitle && site.loginHighlight ? <br /> : null}
+            <span className="text-emerald-400">{site.loginHighlight}</span>
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-slate-400 xl:text-base">
-            Giám sát điện năng thời gian thực, chi phí và kiểm kê khí nhà kính cho doanh nghiệp.
+            {site.loginText}
           </p>
         </div>
 
-        <p className="relative z-10 text-xs text-slate-500">© 2026 DTS</p>
+        <p className="relative z-10 text-xs text-slate-500">{copyrightText(site, vietnamNow().year)}</p>
       </div>
 
       {/* Cột phải: form đăng nhập */}
@@ -120,7 +129,7 @@ export function LoginForm({
         <div className="relative mx-auto w-full max-w-sm">
           {/* Logo trên điện thoại / máy tính bảng (cột trái bị ẩn) */}
           <div className="mb-8 lg:hidden">
-            <BrandMark />
+            <LoginBrand site={site} />
           </div>
 
           {/* Heading */}
@@ -277,38 +286,28 @@ export function LoginForm({
             </button>
           </form>
 
+          {site.hotline || site.email ? (
+            <p className="mt-6 flex flex-wrap justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-400">
+              <span>Cần hỗ trợ?</span>
+              {site.hotline ? (
+                <a href={`tel:${site.hotline.replace(/[^\d+]/g, "")}`} className="font-semibold text-emerald-400 hover:underline">
+                  {site.hotline}
+                </a>
+              ) : null}
+              {site.email ? (
+                <a href={`mailto:${site.email}`} className="font-semibold text-emerald-400 hover:underline">
+                  {site.email}
+                </a>
+              ) : null}
+            </p>
+          ) : null}
         </div>
-      </div>
-    </div>
-  );
-}
-
-/** Logo + tên sản phẩm (cột trái trên desktop, đầu form trên điện thoại). */
-function BrandMark() {
-  return (
-    <div className="relative z-10 flex items-center gap-3">
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-500 to-cyan-400 p-0.5">
-        <div className="flex h-full w-full items-center justify-center rounded-[10px] bg-[#090d16]">
-          <EnergyLogoIcon className="h-5 w-5 text-emerald-400" />
-        </div>
-      </div>
-      <div>
-        <p className="text-lg font-bold leading-tight tracking-tight text-white">DTS</p>
-        <p className="text-xs text-slate-400">Energy &amp; Carbon Platform</p>
       </div>
     </div>
   );
 }
 
 // ---------------- SVG Icons ----------------
-
-function EnergyLogoIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-    </svg>
-  );
-}
 
 function UserIcon({ className }: { className?: string }) {
   return (

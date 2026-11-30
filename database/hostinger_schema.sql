@@ -737,6 +737,21 @@ CREATE TABLE IF NOT EXISTS gateway_stats_day (
   PRIMARY KEY (meter_id, day)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Cấu hình website (lib/server-site.ts; server cũng tự tạo khi chạy).
+CREATE TABLE IF NOT EXISTS site_settings (
+  id INT NOT NULL,
+  payload LONGTEXT NOT NULL,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS site_assets (
+  name VARCHAR(30) NOT NULL,
+  mime VARCHAR(60) NOT NULL,
+  version CHAR(16) NOT NULL,
+  data MEDIUMBLOB NOT NULL,
+  PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Giới hạn số lần đăng nhập sai (lib/server-login-guard.ts; server cũng tự tạo khi chạy).
 CREATE TABLE IF NOT EXISTS login_attempts (
   key_hash CHAR(64) NOT NULL,

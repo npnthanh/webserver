@@ -1,5 +1,6 @@
-import { NotificationConfig } from "@/components/NotificationConfig";
+import { redirect } from "next/navigation";
 
-export default function NotificationConfigPage() {
-  return <NotificationConfig />;
+/** Đường dẫn cũ: đã gộp vào Cấu hình website. */
+export default function OldConfigPage() {
+  redirect("/cau-hinh/website/thong-bao");
 }

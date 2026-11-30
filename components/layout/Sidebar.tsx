@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { logout } from "@/lib/auth";
 import { useAuth } from "@/components/auth/useAuth";
+import { SidebarBrand, useSite } from "@/components/site/SiteProvider";
 import { useSidebar } from "@/components/layout/SidebarContext";
 import { hasPermission, isAdminRole, type Permission } from "@/lib/permissions";
 import { matchProjectConfig, projectConfigPath, type ProjectConfigModule } from "@/lib/project-config";
@@ -12,7 +13,7 @@ import { getProject, hydrateProjects, type Project } from "@/lib/projects";
 
 const navGroups: {
   group: string;
-  items: { href: string; label: string; icon: typeof ChartIcon; permission?: Permission; adminOnly?: boolean }[];
+  items: { href: string; label: string; icon: typeof ChartIcon; permission?: Permission; staffHref?: string }[];
 }[] = [
   {
     group: "VẬN HÀNH & GIÁM SÁT",
@@ -87,17 +88,12 @@ const navGroups: {
         permission: "libraries.view",
       },
       {
-        href: "/cau-hinh/thong-bao",
-        label: "Cấu hình thông báo",
-        icon: AlertConfigIcon,
-        permission: "notifications.view",
-      },
-      {
-        // Ma trận phân quyền cho các vai trò: chỉ Admin (Admin luôn đủ quyền, không hiện trong trang).
-        href: "/cau-hinh/phan-quyen",
-        label: "Cấu hình phân quyền",
+        // Cấu hình chung + phân quyền: chỉ Admin. Vai trò chỉ có quyền thông báo thì vào thẳng tab đó.
+        href: "/cau-hinh/website",
+        label: "Cấu hình website",
         icon: PermissionIcon,
-        adminOnly: true,
+        permission: "notifications.view",
+        staffHref: "/cau-hinh/website/thong-bao",
       },
     ],
   },
@@ -223,6 +219,7 @@ function SidebarBody({
   onLinkClick: () => void;
   onLogout: () => void;
 }) {
+  const site = useSite();
   return (
     <div className="flex h-full flex-col">
       {/* Brand Header */}
@@ -232,28 +229,13 @@ function SidebarBody({
           collapsed ? "justify-center px-2" : "justify-between px-5 sm:px-6"
         }`}
       >
-        <div className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}>
-          <div
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm shadow-emerald-700/20"
-            title="DTS"
-          >
-            <EnergyLogoIcon className="h-5 w-5" />
-          </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <span className="text-base font-bold tracking-tight text-slate-900 leading-none">
-                DTS
-              </span>
-              <p className="mt-1 text-[11px] font-medium tracking-wide text-slate-400 truncate">
-                {config?.module === "project-info"
-                  ? "QUẢN LÝ DỰ ÁN"
-                  : config
-                    ? "CẤU HÌNH DỰ ÁN"
-                    : "Nền tảng năng lượng & carbon"}
-              </p>
-            </div>
-          )}
-        </div>
+        <SidebarBrand
+          site={site}
+          collapsed={collapsed}
+          subtitle={
+            config?.module === "project-info" ? "QUẢN LÝ DỰ ÁN" : config ? "CẤU HÌNH DỰ ÁN" : site.tagline
+          }
+        />
 
         {/* Close Button on Mobile Drawer */}
         {isMobile && (
@@ -319,7 +301,7 @@ function SidebarBody({
           navGroups.map((group) => {
             const items = group.items.filter(
               (item) =>
-                (!item.adminOnly || isAdminRole(session)) && (!item.permission || hasPermission(session, item.permission)),
+                !item.permission || hasPermission(session, item.permission),
             );
             if (!items.length) return null;
             return (
@@ -340,7 +322,7 @@ function SidebarBody({
                   return (
                     <Link
                       key={item.href}
-                      href={item.href}
+                      href={item.staffHref && !isAdminRole(session) ? item.staffHref : item.href}
                       onClick={onLinkClick}
                       title={collapsed ? item.label : undefined}
                       className={`flex items-center rounded-lg text-xs font-medium transition-all ${
@@ -425,14 +407,6 @@ function CloseIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <line x1="18" y1="6" x2="6" y2="18" />
       <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-  );
-}
-
-function EnergyLogoIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
     </svg>
   );
 }

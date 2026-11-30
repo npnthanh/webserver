@@ -46,6 +46,9 @@ function fixParentDomainDirs(dir) {
 fixParentDomainDirs(rootDir);
 fixPermissions(rootDir);
 
+// Favicon nay do Cấu hình website quyết định. Giải nén zip đè lên bản cũ thì tệp này còn sót lại và sẽ thắng.
+fs.rmSync(path.join(rootDir, 'app', 'favicon.ico'), { force: true });
+
 const globalsCssPath = path.join(rootDir, 'app', 'globals.css');
 const compiledCssPath = path.join(rootDir, 'app', 'globals.compiled.css');
 const postcssConfigPath = path.join(rootDir, 'postcss.config.mjs');

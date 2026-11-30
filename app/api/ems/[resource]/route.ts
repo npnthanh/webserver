@@ -13,6 +13,7 @@ import {
   type PermissionModuleId,
 } from "@/lib/permissions";
 import { authorizeEms, filterForSession } from "@/lib/server-access";
+import { SiteError, readSiteInfo, saveSite } from "@/lib/server-site";
 import {
   LoginGuardError,
   loginGuardState,
@@ -117,6 +118,7 @@ const RESOURCE_NAMES = new Set([
   "report-templates",
   "project-public",
   "login-guard",
+  "site-settings",
 ]);
 
 /** Lỗi nghiệp vụ: thông điệp được trả nguyên văn cho người dùng với HTTP 400. */
@@ -1878,6 +1880,7 @@ export async function GET(request: NextRequest, context: Params) {
     if (access.response) return access.response;
     // Bảo vệ đăng nhập: không khai báo trong server-access nên chỉ Admin gọi được.
     if (resource === "login-guard") return Response.json(await loginGuardState(request.headers));
+    if (resource === "site-settings") return Response.json(await readSiteInfo());
     if (resource === "roles") {
       // Danh sách vai trò: trang phân quyền (Admin) và ô chọn vai trò khi tạo tài khoản.
       const gate = await requirePermission("users.view");
@@ -1936,6 +1939,14 @@ export async function POST(request: NextRequest, context: Params) {
     if (!body || typeof body !== "object" || Array.isArray(body)) return badRequest("Dữ liệu gửi lên không hợp lệ.");
     const access = await authorizeEms(resource, "POST", request.nextUrl.searchParams, body);
     if (access.response) return access.response;
+    if (resource === "site-settings") {
+      try {
+        return Response.json(await saveSite(body));
+      } catch (error) {
+        if (error instanceof SiteError) return badRequest(error.message);
+        throw error;
+      }
+    }
     if (resource === "login-guard") {
       try {
         if (body.action === "settings") await saveLoginGuardSettings(body, request.headers);
@@ -2131,7 +2142,7 @@ export async function DELETE(request: NextRequest, context: Params) {
     if (!RESOURCE_NAMES.has(resource)) return badRequest("Tài nguyên không hợp lệ.");
     const access = await authorizeEms(resource, "DELETE", request.nextUrl.searchParams);
     if (access.response) return access.response;
-    if (resource === "login-guard") return badRequest("Thao tác không hợp lệ.");
+    if (resource === "login-guard" || resource === "site-settings") return badRequest("Thao tác không hợp lệ.");
     if (resource === "roles") {
       const session = await getServerSession();
       if (!isAdminRole(session)) return forbidden("Chỉ Admin được cấu hình phân quyền.");

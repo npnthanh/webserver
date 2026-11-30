@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
+import { useUnsaved } from "@/components/site/WebsiteTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   PERMISSION_ACTIONS,
@@ -69,6 +70,7 @@ export function RolePermissionConfig() {
   }, []);
 
   const dirty = draft !== null && draftKey(draft) !== baseline;
+  useUnsaved(dirty);
 
   function open(next: Draft | null) {
     setDraft(next);
@@ -186,16 +188,11 @@ export function RolePermissionConfig() {
   const totalPermissions = PERMISSION_MODULES.reduce((sum, module) => sum + module.actions.length, 0);
 
   return (
-    <div className="mx-auto max-w-[1200px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Cấu hình phân quyền</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Tạo vai trò và tích quyền Xem / Thêm / Sửa / Xoá cho từng chức năng. Admin luôn có toàn quyền nên không hiện ở
-            đây. Vai trò khác Admin chỉ thấy các dự án được giao.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <p className="text-sm text-slate-500">
+        Tạo vai trò và tích quyền Xem / Thêm / Sửa / Xoá cho từng chức năng. Admin luôn có toàn quyền nên không hiện ở đây.
+        Vai trò khác Admin chỉ thấy các dự án được giao.
+      </p>
 
       {notice ? (
         <p
