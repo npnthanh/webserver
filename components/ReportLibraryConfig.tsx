@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ReportDesigner } from "@/components/report-designer/ReportDesigner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { toast } from "@/lib/toast";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
 import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { configuredParamsForType, loadParamSources, type ParamSources } from "@/lib/utility-params";
@@ -13,12 +15,14 @@ import {
   defaultFieldsForMeterType,
   isElectricMeterType,
   reportFieldsFor,
+  reportTitle,
   reportsForMeterType,
   type DeclaredReportParam,
   type ReportHeaderFooterConfig,
   type ReportTemplate,
   type ReportTypeId,
 } from "@/lib/report-config";
+import { sampleReportData } from "@/lib/report-sample";
 import { loadReportTemplates, removeReportTemplate, saveReportTemplate } from "@/lib/report-templates";
 
 const HEADER_FIELDS: { key: Exclude<keyof ReportHeaderFooterConfig, "formCode">; label: string; multiline?: boolean }[] = [
@@ -54,6 +58,8 @@ export function ReportLibraryConfig() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Trình thiết kế kéo thả của mẫu đang mở. */
+  const [designing, setDesigning] = useState(false);
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
   /** Mẫu cảnh báo / chi phí trong thư viện: gom thêm thông số đã cấu hình ở đó (VD Vm3). */
   const [paramSources, setParamSources] = useState<ParamSources>({ alerts: [], costs: [] });
@@ -107,6 +113,29 @@ export function ReportLibraryConfig() {
   const availableReports = useMemo(() => reportsForMeterType(draftType), [draftType]);
   const fieldsFor = (id: ReportTypeId) => reportFieldsFor(id, draftType, declaredParams);
 
+  /** Loại báo cáo + dữ liệu minh hoạ cho trình thiết kế. */
+  const designerReports = useMemo(() => {
+    if (!draft) return [];
+    return REPORTS.filter((item) => availableReports.includes(item.id)).map((item) => {
+      const fields = reportFieldsFor(item.id, draftType, declaredParams);
+      return {
+        id: item.id,
+        name: item.name,
+        fields,
+        data: sampleReportData({
+          reportId: item.id,
+          title: reportTitle(draft, item.id),
+          formCode: item.formCode,
+          templateName: draft.name,
+          utility: draftType,
+          headerFooter: draft.headerFooter,
+          fields,
+          visibleKeys: draft.fieldsByReport[item.id] ?? [],
+        }),
+      };
+    });
+  }, [draft, availableReports, draftType, declaredParams]);
+
   function flash(kind: "ok" | "error", text: string) {
     setMessage({ kind, text });
     window.setTimeout(() => setMessage(null), 3500);
@@ -142,11 +171,18 @@ export function ReportLibraryConfig() {
     patch({ fieldsByReport: { ...draft.fieldsByReport, [id]: next } });
   }
 
-  async function save() {
-    if (!draft) return;
-    if (!draft.name.trim()) return flash("error", "Vui lòng nhập tên mẫu báo cáo.");
+  async function save(designs = draft?.designs): Promise<boolean> {
+    if (!draft) return false;
+    if (!draft.name.trim()) {
+      flash("error", "Vui lòng nhập tên mẫu báo cáo.");
+      toast.error("Vui lòng nhập tên mẫu báo cáo");
+      return false;
+    }
     const enabledReports = draft.enabledReports.filter((id) => availableReports.includes(id));
-    if (enabledReports.length === 0) return flash("error", "Mẫu phải có ít nhất một loại báo cáo.");
+    if (enabledReports.length === 0) {
+      flash("error", "Mẫu phải có ít nhất một loại báo cáo.");
+      return false;
+    }
     const fieldsByReport = { ...draft.fieldsByReport };
     for (const id of availableReports) {
       const keys = fieldsFor(id).map((f) => f.key);
@@ -155,15 +191,17 @@ export function ReportLibraryConfig() {
     }
     setSaving(true);
     try {
-      const list = await saveReportTemplate({ ...draft, enabledReports, fieldsByReport });
+      const list = await saveReportTemplate({ ...draft, enabledReports, fieldsByReport, designs });
       setTemplates(list);
       const saved =
         list.find((item) => (draft.id ? item.id === draft.id : item.meterType === draft.meterType && item.name === draft.name.trim())) ??
         null;
       setDraft(saved);
       flash("ok", "Đã lưu mẫu báo cáo.");
+      return true;
     } catch (error) {
       flash("error", error instanceof Error ? error.message : "Không lưu được mẫu báo cáo.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -256,6 +294,7 @@ export function ReportLibraryConfig() {
                     {item.name}
                     <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
                       {item.enabledReports.length} loại báo cáo · xuất {item.layout.format === ".xlsx" ? "Excel" : "PDF"}
+                      {Object.keys(item.designs ?? {}).length ? " · mẫu tự thiết kế" : ""}
                     </span>
                   </button>
                 ))
@@ -282,7 +321,14 @@ export function ReportLibraryConfig() {
                       placeholder="VD: Báo cáo vận hành tháng"
                     />
                   </label>
-                  <div className="flex w-full gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
+                  <div className="flex w-full flex-wrap gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
+                    <button
+                      type="button"
+                      onClick={() => setDesigning(true)}
+                      className="h-10 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-sm font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-100"
+                    >
+                      ✎ Thiết kế mẫu
+                    </button>
                     {draft.id ? (
                       <>
                         <button
@@ -440,6 +486,25 @@ export function ReportLibraryConfig() {
           </div>
         </>
       )}
+
+      {designing && draft && designerReports.length ? (
+        <ReportDesigner
+          title="Thiết kế mẫu báo cáo"
+          name={draft.name}
+          onNameChange={(name) => patch({ name })}
+          reports={designerReports}
+          initialReport={draft.enabledReports[0] ?? designerReports[0].id}
+          designs={draft.designs ?? {}}
+          previewNote="Số liệu minh hoạ"
+          onSave={save}
+          onClose={() => {
+            setDesigning(false);
+            // Bỏ tên vừa gõ trong trình thiết kế nhưng chưa lưu.
+            const saved = templates.find((item) => item.id === draft.id);
+            if (saved && saved.name !== draft.name) patch({ name: saved.name });
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={confirmDelete}

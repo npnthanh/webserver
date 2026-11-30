@@ -15,7 +15,15 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { normalizeAlertConfig, resolveConfiguredSeverity } from "@/lib/alert-config";
 import { alertCategory, alertValueText, hydrateAlertEvents, isConnectivityEvent, type AlertEvent } from "@/lib/alert-events";
 import { hydrateClientMeters, type ClientMeter } from "@/lib/client-meters";
+import { useAuth } from "@/components/auth/useAuth";
+import { ReportDesigner } from "@/components/report-designer/ReportDesigner";
+import { ReportPaper } from "@/components/report-designer/ReportPaper";
+import { canEditCustomerConfig } from "@/lib/customer-accounts";
 import { exportToExcel, type ExcelCellValue } from "@/lib/excel-export";
+import { hasPermission } from "@/lib/permissions";
+import type { ReportDesign } from "@/lib/report-design";
+import { printReportHtml, renderReportHtml, resolveTableColumns, type ReportRenderData } from "@/lib/report-render";
+import { exportTimeTokens, headerFooterTokens } from "@/lib/report-sample";
 import { formatAppNumber } from "@/lib/number-format";
 import {
   DEFAULT_HEADER_FOOTER,
@@ -25,6 +33,7 @@ import {
   defaultSelectedFieldsByReport,
   isElectricMeterType,
   isReportFieldAllowed,
+  copyTemplateIntoConfig,
   isReportConfigured,
   readReportConfig,
   reportFieldsFor,
@@ -103,6 +112,7 @@ function buildTemplateState(base: ReportConfig, tpl: ReportTemplate | null, curr
       fieldsByReport: fields,
       titles: { ...tpl.titles },
       layout: { ...tpl.layout },
+      designs: { ...tpl.designs },
       templateId: tpl.id,
     };
   }
@@ -161,6 +171,11 @@ export function ClientReports({
   const [baseConfig, setBaseConfig] = useState<ReportConfig | null>(null);
   /** Quản trị viên đã chọn mẫu / cấu hình báo cáo cho dự án chưa (null = đang tải). */
   const [reportConfigured, setReportConfigured] = useState<boolean | null>(null);
+  const { session } = useAuth();
+  /** Thiết kế mẫu riêng của dự án: khách có quyền chỉnh sửa, hoặc tài khoản quản trị có quyền sửa dự án. */
+  const canDesign =
+    session?.portal === "admin" ? hasPermission(session, "projects.update") : Boolean(session) && canEditCustomerConfig(session, projectId);
+  const [designing, setDesigning] = useState(false);
   const [projectMeterTypes, setProjectMeterTypes] = useState<string[]>([]);
   const [reportIdState, setReportId] = useState<ReportTypeId>(
     REPORTS.some((r) => r.id === initialId) ? initialId : "overview",
@@ -1226,6 +1241,71 @@ export function ClientReports({
     utilityAlertEvents,
   ]);
 
+  /** Mẫu kéo thả riêng của loại báo cáo đang xem (không có = bố cục chuẩn). */
+  const design: ReportDesign | undefined = reportConfig.designs?.[reportId];
+  const renderData = useMemo<ReportRenderData>(() => {
+    const tokens: Record<string, string> = {
+      ...headerFooterTokens(headerFooter),
+      ...exportTimeTokens(),
+      project: projectName,
+      reportTitle: title,
+      formCode: headerFooter.formCode,
+      templateName: templateLabel,
+      period: periodLabel,
+      utility: reportUtility,
+      meters: selectedMeters.map((m) => `(${m.code}) ${m.name}`).join(", ") || "Tất cả điểm đo",
+      meterCount: String(selectedMeters.length),
+    };
+    builtReportData.kpis.slice(0, 4).forEach((kpi, index) => {
+      tokens[`kpi${index + 1}`] = kpi.value;
+    });
+    return {
+      title: `${title} - ${projectName}`,
+      tokens,
+      kpis: builtReportData.kpis,
+      chartBars: builtReportData.chartBars,
+      summaryRows: builtReportData.summaryRows,
+      detailRows: builtReportData.detailRows,
+      visibleFields: visibleColumns,
+      allowedFields: activeFields,
+      hide: { chart: chart !== "Có", summary: summary !== "Có", detail: detail !== "Có" },
+    };
+  }, [
+    activeFields,
+    builtReportData,
+    chart,
+    detail,
+    headerFooter,
+    periodLabel,
+    projectName,
+    reportUtility,
+    selectedMeters,
+    summary,
+    templateLabel,
+    title,
+    visibleColumns,
+  ]);
+
+  /** Lưu mẫu tự thiết kế vào cấu hình riêng của dự án (đọc lại bản mới nhất để không ghi đè phần khác). */
+  const saveDesigns = async (designs: Partial<Record<ReportTypeId, ReportDesign>>) => {
+    try {
+      const settings = await hydrateProjectSettings(projectId, { force: true });
+      let latest = readReportConfig(settings as Record<string, unknown>);
+      // Dự án cũ còn liên kết trực tiếp với mẫu thư viện: chép mẫu vào dự án trước, nếu không lần mở sau mẫu thư viện
+      // sẽ đè lên bản vừa thiết kế.
+      const linked = libraryTemplates.find((item) => item.id === latest.templateId);
+      if (linked) latest = copyTemplateIntoConfig(latest, linked);
+      const saved: ReportConfig = { ...latest, designs, templateId: undefined };
+      await saveProjectSettings(projectId, { reportConfig: saved });
+      setTemplateId("");
+      setBaseConfig(saved);
+      setReportConfig((current) => ({ ...current, designs }));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   // Xuất file Excel (.xlsx) theo đúng mẫu và các trường dữ liệu đã chọn
   const handleExportExcel = () => {
     const activeRows =
@@ -1233,23 +1313,35 @@ export function ClientReports({
         ? builtReportData.detailRows
         : builtReportData.summaryRows;
 
+    // Mẫu tự thiết kế: Excel theo cột (thứ tự, tên) của bảng tương ứng trong mẫu.
+    const source = activeRows === builtReportData.detailRows ? "detail" : "summary";
+    const designTable = design?.blocks.find((item) => item.type === "table" && item.source === source);
+    const excelColumns =
+      designTable?.type === "table" ? resolveTableColumns(designTable.columns, renderData) : visibleColumns;
+
     exportToExcel({
       filename: `${report.id}-${projectId}-${periodLabel}`,
       sheetName: report.name,
       title: `${headerFooter.companyName} — ${title}`,
       subtitle: `Dự án: ${projectName} | Mã biểu mẫu: ${headerFooter.formCode} | Kỳ báo cáo: ${periodLabel} | Bộ phận: ${headerFooter.department}`,
-      columns: visibleColumns.map((col) => ({
+      columns: excelColumns.map((col) => ({
         header: col.label,
         width: Math.max(18, col.label.length + 6),
       })),
       rows: activeRows.map((row) =>
-        visibleColumns.map((col) => row[col.key]?.raw ?? ""),
+        excelColumns.map((col) => row[col.key]?.raw ?? ""),
       ),
     });
   };
 
   // Xuất / In PDF chuẩn A4 có Header, Biểu đồ, Bảng theo trường dữ liệu đã chọn và Footer chữ ký
   const handleExportPdf = () => {
+    if (design) {
+      printReportHtml(
+        renderReportHtml(design, { ...renderData, tokens: { ...renderData.tokens, ...exportTimeTokens() } }),
+      );
+      return;
+    }
     const now = vietnamNow();
     const exportedAt = `${String(now.day).padStart(2, "0")}/${String(now.month).padStart(2, "0")}/${now.year}`;
     const selectedMeterNames =
@@ -1512,6 +1604,15 @@ export function ClientReports({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {canDesign ? (
+                <button
+                  type="button"
+                  onClick={() => setDesigning(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                >
+                  ✎ Thiết kế mẫu
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => setShowHeaderFooterEditor((v) => !v)}
@@ -1901,6 +2002,12 @@ export function ClientReports({
               </div>
             </div>
 
+            {design ? (
+              <div className="overflow-auto rounded-lg bg-slate-100 p-3">
+                <ReportPaper html={renderReportHtml(design, renderData, { screen: true })} design={design} zoom={80} />
+              </div>
+            ) : (
+            <>
             {/* HEADER MẪU BÁO CÁO */}
             <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-emerald-600 pb-4">
               <div>
@@ -2038,9 +2145,23 @@ export function ClientReports({
                 <span className="font-mono">{headerFooter.formCode}</span>
               </div>
             </footer>
+            </>
+            )}
           </section>
         ) : null}
       </div>
+      {designing ? (
+        <ReportDesigner
+          title="Thiết kế mẫu báo cáo"
+          name={report.name}
+          reports={[{ id: reportId, name: report.name, fields: activeFields, data: renderData }]}
+          initialReport={reportId}
+          designs={reportConfig.designs ?? {}}
+          previewNote="Số liệu thật của kỳ đang chọn"
+          onSave={saveDesigns}
+          onClose={() => setDesigning(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -3,6 +3,8 @@
  * Quản trị viên đặt ở Quản lý dự án → Cấu hình báo cáo; trang Báo cáo của khách dùng làm mặc định.
  */
 
+import { normalizeDesigns, type ReportDesign } from "@/lib/report-design";
+
 export type ReportTypeId =
   | "overview"
   | "energy"
@@ -295,6 +297,8 @@ export type ReportConfig = {
   /** Tiêu đề in trên báo cáo theo từng loại (bỏ trống = tiêu đề chuẩn). */
   titles: Partial<Record<ReportTypeId, string>>;
   layout: ReportLayoutDefaults;
+  /** Mẫu kéo thả riêng theo loại báo cáo; loại không có trong này dùng bố cục chuẩn. */
+  designs?: Partial<Record<ReportTypeId, ReportDesign>>;
   /**
    * Cũ: mẫu Thư viện báo cáo áp trực tiếp mỗi lần xem (sửa mẫu là dự án đổi theo). Nay quản trị viên chọn mẫu ở
    * Cấu hình báo cáo của dự án và mẫu được CHÉP vào cấu hình dự án; lưu ở đó sẽ bỏ trường này.
@@ -330,6 +334,8 @@ export type ReportTemplate = {
   fieldsByReport: Record<ReportTypeId, string[]>;
   titles: Partial<Record<ReportTypeId, string>>;
   layout: ReportLayoutDefaults;
+  /** Mẫu kéo thả theo loại báo cáo (nút "Thiết kế mẫu"). */
+  designs?: Partial<Record<ReportTypeId, ReportDesign>>;
 };
 
 export const DEFAULT_REPORT_LAYOUT: ReportLayoutDefaults = { chart: true, summary: true, detail: true, format: ".pdf" };
@@ -362,6 +368,7 @@ export function copyTemplateIntoConfig(base: ReportConfig, tpl: ReportTemplate):
     enabledReports: enabled.length ? enabled : base.enabledReports,
     titles: { ...tpl.titles },
     layout: { ...tpl.layout },
+    designs: { ...tpl.designs },
     fieldsByReport,
     allowedFields,
     templateId: undefined,
@@ -384,6 +391,7 @@ export function normalizeReportTemplate(raw: unknown): ReportTemplate {
     fieldsByReport: config.fieldsByReport,
     titles: config.titles,
     layout: config.layout,
+    designs: config.designs,
   };
 }
 
@@ -484,6 +492,7 @@ export function readReportConfig(settings: Record<string, unknown> | undefined |
     enabledReports: enabled.length ? enabled : ["overview"],
     titles,
     layout,
+    designs: normalizeDesigns(raw.designs, REPORT_TYPE_IDS),
     hiddenParamFields,
     ...(typeof raw.templateId === "string" && raw.templateId ? { templateId: raw.templateId } : {}),
     ...(typeof raw.sourceTemplateId === "string" && raw.sourceTemplateId ? { sourceTemplateId: raw.sourceTemplateId } : {}),

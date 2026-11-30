@@ -61,3 +61,30 @@ body {
 .toast-in {
   animation: toast-in 0.2s ease-out;
 }
+
+/* Trình thiết kế mẫu báo cáo (components/report-designer) */
+.rd-rich {
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rd-token {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #e0f2fe;
+  color: #075985;
+  max-width: 100%;
+  white-space: normal;
+  cursor: default;
+  user-select: all;
+}
+.rd-token-x {
+  margin-left: 4px;
+  cursor: pointer;
+  color: #0284c7;
+  font-weight: 400;
+}
+.rd-token-x:hover {
+  color: #e11d48;
+}
