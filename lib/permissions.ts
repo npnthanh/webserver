@@ -49,7 +49,7 @@ export const PERMISSION_MODULES = [
   {
     id: "libraries",
     label: "Thư viện mẫu",
-    description: "Thư viện đồng hồ, cảnh báo, chi phí, báo cáo",
+    description: "Thư viện đồng hồ (MM), cảnh báo, chi phí, báo cáo",
     actions: ["view", "create", "update", "delete"],
   },
   {

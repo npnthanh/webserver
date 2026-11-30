@@ -55,7 +55,7 @@ const navGroups: {
       },
       {
         href: "/cau-hinh/loai-dong-ho",
-        label: "Thư viện đồng hồ",
+        label: "Thư viện đồng hồ (MM)",
         icon: MeterConfigIcon,
         permission: "libraries.view",
       },

@@ -193,7 +193,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
       <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-        {section === "types" ? "Cấu hình loại đồng hồ (MT)" : "Thư viện đồng hồ"}
+        {section === "types" ? "Cấu hình loại đồng hồ (MT)" : "Thư viện đồng hồ (MM)"}
       </h1>
 
       {/* ---------------- Loại điểm đo (dùng chung cho dự án và đồng hồ) ---------------- */}

@@ -295,7 +295,7 @@ export function AddCustomDeviceForm() {
             <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               Chưa có model đồng hồ nào.{" "}
               <Link href="/cau-hinh/loai-dong-ho" className="font-semibold text-emerald-700 hover:underline">
-                Mở Thư viện đồng hồ
+                Mở Thư viện đồng hồ (MM)
               </Link>{" "}
               để thêm loại, thương hiệu và model trước.
             </div>

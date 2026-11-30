@@ -17,6 +17,7 @@ const improve = (text: string) => ({ kind: "improve" as const, text });
 const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
+  { version: "1.12.1", date: "2026-11-30", changes: [improve("Đổi tên Thư viện đồng hồ thành Thư viện đồng hồ (MM).")] },
   {
     version: "1.12.0",
     date: "2026-11-30",
