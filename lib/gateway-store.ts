@@ -24,6 +24,7 @@ import {
   ROLLUP_SECONDS,
   isRollupReady,
   loadRollupBuckets,
+  loadRollupParams,
   rawRetentionCutoffWall,
   vietnamParts,
 } from "@/lib/server-gateway-rollup";
@@ -2196,6 +2197,58 @@ function vietnamMonthBounds(year: number, month: number) {
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const to = `${year}-${String(month).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
   return vietnamRangeBounds(from, to);
+}
+
+/** Các đoạn đồng hồ (serial + khoảng hiệu lực) của từng điểm đo trong dự án. */
+export function getProjectMeterSegments(projectId: string) {
+  return loadProjectMeterSegments(projectId);
+}
+
+/**
+ * Chuỗi giá trị 30 phút của vài thông số theo từng điểm đo. Cùng cách lấy mẫu với getProjectGatewaySeries (chế độ tháng)
+ * nhưng chỉ đọc đúng thông số cần dùng, không tải cả bản tin.
+ */
+export async function getProjectParamSeries(
+  projectId: string,
+  wanted: { pointId: string; keys: string[] }[],
+  from: string,
+  to: string,
+): Promise<Map<string, { at: string; values: Record<string, number> }[]>> {
+  const result = new Map<string, { at: string; values: Record<string, number> }[]>();
+  const bounds = vietnamRangeBounds(from, to);
+  if (!bounds || !wanted.length) return result;
+  await ensureGatewaySchema();
+  const keysOf = new Map(wanted.map((item) => [item.pointId, item.keys]));
+
+  if (!(await isRollupReady())) {
+    for (const sample of await getProjectGatewaySeries(projectId, { from, to })) {
+      const keys = keysOf.get(sample.meterPointId);
+      if (!keys) continue;
+      const values = Object.fromEntries(keys.filter((key) => key in sample.values).map((key) => [key, sample.values[key]]));
+      const list = result.get(sample.meterPointId) ?? [];
+      list.push({ at: sample.at, values });
+      result.set(sample.meterPointId, list);
+    }
+    return result;
+  }
+
+  for (const seg of await loadProjectMeterSegments(projectId)) {
+    const keys = keysOf.get(seg.pointId);
+    if (!keys?.length) continue;
+    const start = seg.validFrom && seg.validFrom > bounds.start ? seg.validFrom : bounds.start;
+    const end = seg.validTo && seg.validTo < bounds.end ? seg.validTo : bounds.end;
+    if (start >= end) continue;
+    const buckets = await loadRollupParams(seg.meterId, start, end, keys);
+    const picked = new Map<number, (typeof buckets)[number]>();
+    for (const bucket of buckets) {
+      picked.set(Math.floor(Date.parse(`${bucket.bucketStart.replace(" ", "T")}Z`) / 1_800_000), bucket);
+    }
+    const list = result.get(seg.pointId) ?? [];
+    for (const bucket of picked.values()) list.push({ at: bucket.lastAt.slice(0, 19).replace(" ", "T"), values: bucket.values });
+    result.set(seg.pointId, list);
+  }
+  for (const list of result.values()) list.sort((a, b) => a.at.localeCompare(b.at));
+  return result;
 }
 
 type EnergyMode = "day" | 15 | 30;

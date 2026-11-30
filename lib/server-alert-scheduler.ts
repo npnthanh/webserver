@@ -2,6 +2,7 @@ import "server-only";
 import { runUpstreamSync } from "@/lib/gateway-store";
 import { evaluateProjectAlerts } from "@/lib/server-alert-engine";
 import { processRollups, runRetention } from "@/lib/server-gateway-rollup";
+import { processDayStats } from "@/lib/server-gateway-stats";
 
 /**
  * Chạy nền trong tiến trình server (khởi động từ instrumentation.ts):
@@ -23,6 +24,8 @@ async function tick() {
     await runUpstreamSync().catch((error) => console.error("[alert-scheduler] upstream sync failed", error));
     // Bảng tổng hợp 15 phút (lần đầu xử lý dần dữ liệu cũ, mỗi lượt tối đa ~20 giây).
     await processRollups(20_000).catch((error) => console.error("[alert-scheduler] rollup failed", error));
+    // Thống kê ngày (nhỏ nhất / lớn nhất / trung bình từng thông số) cho trang chủ dự án.
+    await processDayStats(10_000).catch((error) => console.error("[alert-scheduler] day stats failed", error));
     await evaluateProjectAlerts();
     // Dọn mẫu thô / nhật ký gói tin quá hạn lưu (tối đa mỗi giờ một lần).
     await runRetention();

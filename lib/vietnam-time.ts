@@ -18,35 +18,30 @@ function pad(value: number) {
   return String(value).padStart(2, "0");
 }
 
+/** Việt Nam dùng cố định UTC+7 (không đổi giờ mùa) nên cộng thẳng: nhanh hơn Intl hàng chục lần khi đi qua cả tháng dữ liệu. */
 export function vietnamFromDate(date: Date): VietnamParts {
-  const fmt = new Intl.DateTimeFormat("en-GB", {
-    timeZone: VIETNAM_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
-  const bag: Record<string, string> = {};
-  for (const part of fmt.formatToParts(date)) {
-    if (part.type !== "literal") bag[part.type] = part.value;
-  }
-  if (bag.hour === "24") bag.hour = "00";
-  const dateText = `${bag.year}-${bag.month}-${bag.day}`;
-  const clock = `${bag.hour}:${bag.minute}:${bag.second}`;
+  const local = new Date(date.getTime() + VIETNAM_OFFSET_MS);
+  if (Number.isNaN(local.getTime())) throw new RangeError("Invalid time value");
+  const year = local.getUTCFullYear();
+  const month = local.getUTCMonth() + 1;
+  const day = local.getUTCDate();
+  const hour = local.getUTCHours();
+  const minute = local.getUTCMinutes();
+  const second = local.getUTCSeconds();
+  const monthKey = `${year}-${pad(month)}`;
+  const dateText = `${monthKey}-${pad(day)}`;
+  const clock = `${pad(hour)}:${pad(minute)}:${pad(second)}`;
   return {
-    year: Number(bag.year),
-    month: Number(bag.month),
-    day: Number(bag.day),
-    hour: Number(bag.hour),
-    minute: Number(bag.minute),
-    second: Number(bag.second),
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    second,
     date: dateText,
-    monthKey: `${bag.year}-${bag.month}`,
+    monthKey,
     stamp: `${dateText}T${clock}`,
-    label: `${bag.day}/${bag.month}/${bag.year} ${clock}`,
+    label: `${pad(day)}/${pad(month)}/${year} ${clock}`,
   };
 }
 

@@ -729,6 +729,14 @@ CREATE TABLE IF NOT EXISTS roles (
 INSERT IGNORE INTO roles (id, name, description, permissions_json)
 VALUES ('Manage', 'Manage', 'Quản trị theo dự án được giao', '["projects.view","projects.create","projects.update","projects.delete","devices.view","devices.create","devices.update","devices.delete","gateway.view","gateway.update","emissionFactors.view","emissionFactors.create","emissionFactors.update","emissionFactors.delete","meterTypes.view","meterTypes.create","meterTypes.update","meterTypes.delete","libraries.view","libraries.create","libraries.update","libraries.delete"]');
 
+-- Thống kê ngày của từng thông số (lib/server-gateway-stats.ts; server tự tạo và tự tính khi chạy).
+CREATE TABLE IF NOT EXISTS gateway_stats_day (
+  meter_id BIGINT UNSIGNED NOT NULL,
+  day CHAR(10) NOT NULL,
+  stats LONGTEXT NOT NULL,
+  PRIMARY KEY (meter_id, day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Giới hạn số lần đăng nhập sai (lib/server-login-guard.ts; server cũng tự tạo khi chạy).
 CREATE TABLE IF NOT EXISTS login_attempts (
   key_hash CHAR(64) NOT NULL,

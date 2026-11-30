@@ -7,7 +7,9 @@ import {
   getProjectGatewaySeries,
 } from "@/lib/gateway-store";
 
+import { normalizeDashQuery } from "@/lib/dashboard-data";
 import { authorizeGatewaySeries } from "@/lib/server-access";
+import { getProjectDashboard } from "@/lib/server-dashboard";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -60,5 +62,28 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error("Project gateway series error", error);
     return Response.json({ error: "Không thể tải dữ liệu gateway của dự án." }, { status: 500 });
+  }
+}
+
+/**
+ * Số liệu trang chủ dự án (chỉ đọc). Dùng POST vì danh sách thông số / điểm đo cần tính có thể dài hơn giới hạn của URL.
+ * Body: { projectId, year, month, query }.
+ */
+export async function POST(request: NextRequest) {
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const projectId = typeof body?.projectId === "string" ? body.projectId.trim() : "";
+  const year = Number(body?.year);
+  const month = Number(body?.month);
+  if (!projectId) return Response.json({ error: "Thiếu mã dự án." }, { status: 400 });
+  try {
+    const blocked = await authorizeGatewaySeries(request.headers, projectId);
+    if (blocked) return blocked;
+    if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
+      return Response.json({ error: "Tháng không hợp lệ." }, { status: 400 });
+    }
+    return Response.json(await getProjectDashboard(projectId, year, month, normalizeDashQuery(body?.query)));
+  } catch (error) {
+    console.error("Project dashboard error", error);
+    return Response.json({ error: "Không thể tải số liệu trang chủ." }, { status: 500 });
   }
 }

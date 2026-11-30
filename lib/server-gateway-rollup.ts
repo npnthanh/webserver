@@ -282,7 +282,9 @@ export async function runRetention(budgetMs = 15_000) {
   try {
     await ensureRollupSchema();
     const budgetEnd = Date.now() + budgetMs;
-    const watermark = Number((await readState(STATE_WATERMARK)) ?? 0) || 0;
+    const rollupMark = Number((await readState(STATE_WATERMARK)) ?? 0) || 0;
+    // Mẫu chưa cộng vào thống kê ngày (lib/server-gateway-stats.ts) thì chưa xoá.
+    const watermark = Math.min(rollupMark, Number((await readState("stats_watermark")) ?? 0) || 0);
     const rawCutoff = msToWall(Date.now() - RAW_RETENTION_DAYS * 86_400_000);
     if (watermark > 0) {
       await deleteInBatches(
@@ -333,6 +335,30 @@ export async function loadRollupBuckets(
     epaedLast: row.epaed_last == null ? null : Number(row.epaed_last),
     valuesLast: options?.withValues ? parseValues(row.values_last) : {},
   }));
+}
+
+/** Như loadRollupBuckets nhưng chỉ lấy vài thông số (database tự bóc, không tải cả bản tin về). */
+export async function loadRollupParams(meterId: string, startWall: string, endWall: string, keys: string[]) {
+  await ensureRollupSchema();
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT DATE_FORMAT(bucket_start, '%Y-%m-%d %H:%i:%s') AS bucket_start,
+            DATE_FORMAT(last_at, '%Y-%m-%d %H:%i:%s') AS last_at
+            ${keys.map((_, index) => `, JSON_EXTRACT(values_last, ?) AS v${index}`).join("")}
+       FROM gateway_rollup_15m
+      WHERE meter_id = ? AND bucket_start >= ? AND bucket_start < ?
+      ORDER BY bucket_start ASC`,
+    [...keys.map((key) => `$."${key.replace(/["\\]/g, "")}"`), meterId, bucketOf(wallTime(startWall) || startWall), endWall],
+  );
+  return rows.map((row) => {
+    const values: Record<string, number> = {};
+    keys.forEach((key, index) => {
+      const raw = row[`v${index}`];
+      if (raw == null) return;
+      const value = Number(String(raw).replace(/^"|"$/g, "").trim() || Number.NaN);
+      if (Number.isFinite(value)) values[key] = value;
+    });
+    return { bucketStart: String(row.bucket_start), lastAt: String(row.last_at), values };
+  });
 }
 
 /** Giờ tường UTC "YYYY-MM-DD HH:MM:SS" → ngày giờ Việt Nam { day, hour, minute }. */

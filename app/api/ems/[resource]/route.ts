@@ -1732,6 +1732,8 @@ async function saveResource(resource: string, body: Row) {
       body.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
         ? (body.payload as Row)
         : jsonField<Row>(body.payload, {});
+    // Cấu hình trang chủ: chỉ quản trị viên đặt (Sửa dự án → Cấu hình trang chủ), khách hàng gửi lên thì bỏ qua.
+    if ("dashboardConfig" in incoming && (await getServerSession())?.portal !== "admin") delete incoming.dashboardConfig;
     const merged = { ...current, ...incoming };
     const payload = JSON.stringify(merged);
     await emsDb.execute(

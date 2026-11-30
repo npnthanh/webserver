@@ -36,12 +36,10 @@ import {
   type SavedElectricityCostConfig,
   type TouPrices,
   type VoltageLevelId,
-  bandForGap,
-  inferSlotMs,
   resolveUnknownPriceAt,
   type VietnamClockParts,
 } from "@/lib/industrial-electricity";
-import { registerToKwh } from "@/lib/meter-parameters";
+import { walkEnergySlots, walkIndexSamples } from "@/lib/energy-slots";
 import { hydrateProjectSettings } from "@/lib/project-settings";
 import { hydrateProjects, resolveMeterTypes, type MeterType } from "@/lib/projects";
 import { vietnamFromDate, vietnamFromStored, type VietnamParts } from "@/lib/vietnam-time";
@@ -119,11 +117,6 @@ function unknownRateAt(source: RateSource, parts: VietnamParts | VietnamClockPar
   return resolveUnknownPriceAt(sourceConfig(source), parts);
 }
 
-function slotStoredAt(day: string, hour: number, minute: number) {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, date, hour, minute) - 7 * 60 * 60 * 1000).toISOString().slice(0, 19);
-}
-
 function addSlotCost(
   filter: TimeFilterValue,
   bars: CostBar[],
@@ -156,69 +149,15 @@ function costBarsFromSlots(filter: TimeFilterValue, slots: GatewayEnergySlot[], 
   }));
   const tou = emptyKwh();
   const kwh = emptyKwh();
-  const ordered = [...slots].sort(
-    (a, b) => a.day.localeCompare(b.day) || a.hour - b.hour || a.minute - b.minute,
-  );
-  // Chỉ tính ΔkWh (chỉ số tăng thêm). Xử lý cả trường hợp thay đồng hồ mới (meterId đổi hoặc chỉ số mới < chỉ số cũ).
-  let previous: number | null = null;
-  let lastMeterId: string | undefined;
-  let lastIndexKwh = 0;
-  let prevAt: string | null = null;
-  const slotMs = inferSlotMs(ordered.map((slot) => slotStoredAt(slot.day, slot.hour, slot.minute)));
-  const bandAt = (parts: VietnamClockParts) => rateAt(source, parts).band;
-  for (let i = 0; i < ordered.length; i++) {
-    const slot = ordered[i];
-    const startKwh = registerToKwh(slot.firstWh);
-    const rawEndKwh = registerToKwh(slot.lastWh);
-    const nextSlot = ordered[i + 1];
-    const nextStartKwh = nextSlot ? registerToKwh(nextSlot.firstWh) : NaN;
-    const endKwh =
-      rawEndKwh < startKwh - 1 &&
-      ordered
-        .slice(i + 1, i + 4)
-        .some((s) => registerToKwh(s.firstWh) >= startKwh - 1 || registerToKwh(s.lastWh) >= startKwh - 1)
-        ? Number.isFinite(nextStartKwh) && nextStartKwh >= startKwh && nextStartKwh - startKwh < 100
-          ? nextStartKwh
-          : startKwh
-        : rawEndKwh;
-    const at = slotStoredAt(slot.day, slot.hour, slot.minute);
-    const bucket = periodIndexForInstant(filter, at, bars.length);
-    if (bucket >= 0) bars[bucket].light += 1;
-    if (previous != null && startKwh < previous - 1) {
-      const prevVal = previous;
-      const returnsToPrev =
-        endKwh >= prevVal - 1 ||
-        ordered.slice(i + 1, i + 4).some((s) => registerToKwh(s.lastWh) >= prevVal - 1);
-      if (returnsToPrev) {
-        const clampedStart = Math.max(prevVal, startKwh);
-        const clampedEnd = Math.max(clampedStart, endKwh);
-        const delta = Math.max(0, clampedEnd - prevVal);
-        if (delta > 0 && delta < 500) {
-          addSlotCost(filter, bars, tou, kwh, source, at, delta);
-        }
-        previous = Math.max(prevVal, endKwh);
-        lastIndexKwh = previous;
-        prevAt = at;
-        continue;
-      }
-    }
-    if (
-      previous != null &&
-      ((slot.meterId && lastMeterId && slot.meterId !== lastMeterId) || startKwh < previous)
-    ) {
-      previous = startKwh;
-    }
-    const within = Math.max(0, endKwh - startKwh);
-    const gap = previous == null ? 0 : Math.max(0, startKwh - previous);
-    // Phần tích lại sau khoảng mất dữ liệu vắt qua nhiều khung giờ → Không xác định (tính theo đơn giá riêng).
-    const gapUnknown = gap > 0 && bandForGap(prevAt, at, slotMs, bandAt) === "none";
-    addSlotCost(filter, bars, tou, kwh, source, at, gapUnknown ? within : within + gap);
-    if (gapUnknown) addSlotCost(filter, bars, tou, kwh, source, at, gap, "none");
-    previous = endKwh;
-    prevAt = at;
-    if (slot.meterId) lastMeterId = slot.meterId;
-    lastIndexKwh = endKwh;
-  }
+  const { ordered, lastIndexKwh } = walkEnergySlots(slots, (parts: VietnamClockParts) => rateAt(source, parts).band, {
+    slot: (at) => {
+      const bucket = periodIndexForInstant(filter, at, bars.length);
+      if (bucket >= 0) bars[bucket].light += 1;
+    },
+    energy: (at, delta, unknownBand) => {
+      addSlotCost(filter, bars, tou, kwh, source, at, delta, unknownBand ? "none" : undefined);
+    },
+  });
   return {
     bars,
     tou,
@@ -258,36 +197,36 @@ function utilityCostFromSamples(
       cost: 0,
     });
   }
-  let previous: number | null = null;
   let amount = 0;
-  let last: number | null = null;
   let count = 0;
   const days = new Set<string>();
-  for (const sample of samples) {
-    const value = indexKey ? sample.values[indexKey] : undefined;
-    if (typeof value !== "number" || !Number.isFinite(value)) continue;
-    count += 1;
-    const bucket = periodIndexForInstant(filter, sample.at, bars.length);
-    if (bucket >= 0) bars[bucket].light += 1;
-    const parts = vietnamFromStored(sample.at);
-    if (parts) days.add(parts.date);
-    if (previous !== null && value > previous) {
-      const delta = value - previous;
-      const hit = parts ? priceAt(bands, parts.hour, parts.minute) : null;
-      const cost = delta * (hit?.price ?? 0);
-      if (bucket >= 0) bars[bucket].dark += cost;
-      const key = hit?.band.id ?? "none";
-      const entry =
-        byBand.get(key) ??
-        { id: "none", label: "Ngoài khung giờ", range: "—", price: 0, amount: 0, cost: 0 };
-      entry.amount += delta;
-      entry.cost += cost;
-      byBand.set(key, entry);
-      amount += delta;
-    }
-    previous = value;
-    last = value;
-  }
+  const last = walkIndexSamples(
+    samples.map((sample) => ({ at: sample.at, value: indexKey ? sample.values[indexKey] : undefined })),
+    {
+      sample: (at) => {
+        count += 1;
+        const bucket = periodIndexForInstant(filter, at, bars.length);
+        if (bucket >= 0) bars[bucket].light += 1;
+        const parts = vietnamFromStored(at);
+        if (parts) days.add(parts.date);
+      },
+      increase: (at, delta) => {
+        const bucket = periodIndexForInstant(filter, at, bars.length);
+        const parts = vietnamFromStored(at);
+        const hit = parts ? priceAt(bands, parts.hour, parts.minute) : null;
+        const cost = delta * (hit?.price ?? 0);
+        if (bucket >= 0) bars[bucket].dark += cost;
+        const key = hit?.band.id ?? "none";
+        const entry =
+          byBand.get(key) ??
+          { id: "none", label: "Ngoài khung giờ", range: "—", price: 0, amount: 0, cost: 0 };
+        entry.amount += delta;
+        entry.cost += cost;
+        byBand.set(key, entry);
+        amount += delta;
+      },
+    },
+  );
   return { bars, bands: [...byBand.values()], amount, last, count, days: days.size };
 }
 

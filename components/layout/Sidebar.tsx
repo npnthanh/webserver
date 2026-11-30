@@ -105,6 +105,7 @@ const navGroups: {
 
 const configItems: { module: ProjectConfigModule; label: string; icon: typeof ChartIcon }[] = [
   { module: "project-info", label: "Thông tin dự án", icon: EditProjectIcon },
+  { module: "home", label: "Cấu hình trang chủ", icon: ChartIcon },
   { module: "points", label: "Cấu hình điểm đo", icon: MeterConfigIcon },
   { module: "ghg", label: "Cấu hình khí nhà kính", icon: EmissionIcon },
   { module: "alerts", label: "Cấu hình cảnh báo", icon: AlertConfigIcon },

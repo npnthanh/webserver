@@ -1,4 +1,4 @@
-export type ProjectConfigModule = "project-info" | "points" | "ghg" | "alerts" | "cost" | "reports" | "add-meter";
+export type ProjectConfigModule = "project-info" | "home" | "points" | "ghg" | "alerts" | "cost" | "reports" | "add-meter";
 
 export function matchProjectConfig(pathname: string): {
   projectId: string;
@@ -11,6 +11,7 @@ export function matchProjectConfig(pathname: string): {
   if (!match) return null;
   const projectId = match[1];
   const segment = match[2];
+  if (segment === "trang-chu") return { projectId, module: "home" };
   if (segment === "khi-nha-kinh") return { projectId, module: "ghg" };
   if (segment === "canh-bao") return { projectId, module: "alerts" };
   if (segment === "chi-phi") return { projectId, module: "cost" };
@@ -22,6 +23,7 @@ export function matchProjectConfig(pathname: string): {
 
 export function projectConfigPath(projectId: string, module: ProjectConfigModule = "points") {
   if (module === "project-info") return `/sua-du-an/${projectId}`;
+  if (module === "home") return `/chinh-sua-du-an/${projectId}/trang-chu`;
   if (module === "ghg") return `/chinh-sua-du-an/${projectId}/khi-nha-kinh`;
   if (module === "alerts") return `/chinh-sua-du-an/${projectId}/canh-bao`;
   if (module === "cost") return `/chinh-sua-du-an/${projectId}/chi-phi`;
