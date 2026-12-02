@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.13.2",
+    date: "2026-12-03",
+    changes: [
+      add("Công cụ giả lập tải cho đội kỹ thuật: nhiều gateway gửi dữ liệu cùng lúc."),
+      fix("Cầu nối TCP: gửi lại khi kết nối tới máy chủ vừa bị đóng, tránh gateway không nhận được phản hồi."),
+    ],
+  },
+  {
     version: "1.13.1",
     date: "2026-12-03",
     changes: [fix("Biểu đồ: chọn nhiều điểm đo thì hiện biểu đồ của tất cả điểm đo, không chỉ điểm đầu tiên.")],

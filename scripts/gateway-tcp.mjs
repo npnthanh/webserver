@@ -100,7 +100,24 @@ function wrapHttpAck(jsonText) {
   );
 }
 
+/** Lỗi khi dùng lại kết nối mà server web vừa đóng: bản tin chưa tới server, gửi lại an toàn. */
+function isStaleSocket(err) {
+  const code = err?.cause?.code ?? err?.code;
+  return code === "UND_ERR_SOCKET" || code === "ECONNRESET" || code === "EPIPE";
+}
+
 async function ingest(raw, peerIp) {
+  try {
+    return await ingestOnce(raw, peerIp);
+  } catch (err) {
+    // Server web đóng kết nối sau mỗi bản tin gateway; lỡ dùng lại đúng kết nối đó thì gửi lại một lần
+    // (server chặn trùng theo đồng hồ + giờ đo nên không lưu đôi).
+    if (!isStaleSocket(err)) throw err;
+    return ingestOnce(raw, peerIp);
+  }
+}
+
+async function ingestOnce(raw, peerIp) {
   // Giữ kết nối HTTPS tới server web giữa các gói (nhanh hơn, không phải bắt tay TLS mỗi lần).
   const res = await fetch(INGEST, {
     method: "POST",
