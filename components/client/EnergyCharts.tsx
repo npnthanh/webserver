@@ -863,6 +863,11 @@ export function EnergyCharts() {
     () => (livePoint ? gatewayByPoint.get(livePoint.id) ?? [] : []),
     [gatewayByPoint, livePoint],
   );
+  /** Biểu đồ đường: mỗi điểm đo đang chọn một bộ biểu đồ riêng (cùng tham số, cùng thang thời gian). */
+  const trendPoints = useMemo(
+    () => selectedPoints.map((point) => ({ point, samples: gatewayByPoint.get(point.id) ?? [] })),
+    [gatewayByPoint, selectedPoints],
+  );
 
   const barCount = multiBars[0]?.bars.length ?? 30;
 
@@ -871,7 +876,7 @@ export function EnergyCharts() {
   }, [timeFilter, barCount]);
 
   // Pst/Plt (nháy sáng): tab chỉ hiện khi đồng hồ có gửi các chỉ số này.
-  const pstKeys = useMemo(() => flickerKeys(liveSamples), [liveSamples]);
+  const pstKeys = useMemo(() => flickerKeys(trendPoints.flatMap((item) => item.samples)), [trendPoints]);
   const metric: MetricId = metricChoice === "pst" && pstKeys.length === 0 ? "energy" : metricChoice;
 
   /** Tiêu thụ năng lượng/hạ tầng — áp dụng mọi loại (Điện, Nước, …) */
@@ -1245,37 +1250,39 @@ export function EnergyCharts() {
         </div>
 
         <div className="min-w-0 flex-1 md:min-h-0 md:overflow-y-auto p-2 sm:p-3">
-        {isPstChart ? (
-          <PstTrend keys={pstKeys} samples={liveSamples} onRefresh={handleRefresh} />
-        ) : isUiChart ? (
-          <section className="w-full min-w-0 rounded-lg border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-3">
-            <UiWaveform timeFilter={timeFilter} samples={liveSamples} onRefresh={handleRefresh} chartParams={chartParams} />
-          </section>
-        ) : isFreqChart ? (
-          <FrequencyChart
-            timeFilter={timeFilter}
-            samples={liveSamples}
-            onRefresh={handleRefresh}
-            chartParams={chartParams}
+        {isPstChart || isUiChart || isFreqChart || isPowerChart || isPfChart || isHarmChart || isUnbChart ? (
+          <PointTrends
+            items={trendPoints}
+            render={(samples) =>
+              isPstChart ? (
+                <PstTrend keys={flickerKeys(samples)} samples={samples} onRefresh={handleRefresh} />
+              ) : isUiChart ? (
+                <section className="w-full min-w-0 rounded-lg border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-3">
+                  <UiWaveform timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+                </section>
+              ) : isFreqChart ? (
+                <FrequencyChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+              ) : isPowerChart ? (
+                <PowerChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+              ) : isPfChart ? (
+                <PowerFactorChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+              ) : isHarmChart ? (
+                <HarmonicsChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+              ) : (
+                <UnbalanceChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+              )
+            }
           />
-        ) : isPowerChart ? (
-          <PowerChart timeFilter={timeFilter} samples={liveSamples} onRefresh={handleRefresh} chartParams={chartParams} />
-        ) : isPfChart ? (
-          <PowerFactorChart timeFilter={timeFilter} samples={liveSamples} onRefresh={handleRefresh} chartParams={chartParams} />
-        ) : isHarmChart ? (
-          <HarmonicsChart timeFilter={timeFilter} samples={liveSamples} onRefresh={handleRefresh} chartParams={chartParams} />
-        ) : isUnbChart ? (
-          <UnbalanceChart timeFilter={timeFilter} samples={liveSamples} onRefresh={handleRefresh} chartParams={chartParams} />
         ) : !isElectric && !utilityParam ? (
           <section className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-400 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             Đồng hồ loại {energy} chưa có thông số đo. Khai báo ở Danh sách đồng hồ → Hàm nhận dữ liệu từ gateway.
           </section>
         ) : !isElectric && utilityParam && !utilityParam.cumulative ? (
-          <UtilityParamTrend
-            param={utilityParam}
-            nodeName={livePoint ? livePoint.name : selectedPoints[0]?.name}
-            samples={liveSamples}
-            onRefresh={handleRefresh}
+          <PointTrends
+            items={trendPoints}
+            render={(samples, point) => (
+              <UtilityParamTrend param={utilityParam} nodeName={point.name} samples={samples} onRefresh={handleRefresh} />
+            )}
           />
         ) : isConsumptionChart ? (
           <>
@@ -1436,11 +1443,16 @@ export function EnergyCharts() {
 
               {/* Biểu đồ xu hướng chỉ số điện năng 2 chiều (6 tham số) hoặc tham số động cho Nước/Khí nén/Nhiệt/Hơi */}
               {isElectric ? (
-                <BidirectionalEnergyTrend
-                  samples={liveSamples}
-                  nodeName={livePoint ? livePoint.name : selectedPoints[0]?.name}
-                  onRefresh={handleRefresh}
-                  chartParams={chartParams}
+                <PointTrends
+                  items={trendPoints}
+                  render={(samples, point) => (
+                    <BidirectionalEnergyTrend
+                      samples={samples}
+                      nodeName={point.name}
+                      onRefresh={handleRefresh}
+                      chartParams={chartParams}
+                    />
+                  )}
                 />
               ) : null}
 
@@ -2238,6 +2250,47 @@ const ENERGY_REGISTERS: { key: string; kind: EnergyRegisterKind; dir: EnergyRegi
 function toggleItem<T>(list: T[], value: T) {
   if (list.includes(value)) return list.filter((item) => item !== value);
   return [...list, value];
+}
+
+/**
+ * Biểu đồ đường của từng điểm đo đang chọn, xếp lần lượt (mỗi điểm một bộ, có tên + màu của điểm đo).
+ * Chọn một điểm đo thì giống như trước, không thêm tiêu đề.
+ */
+function PointTrends({
+  items,
+  render,
+}: {
+  items: { point: MeterPoint; samples: ProjectGatewaySample[] }[];
+  render: (samples: ProjectGatewaySample[], point: MeterPoint) => React.ReactNode;
+}) {
+  if (items.length === 0) {
+    return (
+      <section className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-400 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        Chọn điểm đo bên trái để hiển thị
+      </section>
+    );
+  }
+  if (items.length === 1) return <>{render(items[0].samples, items[0].point)}</>;
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-5">
+      {items.map(({ point, samples }) => (
+        <div key={point.id} data-point-trend={point.id} className="min-w-0">
+          <h3 className="mb-2 flex items-center gap-2 px-1 text-sm font-bold text-slate-800">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: point.color }} />
+            <span className="min-w-0 truncate">{point.name}</span>
+            {point.code ? <span className="shrink-0 text-xs font-normal text-slate-400">({point.code})</span> : null}
+          </h3>
+          {samples.length ? (
+            render(samples, point)
+          ) : (
+            <p className="rounded-lg border border-dashed border-slate-200 bg-white py-8 text-center text-sm text-slate-400">
+              Điểm đo này chưa có số liệu trong kỳ đang xem
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function BidirectionalEnergyTrend({

@@ -21,6 +21,11 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.13.1",
+    date: "2026-12-03",
+    changes: [fix("Biểu đồ: chọn nhiều điểm đo thì hiện biểu đồ của tất cả điểm đo, không chỉ điểm đầu tiên.")],
+  },
+  {
     version: "1.13.0",
     date: "2026-12-03",
     changes: [
