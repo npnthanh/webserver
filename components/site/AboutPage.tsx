@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/useAuth";
 import { BoltIcon, useSite } from "@/components/site/SiteProvider";
-import { APP_VERSION, RELEASES, type ChangeKind } from "@/lib/changelog";
+import type { ChangeKind, Release } from "@/lib/changelog";
+import { dbFetch } from "@/lib/db-client";
+import { isAdminRole } from "@/lib/permissions";
+import { APP_RELEASE_DATE, APP_VERSION } from "@/lib/version";
 import { assetUrl, copyrightText } from "@/lib/site-settings";
-import { formatCivilDate, formatStoredVietnam, vietnamNow } from "@/lib/vietnam-time";
+import { formatCivilDate, vietnamNow } from "@/lib/vietnam-time";
 
 const KIND: Record<ChangeKind, { label: string; className: string }> = {
   new: { label: "Mới", className: "bg-emerald-50 text-emerald-700" },
@@ -14,18 +18,31 @@ const KIND: Record<ChangeKind, { label: string; className: string }> = {
 /** Số bản hiện lúc đầu. */
 const FIRST = 5;
 
-/** Thời điểm build (scripts/hostinger-build.mjs): để biết máy chủ đã chạy bản mới hay chưa. */
-const BUILD_TIME = formatStoredVietnam(process.env.NEXT_PUBLIC_BUILD_TIME);
-
 export function AboutPage() {
   const site = useSite();
+  const { session } = useAuth();
+  const admin = isAdminRole(session);
   const [all, setAll] = useState(false);
+  /** Lịch sử cập nhật: chỉ Admin, server mới gửi. */
+  const [history, setHistory] = useState<Release[] | null>(null);
   const logo = assetUrl(site, "logo");
-  const releases = all ? RELEASES : RELEASES.slice(0, FIRST);
+  const releases = all ? (history ?? []) : (history ?? []).slice(0, FIRST);
+
+  useEffect(() => {
+    if (!admin) return;
+    let active = true;
+    dbFetch<Release[]>("changelog")
+      .then((list) => {
+        if (active) setHistory(list);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [admin]);
   const info = [
     { label: "Phiên bản", value: APP_VERSION },
-    { label: "Ngày phát hành", value: formatCivilDate(RELEASES[0].date) },
-    ...(BUILD_TIME ? [{ label: "Build lúc", value: BUILD_TIME.slice(0, 16) }] : []),
+    { label: "Ngày phát hành", value: formatCivilDate(APP_RELEASE_DATE) },
     ...(site.hotline ? [{ label: "Hotline", value: site.hotline }] : []),
     ...(site.email ? [{ label: "Email hỗ trợ", value: site.email }] : []),
   ];
@@ -61,6 +78,7 @@ export function AboutPage() {
         <p className="mt-4 text-xs text-slate-400">{copyrightText(site, vietnamNow().year)}</p>
       </section>
 
+      {admin && history ? (
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <h2 className="mb-4 text-[15px] font-semibold text-slate-800">Lịch sử cập nhật</h2>
         <ol className="divide-y divide-slate-100">
@@ -90,16 +108,17 @@ export function AboutPage() {
             </li>
           ))}
         </ol>
-        {RELEASES.length > FIRST ? (
+        {history.length > FIRST ? (
           <button
             type="button"
             onClick={() => setAll((value) => !value)}
             className="mt-4 h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
-            {all ? "Thu gọn" : `Xem tất cả ${RELEASES.length} phiên bản`}
+            {all ? "Thu gọn" : `Xem tất cả ${history.length} phiên bản`}
           </button>
         ) : null}
       </section>
+      ) : null}
     </div>
   );
 }

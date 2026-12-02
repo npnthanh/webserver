@@ -1,8 +1,11 @@
+import "server-only";
+
 /**
- * Phiên bản và lịch sử cập nhật (trang About). Mỗi lần cập nhật: thêm một mục lên ĐẦU danh sách.
+ * Lịch sử cập nhật (trang About, chỉ Admin xem: server gửi qua /api/ems/changelog, không nằm trong mã trình duyệt).
+ * Mỗi lần cập nhật: thêm một mục lên ĐẦU danh sách.
  * Số thứ nhất: thay đổi lớn toàn hệ thống · số thứ hai: thêm tính năng · số thứ ba: sửa lỗi / chỉnh nhỏ.
- * Nhớ đổi "version" trong package.json cho khớp.
- * Tệp này nằm trong mã tải về trình duyệt: không ghi chi tiết lỗ hổng bảo mật, tên khách hàng, địa chỉ máy chủ.
+ * Nhớ đổi lib/version.ts và "version" trong package.json cho khớp.
+ * Vẫn không ghi chi tiết lỗ hổng bảo mật, tên khách hàng, địa chỉ máy chủ.
  */
 export type ChangeKind = "new" | "improve" | "fix";
 export type Release = {
@@ -17,6 +20,15 @@ const improve = (text: string) => ({ kind: "improve" as const, text });
 const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.13.0",
+    date: "2026-12-03",
+    changes: [
+      add("Tiêu đề trên tab trình duyệt đổi theo trang đang mở."),
+      improve("Nhóm Quản trị gồm Quản trị người dùng, Cấu hình website, About."),
+      improve("Trang About: chỉ Admin xem lịch sử cập nhật."),
+    ],
+  },
   { version: "1.12.1", date: "2026-11-30", changes: [improve("Đổi tên Thư viện đồng hồ thành Thư viện đồng hồ (MM).")] },
   {
     version: "1.12.0",
@@ -126,4 +138,3 @@ export const RELEASES: Release[] = [
   },
 ];
 
-export const APP_VERSION = RELEASES[0].version;

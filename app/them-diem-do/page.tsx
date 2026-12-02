@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { AddMeterPointForm } from "@/components/AddMeterPointForm";
 import { projectConfigPath } from "@/lib/project-config";
 
+export const metadata = { title: "Thêm điểm đo" };
+
 export default async function AddMeterPointPage({
   searchParams,
 }: {

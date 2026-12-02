@@ -4,6 +4,8 @@ import { GhgConfig } from "@/components/GhgConfig";
 import { getProjectFromDb } from "@/lib/server-projects";
 import { ProjectConfigHeader } from "@/components/ProjectConfigHeader";
 
+export const metadata = { title: "Cấu hình khí nhà kính" };
+
 export default async function ProjectGhgConfigPage({
   params,
 }: {

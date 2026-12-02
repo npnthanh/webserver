@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { ClientAlerts } from "@/components/client/ClientAlerts";
 import { getProjectFromDb } from "@/lib/server-projects";
 
+export const metadata = { title: "Cảnh báo" };
+
 export default async function AlertsPage({
   params,
 }: {

@@ -4,6 +4,8 @@ import { getProjectFromDb } from "@/lib/server-projects";
 import { resolveMeterTypes } from "@/lib/projects";
 import { ProjectConfigHeader } from "@/components/ProjectConfigHeader";
 
+export const metadata = { title: "Cấu hình cảnh báo" };
+
 export default async function ProjectAlertConfigPage({
   params,
 }: {

@@ -3,6 +3,8 @@ import { AddMeterPointForm } from "@/components/AddMeterPointForm";
 import { getProjectFromDb } from "@/lib/server-projects";
 import { projectConfigPath } from "@/lib/project-config";
 
+export const metadata = { title: "Thêm điểm đo" };
+
 /** Chỉ chấp nhận đường dẫn nội bộ của dự án này để quay về sau khi thêm (tránh open redirect). */
 function safeReturnTo(value: string | string[] | undefined, projectId: string) {
   const raw = Array.isArray(value) ? value[0] : value;

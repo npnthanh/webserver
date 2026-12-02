@@ -1,5 +1,7 @@
 import { GreenhouseCharts } from "@/components/client/GreenhouseCharts";
 
+export const metadata = { title: "Khí nhà kính" };
+
 export default async function GreenhousePage({
   params,
 }: {

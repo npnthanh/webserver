@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 
+export const metadata = { title: "Xu hướng" };
+
 export default async function TrendsRedirectPage({
   params,
 }: {

@@ -3,6 +3,8 @@ import { ProjectConfigHeader } from "@/components/ProjectConfigHeader";
 import { ReportConfigEditor } from "@/components/ReportConfigEditor";
 import { getProjectFromDb } from "@/lib/server-projects";
 
+export const metadata = { title: "Cấu hình báo cáo" };
+
 export default async function ProjectReportConfigPage({
   params,
 }: {

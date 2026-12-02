@@ -18,7 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
   await connection();
   const site = await getSiteInfo();
   return {
-    title: site.title || site.name,
+    // Mỗi trang đặt tên riêng: "<trang> | <tên website>".
+    title: { default: site.title || site.name, template: `%s | ${site.title || site.name}` },
     description: site.description,
     icons: { icon: assetUrl(site, "favicon") || DEFAULT_FAVICON },
   };

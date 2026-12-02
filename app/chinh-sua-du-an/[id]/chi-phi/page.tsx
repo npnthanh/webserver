@@ -4,6 +4,8 @@ import { ProjectCostTemplateConfig } from "@/components/ProjectCostTemplateConfi
 import { resolveMeterTypes } from "@/lib/projects";
 import { getProjectFromDb } from "@/lib/server-projects";
 
+export const metadata = { title: "Cấu hình chi phí" };
+
 export default async function ProjectCostConfigPage({
   params,
 }: {

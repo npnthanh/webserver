@@ -9,7 +9,7 @@ import { SidebarBrand, useSite } from "@/components/site/SiteProvider";
 import { useSidebar } from "@/components/layout/SidebarContext";
 import { hasPermission, isAdminRole, type Permission } from "@/lib/permissions";
 import { matchProjectConfig, projectConfigPath, type ProjectConfigModule } from "@/lib/project-config";
-import { APP_VERSION } from "@/lib/changelog";
+import { APP_VERSION } from "@/lib/version";
 import { getProject, hydrateProjects, type Project } from "@/lib/projects";
 
 const navGroups: {
@@ -35,12 +35,6 @@ const navGroups: {
         label: "Máy chủ Gateway",
         icon: GatewayIcon,
         permission: "gateway.view",
-      },
-      {
-        href: "/tai-khoan",
-        label: "Quản trị người dùng",
-        icon: AccountIcon,
-        permission: "users.view",
       },
     ],
   },
@@ -83,6 +77,17 @@ const navGroups: {
         icon: EmissionIcon,
         permission: "emissionFactors.view",
       },
+    ],
+  },
+  {
+    group: "QUẢN TRỊ",
+    items: [
+      {
+        href: "/tai-khoan",
+        label: "Quản trị người dùng",
+        icon: AccountIcon,
+        permission: "users.view",
+      },
       {
         // Cấu hình chung + phân quyền: chỉ Admin. Vai trò chỉ có quyền thông báo thì vào thẳng tab đó.
         href: "/cau-hinh/website",
@@ -91,11 +96,6 @@ const navGroups: {
         permission: "notifications.view",
         staffHref: "/cau-hinh/website/thong-bao",
       },
-    ],
-  },
-  {
-    group: "QUẢN TRỊ",
-    items: [
       {
         href: "/about",
         label: "About",

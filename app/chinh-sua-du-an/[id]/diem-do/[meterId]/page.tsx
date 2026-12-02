@@ -4,6 +4,8 @@ import { getProjectFromDb } from "@/lib/server-projects";
 import { projectConfigPath } from "@/lib/project-config";
 import { notFound } from "next/navigation";
 
+export const metadata = { title: "Sửa điểm đo" };
+
 export default async function EditMeterPointPage({
   params,
 }: {

@@ -39,7 +39,9 @@ DB connection env vars: `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME`, with `MYS
 
 ## Versioning
 
-Every update pushed to `main` must bump the version: add an entry at the top of `RELEASES` in `lib/changelog.ts` (shown on the `/about` page and in the sidebar) and set the same number in `package.json`. Major = system-wide change, minor = new feature, patch = fix or small tweak. Write entries in Vietnamese for end users. The file ships to the browser, so never include security details, customer names or server addresses.
+Every update pushed to `main` must bump the version in three places that must match: a new entry at the top of `RELEASES` in `lib/changelog.ts` (server-only, served to Admins on the `/about` page via `/api/ems/changelog`), `APP_VERSION` / `APP_RELEASE_DATE` in `lib/version.ts` (shown in the sidebar and on `/about`), and `version` in `package.json`. Major = system-wide change, minor = new feature, patch = fix or small tweak. Write entries in Vietnamese for end users; never include security details, customer names or server addresses.
+
+Every page sets its browser tab title with `export const metadata = { title: "..." }` (root template adds `| <site name>`; project segments add `– <project name>`). Add one when you add a page.
 
 ## Deployment (Hostinger)
 

@@ -91,8 +91,6 @@ try {
       CIRCLE_NODE_TOTAL: '2',
       UV_THREADPOOL_SIZE: '2',
       NEXT_TELEMETRY_DISABLED: '1',
-      // Hiện ở trang About để biết máy chủ đã chạy bản build nào.
-      NEXT_PUBLIC_BUILD_TIME: new Date().toISOString().slice(0, 19),
     },
   });
 

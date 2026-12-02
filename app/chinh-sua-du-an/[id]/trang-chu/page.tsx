@@ -3,6 +3,8 @@ import { DashboardConfigEditor } from "@/components/dashboard-config/DashboardCo
 import { ProjectConfigHeader } from "@/components/ProjectConfigHeader";
 import { getProjectFromDb } from "@/lib/server-projects";
 
+export const metadata = { title: "Cấu hình trang chủ" };
+
 export default async function ProjectDashboardConfigPage({
   params,
 }: {

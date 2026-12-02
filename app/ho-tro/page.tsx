@@ -1,3 +1,5 @@
+export const metadata = { title: "Hỗ trợ" };
+
 export default function SupportPage() {
   return (
     <div className="p-8">
