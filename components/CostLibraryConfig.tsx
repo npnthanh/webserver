@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CostPanel, tariffInputs, type Slot, type TouPriceInputs } from "@/components/client/ClientConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadCostTemplates, saveCostTemplates, type CostTemplate } from "@/lib/cost-library";
@@ -38,12 +38,9 @@ export function CostLibraryConfig() {
   useEffect(() => {
     void hydrateDevices().then(setDevices);
   }, []);
-  const templatesRef = useRef<CostTemplate[]>([]);
-  const saveTimer = useRef<number | null>(null);
-
-  useEffect(() => {
-    templatesRef.current = templates;
-  }, [templates]);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState("");
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -65,6 +62,33 @@ export function CostLibraryConfig() {
     };
   }, []);
 
+  const savedTemplate = draft?.id ? templates.find((item) => item.id === draft.id) : undefined;
+  /** Mẫu đã tạo nhưng biểu giá / tên khác bản đã lưu. */
+  const dirty = Boolean(
+    draft?.id &&
+      savedTemplate &&
+      JSON.stringify({ ...draft, name: draft.name.trim() }) !== JSON.stringify(savedTemplate),
+  );
+
+  // Rời trang khi còn thay đổi chưa lưu: trình duyệt hỏi lại.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function open(template: CostTemplate | null) {
+    setDraft(template);
+    setSavedAt("");
+  }
+
+  /** Đổi mẫu / loại: còn thay đổi chưa lưu thì hỏi trước. */
+  function guard(action: () => void) {
+    if (dirty) setPendingLeave(() => action);
+    else action();
+  }
+
   const typeTemplates = useMemo(() => templates.filter((item) => item.meterType === activeType), [templates, activeType]);
 
   function flash(kind: "ok" | "error", text: string) {
@@ -84,21 +108,16 @@ export function CostLibraryConfig() {
     }
   }, []);
 
-  /** Sửa biểu giá của mẫu đang mở; mẫu đã tạo thì tự lưu (gom các lần gõ liên tiếp). */
+  /** Sửa biểu giá của mẫu đang mở. Không tự lưu: bấm "Lưu thay đổi" (tự lưu cũ không báo gì nên người dùng tưởng chưa lưu). */
   function patch(next: Partial<CostTemplate>) {
-    if (!draft) return;
-    const updated = { ...draft, ...next };
-    setDraft(updated);
-    if (!updated.id) return;
-    if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => {
-      void persist(templatesRef.current.map((item) => (item.id === updated.id ? updated : item)));
-    }, 700);
+    setDraft((current) => (current ? { ...current, ...next } : current));
   }
 
   function selectType(type: string) {
-    setActiveType(type);
-    setDraft(templates.find((item) => item.meterType === type) ?? null);
+    guard(() => {
+      setActiveType(type);
+      open(templates.find((item) => item.meterType === type) ?? null);
+    });
   }
 
   function nameTaken(name: string, id: string) {
@@ -117,23 +136,30 @@ export function CostLibraryConfig() {
     if (saved) setDraft(saved.find((item) => item.id === created.id) ?? created);
   }
 
-  async function commitName() {
+  /** Lưu tên + biểu giá của mẫu đang sửa. */
+  async function saveDraft() {
     if (!draft?.id) return;
     const name = draft.name.trim();
-    const original = templates.find((item) => item.id === draft.id);
-    if (!name || name === original?.name) {
-      if (!name && original) setDraft({ ...draft, name: original.name });
-      return;
-    }
+    if (!name) return flash("error", "Vui lòng nhập tên mẫu chi phí.");
     if (nameTaken(name, draft.id)) return flash("error", `Loại ${activeType} đã có mẫu tên "${name}".`);
-    await persist(templates.map((item) => (item.id === draft.id ? { ...item, name } : item)), "Đã đổi tên mẫu.");
+    setSaving(true);
+    const next = { ...draft, name };
+    const saved = await persist(templates.map((item) => (item.id === draft.id ? next : item)), "Đã lưu mẫu chi phí.");
+    setSaving(false);
+    if (!saved) return;
+    setDraft(saved.find((item) => item.id === next.id) ?? next);
+    setSavedAt(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+  }
+
+  function discard() {
+    if (savedTemplate) open(savedTemplate);
   }
 
   async function remove() {
     if (!draft?.id) return;
     setConfirmDelete(false);
     const saved = await persist(templates.filter((item) => item.id !== draft.id), "Đã xoá mẫu chi phí.");
-    if (saved) setDraft(saved.find((item) => item.meterType === activeType) ?? null);
+    if (saved) open(saved.find((item) => item.meterType === activeType) ?? null);
   }
 
   const electricity = draft?.electricity;
@@ -202,7 +228,7 @@ export function CostLibraryConfig() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setDraft(item)}
+                    onClick={() => guard(() => open(item))}
                     className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                       draft?.id === item.id
                         ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-800"
@@ -220,7 +246,7 @@ export function CostLibraryConfig() {
               )}
               <button
                 type="button"
-                onClick={() => setDraft(blankTemplate(activeType))}
+                onClick={() => guard(() => open(blankTemplate(activeType)))}
                 className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
               >
                 <span className="text-emerald-600">+</span> Thêm mẫu
@@ -229,14 +255,13 @@ export function CostLibraryConfig() {
 
             {draft ? (
               <div className="min-w-0 space-y-4">
-                <section className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur sm:p-5">
                   <label className="block w-full min-w-0 flex-1 sm:w-auto sm:min-w-[260px]">
                     <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">TÊN MẪU CHI PHÍ</span>
                     <input
                       className="input"
                       value={draft.name}
                       onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                      onBlur={() => void commitName()}
                       placeholder={`VD: ${activeType} - biểu giá 2026`}
                     />
                   </label>
@@ -245,7 +270,7 @@ export function CostLibraryConfig() {
                       <>
                         <button
                           type="button"
-                          onClick={() => setDraft({ ...draft, id: "", name: `${draft.name} (bản sao)` })}
+                          onClick={() => guard(() => open({ ...draft, id: "", name: `${draft.name} (bản sao)` }))}
                           className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                         >
                           Nhân bản
@@ -256,6 +281,24 @@ export function CostLibraryConfig() {
                           className="h-10 rounded-lg border border-rose-200 bg-white px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
                         >
                           Xoá mẫu
+                        </button>
+                        {dirty ? (
+                          <button
+                            type="button"
+                            onClick={discard}
+                            disabled={saving}
+                            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            Huỷ thay đổi
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => void saveDraft()}
+                          disabled={saving || !dirty}
+                          className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {saving ? "Đang lưu..." : "Lưu thay đổi"}
                         </button>
                       </>
                     ) : (
@@ -269,9 +312,18 @@ export function CostLibraryConfig() {
                     )}
                   </div>
                   <p className="w-full text-[11px] text-slate-400">
-                    {draft.id
-                      ? "Thay đổi biểu giá được lưu tự động. Dự án đã chọn mẫu này cần chọn lại mẫu để nhận biểu giá mới."
-                      : "Đặt tên rồi bấm Tạo mẫu để lưu vào thư viện."}
+                    {draft.id ? (
+                      <>
+                        {dirty ? (
+                          <span className="font-semibold text-amber-700">● Có thay đổi chưa lưu, bấm Lưu thay đổi. </span>
+                        ) : savedAt ? (
+                          <span className="font-semibold text-emerald-700">✓ Đã lưu lúc {savedAt}. </span>
+                        ) : null}
+                        Dự án đã chọn mẫu này cần chọn lại mẫu để nhận biểu giá mới.
+                      </>
+                    ) : (
+                      "Đặt tên rồi bấm Tạo mẫu để lưu vào thư viện."
+                    )}
                   </p>
                 </section>
 
@@ -327,6 +379,19 @@ export function CostLibraryConfig() {
           </div>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingLeave)}
+        title="Bỏ thay đổi chưa lưu?"
+        description={`Mẫu "${draft?.name ?? ""}" còn thay đổi chưa lưu. Chuyển đi sẽ mất các thay đổi này.`}
+        confirmText="Bỏ thay đổi"
+        onConfirm={() => {
+          const action = pendingLeave;
+          setPendingLeave(null);
+          action?.();
+        }}
+        onCancel={() => setPendingLeave(null)}
+      />
 
       <ConfirmDialog
         open={confirmDelete}

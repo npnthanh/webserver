@@ -1580,7 +1580,7 @@ export function CostPanel({
             </div>
           </div>
           <p className="text-[12px] text-slate-400">
-            Dòng được tô là đơn giá đang áp dụng và sẽ ghi vào database khi bấm Lưu cấu hình. Các dòng còn lại là biểu giá nhà nước để đối chiếu. Đổi cấp điện áp sẽ điền lại đơn giá theo biểu giá đó.
+            Dòng được tô là đơn giá đang áp dụng và sẽ ghi vào database khi bấm {libraryMode ? "Lưu thay đổi" : "Lưu cấu hình"}. Các dòng còn lại là biểu giá nhà nước để đối chiếu. Đổi cấp điện áp sẽ điền lại đơn giá theo biểu giá đó.
           </p>
 
           <div className="grid gap-2 text-[12px] text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
