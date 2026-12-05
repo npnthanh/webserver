@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useChartSize } from "@/components/client/useChartSize";
 import { useChartShowMarkers } from "@/lib/chart-display";
 import { exportToExcel } from "@/lib/excel-export";
@@ -96,13 +96,73 @@ function formatHandleTime(timeMs: number, spanMs: number): string {
   return `${hh}:${mm}:${ss}`;
 }
 
+/** Một điểm đo khi gộp nhiều điểm đo vào cùng một biểu đồ. */
+export type OverlayPoint = { id: string; name: string; color: string };
+/** Mẫu đã gộp: `byPoint` giữ mẫu gốc của từng điểm đo trong cùng khoảng thời gian. */
+export type OverlaySample = ChartSample & { byPoint: Record<string, ChartSample> };
+
+/**
+ * Có giá trị: mọi SampleTrendChart bên trong vẽ mỗi thông số thành một đường cho từng điểm đo
+ * (samples phải là kết quả của `mergeOverlaySamples`).
+ */
+export const TrendOverlayContext = createContext<OverlayPoint[] | null>(null);
+
+function mixHex(hex: string, amount: number) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m || amount === 0) return hex;
+  const n = parseInt(m[1], 16);
+  const target = amount > 0 ? 255 : 0;
+  const k = Math.abs(amount);
+  const ch = (v: number) => Math.round(v + (target - v) * k);
+  const out = (ch((n >> 16) & 255) << 16) | (ch((n >> 8) & 255) << 8) | ch(n & 255);
+  return `#${out.toString(16).padStart(6, "0")}`;
+}
+
+/** Gộp mẫu của nhiều điểm đo theo khung `stepMs` (mỗi điểm giữ mẫu cuối trong khung). */
+export function mergeOverlaySamples(groups: { id: string; samples: ChartSample[] }[], stepMs: number): OverlaySample[] {
+  const step = Math.max(1000, stepMs);
+  const buckets = new Map<number, OverlaySample>();
+  for (const group of groups) {
+    for (const sample of group.samples) {
+      const ms = parseSampleTimeMs(sample.at);
+      if (ms == null) continue;
+      const key = Math.floor(ms / step) * step;
+      let bucket = buckets.get(key);
+      if (!bucket) {
+        bucket = { at: new Date(key).toISOString(), values: {}, byPoint: {} };
+        buckets.set(key, bucket);
+      }
+      bucket.byPoint[group.id] = sample;
+      Object.assign(bucket.values, sample.values);
+    }
+  }
+  return [...buckets.entries()].sort((a, b) => a[0] - b[0]).map(([, value]) => value);
+}
+
+/** Khoảng cách điển hình (trung vị) giữa hai mẫu liên tiếp, ms. */
+export function typicalStepMs(samples: ChartSample[]) {
+  const times = samples
+    .map((sample) => parseSampleTimeMs(sample.at))
+    .filter((ms): ms is number => ms != null)
+    .sort((a, b) => a - b);
+  const diffs: number[] = [];
+  const stride = Math.max(1, Math.floor(times.length / 400));
+  for (let i = stride; i < times.length; i += stride) {
+    const d = (times[i] - times[i - stride]) / stride;
+    if (d > 0) diffs.push(d);
+  }
+  if (!diffs.length) return 15_000;
+  diffs.sort((a, b) => a - b);
+  return diffs[Math.floor(diffs.length / 2)];
+}
+
 const VIRTUAL_ROW_HEIGHT = 35;
 const VIRTUAL_VIEWPORT_HEIGHT = 500;
 
 export function SampleTrendChart({
   title,
   unitLabel,
-  series,
+  series: seriesProp,
   samples,
   onRefresh,
   headerControls,
@@ -123,6 +183,27 @@ export function SampleTrendChart({
 }) {
   // Dấu chấm tại từng điểm dữ liệu: bật / tắt ở Cấu hình → Tham số biểu đồ (mặc định ẩn).
   const showMarkers = useChartShowMarkers();
+  // Gộp nhiều điểm đo: mỗi thông số thành một đường cho từng điểm đo, màu theo điểm đo.
+  const overlay = useContext(TrendOverlayContext);
+  const series = useMemo<TrendSeriesConfig[]>(() => {
+    if (!overlay?.length) return seriesProp;
+    const n = seriesProp.length;
+    return overlay.flatMap((point, pi) =>
+      seriesProp.map((cfg, si) => ({
+        ...cfg,
+        key: `${pi}:${cfg.key}`,
+        label: `${point.name} · ${cfg.label}`,
+        tableLabel: `${point.name} · ${cfg.tableLabel ?? cfg.label}`,
+        color: n > 1 ? mixHex(point.color, (si / (n - 1) - 0.5) * 0.7) : point.color,
+        extract: (sample: ChartSample) => {
+          const sub = (sample as Partial<OverlaySample>).byPoint?.[point.id];
+          if (!sub) return null;
+          const v = cfg.extract ? cfg.extract(sub) : sub.values[cfg.key];
+          return typeof v === "number" && Number.isFinite(v) ? v : null;
+        },
+      })),
+    );
+  }, [overlay, seriesProp]);
   const [tableMode, setTableMode] = useState(false);
   const [tableScope, setTableScope] = useState<"all" | "zoom">("all");
   const [tableScrollTop, setTableScrollTop] = useState(0);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChartTimeline } from "@/components/client/ChartTimeline";
 import { ChartDataTable } from "@/components/client/ChartViewToolbar";
 import { useChartSize } from "@/components/client/useChartSize";
@@ -17,7 +17,14 @@ import {
 import { FrequencyChart } from "@/components/client/FrequencyChart";
 import { HarmonicsChart } from "@/components/client/HarmonicsChart";
 import { PowerChart, PowerFactorChart } from "@/components/client/PowerChart";
-import { SampleTrendChart, type TrendSeriesConfig } from "@/components/client/SampleTrendChart";
+import {
+  mergeOverlaySamples,
+  SampleTrendChart,
+  TrendOverlayContext,
+  typicalStepMs,
+  type OverlayPoint,
+  type TrendSeriesConfig,
+} from "@/components/client/SampleTrendChart";
 import { UiWaveform } from "@/components/client/UiWaveform";
 import { UnbalanceChart } from "@/components/client/UnbalanceChart";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -2252,8 +2259,31 @@ function toggleItem<T>(list: T[], value: T) {
   return [...list, value];
 }
 
+const TREND_LAYOUT_KEY = "ems:trend-layout";
+type TrendLayout = "overlay" | "split";
+
+/** Cách xem khi chọn nhiều điểm đo, nhớ trong trình duyệt và dùng chung cho mọi biểu đồ đường. */
+function useTrendLayout(): [TrendLayout, (next: TrendLayout) => void] {
+  const [layout, setLayout] = useState<TrendLayout>("overlay");
+  useEffect(() => {
+    const saved = window.localStorage.getItem(TREND_LAYOUT_KEY);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- đọc lựa chọn đã lưu sau khi hydrate
+    if (saved === "split" || saved === "overlay") setLayout(saved);
+    const sync = (event: Event) => setLayout((event as CustomEvent<TrendLayout>).detail);
+    window.addEventListener("ems-trend-layout", sync);
+    return () => window.removeEventListener("ems-trend-layout", sync);
+  }, []);
+  const update = useCallback((next: TrendLayout) => {
+    window.localStorage.setItem(TREND_LAYOUT_KEY, next);
+    window.dispatchEvent(new CustomEvent("ems-trend-layout", { detail: next }));
+  }, []);
+  return [layout, update];
+}
+
 /**
- * Biểu đồ đường của từng điểm đo đang chọn, xếp lần lượt (mỗi điểm một bộ, có tên + màu của điểm đo).
+ * Biểu đồ đường của các điểm đo đang chọn.
+ * Nhiều điểm đo: mặc định gộp chung vào cùng một biểu đồ (mỗi điểm đo một màu) để so sánh;
+ * có thể chuyển sang "Tách từng điểm đo" (mỗi điểm một bộ biểu đồ xếp lần lượt).
  * Chọn một điểm đo thì giống như trước, không thêm tiêu đề.
  */
 function PointTrends({
@@ -2263,6 +2293,21 @@ function PointTrends({
   items: { point: MeterPoint; samples: ProjectGatewaySample[] }[];
   render: (samples: ProjectGatewaySample[], point: MeterPoint) => React.ReactNode;
 }) {
+  const [layout, setLayout] = useTrendLayout();
+  const withData = useMemo(() => items.filter((item) => item.samples.length > 0), [items]);
+  const overlayPoints = useMemo<OverlayPoint[]>(
+    () => withData.map(({ point }) => ({ id: point.id, name: point.name, color: point.color })),
+    [withData],
+  );
+  const merged = useMemo(() => {
+    if (items.length < 2 || layout !== "overlay" || !withData.length) return [];
+    const step = Math.max(...withData.map((item) => typicalStepMs(item.samples)));
+    return mergeOverlaySamples(
+      withData.map((item) => ({ id: item.point.id, samples: item.samples })),
+      step,
+    ) as unknown as ProjectGatewaySample[];
+  }, [items.length, layout, withData]);
+
   if (items.length === 0) {
     return (
       <section className="rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-400 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
@@ -2271,8 +2316,66 @@ function PointTrends({
     );
   }
   if (items.length === 1) return <>{render(items[0].samples, items[0].point)}</>;
+
+  const toolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
+        {items.map(({ point, samples }) => (
+          <span key={point.id} className={`inline-flex items-center gap-1.5 ${samples.length ? "" : "text-slate-400"}`}>
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: point.color }} />
+            {point.name}
+            {samples.length ? null : <span className="text-[11px]">(chưa có số liệu)</span>}
+          </span>
+        ))}
+      </div>
+      <div
+        className="inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11.5px] font-semibold"
+        role="group"
+        aria-label="Cách hiển thị nhiều điểm đo"
+      >
+        {(
+          [
+            ["overlay", "Gộp chung biểu đồ"],
+            ["split", "Tách từng điểm đo"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            data-trend-layout={id}
+            aria-pressed={layout === id}
+            onClick={() => setLayout(id)}
+            className={`rounded-md px-2.5 py-1 transition-colors ${
+              layout === id ? "bg-white text-emerald-700 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (layout === "overlay") {
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-2" data-point-overlay={overlayPoints.map((p) => p.id).join(",")}>
+        {toolbar}
+        {withData.length ? (
+          <TrendOverlayContext.Provider value={overlayPoints}>
+            {render(merged, { ...withData[0].point, name: "" })}
+          </TrendOverlayContext.Provider>
+        ) : (
+          <p className="rounded-lg border border-dashed border-slate-200 bg-white py-8 text-center text-sm text-slate-400">
+            Các điểm đo đang chọn chưa có số liệu trong kỳ đang xem
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
+      {toolbar}
       {items.map(({ point, samples }) => (
         <div key={point.id} data-point-trend={point.id} className="min-w-0">
           <h3 className="mb-2 flex items-center gap-2 px-1 text-sm font-bold text-slate-800">
