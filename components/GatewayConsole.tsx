@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
+  DISPOSITION_LABEL,
   INTERNET_LABEL,
   METER_TYPE_BY_CODE,
   METER_TYPE_LABEL,
@@ -47,10 +49,31 @@ type GatewayDeviceView = {
 type MacMode = "off" | "verify" | "required";
 type MacInfo = { mode: MacMode; keySet: boolean; key: string | null };
 
+type RejectView = {
+  id: number;
+  receivedAt: string;
+  disposition: string;
+  reason: string;
+  gatewayId: string | null;
+  meterId: string | null;
+  sourceIp: string | null;
+  rawLength: number;
+  rawText: string;
+};
+type RejectSummary = {
+  usedBytes: number;
+  capBytes: number;
+  count: number;
+  oldestAt: string | null;
+  byDisposition: Record<string, number>;
+  latest: RejectView[];
+};
+
 type GatewayConsoleData = {
   serverTime: string;
   gateways: GatewayDeviceView[];
   mac?: MacInfo;
+  rejects?: RejectSummary;
 };
 
 type LoadState = {
@@ -85,7 +108,7 @@ export function GatewayConsole() {
   async function load(options?: { silent?: boolean }) {
     if (!options?.silent) setState((current) => ({ ...current, loading: true, error: "" }));
     try {
-      const response = await fetch(`/api/gateway/console`, { cache: "no-store" });
+      const response = await fetch(`/api/gateway/console?rejects=1`, { cache: "no-store" });
       const payload = (await response.json()) as GatewayConsoleData & { error?: string };
       if (!response.ok) throw new Error(payload.error || "Không thể tải dữ liệu gateway.");
       setState({ data: payload, error: "", loading: false });
@@ -429,9 +452,174 @@ export function GatewayConsole() {
           </section>
 
           {data.mac ? <MacPanel info={data.mac} onSaved={() => void load({ silent: true })} /> : null}
+          {data.rejects ? <RejectPanel info={data.rejects} onChanged={() => void load({ silent: true })} /> : null}
         </>
       )}
     </div>
+  );
+}
+
+function formatMb(bytes: number) {
+  const mb = bytes / 1024 / 1024;
+  return `${mb >= 100 ? Math.round(mb) : mb.toFixed(mb >= 10 ? 1 : 2).replace(".", ",")} MB`;
+}
+
+/**
+ * Vùng bản tin lỗi: bản tin bị bỏ qua (sai CRC / MAC, sai định dạng, trùng, đồng hồ chưa khai báo…) lưu riêng,
+ * giới hạn dung lượng, đầy thì xoá dần bản cũ nhất.
+ */
+function RejectPanel({ info, onChanged }: { info: RejectSummary; onChanged: () => void }) {
+  const capMb = Math.round(info.capBytes / 1024 / 1024);
+  const [cap, setCap] = useState(String(capMb));
+  const [saving, setSaving] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const pct = info.capBytes > 0 ? Math.min(100, (info.usedBytes / info.capBytes) * 100) : 0;
+  const groups = Object.entries(info.byDisposition).sort((a, b) => b[1] - a[1]);
+
+  async function run(body: Record<string, unknown>, done: string) {
+    setSaving(true);
+    try {
+      await postConsole(body);
+      toast.success(done);
+      onChanged();
+    } catch (err) {
+      toast.error("Thao tác thất bại", err instanceof Error ? err.message : undefined);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm" data-reject-panel>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-slate-900">Vùng bản tin lỗi</h2>
+        <span className="text-xs font-semibold text-slate-600" data-reject-usage>
+          {formatMb(info.usedBytes)} / {capMb} MB · {info.count.toLocaleString("vi-VN")} bản tin
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        Bản tin không được lưu số liệu (sai CRC, sai hoặc thiếu MAC, sai định dạng, trùng, đồng hồ chưa khai báo…) nằm
+        riêng ở đây, không chung với bản tin hợp lệ. Đầy giới hạn thì tự xoá dần bản cũ nhất.
+        {info.oldestAt ? ` Bản cũ nhất: ${formatStamp(info.oldestAt)}.` : ""}
+      </p>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+        <div
+          className={`h-full rounded-full ${pct > 90 ? "bg-amber-500" : "bg-emerald-500"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      {groups.length ? (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {groups.map(([key, n]) => (
+            <span key={key} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-600">
+              {DISPOSITION_LABEL[key]?.replace(/^Bỏ qua: /, "") ?? key}: <b>{n.toLocaleString("vi-VN")}</b>
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="mt-4 flex flex-wrap items-end gap-2">
+        <label className="text-xs font-medium text-slate-600">
+          Giới hạn dung lượng (MB)
+          <input
+            type="number"
+            min={100}
+            max={2048}
+            step={50}
+            value={cap}
+            onChange={(event) => setCap(event.target.value)}
+            className="mt-1 block h-10 w-32 rounded-xl border border-slate-200 px-3 text-xs outline-none focus:border-emerald-500"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={saving || Number(cap) === capMb}
+          onClick={() => void run({ action: "reject-cap", mb: Number(cap) }, "Đã lưu giới hạn vùng bản tin lỗi")}
+          className="h-10 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          Lưu giới hạn
+        </button>
+        <button
+          type="button"
+          disabled={saving || info.count === 0}
+          onClick={() => setConfirmClear(true)}
+          className="h-10 rounded-xl border border-rose-200 bg-white px-4 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+        >
+          Xoá toàn bộ
+        </button>
+        <span className="text-[11px] text-slate-400">Từ 100 đến 2048 MB.</span>
+      </div>
+
+      {info.latest.length ? (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-xs">
+            <thead className="text-[10px] uppercase tracking-wider text-slate-400">
+              <tr>
+                <th className="py-2 pr-3">Thời gian</th>
+                <th className="py-2 pr-3">Gateway</th>
+                <th className="py-2 pr-3">Serial</th>
+                <th className="py-2 pr-3">Lý do</th>
+                <th className="py-2 pr-3">IP gửi</th>
+                <th className="py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {info.latest.map((row) => (
+                <RejectRow key={row.id} row={row} open={openId === row.id} onToggle={() => setOpenId(openId === row.id ? null : row.id)} />
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[11px] text-slate-400">Hiện {info.latest.length} bản tin lỗi mới nhất.</p>
+        </div>
+      ) : (
+        <Empty text="Chưa có bản tin lỗi nào." />
+      )}
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Xoá vùng bản tin lỗi"
+        description="Xoá toàn bộ bản tin lỗi đã lưu? Không ảnh hưởng số liệu hợp lệ."
+        confirmText="Xoá toàn bộ"
+        onConfirm={() => {
+          setConfirmClear(false);
+          void run({ action: "reject-clear" }, "Đã xoá vùng bản tin lỗi");
+        }}
+        onCancel={() => setConfirmClear(false)}
+      />
+    </section>
+  );
+}
+
+function RejectRow({ row, open, onToggle }: { row: RejectView; open: boolean; onToggle: () => void }) {
+  return (
+    <>
+      <tr className="align-top">
+        <td className="whitespace-nowrap py-2 pr-3 text-slate-600">{formatStamp(row.receivedAt) ?? row.receivedAt}</td>
+        <td className="py-2 pr-3 font-medium text-slate-800">{row.gatewayId ?? "—"}</td>
+        <td className="py-2 pr-3 text-slate-600">{row.meterId ?? "—"}</td>
+        <td className="py-2 pr-3 text-slate-700">
+          <span className="mr-1 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{row.disposition}</span>
+          {row.reason}
+        </td>
+        <td className="py-2 pr-3 text-slate-500">{row.sourceIp ?? "—"}</td>
+        <td className="py-2 text-right">
+          <button type="button" onClick={onToggle} className="text-[11px] font-semibold text-emerald-700 hover:underline">
+            {open ? "Ẩn" : "Bản tin"}
+          </button>
+        </td>
+      </tr>
+      {open ? (
+        <tr>
+          <td colSpan={6} className="pb-3">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-2 font-mono text-[10.5px] text-slate-700">
+              {row.rawText || "(trống)"}
+              {row.rawLength > row.rawText.length ? `\n… (đã cắt, bản gốc ${row.rawLength} ký tự)` : ""}
+            </pre>
+          </td>
+        </tr>
+      ) : null}
+    </>
   );
 }
 

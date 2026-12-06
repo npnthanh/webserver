@@ -8,8 +8,10 @@ import {
   verifyGatewayHmac,
 } from "@/lib/gateway-hmac";
 import { checkMac, getMacSettings } from "@/lib/gateway-mac";
+import { recordReject } from "@/lib/gateway-rejects";
 import {
   DEFAULT_TIME_UPDATE_SECONDS,
+  DISPOSITION_LABEL,
   METER_MODEL_BY_CODE,
   alarmName,
   buildAck,
@@ -465,26 +467,26 @@ async function createSchema() {
   }
 }
 
+/** Sai toàn vẹn (CRC / chữ ký): nội dung không tin được. */
+const INTEGRITY_FAILURES = new Set(["checksum", "hmac_invalid", "mac_invalid", "mac_missing"]);
+
 export async function ingestGateway(rawInput: string, headers?: Headers) {
   // Xuống dòng / khoảng trắng cuối là của đường truyền, không thuộc JSON firmware tính CRC / MAC.
   const rawText = rawInput.trim();
   await ensureGatewaySchema();
   const receivedAt = new Date().toISOString();
   const parsed = parseGatewayPacket(rawText);
-  if (parsed.gatewayId) directIngestAtByGateway.set(String(parsed.gatewayId), Date.now());
   const config = await loadConfig(parsed.gatewayId);
 
   if (!parsed.packet) {
-    await insertLog({
-      receivedAt,
-      level: "log",
+    // Sai định dạng: vào vùng bản tin lỗi (giới hạn dung lượng), không ghi nhật ký chung.
+    await recordReject({
+      disposition: "format",
       reason: parsed.reason,
       gatewayId: parsed.gatewayId || null,
-      meterModel: null,
-      meterId: null,
-      readingTime: null,
       packetNumber: parsed.packetNumber === "" ? null : String(parsed.packetNumber),
       rawText,
+      headers,
     });
     return buildAck({
       server: 3,
@@ -533,11 +535,33 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
     }
   }
 
-  if (!parsed.ok && disposition !== "hmac_invalid" && !disposition.startsWith("mac_")) {
-    if (parsed.packet?.meterModelCode == null) {
-      notes.push({ level: "log", reason: parsed.reason });
-    }
-  } else if (disposition === "accepted") {
+  // Sai CRC / HMAC / MAC: không tin được nội dung (có thể là bản tin giả), nên không đụng tới dữ liệu thật
+  // (danh sách gateway, nhật ký, số liệu): chỉ ghi vào vùng bản tin lỗi rồi trả ACK.
+  if (INTEGRITY_FAILURES.has(disposition)) {
+    await recordReject({
+      disposition,
+      reason: notes.map((note) => note.reason).join(" ") || parsed.reason || DISPOSITION_LABEL[disposition] || disposition,
+      gatewayId: packet.gatewayId,
+      meterModel: packet.meterModel,
+      meterId: packet.meterId,
+      packetNumber: String(packet.packetNumber),
+      rawText,
+      headers,
+    });
+    return buildAck({
+      server,
+      packetNumber: packet.packetNumber,
+      gatewayId: packet.gatewayId,
+      serverTime: serverTimeNow(),
+      timeUpdate: String(config.timeUpdate),
+      wifi: config.wifi,
+      passWifi: config.passWifi,
+      shortKeys: packet.shortKeys,
+    });
+  }
+  directIngestAtByGateway.set(String(packet.gatewayId), Date.now());
+
+  if (disposition === "accepted") {
     if (packet.isReplay) {
       // RE=1: Bản tin truyền bù sau khi mất mạng. Kiểm tra Error, readingTime và lưu theo đúng mốc giờ đo TIM.
       if (packet.error !== 0) {
@@ -685,7 +709,8 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
         ],
       );
     }
-    if (registered) {
+    // gateway_packets chỉ giữ bản tin hợp lệ đã lưu số liệu; bản tin bị bỏ qua nằm ở vùng bản tin lỗi.
+    if (registered && disposition === "accepted") {
     const [inserted] = await connection.execute<ResultSetHeader>(
       `INSERT INTO gateway_packets (
         received_at, disposition, protocol_version, internet, packet_number, gateway_id,
@@ -764,7 +789,7 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
       ],
     );
 
-    for (const note of notes) {
+    for (const note of disposition === "accepted" ? notes : []) {
       await connection.execute(
         `INSERT INTO gateway_logs (
           received_at, level, reason, gateway_id, meter_model, meter_id, reading_time_raw, packet_number, raw_text
@@ -789,6 +814,19 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
     throw error;
   } finally {
     connection.release();
+  }
+
+  if (disposition !== "accepted") {
+    await recordReject({
+      disposition,
+      reason: notes.map((note) => note.reason).join(" ") || DISPOSITION_LABEL[disposition] || disposition,
+      gatewayId: packet.gatewayId,
+      meterModel: packet.meterModel,
+      meterId: packet.meterId,
+      packetNumber: String(packet.packetNumber),
+      rawText,
+      headers,
+    });
   }
 
   return buildAck({
@@ -1080,7 +1118,7 @@ async function syncFromUpstreamGateway() {
           [String(pkt.gatewayId), String(pkt.packetNumber), String(pkt.readingTime)],
         ).catch(() => []);
 
-        if (existingPkt.length === 0) {
+        if (existingPkt.length === 0 && (pkt.disposition ?? "accepted") === "accepted" && macOk(pkt.rawText)) {
           const [inserted] = await emsDb
             .execute<ResultSetHeader>(
               `INSERT INTO gateway_packets (
@@ -1496,35 +1534,6 @@ async function insertAcceptedAlarms(
       ],
     );
   }
-}
-
-async function insertLog(input: {
-  receivedAt: string;
-  level: string;
-  reason: string;
-  gatewayId: string | null;
-  meterModel: string | null;
-  meterId: string | null;
-  readingTime: string | null;
-  packetNumber: string | null;
-  rawText: string;
-}) {
-  await emsDb.execute(
-    `INSERT INTO gateway_logs (
-      received_at, level, reason, gateway_id, meter_model, meter_id, reading_time_raw, packet_number, raw_text
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      input.receivedAt,
-      input.level,
-      input.reason,
-      input.gatewayId,
-      input.meterModel,
-      input.meterId,
-      input.readingTime,
-      input.packetNumber,
-      input.rawText,
-    ],
-  );
 }
 
 function mapDevice(row: RowDataPacket): GatewayDeviceView {

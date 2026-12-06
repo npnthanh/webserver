@@ -23,6 +23,11 @@ const SETTINGS_TTL_MS = 30_000;
 let schemaReady: Promise<void> | null = null;
 let cache: { value: MacSettings; at: number } | null = null;
 
+/** Bảng cấu hình chung gateway (name → value), dùng cho MAC và giới hạn vùng bản tin lỗi. */
+export function ensureGatewaySettingsSchema() {
+  return ensureSchema();
+}
+
 function ensureSchema() {
   schemaReady ??= emsDb
     .query(

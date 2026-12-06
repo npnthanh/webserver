@@ -674,3 +674,23 @@ CREATE TABLE IF NOT EXISTS gateway_settings (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Vùng bản tin lỗi (sai CRC / MAC, sai định dạng, trùng, đồng hồ chưa khai báo...), tách khỏi gateway_packets.
+-- Giới hạn theo dung lượng (gateway_settings.reject_max_mb, mặc định 512 MB): đầy thì xoá bản cũ nhất.
+-- Web cũng tự tạo khi chạy (lib/gateway-rejects.ts).
+CREATE TABLE IF NOT EXISTS gateway_rejects (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  received_at DATETIME(3) NOT NULL,
+  disposition VARCHAR(32) NOT NULL,
+  reason VARCHAR(500) NOT NULL,
+  gateway_id VARCHAR(64) NULL,
+  meter_model VARCHAR(191) NULL,
+  meter_id VARCHAR(191) NULL,
+  packet_number VARCHAR(64) NULL,
+  source_ip VARCHAR(64) NULL,
+  raw_length INT UNSIGNED NOT NULL,
+  raw_text TEXT NOT NULL,
+  row_bytes INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_gateway_rejects_received (received_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

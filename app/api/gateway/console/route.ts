@@ -6,6 +6,7 @@ import {
   saveGatewayThreshold,
 } from "@/lib/gateway-store";
 import { getMacSettings, saveMacSettings, type MacMode } from "@/lib/gateway-mac";
+import { clearRejects, getRejectSummary, saveRejectCapMb } from "@/lib/gateway-rejects";
 
 import { authorizeGatewayConsole, authorizeGatewayWrite } from "@/lib/server-access";
 
@@ -33,7 +34,11 @@ export async function GET(request: NextRequest) {
       gatewayId: request.nextUrl.searchParams.get("gatewayId")?.trim() || undefined,
     });
     const mac = await getMacSettings();
+    // Vùng bản tin lỗi: chỉ trang Gateway xin (rejects=1), người có quyền xem nhật ký gateway.
+    const rejects =
+      access.packets && request.nextUrl.searchParams.get("rejects") === "1" ? await getRejectSummary() : undefined;
     return Response.json({
+      rejects,
       ...data,
       // Khoá MAC chỉ trả cho người được sửa gateway (không trả qua sync token).
       mac: { mode: mac.mode, keySet: Boolean(mac.key), key: access.secrets ? mac.key : null },
@@ -88,6 +93,16 @@ export async function POST(request: NextRequest) {
       if (mode !== "off" && !nextKey) return badRequest("Cần nhập khoá MAC trước khi bật kiểm tra.");
       const saved = await saveMacSettings({ key, mode: mode as MacMode });
       return Response.json({ ok: true, mac: { mode: saved.mode, keySet: Boolean(saved.key) } });
+    }
+
+    if (action === "reject-cap") {
+      const mb = await saveRejectCapMb(body.mb);
+      return Response.json({ ok: true, mb });
+    }
+
+    if (action === "reject-clear") {
+      await clearRejects();
+      return Response.json({ ok: true });
     }
 
     if (action === "threshold") {

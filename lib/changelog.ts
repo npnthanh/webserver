@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.15.0",
+    date: "2026-12-06",
+    changes: [
+      add("Vùng bản tin lỗi trên trang Gateway: bản tin bị bỏ qua lưu riêng, có giới hạn dung lượng, đầy thì tự xoá bản cũ nhất."),
+      improve("Bản tin gateway hợp lệ không còn lưu chung với bản tin lỗi."),
+    ],
+  },
+  {
     version: "1.14.0",
     date: "2026-12-06",
     changes: [
