@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.14.0",
+    date: "2026-12-06",
+    changes: [
+      add("Xác thực bản tin gateway bằng mã MAC: chỉ lưu số liệu của bản tin hợp lệ; Admin nhập khoá và chọn chế độ ở trang Gateway."),
+      fix("Bản tin firmware mới có thêm trường MAC bị báo sai CRC."),
+    ],
+  },
+  {
     version: "1.13.4",
     date: "2026-12-05",
     changes: [

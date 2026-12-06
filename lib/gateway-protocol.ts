@@ -40,10 +40,12 @@ export const DISPOSITION_LABEL: Record<string, string> = {
   gateway_error: "Bỏ qua: Error khác 0 (chỉ áp dụng bản phát lại RE=1)",
   checksum: "Bỏ qua: lỗi checksum CRC16/CRC32",
   hmac_invalid: "Bỏ qua: HMAC không khớp hoặc thiếu chữ ký",
+  mac_invalid: "Bỏ qua: mã xác thực MAC không khớp (bản tin bị sửa hoặc sai khoá)",
+  mac_missing: "Bỏ qua: thiếu mã xác thực MAC (đang bắt buộc MAC)",
   unknown_meter: "Bỏ qua: chưa có đồng hồ trùng serial và category",
 };
 
-const CHECKSUM_KEYS = new Set(["checksum", "CRC", "crc", "HMAC", "hmac", "SIG", "signature"]);
+const CHECKSUM_KEYS = new Set(["checksum", "CRC", "crc", "HMAC", "hmac", "SIG", "signature", "MAC"]);
 
 export type PacketNumber = string | number;
 
@@ -165,10 +167,10 @@ export function canonicalPayload(value: Record<string, unknown>) {
   return JSON.stringify(copy);
 }
 
-/** CRC firmware tính trên đúng byte đã gửi, sau khi bỏ CRC/HMAC, kể cả `-nan` và dấu phẩy thiếu. */
+/** CRC firmware tính trên đúng byte đã gửi, sau khi bỏ CRC/HMAC/MAC (MAC thêm sau CRC), kể cả `-nan` và dấu phẩy thiếu. */
 export function rawChecksumPayload(rawText: string) {
   return rawText.replace(
-    /,?\s*"(?:checksum|CRC|crc|HMAC|hmac|SIG|signature)"\s*:\s*(?:"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|null|true|false)\s*,?/gi,
+    /,?\s*"(?:checksum|CRC|crc|HMAC|hmac|SIG|signature|MAC)"\s*:\s*(?:"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|null|true|false)\s*,?/gi,
     "",
   );
 }

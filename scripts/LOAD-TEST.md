@@ -34,6 +34,9 @@ node scripts/load-sim.mjs cleanup-sql
 Tham số khác: `--projects --gateways --meters --interval` (giây) `--duration --ramp --drop --offline --viewers --timeout`
 (ms) `--prefix` (mặc định SIM).
 
+Máy chủ đang bật kiểm MAC (Gateway → Xác thực bản tin): thêm `--mac-key <khoá>` để bản tin giả lập có trường MAC như
+firmware mới; thiếu khoá thì mọi bản tin bị từ chối (ACK Server=2).
+
 ## Đọc kết quả
 
 `gửi 1336 (133.6/s) | ok=1300 ngắt=36 | LỖI ... | trễ p50 10ms p95 23ms p99 30ms max 35ms || người xem: p50 77ms p95 118ms`

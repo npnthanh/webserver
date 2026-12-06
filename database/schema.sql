@@ -665,3 +665,12 @@ CREATE TABLE IF NOT EXISTS login_guard_settings (
   payload LONGTEXT NOT NULL,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cấu hình chung của gateway (khoá + chế độ kiểm MAC). Web cũng tự tạo khi chạy (lib/gateway-mac.ts).
+-- Khoá MAC chỉ nhập trên trang Gateway, không ghi vào file này.
+CREATE TABLE IF NOT EXISTS gateway_settings (
+  name VARCHAR(64) NOT NULL,
+  value TEXT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

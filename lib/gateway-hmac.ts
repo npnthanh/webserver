@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /** Các trường chữ ký / checksum không đưa vào chuỗi ký HMAC. */
 const STRIP_FIELD_RE =
-  /,?\s*"(?:checksum|CRC|crc|HMAC|hmac|SIG|signature)"\s*:\s*(?:"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|null|true|false)\s*,?/gi;
+  /,?\s*"(?:checksum|CRC|crc|HMAC|hmac|SIG|signature|MAC)"\s*:\s*(?:"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|null|true|false)\s*,?/gi;
 
 export function stripAuthFields(rawText: string) {
   let text = rawText.replace(STRIP_FIELD_RE, "");

@@ -6,12 +6,14 @@
  *   node scripts/load-sim.mjs seed --base http://127.0.0.1:3005 --user admin --pass ***
  *   node scripts/load-sim.mjs run  --base http://127.0.0.1:3005 --duration 600
  *   node scripts/load-sim.mjs run  --tcp 127.0.0.1:3010 ...        (đi qua cầu nối TCP thô như firmware SIM)
+ *   node scripts/load-sim.mjs run  --mac-key <khoá> ...             (thêm trường MAC như firmware mới)
  *   node scripts/load-sim.mjs size --base ... --user ... --pass ...  (dung lượng các bảng dữ liệu)
  *   node scripts/load-sim.mjs cleanup-sql                             (in lệnh SQL xoá dữ liệu giả lập)
  *
  * AN TOÀN: máy chủ không phải localhost thì phải thêm --i-own-this-server (tránh lỡ tay bắn vào máy chủ thật).
  * Mọi dữ liệu giả lập có mã bắt đầu bằng SIM (dự án SIM-01…, đồng hồ serial 9xxxxxxxx, gateway 900001…).
  */
+import { createHmac } from "node:crypto";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -45,6 +47,8 @@ const OFFLINE_CYCLES = num("offline-cycles", 8); // mất mạng bao nhiêu chu 
 const VIEWERS = num("viewers", 20); // số người đang mở trang chủ dự án
 const TIMEOUT = num("timeout", 15_000);
 const PREFIX = String(opt.prefix ?? "SIM");
+// Khoá MAC (giống khoá ở Gateway → Xác thực bản tin). Bỏ trống: không gửi MAC.
+const MAC_KEY = typeof opt["mac-key"] === "string" ? opt["mac-key"] : "";
 const GID_BASE = 900_000;
 const MID_BASE = 900_000_000;
 
@@ -120,9 +124,17 @@ function readingValues(meter, seconds) {
   return val;
 }
 
+/** Thêm CRC (tính trên JSON chưa có CRC) rồi MAC (tính trên JSON đã có CRC), như firmware. */
+function seal(body) {
+  const withCrc = `${body.slice(0, -1)},"CRC":"${crc16(body)}"}`;
+  if (!MAC_KEY) return withCrc;
+  const mac = createHmac("sha256", MAC_KEY).update(withCrc, "utf8").digest("hex").slice(0, 32);
+  return `${withCrc.slice(0, -1)},"MAC":"${mac}"}`;
+}
+
 function buildPacket({ gid, pn, unix, replay, val }) {
   const body = JSON.stringify({ PV: 1, IT: 1, PN: pn, GID: gid, GT: r2(jitter(31, 0.05)), GH: r2(jitter(75, 0.1)), MT: 1, MM: 0, TIM: unix, RE: replay ? 1 : 0, ER: 0, VAL: val });
-  return `${body.slice(0, -1)},"CRC":"${crc16(body)}"}`;
+  return seal(body);
 }
 
 /* ---------------- gửi ---------------- */
@@ -358,11 +370,8 @@ async function run() {
     if (gw.offlineLeft > 0) {
       gw.offlineLeft -= 1;
       gw.buffer.push(...packets.map((text) => text.replace('"RE":0', '"RE":1')));
-      // RE=1 giữ nguyên CRC sai nếu chỉ thay chữ: tính lại.
-      gw.buffer = gw.buffer.map((text) => {
-        const body = text.replace(/,"CRC":"[0-9A-F]+"}$/, "}");
-        return `${body.slice(0, -1)},"CRC":"${crc16(body)}"}`;
-      });
+      // RE=1 giữ nguyên CRC/MAC sai nếu chỉ thay chữ: tính lại.
+      gw.buffer = gw.buffer.map((text) => seal(text.replace(/,"CRC":"[0-9A-F]+"(,"MAC":"[0-9a-f]+")?}$/, "}")));
       return;
     }
     if (Math.random() < OFFLINE) gw.offlineLeft = OFFLINE_CYCLES;

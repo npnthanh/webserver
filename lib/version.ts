@@ -1,3 +1,3 @@
 /** Phiên bản đang chạy (hiện ở menu và trang About). Đổi cùng lib/changelog.ts và package.json. */
-export const APP_VERSION = "1.13.4";
-export const APP_RELEASE_DATE = "2026-12-05";
+export const APP_VERSION = "1.14.0";
+export const APP_RELEASE_DATE = "2026-12-06";

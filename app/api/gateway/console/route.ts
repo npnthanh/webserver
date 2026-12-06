@@ -5,6 +5,7 @@ import {
   saveGatewayConfig,
   saveGatewayThreshold,
 } from "@/lib/gateway-store";
+import { getMacSettings, saveMacSettings, type MacMode } from "@/lib/gateway-mac";
 
 import { authorizeGatewayConsole, authorizeGatewayWrite } from "@/lib/server-access";
 
@@ -31,8 +32,11 @@ export async function GET(request: NextRequest) {
       to: isoParam(request.nextUrl.searchParams.get("to")),
       gatewayId: request.nextUrl.searchParams.get("gatewayId")?.trim() || undefined,
     });
+    const mac = await getMacSettings();
     return Response.json({
       ...data,
+      // Khoá MAC chỉ trả cho người được sửa gateway (không trả qua sync token).
+      mac: { mode: mac.mode, keySet: Boolean(mac.key), key: access.secrets ? mac.key : null },
       // Mật khẩu WiFi và khoá HMAC chỉ trả cho người được sửa gateway.
       gateways: access.secrets ? data.gateways : data.gateways.map((item) => ({ ...item, passWifi: null, hmacSecret: null })),
       ...(access.packets ? {} : { packets: [], logs: [] }),
@@ -71,6 +75,19 @@ export async function POST(request: NextRequest) {
         hmacSecret,
       });
       return Response.json({ ok: true });
+    }
+
+    if (action === "mac") {
+      const mode = body.mode;
+      if (mode !== "off" && mode !== "verify" && mode !== "required") return badRequest("Chế độ kiểm MAC không hợp lệ.");
+      const key =
+        body.key === undefined ? undefined : body.key === null || body.key === "" ? null : text(body.key);
+      if (key && key.length > 256) return badRequest("Khoá MAC quá dài (tối đa 256 ký tự).");
+      const current = await getMacSettings();
+      const nextKey = key === undefined ? current.key : key;
+      if (mode !== "off" && !nextKey) return badRequest("Cần nhập khoá MAC trước khi bật kiểm tra.");
+      const saved = await saveMacSettings({ key, mode: mode as MacMode });
+      return Response.json({ ok: true, mac: { mode: saved.mode, keySet: Boolean(saved.key) } });
     }
 
     if (action === "threshold") {

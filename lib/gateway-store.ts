@@ -7,6 +7,7 @@ import {
   readHmacFromHeaders,
   verifyGatewayHmac,
 } from "@/lib/gateway-hmac";
+import { checkMac, getMacSettings } from "@/lib/gateway-mac";
 import {
   DEFAULT_TIME_UPDATE_SECONDS,
   METER_MODEL_BY_CODE,
@@ -464,7 +465,9 @@ async function createSchema() {
   }
 }
 
-export async function ingestGateway(rawText: string, headers?: Headers) {
+export async function ingestGateway(rawInput: string, headers?: Headers) {
+  // Xuống dòng / khoảng trắng cuối là của đường truyền, không thuộc JSON firmware tính CRC / MAC.
+  const rawText = rawInput.trim();
   await ensureGatewaySchema();
   const receivedAt = new Date().toISOString();
   const parsed = parseGatewayPacket(rawText);
@@ -520,7 +523,17 @@ export async function ingestGateway(rawText: string, headers?: Headers) {
     }
   }
 
-  if (!parsed.ok && disposition !== "hmac_invalid") {
+  // MAC (khoá mạng chung, firmware PV1.0 mới): chỉ bản tin hợp lệ mới được lưu số liệu.
+  if (disposition === "accepted") {
+    const mac = checkMac(rawText, await getMacSettings());
+    if (!mac.ok) {
+      disposition = mac.disposition;
+      server = 2;
+      notes.push({ level: "log", reason: mac.reason });
+    }
+  }
+
+  if (!parsed.ok && disposition !== "hmac_invalid" && !disposition.startsWith("mac_")) {
     if (parsed.packet?.meterModelCode == null) {
       notes.push({ level: "log", reason: parsed.reason });
     }
@@ -965,7 +978,9 @@ async function syncFromUpstreamGateway() {
         // MỌI bản tin nhưng lastValues chỉ theo bản tin hợp lệ, nên bản tin bị từ chối (VD đồng hồ chưa khai báo)
         // sẽ ghép serial mới với giá trị của đồng hồ khác.
         const lastAccepted = (gw.lastDisposition ?? "accepted") === "accepted";
-        if (valuesJson && lastAccepted && Number.isSafeInteger(meterIdNum)) {
+        // Bắt buộc MAC: "giá trị mới nhất" từ upstream không kèm bản tin gốc nên không kiểm được, bỏ qua.
+        const latestTrusted = (await getMacSettings()).mode !== "required";
+        if (valuesJson && lastAccepted && latestTrusted && Number.isSafeInteger(meterIdNum)) {
           await emsDb
             .execute(
               `INSERT INTO gateway_meter_latest (
@@ -995,6 +1010,10 @@ async function syncFromUpstreamGateway() {
       }
 
       const recentPackets = packets.slice(0, 100).reverse();
+      // Bật kiểm MAC: chỉ lưu số liệu của bản tin upstream có MAC hợp lệ (theo raw_text gốc).
+      const macSettings = await getMacSettings();
+      const macOk = (rawText: unknown) =>
+        macSettings.mode === "off" || (typeof rawText === "string" && rawText !== "" && checkMac(rawText, macSettings).ok);
       const samplePlaceholders: string[] = [];
       const sampleParams: Array<string | number | null> = [];
       for (const pkt of recentPackets) {
@@ -1017,8 +1036,9 @@ async function syncFromUpstreamGateway() {
         const packetNum = Number(pkt.packetNumber) || 0;
 
         const canStoreSample =
-          pkt.disposition === "accepted" ||
-          (pkt.disposition === "replay" && (pkt.error ?? 0) === 0 && sampledUnix != null && sampledUnix > 0);
+          (pkt.disposition === "accepted" ||
+            (pkt.disposition === "replay" && (pkt.error ?? 0) === 0 && sampledUnix != null && sampledUnix > 0)) &&
+          macOk(pkt.rawText);
 
         if (canStoreSample && Number.isSafeInteger(meterIdNum) && packetNum > 0) {
           samplePlaceholders.push("(?, 1, ?, ?, ?, ?, ?, ?, ?, 1, ?)");
@@ -1095,7 +1115,7 @@ async function syncFromUpstreamGateway() {
             .catch(() => [{ insertId: 0 } as ResultSetHeader]);
 
           const packetId = Number(inserted?.insertId ?? 0);
-          if (pkt.disposition === "accepted" && pkt.rawText) {
+          if (pkt.disposition === "accepted" && pkt.rawText && macOk(pkt.rawText)) {
             const parsed = parseGatewayPacket(pkt.rawText);
             if (parsed.packet) {
               const conn = await emsDb.getConnection().catch(() => null);
