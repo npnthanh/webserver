@@ -42,6 +42,7 @@ export const DISPOSITION_LABEL: Record<string, string> = {
   hmac_invalid: "Bỏ qua: HMAC không khớp hoặc thiếu chữ ký",
   mac_invalid: "Bỏ qua: mã xác thực MAC không khớp (bản tin bị sửa hoặc sai khoá)",
   mac_missing: "Bỏ qua: thiếu mã xác thực MAC (đang bắt buộc MAC)",
+  pn_repeat: "Bỏ qua: số thứ tự bản tin (PN) trùng bản tin liền trước của cùng gateway",
   format: "Bỏ qua: sai định dạng bản tin",
   too_large: "Bỏ qua: bản tin quá lớn",
   unknown_meter: "Bỏ qua: chưa có đồng hồ trùng serial và category",

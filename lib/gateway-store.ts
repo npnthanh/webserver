@@ -468,7 +468,17 @@ async function createSchema() {
 }
 
 /** Sai toàn vẹn (CRC / chữ ký): nội dung không tin được. */
-const INTEGRITY_FAILURES = new Set(["checksum", "hmac_invalid", "mac_invalid", "mac_missing"]);
+const INTEGRITY_FAILURES = new Set(["checksum", "hmac_invalid", "mac_invalid", "mac_missing", "pn_repeat"]);
+
+/** PN của bản tin liền trước cùng gateway (gateway_devices.packet_number, chỉ cập nhật khi bản tin qua CRC / MAC). */
+async function previousPacketNumber(gatewayId: string) {
+  const rows = await queryRows<RowDataPacket>(
+    "SELECT packet_number FROM gateway_devices WHERE gateway_id = ? LIMIT 1",
+    [gatewayId],
+  ).catch(() => [] as RowDataPacket[]);
+  const value = rows[0]?.packet_number;
+  return value == null ? null : String(value);
+}
 
 export async function ingestGateway(rawInput: string, headers?: Headers) {
   // Xuống dòng / khoảng trắng cuối là của đường truyền, không thuộc JSON firmware tính CRC / MAC.
@@ -532,6 +542,19 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
       disposition = mac.disposition;
       server = 2;
       notes.push({ level: "log", reason: mac.reason });
+    }
+  }
+
+  // PN (số thứ tự bản tin) phải khác bản tin liền trước của cùng gateway: trùng = gửi lặp / phát lại, coi như lỗi.
+  if (disposition === "accepted") {
+    const previous = await previousPacketNumber(String(packet.gatewayId));
+    if (previous !== null && previous === String(packet.packetNumber)) {
+      disposition = "pn_repeat";
+      server = 2;
+      notes.push({
+        level: "log",
+        reason: `PN=${packet.packetNumber} trùng bản tin liền trước của gateway ${packet.gatewayId}.`,
+      });
     }
   }
 

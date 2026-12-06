@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.17.0",
+    date: "2026-12-06",
+    changes: [
+      add("Gateway: bản tin có số thứ tự (PN) trùng bản tin liền trước của cùng gateway bị coi là bản tin lỗi như sai CRC / MAC, không lưu số liệu, ghi vào vùng bản tin lỗi."),
+      fix("Cấu hình → Cụm điểm đo: sửa được tên điểm đo."),
+    ],
+  },
+  {
     version: "1.16.1",
     date: "2026-12-06",
     changes: [

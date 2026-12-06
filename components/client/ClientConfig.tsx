@@ -1098,6 +1098,12 @@ function MetersPanel({
     setConfirmRemoveId(null);
   }
   const [dropHint, setDropHint] = useState<{ id: string; position: DropPosition } | null>(null);
+  /** Đang sửa tên điểm đo: tắt kéo thả của dòng đó để bôi chọn chữ không kéo cả dòng. */
+  const [editingName, setEditingName] = useState<{ id: string; original: string } | null>(null);
+
+  function renameMeter(pointId: string, name: string) {
+    onMetersChange(meters.map((m) => (m.id === pointId ? { ...m, name } : m)));
+  }
 
   const depthMap = useMemo(() => buildMeterDepthMap(meters), [meters]);
 
@@ -1209,7 +1215,7 @@ function MetersPanel({
                 return (
                   <tr
                     key={item.id}
-                    draggable
+                    draggable={editingName?.id !== item.id}
                     onDragStart={(event) => {
                       setDragId(item.id);
                       event.dataTransfer.effectAllowed = "move";
@@ -1259,9 +1265,21 @@ function MetersPanel({
                           <DragHandle />
                         </span>
                         {depth > 0 ? <span className="font-bold text-slate-300">↳</span> : null}
-                        <span className="truncate text-[13px] font-semibold text-slate-800">
-                          {item.name}
-                        </span>
+                        <input
+                          value={item.name}
+                          onChange={(e) => renameMeter(item.id, e.target.value)}
+                          onFocus={() => setEditingName({ id: item.id, original: item.name })}
+                          onBlur={() => {
+                            // Không để trống tên: bỏ trống thì trả lại tên trước khi sửa.
+                            const trimmed = item.name.trim();
+                            if (!trimmed) renameMeter(item.id, editingName?.original || item.code || item.id);
+                            else if (trimmed !== item.name) renameMeter(item.id, trimmed);
+                            setEditingName(null);
+                          }}
+                          aria-label="Tên điểm đo"
+                          title="Bấm để sửa tên điểm đo"
+                          className="h-8 w-full min-w-[120px] rounded-md border border-transparent bg-transparent px-1.5 text-[13px] font-semibold text-slate-800 outline-none hover:border-slate-200 focus:border-emerald-500 focus:bg-white"
+                        />
                         {hint === "child" ? (
                           <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
                             Làm con
