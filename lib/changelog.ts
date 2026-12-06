@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.18.1",
+    date: "2026-12-06",
+    changes: [
+      fix("Điện năng tiêu thụ khi đồng hồ reset chỉ số (cùng đồng hồ, chưa lập biên bản thay): trước đây bị tính thiếu nếu chỉ số sau reset chạy vượt lại mức cũ hoặc reset nằm giữa khung 15 phút. Nay tính theo từng bản tin: bản tin nhiễu (tụt rồi về lại ngay) bị bỏ, reset thật thì cộng nối tiếp, áp dụng cho Biểu đồ, Chi phí, Báo cáo, Trang chủ. Dữ liệu cũ được tính lại tự động trong nền."),
+    ],
+  },
+  {
     version: "1.18.0",
     date: "2026-12-06",
     changes: [

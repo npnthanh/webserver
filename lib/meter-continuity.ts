@@ -10,8 +10,10 @@
  * Hai nguồn mốc thay đồng hồ:
  * 1. Biên bản thay đồng hồ (meter_point_history): thời điểm thay, chỉ số chốt đồng hồ cũ, chỉ số ban đầu đồng hồ mới.
  *    Điện năng của khung thay = (chốt cũ − lần đọc cuối của đồng hồ cũ) + (lần đọc đầu của đồng hồ mới − chỉ số ban đầu).
- * 2. Tự phát hiện: chỉ số tụt mạnh và KHÔNG hồi lại mức cũ (khác bản tin nhiễu / test tụt rồi nhảy về ngay).
- *    Không biết chỉ số chốt nên nối tiếp từ lần đọc đầu tiên của đồng hồ mới (không cộng phần điện chưa đo được).
+ * 2. Tự phát hiện: chỉ số tụt mạnh mà không phải bản tin nhiễu (xem walkEpaed: nhiễu = quay lại mức cũ ngay).
+ *    Không biết chỉ số chốt nên nối tiếp từ lần đọc đầu tiên sau reset (không cộng phần điện chưa đo được).
+ *    Bảng tổng hợp 15 phút lưu sẵn "điện năng trong khung" (gain) tính từ từng bản tin nên reset nằm giữa khung
+ *    (kể cả nhiều lần) vẫn đúng; khung cũ chưa có gain thì dùng cách đoán theo đầu / cuối khung như trước.
  *
  * Mọi thời gian là giờ tường UTC "YYYY-MM-DD HH:MM:SS" (cùng định dạng với received_at / valid_from).
  */
@@ -27,6 +29,13 @@ export type RegisterEntry = {
   meterId: string;
   /** Thứ tự đoạn lịch sử gán đồng hồ của điểm đo (0 = cũ nhất). */
   segment: number;
+  /**
+   * Điện năng trong khung tính từ từng bản tin (bảng tổng hợp mới). Có giá trị thì first / last đã bỏ bản tin nhiễu
+   * và chỉ số chỉ tụt khi reset thật.
+   */
+  gain?: number;
+  /** Lần reset cuối bên trong khung (khi có gain). */
+  innerReset?: { before: number; after: number } | null;
 };
 
 /** Mốc thay đồng hồ giữa đoạn `toSegment - 1` và `toSegment`. */
@@ -61,6 +70,87 @@ export type DetectedReset = {
 
 /** Tụt quá mức này (kWh) mới xét là đổi đồng hồ / reset. */
 const DROP_MIN_KWH = 1;
+/** Bản tin lệch hẳn (tụt / vọt) mà trong ngần ấy bản tin kế tiếp chỉ số quay về mức cũ: bản tin nhiễu. */
+const NOISE_LOOKAHEAD = 3;
+
+export type EpaedStep =
+  | { kind: "skip" }
+  | {
+      kind: "accepted";
+      value: number;
+      /** Phần tăng so với bản tin hợp lệ trước (0 khi reset). */
+      gain: number;
+      /** Vị trí bản tin hợp lệ trước. */
+      previousIndex: number | null;
+      /** Chỉ số reset tại bản tin này (tụt và không quay lại mức cũ). */
+      reset: { before: number; after: number } | null;
+    };
+
+/**
+ * Đi qua chỉ số điện năng của từng bản tin (theo thời gian) của MỘT đồng hồ:
+ * - Tăng: cộng phần tăng.
+ * - Tụt nhẹ (≤ 1 kWh): bỏ bản tin đó (sai số / bản tin cũ đến muộn).
+ * - Tụt hẳn mà bản tin kế tiếp quay lại mức cũ (hoặc quay lại trong 3 bản tin nhưng không phải đi lên đều từ
+ *   chỉ số mới), hay vọt hẳn rồi bản tin kế tiếp tụt về mức cũ: bản tin nhiễu, bỏ.
+ * - Tụt hẳn và không quay lại: đồng hồ reset (cùng serial, chưa có biên bản thay) → không trừ, đếm tiếp từ
+ *   chỉ số mới; phần điện sau reset vẫn được cộng kể cả khi về sau chỉ số vượt lại mức cũ.
+ * `null` = bản tin không có chỉ số điện năng.
+ */
+export function walkEpaed(values: (number | null)[]): EpaedStep[] {
+  const steps: EpaedStep[] = [];
+  let previous: number | null = null;
+  let previousIndex: number | null = null;
+  const nextValues = (from: number) => {
+    const out: number[] = [];
+    for (let j = from; j < values.length && out.length < NOISE_LOOKAHEAD; j++) {
+      const v = values[j];
+      if (v != null && Number.isFinite(v)) out.push(v);
+    }
+    return out;
+  };
+  for (let i = 0; i < values.length; i++) {
+    const value = values[i];
+    if (value == null || !Number.isFinite(value)) {
+      steps.push({ kind: "skip" });
+      continue;
+    }
+    if (previous == null) {
+      steps.push({ kind: "accepted", value, gain: 0, previousIndex: null, reset: null });
+      previous = value;
+      previousIndex = i;
+      continue;
+    }
+    const prev: number = previous;
+    let reset: { before: number; after: number } | null = null;
+    if (value < prev) {
+      if (value >= prev - DROP_MIN_KWH) {
+        steps.push({ kind: "skip" });
+        continue;
+      }
+      // Nhiễu: bản tin kế tiếp quay lại mức cũ ngay, hoặc quay lại sau vài bản tin nhưng không phải đi lên đều
+      // từ chỉ số mới (reset thật thì chỉ số chạy lên dần từ mức thấp, có thể vượt lại mức cũ).
+      const ahead = nextValues(i + 1);
+      const back = ahead.findIndex((v) => v >= prev - DROP_MIN_KWH);
+      const climbing = back > 0 && [value, ...ahead.slice(0, back + 1)].every((v, k, list) => k === 0 || v >= list[k - 1]);
+      if (back === 0 || (back > 0 && !climbing)) {
+        steps.push({ kind: "skip" });
+        continue;
+      }
+      reset = { before: prev, after: value };
+    } else if (value > prev + DROP_MIN_KWH) {
+      // Vọt lên rồi tụt về quanh mức cũ ngay sau đó: bản tin nhiễu.
+      const next = nextValues(i + 1)[0];
+      if (next != null && next < value - DROP_MIN_KWH && next >= prev - DROP_MIN_KWH) {
+        steps.push({ kind: "skip" });
+        continue;
+      }
+    }
+    steps.push({ kind: "accepted", value, gain: reset ? 0 : value - prev, previousIndex, reset });
+    previous = value;
+    previousIndex = i;
+  }
+  return steps;
+}
 /** Sau khi tụt, xét tiếp trong 24 giờ: còn quay lại mức cũ thì chỉ là bản tin nhiễu. */
 const CONFIRM_WINDOW_MS = 24 * 3600_000;
 /** Biên bản ghi giờ thay lệch với dữ liệu thực tế: tìm chỗ chỉ số tụt trong ±24 giờ quanh mốc. */
@@ -102,7 +192,11 @@ function placeEvents(entries: RegisterEntry[], events: MeterSwapEvent[], windowS
         const distance = Math.abs(wallMs(entries[i].at) - eventMs);
         if (distance > EVENT_SEARCH_MS || distance >= bestDistance) continue;
         const previous = entries[i - 1];
-        if (previous && entries[i].first < previous.last - DROP_MIN_KWH && staysBelow(entries, i, previous.last, 1)) {
+        if (
+          previous &&
+          entries[i].first < previous.last - DROP_MIN_KWH &&
+          (entries[i].gain != null || staysBelow(entries, i, previous.last, 1))
+        ) {
           index = i;
           kind = "between";
           bestDistance = distance;
@@ -159,7 +253,12 @@ export function normalizeRegisterStream(
       }
       rFirst = startNew;
       vFirst = startNew + offset;
-      vLast = entry.last + offset;
+      if (entry.gain != null) {
+        vLast = entry.first + offset + Math.max(0, entry.gain);
+        offset = vLast - entry.last;
+      } else {
+        vLast = entry.last + offset;
+      }
     } else if (placement?.kind === "intra") {
       // Thay đồng hồ ngay trong khung: phần đầu khung là đồng hồ cũ, phần sau là đồng hồ mới.
       const { finalIndex, initialIndex } = placement.event;
@@ -168,6 +267,20 @@ export function normalizeRegisterStream(
       const startNew = initialIndex != null && initialIndex <= entry.last ? initialIndex : entry.last;
       offset = endOld + offset - startNew;
       vLast = entry.last + offset;
+    } else if (entry.gain != null) {
+      // Bảng tổng hợp mới: bản tin nhiễu đã bị bỏ, chỉ số tụt giữa hai khung là reset thật.
+      if (previousRaw != null && entry.first < previousRaw) {
+        if (entry.first < previousRaw - DROP_MIN_KWH) {
+          detected.push({ at: entry.at, meterId: entry.meterId, before: previousRaw, after: entry.first });
+        }
+        offset = previousRaw + offset - entry.first;
+      }
+      vFirst = entry.first + offset;
+      vLast = vFirst + Math.max(0, entry.gain);
+      if (entry.innerReset && entry.innerReset.after < entry.innerReset.before - DROP_MIN_KWH) {
+        detected.push({ at: entry.at, meterId: entry.meterId, ...entry.innerReset });
+      }
+      offset = vLast - entry.last;
     } else {
       if (
         previousRaw != null &&

@@ -2355,6 +2355,7 @@ async function energyEntriesForSegment(
         last: bucket.epaedLast,
         meterId: seg.meterId,
         segment,
+        ...(bucket.epaedGain != null ? { gain: bucket.epaedGain, innerReset: bucket.reset } : {}),
       });
     }
     return entries;

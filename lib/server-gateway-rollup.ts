@@ -1,5 +1,6 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2";
+import { walkEpaed } from "@/lib/meter-continuity";
 import { emsDb, queryRows } from "@/lib/server-db";
 
 /**
@@ -51,6 +52,10 @@ export function ensureRollupSchema() {
     );
     // Chỉ mục cho truy vấn theo đồng hồ + thời gian (chỉ mục cũ bắt đầu bằng meter_model nên không dùng được)
     // và cho việc dọn dữ liệu theo thời gian. InnoDB thêm chỉ mục trực tuyến, không chặn ghi.
+    // Điện năng trong khung tính từ từng bản tin (bỏ bản tin nhiễu, nối tiếp khi chỉ số reset) — xem walkEpaed.
+    await emsDb.query("ALTER TABLE gateway_rollup_15m ADD COLUMN epaed_gain DECIMAL(18,6) NULL").catch(() => undefined);
+    await emsDb.query("ALTER TABLE gateway_rollup_15m ADD COLUMN epaed_reset_before DECIMAL(18,6) NULL").catch(() => undefined);
+    await emsDb.query("ALTER TABLE gateway_rollup_15m ADD COLUMN epaed_reset_after DECIMAL(18,6) NULL").catch(() => undefined);
     await emsDb
       .query("ALTER TABLE gateway_samples ADD INDEX idx_gateway_sample_meter_time (meter_id, received_at)")
       .catch(() => undefined);
@@ -142,57 +147,83 @@ type BucketAgg = {
   count: number;
   firstAt: string;
   lastAt: string;
+  /** Chỉ số đầu / cuối khung (đã bỏ bản tin nhiễu). */
   epaedFirst: number | null;
   epaedLast: number | null;
+  /** Điện năng trong khung (tổng phần tăng giữa các bản tin, chỉ số reset thì nối tiếp). */
+  epaedGain: number | null;
+  /** Lần reset cuối trong khung (kể cả reset ngay ở bản tin đầu khung so với khung trước). */
+  resetBefore: number | null;
+  resetAfter: number | null;
   valuesLast: string;
 };
 
+/** Ngữ cảnh đọc thêm trước / sau khoảng tính lại để quyết định bản tin nhiễu hay reset ở mép khoảng. */
+const CONTEXT_MS = 3600_000;
+
 /** Tính lại toàn bộ các khung 15 phút của một đồng hồ trong khoảng [startWall, endWall). */
 async function recomputeRange(meterId: string, startWall: string, endWall: string) {
+  const startBucket = bucketOf(wallTime(startWall) || startWall);
   const rows = await queryRows<RowDataPacket>(
     `SELECT received_at, values_json
        FROM gateway_samples
       WHERE meter_id = ? AND received_at >= ? AND received_at < ?
       ORDER BY received_at ASC, id ASC`,
-    [meterId, startWall, endWall],
+    [meterId, msToWall(wallToMs(startBucket) - CONTEXT_MS), msToWall(wallToMs(endWall) + CONTEXT_MS)],
   );
+  const samples = rows
+    .map((row) => ({ wall: wallTime(row.received_at), values: parseValues(row.values_json) }))
+    .filter((row) => row.wall);
+  const steps = walkEpaed(samples.map((row) => positiveEpaed(row.values)));
   const buckets = new Map<string, BucketAgg>();
-  for (const row of rows) {
-    const wall = wallTime(row.received_at);
-    if (!wall) continue;
+  samples.forEach((row, index) => {
+    const { wall, values } = row;
+    if (wall < startBucket || wall >= endWall) return;
     const key = bucketOf(wall);
-    const values = parseValues(row.values_json);
-    const epaed = positiveEpaed(values);
-    const agg = buckets.get(key);
+    const step = steps[index];
+    let agg = buckets.get(key);
     if (!agg) {
-      buckets.set(key, {
-        count: 1,
+      agg = {
+        count: 0,
         firstAt: wall,
         lastAt: wall,
-        epaedFirst: epaed,
-        epaedLast: epaed,
-        valuesLast: JSON.stringify(values),
-      });
-      continue;
+        epaedFirst: null,
+        epaedLast: null,
+        epaedGain: null,
+        resetBefore: null,
+        resetAfter: null,
+        valuesLast: "",
+      };
+      buckets.set(key, agg);
     }
     agg.count += 1;
     agg.lastAt = wall;
     agg.valuesLast = JSON.stringify(values);
-    if (epaed != null) {
-      if (agg.epaedFirst == null) agg.epaedFirst = epaed;
-      agg.epaedLast = epaed;
+    if (step.kind === "accepted") {
+      if (agg.epaedFirst == null) agg.epaedFirst = step.value;
+      agg.epaedLast = step.value;
+      // Phần tăng so với bản tin trước chỉ tính vào khung này khi bản tin trước cũng thuộc khung này
+      // (phần nối giữa hai khung do phần ghép chuỗi chỉ số xử lý, để còn nhận ra khoảng mất dữ liệu).
+      const sameBucket = step.previousIndex != null && bucketOf(samples[step.previousIndex].wall) === key;
+      agg.epaedGain = (agg.epaedGain ?? 0) + (sameBucket ? step.gain : 0);
+      if (step.reset) {
+        agg.resetBefore = step.reset.before;
+        agg.resetAfter = step.reset.after;
+      }
     }
-  }
+  });
   const entries = [...buckets.entries()];
   for (let i = 0; i < entries.length; i += 200) {
     const chunk = entries.slice(i, i + 200);
     await emsDb.execute(
       `INSERT INTO gateway_rollup_15m
-         (meter_id, bucket_start, sample_count, first_at, last_at, epaed_first, epaed_last, values_last)
-       VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?)").join(",")}
+         (meter_id, bucket_start, sample_count, first_at, last_at, epaed_first, epaed_last, epaed_gain,
+          epaed_reset_before, epaed_reset_after, values_last)
+       VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(",")}
        ON DUPLICATE KEY UPDATE sample_count = VALUES(sample_count), first_at = VALUES(first_at),
          last_at = VALUES(last_at), epaed_first = VALUES(epaed_first), epaed_last = VALUES(epaed_last),
-         values_last = VALUES(values_last)`,
+         epaed_gain = VALUES(epaed_gain), epaed_reset_before = VALUES(epaed_reset_before),
+         epaed_reset_after = VALUES(epaed_reset_after), values_last = VALUES(values_last)`,
       chunk.flatMap(([bucket, agg]) => [
         meterId,
         bucket,
@@ -201,6 +232,9 @@ async function recomputeRange(meterId: string, startWall: string, endWall: strin
         agg.lastAt,
         agg.epaedFirst,
         agg.epaedLast,
+        agg.epaedGain == null ? null : Number(agg.epaedGain.toFixed(6)),
+        agg.resetBefore,
+        agg.resetAfter,
         agg.valuesLast,
       ]),
     );
@@ -236,7 +270,8 @@ export async function processRollups(budgetMs = 20_000) {
     }
     for (const [meterId, set] of byMeter) {
       const buckets = [...set].sort();
-      let rangeStart = buckets[0];
+      // Lùi 1 giờ: bản tin mới có thể đổi kết luận nhiễu / reset của các bản tin ngay trước đó.
+      let rangeStart = msToWall(wallToMs(buckets[0]) - CONTEXT_MS);
       let rangeEnd = buckets[0];
       for (const bucket of buckets.slice(1)) {
         if (wallToMs(bucket) - wallToMs(rangeEnd) <= 24 * 3600_000) {
@@ -259,7 +294,47 @@ export async function processRollups(budgetMs = 20_000) {
       break;
     }
   }
+  if (Date.now() - started < budgetMs) await backfillGain(started + budgetMs).catch((error) => {
+    console.error("[rollup] backfill điện năng trong khung thất bại", error);
+  });
   return processed;
+}
+
+/**
+ * Khung tổng hợp tạo trước khi có cột epaed_gain: tính lại từ mẫu thô (còn trong thời gian giữ mẫu thô),
+ * khung cũ hơn (mẫu thô đã xoá) lấy chỉ số cuối − chỉ số đầu như trước.
+ */
+async function backfillGain(deadline: number) {
+  const cutoff = rawRetentionCutoffWall();
+  while (Date.now() < deadline) {
+    const [result] = await emsDb.execute(
+      `UPDATE gateway_rollup_15m SET epaed_gain = GREATEST(0, epaed_last - epaed_first)
+        WHERE epaed_gain IS NULL AND epaed_first IS NOT NULL AND bucket_start < ? LIMIT 5000`,
+      [cutoff],
+    );
+    if (Number((result as { affectedRows?: number }).affectedRows ?? 0) < 5000) break;
+  }
+  while (Date.now() < deadline) {
+    const pending = await queryRows<RowDataPacket>(
+      `SELECT meter_id, MIN(bucket_start) AS first_bucket FROM gateway_rollup_15m
+        WHERE epaed_gain IS NULL AND epaed_first IS NOT NULL
+        GROUP BY meter_id LIMIT 20`,
+    );
+    if (!pending.length) return;
+    for (const row of pending) {
+      if (Date.now() >= deadline) return;
+      const meterId = String(row.meter_id);
+      const start = wallTime(row.first_bucket).slice(0, 19);
+      const end = msToWall(wallToMs(start) + 86_400_000);
+      await recomputeRange(meterId, start, end);
+      // Khung không còn mẫu thô: giữ cách tính cũ để không lặp lại mãi.
+      await emsDb.execute(
+        `UPDATE gateway_rollup_15m SET epaed_gain = GREATEST(0, epaed_last - epaed_first)
+          WHERE meter_id = ? AND bucket_start >= ? AND bucket_start < ? AND epaed_gain IS NULL AND epaed_first IS NOT NULL`,
+        [meterId, start, end],
+      );
+    }
+  }
 }
 
 /* ---------------- dọn dữ liệu cũ ---------------- */
@@ -309,6 +384,10 @@ export type RollupBucket = {
   count: number;
   epaedFirst: number | null;
   epaedLast: number | null;
+  /** Điện năng trong khung (null = khung cũ chưa tính lại). */
+  epaedGain: number | null;
+  /** Lần chỉ số reset cuối trong khung. */
+  reset: { before: number; after: number } | null;
   valuesLast: Record<string, unknown>;
 };
 
@@ -321,7 +400,8 @@ export async function loadRollupBuckets(
 ): Promise<RollupBucket[]> {
   await ensureRollupSchema();
   const rows = await queryRows<RowDataPacket>(
-    `SELECT bucket_start, last_at, sample_count, epaed_first, epaed_last${options?.withValues ? ", values_last" : ""}
+    `SELECT bucket_start, last_at, sample_count, epaed_first, epaed_last, epaed_gain, epaed_reset_before,
+            epaed_reset_after${options?.withValues ? ", values_last" : ""}
        FROM gateway_rollup_15m
       WHERE meter_id = ? AND bucket_start >= ? AND bucket_start < ?
       ORDER BY bucket_start ASC`,
@@ -333,6 +413,11 @@ export async function loadRollupBuckets(
     count: Number(row.sample_count) || 0,
     epaedFirst: row.epaed_first == null ? null : Number(row.epaed_first),
     epaedLast: row.epaed_last == null ? null : Number(row.epaed_last),
+    epaedGain: row.epaed_gain == null ? null : Number(row.epaed_gain),
+    reset:
+      row.epaed_reset_before == null || row.epaed_reset_after == null
+        ? null
+        : { before: Number(row.epaed_reset_before), after: Number(row.epaed_reset_after) },
     valuesLast: options?.withValues ? parseValues(row.values_last) : {},
   }));
 }
