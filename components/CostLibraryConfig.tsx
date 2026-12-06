@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CostPanel, tariffInputs, type Slot, type TouPriceInputs } from "@/components/client/ClientConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadCostTemplates, saveCostTemplates, type CostTemplate } from "@/lib/cost-library";
-import { DEFAULT_VOLTAGE_LEVEL, type VoltageLevelId } from "@/lib/industrial-electricity";
+import { DEFAULT_VOLTAGE_LEVEL, evnTouSlots, type VoltageLevelId } from "@/lib/industrial-electricity";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
 import { declaredParamsForType, hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { defaultUtilityBands, type UtilityBand } from "@/lib/utility-tariff";
@@ -15,14 +15,20 @@ function blankTemplate(meterType: string): CostTemplate {
         id: "",
         name: "",
         meterType,
-        electricity: { voltageLevel: DEFAULT_VOLTAGE_LEVEL, prices: tariffInputs(DEFAULT_VOLTAGE_LEVEL), slots: [] },
+        // Tạo sẵn 4 khung giờ theo lịch EVN để sửa lại theo biểu giá của mẫu.
+        electricity: {
+          voltageLevel: DEFAULT_VOLTAGE_LEVEL,
+          prices: tariffInputs(DEFAULT_VOLTAGE_LEVEL),
+          slots: evnTouSlots(tariffInputs(DEFAULT_VOLTAGE_LEVEL)),
+        },
       }
     : { id: "", name: "", meterType, bands: defaultUtilityBands() };
 }
 
 /**
  * Trang Cấu hình → Thư viện chi phí: nhiều mẫu biểu giá có tên theo loại điểm đo.
- * Điện: cấp điện áp, đơn giá 3 khung giờ (+ Không xác định), khung giá tùy chỉnh mở rộng.
+ * Điện: khung giờ tự đặt (tên, giờ, nhóm, Chủ nhật, đơn giá) + đơn giá điện năng không xác định; tên mẫu tự đặt
+ * theo biểu giá (VD "Biểu giá điện 2026 - Dưới 6 kV"), không phân biệt cấp điện áp.
  * Loại khác: khung giờ và đơn giá. Dự án chọn mẫu ở Cấu hình → Chi phí.
  */
 export function CostLibraryConfig() {
@@ -238,7 +244,7 @@ export function CostLibraryConfig() {
                     {item.name}
                     <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
                       {item.electricity
-                        ? `${item.electricity.slots.length ? `${item.electricity.slots.length} khung tùy chỉnh` : "3 khung giờ"}`
+                        ? `${item.electricity.slots.length || 4} khung giờ${item.electricity.prices.none ? ` · không xác định ${item.electricity.prices.none} đ` : ""}`
                         : `${item.bands?.length ?? 0} khung giờ${item.indexKey ? ` · theo ${item.indexKey}` : " · chưa chọn chỉ số"}`}
                     </span>
                   </button>

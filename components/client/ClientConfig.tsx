@@ -40,6 +40,8 @@ import { hasPermission, isAdminRole } from "@/lib/permissions";
 import { hydrateProjects, loadProjects, resolveMeterTypes, type Project } from "@/lib/projects";
 import {
   DEFAULT_VOLTAGE_LEVEL,
+  SLOT_GROUP_COLORS,
+  evnTouSlots,
   formatTariffPrice,
   parseTariffPrice,
   INDUSTRIAL_SCHEDULE_DECISION,
@@ -47,6 +49,7 @@ import {
   INDUSTRIAL_VOLTAGE_LEVELS,
   pricesForLevel,
   resolveTouPrices,
+  type CustomTariffSlot,
   type TariffHistoryEntry,
   type TouBand,
   type VoltageLevelId,
@@ -101,7 +104,7 @@ const NAV: { id: TabId; n: number; label: string; icon: NavIconType }[] = [
 
 const FALLBACK_UTILITIES = ["Điện", "Nước", "Nhiệt", "Hơi"];
 
-export type Slot = { id: string; name: string; color: string; from: string; to: string; price: string };
+export type Slot = CustomTariffSlot;
 /** `none`: đơn giá phần điện năng "Không xác định" khung giờ; bỏ trống = theo giá giờ bình thường. */
 export type TouPriceInputs = Record<TouBand, string> & { none: string };
 type SavedProjectConfig = {
@@ -1499,7 +1502,6 @@ export function CostPanel({
   onUtility,
   applyDate,
   onApplyDate,
-  voltageLevel,
   touPrices,
   slots,
   onSlotsChange,
@@ -1605,230 +1607,14 @@ export function CostPanel({
 
       {isElectric ? (
         <div className="mt-5 space-y-5">
-          <div>
-            <p className="text-[15px] font-semibold text-slate-800">{meta.title}</p>
-            <p className="mt-1 text-[12px] leading-relaxed text-slate-500">{meta.hint}</p>
-            <p className="mt-2 text-[12px] text-slate-500">
-              Tiền điện năng = sản lượng bình thường × đơn giá bình thường + sản lượng thấp điểm × đơn giá thấp điểm + sản lượng cao điểm × đơn giá cao điểm.
-            </p>
-          </div>
-
-          <label className="block max-w-md">
-            <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-400">
-              CẤP ĐIỆN ÁP
-            </span>
-            <CustomSelect
-              value={voltageLevel}
-              onChange={(e) => onVoltageLevel(e.target.value as VoltageLevelId)}
-              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
-            >
-              {INDUSTRIAL_VOLTAGE_LEVELS.map((level) => (
-                <option key={level.id} value={level.id}>
-                  {level.label}
-                </option>
-              ))}
-            </CustomSelect>
-          </label>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {(
-              [
-                ["normal", "Giờ bình thường", "#27ae60"],
-                ["off", "Giờ thấp điểm", "#7ec8e3"],
-                ["peak", "Giờ cao điểm", "#e67e22"],
-                ["none", "Không xác định", "#9aa3af"],
-              ] as const
-            ).map(([band, label, color]) => (
-              <label key={band} className="rounded-md border border-slate-200 p-3">
-                <span className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold tracking-wide text-slate-400">
-                  <span className="h-4 w-1 rounded-full" style={{ backgroundColor: color }} />
-                  {label.toUpperCase()}
-                </span>
-                <span className="relative block">
-                  <input
-                    value={touPrices[band]}
-                    onChange={(e) => onTouPrice(band, e.target.value)}
-                    placeholder={band === "none" ? `Theo giờ bình thường (${touPrices.normal})` : undefined}
-                    inputMode="decimal"
-                    className="h-10 w-full rounded-md border border-slate-200 pr-16 pl-3 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
-                  />
-                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] text-slate-400">
-                    đ/kWh
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-
-          <div className="overflow-x-auto rounded-md border border-slate-200">
-            <div className="min-w-[480px]">
-              <div className="grid grid-cols-4 bg-slate-50 px-4 py-2 text-[11px] font-semibold tracking-wide text-slate-400">
-                <span>CẤP ĐIỆN ÁP</span>
-                <span>BÌNH THƯỜNG</span>
-                <span>THẤP ĐIỂM</span>
-                <span>CAO ĐIỂM</span>
-              </div>
-              {INDUSTRIAL_VOLTAGE_LEVELS.map((level) => {
-                const selected = level.id === voltageLevel;
-                const normal = selected ? parseTariffPrice(touPrices.normal) : level.normal;
-                const off = selected ? parseTariffPrice(touPrices.off) : level.off;
-                const peak = selected ? parseTariffPrice(touPrices.peak) : level.peak;
-                return (
-                  <div
-                    key={level.id}
-                    className={`grid grid-cols-4 border-t border-slate-100 px-4 py-2.5 text-sm ${
-                      selected ? "bg-emerald-50/70 font-semibold text-slate-800" : "text-slate-600"
-                    }`}
-                  >
-                    <span>{level.label}{selected ? " · đang dùng" : ""}</span>
-                    <span className="font-mono">{formatTariffPrice(normal)}</span>
-                    <span className="font-mono">{formatTariffPrice(off)}</span>
-                    <span className="font-mono">{formatTariffPrice(peak)}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          <p className="text-[12px] text-slate-400">
-            Dòng được tô là đơn giá đang áp dụng và sẽ ghi vào database khi bấm {libraryMode ? "Lưu thay đổi" : "Lưu cấu hình"}. Các dòng còn lại là biểu giá nhà nước để đối chiếu. Đổi cấp điện áp sẽ điền lại đơn giá theo biểu giá đó.
-          </p>
-
-          <div className="grid gap-2 text-[12px] text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
-            <p className="rounded-md bg-slate-50 px-3 py-2">
-              <span className="block font-semibold text-slate-700">Giờ thấp điểm</span>
-              00:00 – 06:00, tất cả các ngày trong tuần.
-            </p>
-            <p className="rounded-md bg-slate-50 px-3 py-2">
-              <span className="block font-semibold text-slate-700">Giờ bình thường</span>
-              06:00 – 17:30 và 22:30 – 24:00 từ thứ Hai đến thứ Bảy. Chủ nhật: 06:00 – 24:00.
-            </p>
-            <p className="rounded-md bg-slate-50 px-3 py-2">
-              <span className="block font-semibold text-slate-700">Giờ cao điểm</span>
-              17:30 – 22:30 từ thứ Hai đến thứ Bảy. Chủ nhật không có giờ cao điểm.
-            </p>
-            <p className="rounded-md bg-slate-50 px-3 py-2">
-              <span className="block font-semibold text-slate-700">Không xác định</span>
-              Điện năng tích lại trong khoảng mất dữ liệu / hỏng đồng hồ kéo dài qua từ 2 khung giờ trở lên (không biết
-              dùng vào giờ nào). Bỏ trống đơn giá thì tính theo giờ bình thường.
-            </p>
-          </div>
-
-          {/* Khung giờ tùy chỉnh mở rộng (VD: chuyển từ 3 khung giá sang 4 khung giá từ ngày áp dụng) */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-[13px] font-bold text-slate-800">
-                  Khung giá điện tùy chỉnh mở rộng (3 khung → 4+ khung giờ)
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Khi thêm các khung giờ tùy chỉnh bên dưới, hệ thống sẽ ưu tiên áp dụng các khung giờ này từ{" "}
-                  <strong>{applyDate || "ngày hiệu lực"}</strong>.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {slots.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onSlotsChange([
-                        { id: "slot-1", name: "Khung 1 (Thấp điểm)", color: "#7ec8e3", from: "00:00", to: "06:00", price: touPrices.off },
-                        { id: "slot-2", name: "Khung 2 (Bình thường sáng)", color: "#27ae60", from: "06:00", to: "17:30", price: touPrices.normal },
-                        { id: "slot-3", name: "Khung 3 (Cao điểm)", color: "#e67e22", from: "17:30", to: "22:30", price: touPrices.peak },
-                        { id: "slot-4", name: "Khung 4 (Đêm / Phụ tải đặc biệt)", color: "#8b5cf6", from: "22:30", to: "24:00", price: touPrices.normal },
-                      ])
-                    }
-                    className="h-8 rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                  >
-                    + Tạo mẫu 4 khung giá
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSlotsChange([
-                      ...slots,
-                      {
-                        id: `slot-${Date.now()}`,
-                        name: `Khung giá #${slots.length + 1}`,
-                        color: ["#27ae60", "#7ec8e3", "#e67e22", "#8b5cf6", "#ef4444"][slots.length % 5],
-                        from: "00:00",
-                        to: "24:00",
-                        price: touPrices.normal,
-                      },
-                    ])
-                  }
-                  className="h-8 rounded-md bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
-                >
-                  + Thêm khung giá
-                </button>
-              </div>
-            </div>
-
-            {slots.length > 0 ? (
-              <div className="mt-3 space-y-2">
-                {slots.map((slot, idx) => (
-                  <div
-                    key={slot.id}
-                    className="grid grid-cols-1 gap-2 rounded-md border border-slate-200 bg-white p-2.5 sm:grid-cols-[1.4fr_110px_110px_140px_auto]"
-                  >
-                    <input
-                      value={slot.name}
-                      onChange={(e) =>
-                        onSlotsChange(
-                          slots.map((s, i) => (i === idx ? { ...s, name: e.target.value } : s)),
-                        )
-                      }
-                      placeholder="Tên khung giờ..."
-                      className="h-8 rounded border border-slate-200 px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500"
-                    />
-                    <input
-                      value={slot.from}
-                      onChange={(e) =>
-                        onSlotsChange(
-                          slots.map((s, i) => (i === idx ? { ...s, from: e.target.value } : s)),
-                        )
-                      }
-                      placeholder="Từ (HH:mm)"
-                      className="h-8 rounded border border-slate-200 px-2.5 font-mono text-xs text-slate-700 outline-none focus:border-emerald-500"
-                    />
-                    <input
-                      value={slot.to}
-                      onChange={(e) =>
-                        onSlotsChange(
-                          slots.map((s, i) => (i === idx ? { ...s, to: e.target.value } : s)),
-                        )
-                      }
-                      placeholder="Đến (HH:mm)"
-                      className="h-8 rounded border border-slate-200 px-2.5 font-mono text-xs text-slate-700 outline-none focus:border-emerald-500"
-                    />
-                    <div className="relative">
-                      <input
-                        value={slot.price}
-                        onChange={(e) =>
-                          onSlotsChange(
-                            slots.map((s, i) => (i === idx ? { ...s, price: e.target.value } : s)),
-                          )
-                        }
-                        placeholder="Đơn giá"
-                        className="h-8 w-full rounded border border-slate-200 pr-12 pl-2.5 font-mono text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500"
-                      />
-                      <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[10px] text-slate-400">
-                        đ/kWh
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onSlotsChange(slots.filter((_, i) => i !== idx))}
-                      className="h-8 rounded border border-rose-200 bg-rose-50 px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-100"
-                    >
-                      Xóa
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
+          <ElectricSlotEditor
+            slots={slots}
+            onSlotsChange={onSlotsChange}
+            touPrices={touPrices}
+            onTouPrice={onTouPrice}
+            onVoltageLevel={onVoltageLevel}
+            applyDate={libraryMode ? "" : applyDate}
+          />
           {/* Lịch sử các mốc thay đổi biểu giá theo ngày áp dụng */}
           {tariffHistory.length > 0 && !libraryMode ? (
             <div className="rounded-lg border border-slate-200 bg-white p-4">
@@ -2064,6 +1850,244 @@ export function CostPanel({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+const SLOT_GROUP_LABELS: Record<TouBand, string> = { normal: "Bình thường", off: "Thấp điểm", peak: "Cao điểm" };
+
+/**
+ * Biểu giá điện theo khung giờ tự đặt (giống bảng khung giờ của nước / khí): mỗi khung có tên, giờ, nhóm quy đổi
+ * (Bình thường / Thấp điểm / Cao điểm, dùng cho thống kê), có áp dụng Chủ nhật không và đơn giá.
+ * Chưa đặt khung nào thì hiển thị 4 khung theo lịch EVN với đơn giá hiện tại; sửa một ô là lưu thành khung riêng.
+ * Giờ không thuộc khung nào (VD Chủ nhật trong khung không áp dụng Chủ nhật) tính theo khung Bình thường đầu tiên.
+ */
+function ElectricSlotEditor({
+  slots,
+  onSlotsChange,
+  touPrices,
+  onTouPrice,
+  onVoltageLevel,
+  applyDate,
+}: {
+  slots: Slot[];
+  onSlotsChange: (next: Slot[]) => void;
+  touPrices: TouPriceInputs;
+  onTouPrice: (band: TouBand | "none", value: string) => void;
+  onVoltageLevel: (levelId: VoltageLevelId) => void;
+  applyDate: string;
+}) {
+  const rows: Slot[] = slots.length ? slots : evnTouSlots(touPrices);
+  const patch = (index: number, change: Partial<Slot>) =>
+    onSlotsChange(rows.map((slot, i) => (i === index ? { ...slot, ...change } : slot)));
+  const issues = bandIssues(rows.map((slot) => ({ id: slot.id, label: slot.name, from: slot.from, to: slot.to, price: slot.price })));
+  const normalRow = rows.find((slot) => (slot.bandGroup ?? "normal") === "normal" && parseTariffPrice(slot.price) > 0);
+  const missingPrice = rows.some((slot) => !(parseTariffPrice(slot.price) > 0));
+  const sundayOff = rows.filter((slot) => slot.applySunday === false).map((slot) => slot.name || "(chưa đặt tên)");
+  return (
+    <div className="space-y-4" data-electric-slots>
+      <div>
+        <p className="text-[15px] font-semibold text-slate-800">Biểu giá điện theo khung giờ</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
+          Chia ngày thành các khung giờ, mỗi khung một đơn giá (đ/kWh). Đặt tên mẫu theo biểu giá áp dụng (VD &quot;Biểu giá
+          điện 2026 - Dưới 6 kV&quot;) rồi tự đặt khung giờ và đơn giá. Nhóm của khung dùng để thống kê sản lượng Bình
+          thường / Thấp điểm / Cao điểm. Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
+          {applyDate ? (
+            <>
+              {" "}
+              Áp dụng từ <strong>{formatIsoDate(applyDate)}</strong>.
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <div className="overflow-x-auto rounded-md border border-slate-200">
+        <table className="w-full min-w-[940px] text-left text-sm">
+          <thead className="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-400">
+            <tr>
+              <th className="min-w-[200px] px-3 py-2">TÊN KHUNG GIỜ</th>
+              <th className="w-36 px-3 py-2">TỪ (GIỜ : PHÚT)</th>
+              <th className="w-36 px-3 py-2">ĐẾN (GIỜ : PHÚT)</th>
+              <th className="w-36 px-3 py-2">NHÓM</th>
+              <th className="w-20 px-3 py-2 text-center">CHỦ NHẬT</th>
+              <th className="w-36 px-3 py-2">ĐƠN GIÁ (đ/kWh)</th>
+              <th className="w-12 px-3 py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((slot, index) => {
+              const group = slot.bandGroup ?? (/cao/i.test(slot.name) ? "peak" : /thấp/i.test(slot.name) ? "off" : "normal");
+              const sunday = slot.applySunday ?? group !== "peak";
+              return (
+                <tr key={slot.id} data-slot-row>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <span className="h-6 w-1 shrink-0 rounded-full" style={{ backgroundColor: slot.color || SLOT_GROUP_COLORS[group] }} />
+                      <input
+                        value={slot.name}
+                        aria-label="Tên khung giờ"
+                        onChange={(e) => patch(index, { name: e.target.value })}
+                        placeholder="VD: Cao điểm tối"
+                        className="h-9 w-full rounded-md border border-slate-200 px-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  </td>
+                  <td className="px-3 py-2">
+                    <TimeSelect value={slot.from} onChange={(value) => patch(index, { from: value })} end={false} />
+                  </td>
+                  <td className="px-3 py-2">
+                    <TimeSelect value={slot.to} onChange={(value) => patch(index, { to: value })} end />
+                  </td>
+                  <td className="px-3 py-2">
+                    <CustomSelect
+                      value={group}
+                      aria-label="Nhóm khung giờ"
+                      onChange={(e) => {
+                        const next = e.target.value as TouBand;
+                        patch(index, { bandGroup: next, color: SLOT_GROUP_COLORS[next] });
+                      }}
+                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                    >
+                      {(Object.keys(SLOT_GROUP_LABELS) as TouBand[]).map((key) => (
+                        <option key={key} value={key}>
+                          {SLOT_GROUP_LABELS[key]}
+                        </option>
+                      ))}
+                    </CustomSelect>
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Áp dụng Chủ nhật"
+                      checked={sunday}
+                      onChange={(e) => patch(index, { applySunday: e.target.checked })}
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      value={slot.price}
+                      aria-label="Đơn giá khung giờ"
+                      inputMode="decimal"
+                      onChange={(e) => patch(index, { price: e.target.value })}
+                      placeholder="VD: 1.987"
+                      className="h-9 w-full rounded-md border border-slate-200 px-2.5 text-right text-sm font-semibold text-slate-800 outline-none placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-500"
+                    />
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    {rows.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => onSlotsChange(rows.filter((_, i) => i !== index))}
+                        aria-label="Xóa khung giờ"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="space-y-0.5 text-[11.5px]">
+          {issues.invalid.length ? (
+            <p className="text-rose-600">Giờ không hợp lệ ở: {issues.invalid.join(", ")} (định dạng HH:MM, VD 06:30).</p>
+          ) : null}
+          {issues.gaps.length ? (
+            <p className="text-amber-700">
+              Chưa có khung giờ cho: {issues.gaps.join(", ")} — điện năng trong khoảng này tính theo khung Bình thường
+              {normalRow ? ` (${normalRow.price} đ/kWh)` : ""}.
+            </p>
+          ) : null}
+          {issues.overlaps.length ? (
+            <p className="text-amber-700">Các khung trùng nhau ở: {issues.overlaps.join(", ")} — tính theo khung đứng trước.</p>
+          ) : null}
+          {missingPrice ? <p className="text-amber-700">Có khung chưa đặt đơn giá (khung đó tính theo khung Bình thường).</p> : null}
+          {sundayOff.length ? (
+            <p className="text-slate-500">
+              Chủ nhật không áp dụng: {sundayOff.join(", ")} — giờ đó tính theo khung Bình thường.
+            </p>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            onSlotsChange([
+              ...rows,
+              {
+                id: `slot-${Date.now()}`,
+                name: `Khung ${rows.length + 1}`,
+                color: SLOT_GROUP_COLORS.normal,
+                from: "",
+                to: "",
+                price: "",
+                bandGroup: "normal",
+                applySunday: true,
+              },
+            ])
+          }
+          className="text-xs font-bold tracking-wide text-emerald-600 hover:text-emerald-700 hover:underline"
+        >
+          + THÊM KHUNG GIỜ
+        </button>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        <label className="block rounded-md border border-slate-200 p-3" data-unknown-price>
+          <span className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold tracking-wide text-slate-400">
+            <span className="h-4 w-1 rounded-full bg-[#9aa3af]" />
+            ĐƠN GIÁ ĐIỆN NĂNG KHÔNG XÁC ĐỊNH
+          </span>
+          <span className="relative block">
+            <input
+              value={touPrices.none}
+              aria-label="Đơn giá điện năng không xác định"
+              onChange={(e) => onTouPrice("none", e.target.value)}
+              placeholder={normalRow ? `Theo khung Bình thường (${normalRow.price})` : "Theo khung Bình thường"}
+              inputMode="decimal"
+              className="h-10 w-full rounded-md border border-slate-200 pr-16 pl-3 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+            />
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] text-slate-400">
+              đ/kWh
+            </span>
+          </span>
+          <span className="mt-1.5 block text-[11.5px] leading-relaxed text-slate-500">
+            Điện năng tích lại khi mất dữ liệu (lỗi mạng, mất điện gateway…) kéo dài qua từ 2 khung giờ trở lên nên không
+            biết dùng vào khung nào. Bỏ trống thì tính theo khung Bình thường.
+          </span>
+        </label>
+        <label className="block rounded-md border border-dashed border-slate-200 p-3">
+          <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-400">
+            ĐIỀN NHANH THEO BIỂU GIÁ EVN (TUỲ CHỌN)
+          </span>
+          <CustomSelect
+            value=""
+            aria-label="Điền nhanh theo biểu giá EVN"
+            onChange={(e) => {
+              const level = INDUSTRIAL_VOLTAGE_LEVELS.find((item) => item.id === e.target.value);
+              if (!level) return;
+              onVoltageLevel(level.id);
+              onSlotsChange(evnTouSlots(tariffInputs(level.id)));
+            }}
+            className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+          >
+            <option value="">-- Chọn cấp điện áp để điền 4 khung giờ --</option>
+            {INDUSTRIAL_VOLTAGE_LEVELS.map((level) => (
+              <option key={level.id} value={level.id}>
+                {level.label} ({formatTariffPrice(level.off)} / {formatTariffPrice(level.normal)} / {formatTariffPrice(level.peak)})
+              </option>
+            ))}
+          </CustomSelect>
+          <span className="mt-1.5 block text-[11.5px] leading-relaxed text-slate-500">
+            Ghi đè bảng khung giờ bằng lịch {INDUSTRIAL_SCHEDULE_DECISION} và đơn giá {INDUSTRIAL_TARIFF_DECISION} (chưa
+            VAT). Sau đó vẫn sửa được từng khung.
+          </span>
+        </label>
+      </div>
     </div>
   );
 }

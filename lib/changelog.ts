@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.18.0",
+    date: "2026-12-06",
+    changes: [
+      improve("Thư viện chi phí → Điện: bỏ chọn cấp điện áp và khung giờ cố định. Mỗi mẫu tự đặt tên (VD \"Biểu giá điện 2026 - Dưới 6 kV\") và tự thêm / sửa / xoá từng khung giờ với tên, giờ, nhóm (Bình thường / Thấp điểm / Cao điểm), có áp dụng Chủ nhật không và đơn giá, giống phần nước, khí. Mẫu mới có sẵn 4 khung theo lịch EVN để sửa."),
+      add("Thêm đơn giá điện năng không xác định (phần điện năng tích lại khi mất dữ liệu, không biết thuộc khung giờ nào). Bỏ trống thì tính theo khung Bình thường."),
+      improve("Cấu hình → Chi phí của dự án dùng cùng bảng khung giờ; trang Chi phí và Báo cáo tính tiền điện theo đúng các khung giờ đã đặt."),
+    ],
+  },
+  {
     version: "1.17.0",
     date: "2026-12-06",
     changes: [

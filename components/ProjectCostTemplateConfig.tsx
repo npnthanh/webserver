@@ -8,6 +8,7 @@ import { loadCostTemplates, type CostTemplate } from "@/lib/cost-library";
 import { hydrateDevices, updateDeviceRegisters } from "@/lib/devices";
 import {
   DEFAULT_VOLTAGE_LEVEL,
+  evnTouSlots,
   formatTariffPrice,
   parseTariffPrice,
   resolveTouPrices,
@@ -95,7 +96,10 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
         applyDate: effectiveDate,
         voltageLevel: template.electricity.voltageLevel as TariffHistoryEntry["voltageLevel"],
         prices: { ...template.electricity.prices },
-        slots: template.electricity.slots.map((slot) => ({ ...slot })),
+        // Mẫu cũ chưa đặt khung giờ: chép 4 khung theo lịch EVN với đơn giá của mẫu.
+        slots: template.electricity.slots.length
+          ? template.electricity.slots.map((slot) => ({ ...slot }))
+          : evnTouSlots(template.electricity.prices),
       };
       const index = history.findIndex((item) => item.applyDate === effectiveDate);
       if (index >= 0) history[index] = entry;
@@ -152,10 +156,17 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
     if (utility === "Điện") {
       if (!costConfig.electricity) return "Biểu giá EVN mặc định (chưa cấu hình)";
       const tou = resolveTouPrices(costConfig.electricity.voltageLevel, costConfig.electricity.prices);
-      const slotCount = Array.isArray(costConfig.slots) ? costConfig.slots.length : 0;
+      const unknown = parseTariffPrice(costConfig.electricity.prices?.none);
+      const unknownText = unknown > 0 ? ` · Không xác định ${formatTariffPrice(unknown)}` : "";
+      const slots = (Array.isArray(costConfig.slots) ? costConfig.slots : []) as { name?: string; from?: string; to?: string; price?: string }[];
+      if (slots.length) {
+        return `${slots
+          .map((slot) => `${slot.name || "Khung"} ${slot.from}–${slot.to}: ${slot.price || "chưa đặt giá"}`)
+          .join(" · ")} đ/kWh${unknownText}`;
+      }
       return `${voltageLevelById(tou.levelId).label} · BT ${formatTariffPrice(tou.prices.normal)} · TĐ ${formatTariffPrice(
         tou.prices.off,
-      )} · CĐ ${formatTariffPrice(tou.prices.peak)} đ/kWh${slotCount ? ` · ${slotCount} khung tùy chỉnh` : ""}`;
+      )} · CĐ ${formatTariffPrice(tou.prices.peak)} đ/kWh${unknownText}`;
     }
     const bands = readUtilityBands(costConfig, utility);
     const indexKey = costConfig.indexKeyByUtility?.[utility];

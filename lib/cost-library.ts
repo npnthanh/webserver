@@ -5,14 +5,25 @@ import type { UtilityBand } from "@/lib/utility-tariff";
  * Thư viện chi phí (Cấu hình → Thư viện chi phí): nhiều mẫu biểu giá có tên theo loại điểm đo.
  * Dự án chọn mẫu ở Cấu hình → Chi phí để chép biểu giá vào cấu hình của dự án.
  */
-export type CostTemplateSlot = { id: string; name: string; color: string; from: string; to: string; price: string };
+export type CostTemplateSlot = {
+  id: string;
+  name: string;
+  color: string;
+  from: string;
+  to: string;
+  price: string;
+  /** Nhóm quy đổi để thống kê (Bình thường / Thấp điểm / Cao điểm). */
+  bandGroup?: "normal" | "off" | "peak";
+  /** Có áp dụng ngày Chủ nhật không (mặc định có). */
+  applySunday?: boolean;
+};
 
 export type CostTemplate = {
   id: string;
   name: string;
   /** Loại điểm đo (Điện, Nước, …) */
   meterType: string;
-  /** Điện: cấp điện áp, đơn giá 3 khung (+ Không xác định) và khung giá tùy chỉnh mở rộng. */
+  /** Điện: các khung giờ tự đặt (tên, giờ, nhóm, đơn giá) + đơn giá điện năng không xác định (prices.none). */
   electricity?: {
     voltageLevel: string;
     prices: { normal: string; off: string; peak: string; none: string };
@@ -59,6 +70,10 @@ export function normalizeCostTemplates(payload: unknown): CostTemplate[] {
               from: text(slot.from),
               to: text(slot.to),
               price: text(slot.price),
+              ...(slot.bandGroup === "normal" || slot.bandGroup === "off" || slot.bandGroup === "peak"
+                ? { bandGroup: slot.bandGroup }
+                : {}),
+              ...(typeof slot.applySunday === "boolean" ? { applySunday: slot.applySunday } : {}),
             };
           }),
         };

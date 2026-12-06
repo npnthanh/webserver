@@ -77,6 +77,22 @@ export type CustomTariffSlot = {
   applySunday?: boolean;
 };
 
+/** Màu mặc định theo nhóm khung giờ. */
+export const SLOT_GROUP_COLORS: Record<TouBand, string> = { normal: "#27ae60", off: "#7ec8e3", peak: "#e67e22" };
+
+/**
+ * 4 khung giờ theo lịch EVN (Thấp điểm 0h–6h, Bình thường 6h–17h30 và 22h30–24h, Cao điểm 17h30–22h30 trừ Chủ nhật)
+ * với đơn giá truyền vào: dùng làm khung mặc định khi tạo mẫu / dự án chưa đặt khung giờ.
+ */
+export function evnTouSlots(prices: { normal: string; off: string; peak: string }): CustomTariffSlot[] {
+  return [
+    { id: "slot-off", name: "Thấp điểm", color: SLOT_GROUP_COLORS.off, from: "00:00", to: "06:00", price: prices.off, bandGroup: "off", applySunday: true },
+    { id: "slot-normal-1", name: "Bình thường", color: SLOT_GROUP_COLORS.normal, from: "06:00", to: "17:30", price: prices.normal, bandGroup: "normal", applySunday: true },
+    { id: "slot-peak", name: "Cao điểm", color: SLOT_GROUP_COLORS.peak, from: "17:30", to: "22:30", price: prices.peak, bandGroup: "peak", applySunday: false },
+    { id: "slot-normal-2", name: "Bình thường", color: SLOT_GROUP_COLORS.normal, from: "22:30", to: "24:00", price: prices.normal, bandGroup: "normal", applySunday: true },
+  ];
+}
+
 export type TariffHistoryEntry = {
   id?: string;
   /** Ngày bắt đầu hiệu lực YYYY-MM-DD */
@@ -145,7 +161,7 @@ export function resolveElectricityRateAt(
       if (entry.normDate <= dayKey) active = entry;
     }
     if (active.slots && active.slots.length > 0) {
-      const matched = matchCustomSlot(active.slots, weekday, minuteOfDay);
+      const matched = matchCustomSlot(active.slots, weekday, minuteOfDay) ?? normalSlotRate(active.slots);
       if (matched) return matched;
     }
     const resolved = resolveTouPrices(active.voltageLevel, active.prices);
@@ -157,7 +173,7 @@ export function resolveElectricityRateAt(
   const configApplyDate = normalizeDateKey(config?.applyDate);
   const customSlots = Array.isArray(config?.slots) ? config!.slots : [];
   if (customSlots.length > 0 && (!configApplyDate || dayKey >= configApplyDate)) {
-    const matched = matchCustomSlot(customSlots, weekday, minuteOfDay);
+    const matched = matchCustomSlot(customSlots, weekday, minuteOfDay) ?? normalSlotRate(customSlots);
     if (matched) return matched;
   }
 
@@ -165,6 +181,20 @@ export function resolveElectricityRateAt(
   const baseTou = resolveTouPrices(config?.electricity?.voltageLevel, config?.electricity?.prices);
   const band = industrialBand(weekday, parts.hour, parts.minute);
   return { price: baseTou.prices[band], band };
+}
+
+/** Nhóm quy đổi của khung giờ tự đặt (theo lựa chọn, không có thì đoán theo tên). */
+export function slotBandGroup(slot: Pick<CustomTariffSlot, "name" | "bandGroup">): TouBand {
+  return slot.bandGroup ?? (/cao/i.test(slot.name) ? "peak" : /thấp/i.test(slot.name) ? "off" : "normal");
+}
+
+/**
+ * Giờ không thuộc khung tự đặt nào (VD Chủ nhật trong khung Cao điểm không áp dụng Chủ nhật, hoặc giờ bị bỏ trống):
+ * tính theo khung nhóm Bình thường đầu tiên có giá.
+ */
+function normalSlotRate(slots: CustomTariffSlot[]): { price: number; band: TouBand; slotName: string } | null {
+  const slot = slots.find((item) => slotBandGroup(item) === "normal" && parseTariffPrice(item.price) > 0);
+  return slot ? { price: parseTariffPrice(slot.price), band: "normal", slotName: slot.name } : null;
 }
 
 function matchCustomSlot(
@@ -186,10 +216,7 @@ function matchCustomSlot(
         ? minuteOfDay >= startMin && minuteOfDay < endMin
         : minuteOfDay >= startMin || minuteOfDay < endMin;
     if (inSlot) {
-      const band: TouBand =
-        slot.bandGroup ??
-        (/cao/i.test(slot.name) ? "peak" : /thấp/i.test(slot.name) ? "off" : "normal");
-      return { price, band, slotName: slot.name };
+      return { price, band: slotBandGroup(slot), slotName: slot.name };
     }
   }
   return null;
@@ -306,9 +333,13 @@ export function resolveUnknownPriceAt(
       if (entry.normDate <= dayKey) active = entry;
     }
     const custom = parseTariffPrice(active.prices?.none);
-    return custom > 0 ? custom : resolveTouPrices(active.voltageLevel, active.prices).prices.normal;
+    if (custom > 0) return custom;
+    const normal = active.slots?.length ? normalSlotRate(active.slots) : null;
+    return normal ? normal.price : resolveTouPrices(active.voltageLevel, active.prices).prices.normal;
   }
   const custom = parseTariffPrice(config?.electricity?.prices?.none);
   if (custom > 0) return custom;
+  const normal = config?.slots?.length ? normalSlotRate(config.slots) : null;
+  if (normal) return normal.price;
   return resolveTouPrices(config?.electricity?.voltageLevel, config?.electricity?.prices).prices.normal;
 }

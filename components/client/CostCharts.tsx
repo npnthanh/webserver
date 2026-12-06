@@ -32,6 +32,7 @@ import {
   parseTariffPrice,
   resolveElectricityRateAt,
   resolveTouPrices,
+  slotBandGroup,
   voltageLevelById,
   type SavedElectricityCostConfig,
   type TouPrices,
@@ -564,7 +565,16 @@ export function CostCharts() {
   const unknownPrice =
     kwh.none > 0 ? tou.none / kwh.none : unknownRateAt(rateSource, vietnamFromDate(new Date()));
 
-  const voltageLabel = voltageLevelById(voltageLevel).label;
+  const customSlots = savedCostConfig?.slots ?? [];
+  const voltageLabel = customSlots.length
+    ? `Biểu giá theo ${customSlots.length} khung giờ tự đặt`
+    : voltageLevelById(voltageLevel).label;
+  /** Đơn giá hiển thị của nhóm: bình quân thực tế trong kỳ; kỳ chưa có sản lượng thì lấy giá cài đặt hiện hành. */
+  const bandPrice = (band: "normal" | "off" | "peak") => {
+    if (kwh[band] > 0) return tou[band] / kwh[band];
+    const slot = customSlots.find((item) => slotBandGroup(item) === band && parseTariffPrice(item.price) > 0);
+    return slot ? parseTariffPrice(slot.price) : touPrices[band];
+  };
 
   function togglePoint(id: string) {
     selectionTouched.current = true;
@@ -958,7 +968,7 @@ export function CostCharts() {
                         </td>
                         <td className="py-1.5 text-right font-mono">{formatKwh(kwh[band])}</td>
                         <td className="py-1.5 text-right font-mono">
-                          {formatTariffPrice(band === "none" ? unknownPrice : touPrices[band])}
+                          {formatTariffPrice(band === "none" ? unknownPrice : bandPrice(band))}
                         </td>
                         <td className="py-1.5 text-right font-mono">{formatVnd(tou[band])}</td>
                       </tr>

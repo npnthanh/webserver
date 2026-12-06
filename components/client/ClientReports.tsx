@@ -61,15 +61,13 @@ import {
   type GhgEmissionSource,
 } from "@/lib/ghg-sources";
 import {
-  civilWeekday,
-  industrialBand,
-  parseTariffPrice,
+  resolveElectricityRateAt,
   resolveTouPrices,
+  resolveUnknownPriceAt,
   voltageLevelById,
-  type TouPrices,
+  type SavedElectricityCostConfig,
   type VoltageLevelId,
   bandForGap,
-  industrialBandAt,
   inferSlotMs,
 } from "@/lib/industrial-electricity";
 import { METER_PARAMETERS, readMeterValue, registerToKwh } from "@/lib/meter-parameters";
@@ -226,9 +224,8 @@ export function ClientReports({
   const [ghgSources, setGhgSources] = useState<GhgEmissionSource[]>([]);
   const [alertEvents, setAlertEvents] = useState<AlertEvent[]>([]);
   const [voltageLevel, setVoltageLevel] = useState<VoltageLevelId>("kv-under-6");
-  const [touPrices, setTouPrices] = useState<TouPrices>(() => resolveTouPrices("kv-under-6").prices);
-  /** Đơn giá phần điện năng "Không xác định" khung giờ (bỏ trống ở Cấu hình = giá giờ bình thường). */
-  const [unknownPrice, setUnknownPrice] = useState<number | null>(null);
+  /** Cấu hình chi phí điện của dự án (khung giờ tự đặt, mốc áp dụng, giá "Không xác định"): tra giá như trang Chi phí. */
+  const [electricCost, setElectricCost] = useState<SavedElectricityCostConfig | undefined>(undefined);
   const [userAlertSettings, setUserAlertSettings] = useState<unknown>(null);
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
   /** Mẫu cảnh báo / chi phí trong thư viện: gom thêm thông số đã cấu hình ở đó (VD Vm3). */
@@ -291,26 +288,9 @@ export function ClientReports({
       const settingsObj = settings as Record<string, unknown>;
       setUserAlertSettings(settingsObj.alertsConfig);
 
-      const savedCost = settingsObj.costConfig as
-        | {
-            electricity?: {
-              voltageLevel?: string;
-              prices?: Partial<Record<"normal" | "off" | "peak" | "none", string>>;
-            };
-          }
-        | undefined;
-      const tariff = resolveTouPrices(
-        savedCost?.electricity?.voltageLevel,
-        savedCost?.electricity?.prices,
-      );
-      setVoltageLevel(tariff.levelId);
-      setTouPrices({
-        normal: parseTariffPrice(String(tariff.prices.normal)),
-        off: parseTariffPrice(String(tariff.prices.off)),
-        peak: parseTariffPrice(String(tariff.prices.peak)),
-      });
-      const customUnknown = parseTariffPrice(String(savedCost?.electricity?.prices?.none ?? ""));
-      setUnknownPrice(customUnknown > 0 ? customUnknown : null);
+      const savedCost = settingsObj.costConfig as SavedElectricityCostConfig | undefined;
+      setVoltageLevel(resolveTouPrices(savedCost?.electricity?.voltageLevel, savedCost?.electricity?.prices).levelId);
+      setElectricCost(savedCost);
 
       const base = readReportConfig(settingsObj);
       setBaseConfig(base);
@@ -603,7 +583,8 @@ export function ClientReports({
           .slice(0, 19);
       };
       const slotMs = inferSlotMs(meterSlots.map(slotAt));
-      const unknownRate = unknownPrice ?? touPrices.normal ?? 0;
+      const bandAt = (parts: { year: number; month: number; day: number; hour: number; minute: number }) =>
+        resolveElectricityRateAt(electricCost, parts).band;
       let previousKwh: number | null = null;
       let prevAt: string | null = null;
       for (const slot of meterSlots) {
@@ -618,11 +599,11 @@ export function ClientReports({
         const gapFrom = prevAt;
         prevAt = at;
         const pIdx = periodIndexForInstant(timeFilter, at, periods.length);
-        const weekday = civilWeekday(y, m, d);
-        const band = industrialBand(weekday, slot.hour, slot.minute);
-        const rate = touPrices[band] ?? 0;
+        const parts = { year: y, month: m, day: d, hour: slot.hour, minute: slot.minute };
+        const { band, price: rate } = resolveElectricityRateAt(electricCost, parts);
+        const unknownRate = resolveUnknownPriceAt(electricCost, parts);
         // Khoảng mất dữ liệu vắt qua nhiều khung giờ: phần tích lại tính vào "Không xác định".
-        const unknownKwh = gap > 0 && bandForGap(gapFrom, at, slotMs, industrialBandAt) === "none" ? gap : 0;
+        const unknownKwh = gap > 0 && bandForGap(gapFrom, at, slotMs, bandAt) === "none" ? gap : 0;
         const bandKwh = delta - unknownKwh;
         const cost = bandKwh * rate;
         const unknownCost = unknownKwh * unknownRate;
@@ -717,7 +698,7 @@ export function ClientReports({
         allPeriods: byPeriod.map((b, index) => ({ ...b, swapNote: swapNote(swapsByPeriod.get(index) ?? []) })),
       };
     });
-  }, [selectedMeters, slots, meterSwaps, timeFilter, touPrices, unknownPrice, latestSamples]);
+  }, [selectedMeters, slots, meterSwaps, timeFilter, electricCost, latestSamples]);
 
   // Loại không phải điện: thống kê từ mẫu gateway theo thông số khai báo của đồng hồ.
   const utilityCalcs = useMemo(() => {
