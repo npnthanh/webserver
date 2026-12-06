@@ -205,6 +205,42 @@ function utilityCategoryIds(utility: string, categoriesByUtility: Record<string,
   return ids;
 }
 
+function categoriesPayloadOf(categoriesByUtility: Record<string, Category[]>) {
+  return Object.fromEntries(
+    Object.entries(categoriesByUtility).map(([utility, items]) => [utility, items.map(({ id, label }) => ({ id, label }))]),
+  );
+}
+
+/** Bản chụp phần cấu hình được lưu (không gồm tab đang mở) để biết còn thay đổi chưa lưu. */
+type AlertSnapshot = {
+  categoriesByUtility: Record<string, Category[]>;
+  alarmsByCategory: Record<string, Alarm[]>;
+  templateByUtility: Record<string, string>;
+};
+
+function snapshotJson(snapshot: AlertSnapshot) {
+  return JSON.stringify({
+    c: categoriesPayloadOf(snapshot.categoriesByUtility),
+    a: snapshot.alarmsByCategory,
+    t: snapshot.templateByUtility,
+  });
+}
+
+/** Tham số có ngưỡng Min/Max dạng số (được đẩy xuống bộ kiểm tra tức thời của gateway). */
+function thresholdKeys(alarmsByCategory: Record<string, Alarm[]>) {
+  const keys = new Set<string>();
+  for (const rows of Object.values(alarmsByCategory)) {
+    for (const alarm of rows ?? []) {
+      if (!alarm.parameterKey || alarm.parameterKey.startsWith("IDAlarm:")) continue;
+      const hasNumber = [alarm.minValue, alarm.threshold].some(
+        (value) => value?.trim() && Number.isFinite(Number(value.replace(",", "."))),
+      );
+      if (hasNumber) keys.add(alarm.parameterKey);
+    }
+  }
+  return keys;
+}
+
 function buildCategoryMap(utilities: string[]) {
   return Object.fromEntries(utilities.map((utility) => [utility, categoriesForUtility(utility)])) as Record<string, Category[]>;
 }
@@ -259,6 +295,11 @@ function defaultUnitForCategory(categoryId: string) {
 function normalizeAlarm(alarm: Alarm, categoryId: string, index: number): Alarm | null {
   // Bỏ các dòng rác rỗng từ phiên bản cũ (threshold = "0", unit = "V", name = "")
   if (!alarm.parameterKey && !alarm.name.trim() && alarm.threshold === "0" && alarm.unit === "V") {
+    return null;
+  }
+  // Dòng trống (chưa chọn tham số, chưa nhập gì — VD dòng mặc định của mẫu thư viện rỗng): bỏ,
+  // không tự gán tham số đầu tiên của nhóm (trước đây thành dòng EPaed "ma").
+  if (!alarm.parameterKey && !alarm.name?.trim() && !alarm.threshold?.trim() && !alarm.minValue?.trim()) {
     return null;
   }
   const catParams = parametersForCategory(categoryId);
@@ -346,6 +387,11 @@ export function AlertConfig({
   const [templates, setTemplates] = useState<AlertTemplate[]>([]);
   /** Mẫu đang áp dụng cho từng loại điểm đo của dự án. */
   const [templateByUtility, setTemplateByUtility] = useState<Record<string, string>>({});
+  /** Cấu hình đã lưu gần nhất (trang dự án): so để biết còn thay đổi chưa lưu, và để "Huỷ thay đổi". */
+  const [baseline, setBaseline] = useState<AlertSnapshot | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     if (isLibrary) return;
@@ -431,7 +477,10 @@ export function AlertConfig({
             : firstUtility;
         setCategoriesByUtility(defaults);
         setActiveUtility(restoredUtility);
-        setTemplateByUtility(saved?.templateByUtility && typeof saved.templateByUtility === "object" ? saved.templateByUtility : {});
+        const restoredTemplates =
+          saved?.templateByUtility && typeof saved.templateByUtility === "object" ? saved.templateByUtility : {};
+        setTemplateByUtility(restoredTemplates);
+        let restoredAlarms: Record<string, Alarm[]> = buildDefaultAlarmsByCategory();
         if (saved?.alarmsByCategory) {
           // Mẫu thư viện chỉ có các dòng đã lưu (mẫu mới = 1 dòng trống); dự án cũ chưa lưu nhóm nào thì bù mặc định.
           const next: Record<string, Alarm[]> = isLibrary ? {} : buildDefaultAlarmsByCategory();
@@ -449,6 +498,27 @@ export function AlertConfig({
             if (!hasRows && firstId) next[firstId] = [blankAlarm(firstId)];
           }
           setAlarmsByCategory(next);
+          restoredAlarms = next;
+        }
+        if (!isLibrary) {
+          const snapshot = { categoriesByUtility: defaults, alarmsByCategory: restoredAlarms, templateByUtility: restoredTemplates };
+          setBaseline(snapshot);
+          // Dự án chưa từng lưu cấu hình cảnh báo: ghi bộ mặc định một lần (như trước) để server có ngưỡng đánh giá.
+          if (!saved) {
+            void saveProjectSettings(
+              projectId,
+              {
+                ...(loadProjectSettings(projectId) ?? {}),
+                alertConfig: {
+                  categoriesByUtility: categoriesPayloadOf(defaults),
+                  activeUtility: restoredUtility,
+                  alarmsByCategory: restoredAlarms,
+                  templateByUtility: restoredTemplates,
+                },
+              },
+              { silent: true },
+            ).catch(() => undefined);
+          }
         }
         setSettingsReady(true);
       })
@@ -463,40 +533,103 @@ export function AlertConfig({
   }, [projectId, firstUtility, utilities, isLibrary]);
 
   useEffect(() => {
-    if (!settingsReady) return;
-    const categoriesPayload = Object.fromEntries(
-      Object.entries(categoriesByUtility).map(([utility, items]) => [
-        utility,
-        items.map(({ id, label }) => ({ id, label })),
-      ]),
-    );
-    if (isLibrary) {
-      // Thư viện: báo ngưỡng của các nhóm thuộc loại điểm đo cho trang Thư viện (trang đó lưu mẫu).
-      const ids = new Set(utilityCategoryIds(activeUtility, categoriesByUtility));
-      const picked = Object.fromEntries(Object.entries(alarmsByCategory).filter(([id]) => ids.has(id)));
-      // Báo ngay (không trễ): trang Thư viện lưu bằng nút "Lưu mẫu" nên phải luôn có lần sửa mới nhất.
-      onLibraryAlarmsChange?.(picked);
-      return;
-    }
-    // Tự lưu sau mỗi lần sửa: không báo khi thành công (tránh thông báo dồn dập), chỉ báo khi lỗi.
-    void saveProjectSettings(
-      projectId,
-      {
-        ...(loadProjectSettings(projectId) ?? {}),
-        alertConfig: {
-          categoriesByUtility: categoriesPayload,
-          activeUtility,
-          alarmsByCategory,
-          templateByUtility,
-        },
-      },
-      { silent: true },
-    ).catch((error) =>
-      toast.error("Lưu cấu hình cảnh báo thất bại", error instanceof Error ? error.message : undefined),
-    );
+    if (!settingsReady || !isLibrary) return;
+    // Thư viện: báo ngưỡng của các nhóm thuộc loại điểm đo cho trang Thư viện (trang đó lưu mẫu).
+    const ids = new Set(utilityCategoryIds(activeUtility, categoriesByUtility));
+    const picked = Object.fromEntries(Object.entries(alarmsByCategory).filter(([id]) => ids.has(id)));
+    // Báo ngay (không trễ): trang Thư viện lưu bằng nút "Lưu mẫu" nên phải luôn có lần sửa mới nhất.
+    onLibraryAlarmsChange?.(picked);
     // onLibraryAlarmsChange: hàm của trang cha, không cần chạy lại khi đổi tham chiếu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeUtility, alarmsByCategory, categoriesByUtility, projectId, settingsReady, isLibrary, templateByUtility]);
+  }, [activeUtility, alarmsByCategory, categoriesByUtility, settingsReady, isLibrary]);
+
+  // Trang dự án: không tự lưu nữa — sửa xong bấm "Lưu cấu hình" (ghi database + đẩy ngưỡng xuống gateway).
+  const currentJson = useMemo(
+    () => snapshotJson({ categoriesByUtility, alarmsByCategory, templateByUtility }),
+    [categoriesByUtility, alarmsByCategory, templateByUtility],
+  );
+  const baselineJson = useMemo(() => (baseline ? snapshotJson(baseline) : null), [baseline]);
+  const dirty = !isLibrary && settingsReady && baselineJson !== null && currentJson !== baselineJson;
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  async function saveConfig() {
+    if (isLibrary || saving) return;
+    for (const rows of Object.values(alarmsByCategory)) {
+      for (const alarm of rows ?? []) {
+        const min = alarm.minValue?.trim() ? Number(alarm.minValue.replace(",", ".")) : null;
+        const max = alarm.threshold?.trim() ? Number(alarm.threshold.replace(",", ".")) : null;
+        if ((min != null && !Number.isFinite(min)) || (max != null && !Number.isFinite(max))) {
+          toast.error(`Ngưỡng của ${alarm.parameterKey || alarm.name || "một dòng"} không phải số.`);
+          return;
+        }
+        if (min != null && max != null && min > max) {
+          toast.error(`${alarm.parameterKey || alarm.name}: Min không được lớn hơn Max.`);
+          return;
+        }
+      }
+    }
+    setSaving(true);
+    const snapshot: AlertSnapshot = { categoriesByUtility, alarmsByCategory, templateByUtility };
+    try {
+      await saveProjectSettings(
+        projectId,
+        {
+          ...(loadProjectSettings(projectId) ?? {}),
+          alertConfig: {
+            categoriesByUtility: categoriesPayloadOf(categoriesByUtility),
+            activeUtility,
+            alarmsByCategory,
+            templateByUtility,
+          },
+        },
+        { silent: true },
+      );
+    } catch (error) {
+      toast.error("Lưu cấu hình cảnh báo thất bại", error instanceof Error ? error.message : undefined);
+      setSaving(false);
+      return;
+    }
+    // Đồng bộ bộ kiểm tra tức thời của gateway: ghi ngưỡng đang có, gỡ ngưỡng của tham số dự án đã bỏ.
+    const nowKeys = thresholdKeys(alarmsByCategory);
+    const removedKeys = [...thresholdKeys(baseline?.alarmsByCategory ?? {})].filter((key) => !nowKeys.has(key));
+    const results = await Promise.all([
+      ...Object.values(alarmsByCategory)
+        .flat()
+        .filter((alarm) => alarm.parameterKey && nowKeys.has(alarm.parameterKey))
+        .map((alarm) => syncThresholdToGateway(alarm, true)),
+      ...gatewayThresholds
+        .filter((item) => removedKeys.includes(item.parameterName))
+        .map((item) =>
+          fetch("/api/gateway/console", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "delete-threshold", id: item.id }),
+          })
+            .then((response) => response.ok)
+            .catch(() => false),
+        ),
+    ]);
+    await loadGatewayLive();
+    setBaseline(snapshot);
+    setSavedAt(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
+    setSaving(false);
+    if (results.every((ok) => ok !== false)) toast.success("Đã lưu cấu hình cảnh báo");
+    else toast.error("Đã lưu cấu hình nhưng một số ngưỡng chưa ghi được xuống Gateway", "Bấm Lưu cấu hình lần nữa để thử lại.");
+  }
+
+  function discardChanges() {
+    setConfirmDiscard(false);
+    if (!baseline) return;
+    setCategoriesByUtility(baseline.categoriesByUtility);
+    setAlarmsByCategory(baseline.alarmsByCategory);
+    setTemplateByUtility(baseline.templateByUtility);
+  }
 
   // Không chia nhóm trên giao diện: gộp mọi nhóm của loại năng lượng (kể cả nhóm đã ẩn trước đây).
   // Dữ liệu vẫn lưu theo nhóm (suy ra từ tham số) để bộ đánh giá cảnh báo phía server giữ nguyên.
@@ -588,33 +721,21 @@ export function AlertConfig({
   }
 
   function removeAlarm(categoryId: string, alarmKey: string) {
-    const target = (alarmsByCategory[categoryId] ?? []).find((item) => item.id === alarmKey);
-    if (!isLibrary && target?.parameterKey) {
-      const matchedThreshold = gatewayThresholds.find(
-        (t) => t.parameterName === target.parameterKey,
-      );
-      if (matchedThreshold) {
-        void fetch("/api/gateway/console", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "delete-threshold", id: matchedThreshold.id }),
-        }).then(() => loadGatewayLive());
-      }
-    }
+    // Gỡ ngưỡng trên gateway khi bấm "Lưu cấu hình" (so với cấu hình đã lưu).
     setAlarmsByCategory((current) => ({
       ...current,
       [categoryId]: (current[categoryId] ?? []).filter((item) => item.id !== alarmKey),
     }));
   }
 
-  async function syncThresholdToGateway(alarm: Alarm, quiet = false) {
+  async function syncThresholdToGateway(alarm: Alarm, quiet = false): Promise<boolean> {
     // Thư viện chung chỉ là mẫu: không ghi ngưỡng xuống gateway.
-    if (isLibrary) return;
-    if (!alarm.parameterKey || alarm.parameterKey.startsWith("IDAlarm:")) return;
+    if (isLibrary) return true;
+    if (!alarm.parameterKey || alarm.parameterKey.startsWith("IDAlarm:")) return true;
     const minVal = alarm.minValue?.trim() ? Number(alarm.minValue.replace(",", ".")) : null;
     const maxVal = alarm.threshold.trim() ? Number(alarm.threshold.replace(",", ".")) : null;
     if ((minVal == null || !Number.isFinite(minVal)) && (maxVal == null || !Number.isFinite(maxVal))) {
-      return;
+      return true;
     }
     try {
       const response = await fetch("/api/gateway/console", {
@@ -639,6 +760,7 @@ export function AlertConfig({
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
         toast.error(`Lưu ngưỡng ${alarm.parameterKey} xuống Gateway thất bại`, payload.error);
       }
+      return response.ok;
     } catch (error) {
       if (!quiet) {
         toast.error(
@@ -646,6 +768,7 @@ export function AlertConfig({
           error instanceof Error ? error.message : undefined,
         );
       }
+      return false;
     }
   }
 
@@ -678,19 +801,11 @@ export function AlertConfig({
   }
 
   /** Chép ngưỡng của thư viện chung (loại điểm đo đang chọn) vào thư viện cảnh báo của dự án. */
-  async function applyLibraryToProject(template: AlertTemplate) {
+  function applyLibraryToProject(template: AlertTemplate) {
     setPendingTemplate(null);
     try {
       const libraryAlarms = (template.alarmsByCategory ?? {}) as Record<string, unknown>;
       const categoryIds = utilityCategories.map((category) => category.id);
-      const hasRows = categoryIds.some(
-        (id) => Array.isArray(libraryAlarms[id]) && (libraryAlarms[id] as unknown[]).length > 0,
-      );
-      if (!hasRows) {
-        setSyncNotice(`Mẫu "${template.name}" chưa có ngưỡng nào.`);
-        setTimeout(() => setSyncNotice(""), 4500);
-        return;
-      }
       const nextRows: Record<string, Alarm[]> = {};
       for (const id of categoryIds) {
         const rows = Array.isArray(libraryAlarms[id]) ? (libraryAlarms[id] as Alarm[]) : [];
@@ -700,11 +815,13 @@ export function AlertConfig({
       }
       setAlarmsByCategory((current) => ({ ...current, ...nextRows }));
       setTemplateByUtility((current) => ({ ...current, [activeUtility]: template.id }));
-      setSyncNotice(`Đã áp dụng mẫu "${template.name}" cho loại ${activeUtility}.`);
-      setTimeout(() => setSyncNotice(""), 4500);
-      // Đồng bộ ngưỡng Min/Max mới xuống bộ kiểm tra tức thời của gateway (như khi sửa tay từng ngưỡng).
-      await Promise.all(Object.values(nextRows).flat().map((alarm) => syncThresholdToGateway(alarm, true)));
-      await loadGatewayLive();
+      const count = Object.values(nextRows).flat().length;
+      setSyncNotice(
+        `Đã áp dụng mẫu "${template.name}" cho loại ${activeUtility}` +
+          (count ? ` (${count} ngưỡng)` : " (mẫu không có ngưỡng nào: đã bỏ hết cảnh báo của loại này)") +
+          `. Bấm "Lưu cấu hình" để ghi lại.`,
+      );
+      setTimeout(() => setSyncNotice(""), 6000);
     } catch (error) {
       setSyncNotice(error instanceof Error ? error.message : "Không tải được thư viện cảnh báo.");
       setTimeout(() => setSyncNotice(""), 4500);
@@ -757,6 +874,43 @@ export function AlertConfig({
           })}
         </div>
       </section>
+      )}
+
+      {isLibrary ? null : (
+        <section
+          data-alert-savebar
+          className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-5"
+        >
+          <p className="min-w-0 flex-1 text-xs">
+            {dirty ? (
+              <span className="font-semibold text-amber-700">● Có thay đổi chưa lưu. Bấm Lưu cấu hình để ghi lại và đẩy ngưỡng xuống Gateway.</span>
+            ) : savedAt ? (
+              <span className="font-semibold text-emerald-700">✓ Đã lưu lúc {savedAt}.</span>
+            ) : (
+              <span className="text-slate-500">Sửa ngưỡng hoặc chọn mẫu, sau đó bấm Lưu cấu hình.</span>
+            )}
+          </p>
+          <div className="flex w-full gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
+            {dirty ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDiscard(true)}
+                disabled={saving}
+                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Huỷ thay đổi
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void saveConfig()}
+              disabled={saving || !dirty}
+              className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? "Đang lưu..." : "Lưu cấu hình"}
+            </button>
+          </div>
+        </section>
       )}
 
       <>
@@ -1002,7 +1156,6 @@ export function AlertConfig({
                               ...(alarm.unit ? {} : { unit: paramMeta?.unit ?? "" }),
                             })
                           }
-                          onBlur={() => void syncThresholdToGateway(alarm)}
                           inputMode="decimal"
                           placeholder="Bỏ trống"
                           className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
@@ -1021,7 +1174,6 @@ export function AlertConfig({
                               ...(alarm.unit ? {} : { unit: paramMeta?.unit ?? "" }),
                             })
                           }
-                          onBlur={() => void syncThresholdToGateway(alarm)}
                           inputMode="decimal"
                           placeholder={
                             !isLibrary && liveParam != null ? `VD: ${liveParam.value}` : "Nhập ngưỡng"
@@ -1077,15 +1229,6 @@ export function AlertConfig({
                       </div>
                       )}
                       <div className="flex items-center gap-2">
-                        {isLibrary ? null : (
-                          <button
-                            type="button"
-                            onClick={() => void syncThresholdToGateway(alarm)}
-                            className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
-                          >
-                            Lưu ngưỡng xuống Gateway
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => removeAlarm(categoryId, alarm.id)}
@@ -1192,9 +1335,17 @@ export function AlertConfig({
         confirmText="Áp dụng"
         danger={false}
         onConfirm={() => {
-          if (pendingTemplate) void applyLibraryToProject(pendingTemplate);
+          if (pendingTemplate) applyLibraryToProject(pendingTemplate);
         }}
         onCancel={() => setPendingTemplate(null)}
+      />
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Huỷ thay đổi?"
+        description="Các thay đổi chưa lưu trên trang này sẽ bị bỏ, trở về cấu hình đã lưu gần nhất."
+        confirmText="Huỷ thay đổi"
+        onConfirm={discardChanges}
+        onCancel={() => setConfirmDiscard(false)}
       />
     </div>
   );
