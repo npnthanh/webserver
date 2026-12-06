@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeAlertConfig, ruleThresholdsForPoint } from "@/lib/alert-config";
-import { hydrateAlertEvents, type AlertEvent } from "@/lib/alert-events";
+import { alertStatus, hydrateAlertEvents, type AlertEvent } from "@/lib/alert-events";
 import { hydrateClientMeters, orderMetersByTree, type ClientMeter } from "@/lib/client-meters";
 import { defaultDashboardConfig, readDashboardConfig, type DashboardConfig } from "@/lib/dashboard-config";
 import type { DashPayload } from "@/lib/dashboard-data";
@@ -79,10 +79,20 @@ function buildBase(
     }
   }
 
+  // Cảnh báo ngưỡng chưa xác nhận / xử lý, xảy ra trong khoảng timeout gần đây: vẫn tính là "Cảnh báo"
+  // (giá trị dao động quanh ngưỡng thì bản tin mới nhất có thể vừa về bình thường, nhật ký vẫn đang báo).
+  const nowMs = Date.now();
+  for (const event of alerts) {
+    if (!event.meterPointId || alertStatus(event.status) !== "active") continue;
+    if (event.category === "connectivity" || event.parameter === "Mất kết nối" || event.parameter === "Kết nối trở lại") continue;
+    const at = Date.parse(`${event.occurredAt.replace(" ", "T")}Z`);
+    if (Number.isFinite(at) && nowMs - at <= timeoutMs) warning.add(event.meterPointId);
+  }
+
   // Điểm đo chưa có bản tin nào (chưa gán đồng hồ / gateway chưa gửi) = ngoại tuyến.
   const latest = Object.fromEntries(samples.map((sample) => [sample.meterPointId, sample]));
   const status: Record<string, PointStatus> = {};
-  const now = Date.now();
+  const now = nowMs;
   for (const meter of meters) {
     const at = latest[meter.id]?.at;
     const ms = at ? Date.parse(`${at.replace(" ", "T")}Z`) : Number.NaN;

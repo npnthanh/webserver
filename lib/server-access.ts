@@ -97,9 +97,6 @@ const ANY_SIGNED_IN = new Set([
   "ghg-templates",
   "report-templates",
   "customer-accounts",
-  // Khách hàng chọn mẫu cảnh báo / chi phí cho dự án của mình (chỉ đọc; sửa thư viện vẫn chỉ quản trị viên).
-  "alert-library",
-  "cost-library",
 ]);
 const STAFF_READ = new Set([
   "accounts",
@@ -110,6 +107,8 @@ const STAFF_READ = new Set([
   "telegram-chats",
   "notification-test",
   "notifications",
+  "alert-library",
+  "cost-library",
   "meter-replacements",
 ]);
 const PROJECT_SCOPED = new Set([
