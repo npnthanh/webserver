@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import {
+  clearMeterThreshold,
   deleteGatewayThreshold,
   getGatewayConsole,
   saveGatewayConfig,
@@ -122,6 +123,14 @@ export async function POST(request: NextRequest) {
         minValue,
         maxValue,
       });
+      return Response.json({ ok: true });
+    }
+
+    if (action === "clear-threshold") {
+      const meterId = text(body.meterId);
+      const parameterName = text(body.parameterName);
+      if (!meterId || !parameterName) return badRequest("Thiếu đồng hồ hoặc tham số.");
+      await clearMeterThreshold(meterId, parameterName);
       return Response.json({ ok: true });
     }
 

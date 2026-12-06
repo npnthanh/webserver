@@ -1401,6 +1401,15 @@ export async function deleteGatewayThreshold(id: number) {
   await emsDb.execute("DELETE FROM gateway_thresholds WHERE id = ?", [id]);
 }
 
+/** Gỡ ngưỡng riêng của một đồng hồ (do trang Cấu hình → Cảnh báo của dự án đặt) cho một tham số. */
+export async function clearMeterThreshold(meterId: string, parameterName: string) {
+  await ensureGatewaySchema();
+  await emsDb.execute(
+    "DELETE FROM gateway_thresholds WHERE gateway_id = '' AND meter_model = '' AND meter_id = ? AND parameter_name = ?",
+    [meterId, parameterName],
+  );
+}
+
 function compactSample(packet: NormalizedPacket) {
   if (packet.meterModelCode == null || packet.meterTypeCode == null) return null;
   if (!/^\d+$/.test(packet.gatewayId) || !/^\d+$/.test(packet.meterId)) return null;

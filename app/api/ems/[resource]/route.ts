@@ -1897,8 +1897,10 @@ export async function GET(request: NextRequest, context: Params) {
       return Response.json(await listNotifications(gate.session));
     }
     if (resource === "alert-library" || resource === "cost-library") {
-      const gate = await requirePermission("projects.view");
-      if (!gate.ok) return forbidden();
+      // Khách hàng đọc được để chọn mẫu cho dự án; tài khoản quản trị cần quyền xem dự án.
+      const session = await getServerSession();
+      if (!session) return forbidden();
+      if (session.portal === "admin" && !hasPermission(session, "projects.view")) return forbidden();
     }
     if (resource === "report-templates") {
       // Trang Báo cáo của cả tài khoản quản trị lẫn khách hàng đều chọn mẫu: chỉ cần đã đăng nhập.

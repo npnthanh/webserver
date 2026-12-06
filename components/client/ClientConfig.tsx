@@ -69,9 +69,16 @@ import {
   type UserAlertRule,
 } from "@/lib/alert-config";
 import { hydrateAlertEvents } from "@/lib/alert-events";
-import { utilityForAlertGroup } from "@/lib/alert-library";
+import {
+  alertGroupIdsForUtility,
+  loadAlertTemplates,
+  utilityForAlertGroup,
+  type AlertTemplate,
+} from "@/lib/alert-library";
+import { loadCostTemplates, type CostTemplate } from "@/lib/cost-library";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadProjectGatewayLatest } from "@/lib/gateway-series";
-import { METER_PARAMETERS, readMeterValue } from "@/lib/meter-parameters";
+import { METER_PARAMETERS, readMeterValue, type MeterChartId } from "@/lib/meter-parameters";
 import { hydrateProjectSettings, saveProjectSettings, type ProjectSettingsPayload } from "@/lib/project-settings";
 import { readChartShowMarkers } from "@/lib/chart-display";
 import {
@@ -156,6 +163,77 @@ export function tariffInputs(levelId: string | undefined): TouPriceInputs {
     none: "",
   };
 }
+/** Nhóm cảnh báo điện theo biểu đồ của tham số. */
+const CHART_ALERT_GROUP: Record<MeterChartId, string> = {
+  energy: "energy",
+  ui: "ui",
+  freq: "frequency",
+  power: "power",
+  harm: "harmonics",
+  unbalance: "imbalance",
+};
+
+function newRuleId(groupId: string) {
+  return `${groupId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+const EXTRA_ALERT_GROUP_LABELS: Record<string, string> = { water: "Nước", temperature: "Nhiệt độ", steam: "Hơi" };
+
+/** Danh sách ngưỡng (đang sửa) → dòng alertConfig.alarmsByCategory của dự án (giữ các trường cũ theo id). */
+function libraryRowsFromRules(rulesByGroup: Record<string, UserAlertRule[]>, previous: unknown) {
+  const prev =
+    previous && typeof previous === "object" && !Array.isArray(previous) ? (previous as Record<string, unknown>) : {};
+  const result: Record<string, unknown> = { ...prev };
+  for (const [groupId, rules] of Object.entries(rulesByGroup)) {
+    const oldRows = Array.isArray(prev[groupId]) ? (prev[groupId] as Array<Record<string, unknown>>) : [];
+    result[groupId] = rules.map((rule) => {
+      const old = oldRows.find((row) => row && row.id === rule.id) ?? {};
+      const param = METER_PARAMETERS.find((item) => item.key === rule.parameterKey);
+      return {
+        ...old,
+        id: rule.id,
+        parameterKey: rule.parameterKey,
+        alarmId: typeof old.alarmId === "string" && old.alarmId ? old.alarmId : String(param?.id ?? ""),
+        name: rule.name,
+        description: rule.description ?? `Tham số gateway: ${rule.parameterKey}`,
+        minValue: rule.minValue,
+        threshold: rule.maxValue,
+        unit: rule.unit,
+        current: "",
+      };
+    });
+  }
+  return result;
+}
+
+/** Ngưỡng Min/Max từng đồng hồ (theo số serial) cần đặt ở bộ kiểm tra tức thời của gateway. */
+function meterThresholdJobs(
+  rulesByGroup: Record<string, UserAlertRule[]>,
+  meters: ClientMeter[],
+  serialOf: (meter: ClientMeter) => string,
+) {
+  const jobs: { meterId: string; parameterName: string; minNum: number | null; maxNum: number | null }[] = [];
+  for (const rule of Object.values(rulesByGroup).flat()) {
+    if (!rule.parameterKey) continue;
+    for (const meter of meters) {
+      const limits = ruleThresholdsForPoint(rule, meter.id);
+      if (!limits) continue;
+      const toNum = (value: string) => {
+        const n = value.trim() ? Number(value.replace(",", ".")) : NaN;
+        return Number.isFinite(n) ? n : null;
+      };
+      const minNum = toNum(limits.minValue);
+      const maxNum = toNum(limits.maxValue);
+      if (minNum === null && maxNum === null) continue;
+      const meterId = serialOf(meter);
+      if (!meterId) continue;
+      if (jobs.some((job) => job.meterId === meterId && job.parameterName === rule.parameterKey)) continue;
+      jobs.push({ meterId, parameterName: rule.parameterKey, minNum, maxNum });
+    }
+  }
+  return jobs;
+}
+
 export function ClientConfig() {
   const params = useParams<{ id: string }>();
   const projectId = params?.id ?? "default";
@@ -233,6 +311,13 @@ export function ClientConfig() {
   const [alertRulesByGroup, setAlertRulesByGroup] = useState<Record<string, UserAlertRule[]>>(() =>
     cloneDefaultRulesByGroup(),
   );
+  /** Ngưỡng đã lưu gần nhất: để gỡ ngưỡng đồng hồ của các ngưỡng khách đã xoá / tắt khi lưu. */
+  const [savedAlertRules, setSavedAlertRules] = useState<Record<string, UserAlertRule[]>>({});
+  /** Mẫu thư viện cảnh báo đang áp cho từng loại điểm đo (bản chép trong dự án, sửa không ảnh hưởng mẫu). */
+  const [alertTemplateByUtility, setAlertTemplateByUtility] = useState<Record<string, string>>({});
+  const [alertTemplates, setAlertTemplates] = useState<AlertTemplate[]>([]);
+  const [costTemplates, setCostTemplates] = useState<CostTemplate[]>([]);
+  const [costNotice, setCostNotice] = useState("");
   const [alertNotifications, setAlertNotifications] = useState<NotificationChannelsConfig>(() => ({
     ...DEFAULT_NOTIFICATION_CHANNELS,
   }));
@@ -305,6 +390,13 @@ export function ClientConfig() {
         : {},
     );
     const normalized = normalizeAlertConfig(savedAlerts, rawAdminAlert);
+    const rawTemplates = (rawAdminAlert as { templateByUtility?: unknown } | undefined)?.templateByUtility;
+    setAlertTemplateByUtility(
+      rawTemplates && typeof rawTemplates === "object" && !Array.isArray(rawTemplates)
+        ? { ...(rawTemplates as Record<string, string>) }
+        : {},
+    );
+    setSavedAlertRules(normalized.rulesByGroup);
     setAlertClassify(normalized.classify ?? "Cấu hình ngưỡng theo thông số đo");
     setAlertCategories(normalized.categories);
     setActiveAlertGroupId((current) =>
@@ -401,6 +493,8 @@ export function ClientConfig() {
       .catch(() => undefined);
     setDevices(loadDevices());
     void hydrateDevices().then(setDevices);
+    void loadAlertTemplates().then(setAlertTemplates).catch(() => undefined);
+    void loadCostTemplates().then(setCostTemplates).catch(() => undefined);
   }, [projectId]);
 
   useEffect(() => {
@@ -408,6 +502,45 @@ export function ClientConfig() {
     window.addEventListener("ems-devices-changed", reloadDevices);
     return () => window.removeEventListener("ems-devices-changed", reloadDevices);
   }, []);
+
+  /**
+   * Chép biểu giá của mẫu Thư viện chi phí vào cấu hình chi phí đang sửa của dự án (bấm Lưu cấu hình để ghi).
+   * Mẫu trong thư viện không đổi; sửa mẫu sau này cũng không ảnh hưởng dự án.
+   */
+  async function applyCostTemplate(template: CostTemplate) {
+    const target = template.meterType;
+    let note = "";
+    if (target === "Điện" && template.electricity) {
+      const level = resolveTouPrices(template.electricity.voltageLevel, template.electricity.prices).levelId;
+      setVoltageLevel(level);
+      setTouPrices({ ...template.electricity.prices });
+      setSlots(template.electricity.slots.map((slot) => ({ ...slot })));
+      note = " Đơn giá mới tính từ Ngày bắt đầu áp dụng bên dưới.";
+    } else {
+      const bands = (template.bands ?? []).map((band) => ({ ...band }));
+      setUtilityBands((current) => ({ ...current, [target]: bands }));
+      setFlatPrices((current) => ({ ...current, [target]: bands[0]?.price ?? "" }));
+      const key = template.indexKey;
+      if (key) {
+        // Như chọn chỉ số tay: đánh dấu "Cộng dồn" cho thông số của mẫu ở các đồng hồ cùng loại trong dự án.
+        const deviceIds = new Set(meters.filter((meter) => meter.utility === target && meter.deviceId).map((meter) => meter.deviceId));
+        let latest = devices;
+        for (const device of devices.filter((item) => deviceIds.has(item.id))) {
+          const registers = device.registers ?? [];
+          if (!registers.some((row) => row.address?.trim() === key)) continue;
+          latest = await updateDeviceRegisters(
+            device.id,
+            registers.map((row) => ({ ...row, cumulative: row.address?.trim() === key })),
+          ).catch(() => latest);
+        }
+        setDevices(latest);
+        note = ` Tính sản lượng theo chỉ số ${key}.`;
+      }
+    }
+    setCostTemplateByUtility((current) => ({ ...current, [target]: template.id }));
+    setCostNotice(`Đã chép mẫu "${template.name}" vào dự án.${note} Có thể sửa tiếp rồi bấm Lưu cấu hình.`);
+    window.setTimeout(() => setCostNotice(""), 8000);
+  }
 
   const markSaved = async () => {
     setSaveError("");
@@ -430,12 +563,35 @@ export function ClientConfig() {
         applyCostSettings(stored);
         void hydrateAlertEvents(projectId, { force: true }).catch(() => undefined);
       } else if (tab === "alerts") {
+        // Danh sách ngưỡng của dự án (bản chép từ mẫu thư viện) = alertConfig.alarmsByCategory: khách sửa / thêm /
+        // xoá ngưỡng ghi thẳng vào đây (không đụng mẫu trong thư viện). alertsConfig chỉ giữ bật/tắt, mức độ,
+        // ngưỡng riêng từng điểm đo.
+        for (const rule of Object.values(alertRulesByGroup).flat()) {
+          const label = rule.name || rule.parameterKey;
+          const nums = [rule.minValue, rule.maxValue].map((value) => (value.trim() ? Number(value.replace(",", ".")) : null));
+          if (nums.some((value) => value !== null && !Number.isFinite(value))) {
+            throw new Error(`Ngưỡng "${label}": Min / Max phải là số.`);
+          }
+          if (nums[0] !== null && nums[1] !== null && nums[0] > nums[1]) {
+            throw new Error(`Ngưỡng "${label}": Min không được lớn hơn Max.`);
+          }
+        }
+        const rulesForSave = Object.fromEntries(
+          Object.entries(alertRulesByGroup).map(([groupId, rules]) => [
+            groupId,
+            rules.map((rule) => ({ ...rule, libraryMin: rule.minValue, libraryMax: rule.maxValue })),
+          ]),
+        );
         const stored = await saveProjectSettings(projectId, {
+          alertConfig: {
+            ...adminAlertConfig,
+            alarmsByCategory: libraryRowsFromRules(rulesForSave, adminAlertConfig.alarmsByCategory),
+            templateByUtility: alertTemplateByUtility,
+          },
           alertsConfig: {
             classify: alertClassify,
             activeGroupId: activeAlertGroupId,
-            // Danh sách ngưỡng lấy từ thư viện của dự án; chỉ lưu phần bật/tắt, mức độ, ngưỡng riêng từng điểm đo.
-            ruleOverrides: buildRuleOverrides(alertRulesByGroup),
+            ruleOverrides: buildRuleOverrides(rulesForSave),
             notifications: alertNotifications,
             severityByCategory,
             overConsumptionKwh: threshold,
@@ -445,45 +601,39 @@ export function ClientConfig() {
             peakHourWarning: peakWarn,
           },
         });
-        applyCostSettings(stored);
-        void hydrateAlertEvents(projectId, { force: true }).catch(() => undefined);
-        // Đồng bộ các quy tắc ngưỡng đang bật xuống bảng gateway_thresholds
-        const allRules = Object.values(alertRulesByGroup).flat();
-        const thresholdJobs: { meterId: string; parameterName: string; minNum: number | null; maxNum: number | null }[] = [];
-        for (const rule of allRules) {
-          if (!rule.parameterKey) continue;
-          for (const meter of meters) {
-            const limits = ruleThresholdsForPoint(rule, meter.id);
-            if (!limits) continue;
-            const minNum = limits.minValue.trim() ? Number(limits.minValue) : null;
-            const maxNum = limits.maxValue.trim() ? Number(limits.maxValue) : null;
-            if (
-              (minNum == null || !Number.isFinite(minNum)) &&
-              (maxNum == null || !Number.isFinite(maxNum))
-            ) {
-              continue;
-            }
-            const assignedDevice = meter.deviceId ? devices.find((d) => d.id === meter.deviceId) : undefined;
-            const meterId = assignedDevice?.sn || meter.serialNumber || "";
-            if (!meterId) continue;
-            thresholdJobs.push({ meterId, parameterName: rule.parameterKey, minNum, maxNum });
-          }
-        }
-        for (const { meterId, parameterName, minNum, maxNum } of thresholdJobs) {
-          void fetch("/api/gateway/console", {
+        // Đồng bộ ngưỡng từng đồng hồ xuống bộ kiểm tra tức thời của gateway; gỡ ngưỡng không còn dùng.
+        const serialOf = (meter: ClientMeter) => {
+          const assigned = meter.deviceId ? devices.find((d) => d.id === meter.deviceId) : undefined;
+          return assigned?.sn || meter.serialNumber || "";
+        };
+        const nowJobs = meterThresholdJobs(alertRulesByGroup, meters, serialOf);
+        const staleJobs = meterThresholdJobs(savedAlertRules, meters, serialOf).filter(
+          (job) => !nowJobs.some((item) => item.meterId === job.meterId && item.parameterName === job.parameterName),
+        );
+        const post = (body: Record<string, unknown>) =>
+          fetch("/api/gateway/console", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({
+            body: JSON.stringify(body),
+          }).catch(() => undefined);
+        await Promise.all([
+          ...nowJobs.map((job) =>
+            post({
               action: "threshold",
               gatewayId: "",
               meterModel: "",
-              meterId,
-              parameterName,
-              minValue: minNum != null && Number.isFinite(minNum) ? minNum : null,
-              maxValue: maxNum != null && Number.isFinite(maxNum) ? maxNum : null,
+              meterId: job.meterId,
+              parameterName: job.parameterName,
+              minValue: job.minNum,
+              maxValue: job.maxNum,
             }),
-          }).catch(() => undefined);
-        }
+          ),
+          ...staleJobs.map((job) =>
+            post({ action: "clear-threshold", meterId: job.meterId, parameterName: job.parameterName }),
+          ),
+        ]);
+        applyCostSettings(stored);
+        void hydrateAlertEvents(projectId, { force: true }).catch(() => undefined);
       } else if (tab === "charts") {
         const stored = await saveProjectSettings(projectId, {
           chartParameters: chartParametersForSave(chartConfig),
@@ -716,6 +866,15 @@ export function ClientConfig() {
                 onTouPrice={(band, value) => setTouPrices((current) => ({ ...current, [band]: value }))}
                 bands={utilityBands[utility] ?? defaultUtilityBands(flatPrices[utility] ?? "")}
                 onBands={(next) => setUtilityBands((current) => ({ ...current, [utility]: next }))}
+                templatePicker={
+                  <CostTemplatePicker
+                    utility={utility}
+                    templates={costTemplates}
+                    appliedId={costTemplateByUtility[utility] ?? ""}
+                    notice={costNotice}
+                    onApply={(template) => void applyCostTemplate(template)}
+                  />
+                }
                 indexSources={meters
                   .filter((meter) => meter.utility === utility)
                   .map((meter) => ({
@@ -759,6 +918,12 @@ export function ClientConfig() {
                 alertUtility={utilities.includes(alertUtility) ? alertUtility : utilities[0] ?? "Điện"}
                 onAlertUtility={setAlertUtility}
                 adminAlertConfig={adminAlertConfig}
+                devices={devices}
+                templates={alertTemplates}
+                templateByUtility={alertTemplateByUtility}
+                onTemplateApplied={(utilityName, templateId) =>
+                  setAlertTemplateByUtility((current) => ({ ...current, [utilityName]: templateId }))
+                }
                 meters={meters}
                 liveMeterValues={liveMeterValues}
                 severityByCategory={severityByCategory}
@@ -1962,6 +2127,71 @@ export function CostPanel({
  * Chọn giờ : phút tự do (giờ 00–23, phút 00–59). Ô "Đến" có thêm giờ 24 = 24:00 (hết ngày), khi đó phút cố định 00.
  * Giá trị lưu dạng "HH:MM"; chưa chọn = "".
  */
+/** Chọn mẫu Thư viện chi phí cho loại điểm đo đang xem (trang Cấu hình → Chi phí của dự án). */
+function CostTemplatePicker({
+  utility,
+  templates,
+  appliedId,
+  notice,
+  onApply,
+}: {
+  utility: string;
+  templates: CostTemplate[];
+  appliedId: string;
+  notice: string;
+  onApply: (template: CostTemplate) => void;
+}) {
+  const [pending, setPending] = useState<CostTemplate | null>(null);
+  const options = templates.filter((item) => item.meterType === utility);
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:p-4" data-cost-template>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="min-w-0 flex-1 text-[11px] leading-relaxed text-slate-500">
+          Chọn mẫu trong thư viện chi phí để điền sẵn biểu giá, sau đó sửa tuỳ ý. Thay đổi chỉ áp dụng cho dự án này,
+          không ảnh hưởng mẫu trong thư viện.
+        </p>
+        <div className="w-full sm:w-72">
+          <p className="mb-1.5 text-[11px] font-semibold tracking-[0.08em] text-slate-400">
+            MẪU CHI PHÍ ({utility.toUpperCase()})
+          </p>
+          <CustomSelect
+            value={appliedId}
+            onChange={(e) => {
+              const picked = options.find((item) => item.id === e.target.value);
+              if (picked) setPending(picked);
+            }}
+            className="h-9 w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 outline-none focus:border-emerald-500"
+          >
+            <option value="">{options.length ? "-- Chọn mẫu từ thư viện --" : "Thư viện chưa có mẫu cho loại này"}</option>
+            {options.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </CustomSelect>
+        </div>
+      </div>
+      {notice ? (
+        <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+          {notice}
+        </p>
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(pending)}
+        title="Áp dụng mẫu chi phí"
+        description={`Điền biểu giá ${utility.toLowerCase()} của dự án theo mẫu "${pending?.name ?? ""}"? Mẫu trong thư viện không bị thay đổi.`}
+        confirmText="Áp dụng"
+        danger={false}
+        onConfirm={() => {
+          if (pending) onApply(pending);
+          setPending(null);
+        }}
+        onCancel={() => setPending(null)}
+      />
+    </div>
+  );
+}
+
 function TimeSelect({ value, onChange, end }: { value: string; onChange: (value: string) => void; end: boolean }) {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
   const hour = match ? match[1].padStart(2, "0") : "";
@@ -2025,6 +2255,10 @@ function AlertsPanel({
   alertUtility,
   onAlertUtility,
   adminAlertConfig,
+  devices,
+  templates,
+  templateByUtility,
+  onTemplateApplied,
   meters: allMeters,
   liveMeterValues,
   severityByCategory,
@@ -2047,6 +2281,10 @@ function AlertsPanel({
   alertUtility: string;
   onAlertUtility: (utility: string) => void;
   adminAlertConfig: Record<string, unknown>;
+  devices: CatalogDevice[];
+  templates: AlertTemplate[];
+  templateByUtility: Record<string, string>;
+  onTemplateApplied: (utility: string, templateId: string) => void;
   meters: ClientMeter[];
   liveMeterValues: Record<string, { at: string; values: Record<string, number> }>;
   severityByCategory: Record<AlertCategoryId, AlertSeverityLevel>;
@@ -2065,10 +2303,41 @@ function AlertsPanel({
   // Nhóm ngưỡng & điểm đo theo loại điểm đo đang xem (Điện / Nước / …).
   const isElectricUtility = alertUtility === "Điện";
   const categoriesByUtility = adminAlertConfig.categoriesByUtility as Record<string, Array<{ id: string }>> | undefined;
-  const categories = allCategories.filter((cat) => {
-    const owner = utilityForAlertGroup(cat.id, utilities, categoriesByUtility);
+  const ownsGroup = (groupId: string) => {
+    const owner = utilityForAlertGroup(groupId, utilities, categoriesByUtility);
     return owner ? owner === alertUtility : isElectricUtility;
-  });
+  };
+  // Nhóm hiển thị = nhóm của loại đang xem có ít nhất một ngưỡng (kể cả nhóm vừa thêm ngưỡng mới).
+  const groupOrder = [...DEFAULT_USER_ALERT_CATEGORIES.map((item) => item.id as string), ...allCategories.map((c) => c.id as string)];
+  const categories: UserAlertCategoryTab[] = Object.keys(rulesByGroup)
+    .filter((groupId) => (rulesByGroup[groupId] ?? []).length > 0 && ownsGroup(groupId))
+    .sort((x, y) => {
+      const ix = groupOrder.indexOf(x);
+      const iy = groupOrder.indexOf(y);
+      return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy);
+    })
+    .map((id) => ({
+      id,
+      label:
+        allCategories.find((c) => c.id === id)?.label ??
+        DEFAULT_USER_ALERT_CATEGORIES.find((c) => c.id === id)?.label ??
+        EXTRA_ALERT_GROUP_LABELS[id] ??
+        alertUtility,
+    }));
+  const utilityTemplates = templates.filter((item) => item.meterType === alertUtility);
+  const appliedTemplateId = templateByUtility[alertUtility] ?? "";
+  const [pendingTemplate, setPendingTemplate] = useState<AlertTemplate | null>(null);
+  const [addingParam, setAddingParam] = useState(false);
+  const [templateNotice, setTemplateNotice] = useState("");
+  /** Tham số chọn được khi thêm ngưỡng: điện = bộ tham số đồng hồ điện; loại khác = Hàm nhận dữ liệu đã khai báo. */
+  const paramOptions = isElectricUtility
+    ? METER_PARAMETERS.map((param) => ({ key: param.key, label: param.name, unit: param.unit, group: CHART_ALERT_GROUP[param.chart] ?? "energy" }))
+    : declaredParamsForType(devices, alertUtility).map((param) => ({
+        key: param.key,
+        label: param.label,
+        unit: param.unit,
+        group: alertGroupIdsForUtility(alertUtility)[0],
+      }));
   const meters = isElectricUtility
     ? allMeters.filter((meter) => (meter.utility || "Điện") === "Điện")
     : allMeters.filter((meter) => meter.utility === alertUtility);
@@ -2115,18 +2384,64 @@ function AlertsPanel({
     });
   }
 
-  function restoreLibraryRules() {
-    onRulesByGroupChange({
-      ...rulesByGroup,
-      [currentGroupId]: rulesInGroup.map((rule) => ({
+  /** Chép ngưỡng của mẫu thư viện vào dự án (thay toàn bộ ngưỡng của loại đang xem); bấm Lưu cấu hình để ghi. */
+  function applyTemplate(template: AlertTemplate) {
+    setPendingTemplate(null);
+    const source = template.alarmsByCategory ?? {};
+    const parsed = normalizeAlertConfig(undefined, { alarmsByCategory: source }).rulesByGroup;
+    const groupIds = new Set<string>([
+      ...Object.keys(rulesByGroup).filter(ownsGroup),
+      ...alertGroupIdsForUtility(alertUtility),
+      ...Object.keys(source),
+    ]);
+    const stamp = Date.now().toString(36);
+    const next = { ...rulesByGroup };
+    let count = 0;
+    for (const groupId of groupIds) {
+      const rows = Array.isArray(source[groupId]) ? parsed[groupId] ?? [] : [];
+      // Id mới: tách hẳn khỏi ngưỡng cũ (bật/tắt, ngưỡng riêng điểm đo của ngưỡng cũ không dính sang).
+      next[groupId] = rows.map((rule, index) => ({
         ...rule,
-        enabled: true,
-        severity: "warning",
-        minValue: rule.libraryMin ?? rule.minValue,
-        maxValue: rule.libraryMax ?? rule.maxValue,
-        points: undefined,
-      })),
-    });
+        id: `${groupId}-${stamp}-${index}`,
+        groupId,
+        libraryMin: rule.minValue,
+        libraryMax: rule.maxValue,
+      }));
+      count += rows.length;
+    }
+    onRulesByGroupChange(next);
+    onTemplateApplied(alertUtility, template.id);
+    setExpandedIds(new Set());
+    setTemplateNotice(
+      `Đã chép mẫu "${template.name}" vào dự án (${count} ngưỡng). Có thể sửa / thêm ngưỡng rồi bấm Lưu cấu hình.`,
+    );
+    window.setTimeout(() => setTemplateNotice(""), 6000);
+  }
+
+  function addRule(paramKey: string) {
+    const option = paramOptions.find((item) => item.key === paramKey);
+    if (!option) return;
+    setAddingParam(false);
+    const groupId = option.group;
+    const rule: UserAlertRule = {
+      id: newRuleId(groupId),
+      groupId,
+      name: `Cảnh báo ${option.label}`,
+      parameterKey: option.key,
+      minValue: "",
+      maxValue: "",
+      unit: option.unit,
+      severity: "warning",
+      enabled: true,
+      description: `Tham số gateway: ${option.key}`,
+    };
+    onRulesByGroupChange({ ...rulesByGroup, [groupId]: [...(rulesByGroup[groupId] ?? []), rule] });
+    onActiveGroup(groupId);
+    setExpandedIds((current) => new Set(current).add(rule.id));
+  }
+
+  function removeRule(ruleId: string) {
+    onRulesByGroupChange({ ...rulesByGroup, [currentGroupId]: rulesInGroup.filter((item) => item.id !== ruleId) });
   }
 
   /** Điểm đo áp dụng được cho ngưỡng: tham số điện chỉ áp cho điểm đo điện. */
@@ -2153,8 +2468,9 @@ function AlertsPanel({
           </CustomSelect>
         </div>
         <div className="rounded-md border border-emerald-100 bg-emerald-50/50 px-3 py-2 text-[11px] leading-relaxed text-emerald-800">
-          Danh sách ngưỡng lấy từ thư viện cảnh báo của dự án (do quản trị viên cấu hình). Bật một ngưỡng để chọn
-          điểm đo áp dụng và đặt ngưỡng riêng cho từng điểm đo; để trống thì dùng ngưỡng mặc định.
+          Chọn mẫu trong thư viện cảnh báo rồi sửa, thêm hoặc xoá ngưỡng tuỳ ý: thay đổi chỉ áp dụng cho dự án này,
+          không ảnh hưởng mẫu trong thư viện. Bật một ngưỡng để chọn điểm đo áp dụng và đặt ngưỡng riêng cho từng điểm
+          đo; để trống thì dùng ngưỡng mặc định.
         </div>
       </div>
 
@@ -2180,7 +2496,34 @@ function AlertsPanel({
               ))}
             </div>
           </div>
+          <div className="w-full sm:w-72">
+            <p className="mb-1.5 text-[11px] font-semibold tracking-[0.08em] text-slate-400">
+              MẪU CẢNH BÁO ({alertUtility.toUpperCase()})
+            </p>
+            <CustomSelect
+              value={appliedTemplateId}
+              onChange={(e) => {
+                const picked = utilityTemplates.find((item) => item.id === e.target.value);
+                if (picked) setPendingTemplate(picked);
+              }}
+              className="h-9 w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 outline-none focus:border-emerald-500"
+            >
+              <option value="">
+                {utilityTemplates.length ? "-- Chọn mẫu từ thư viện --" : "Thư viện chưa có mẫu cho loại này"}
+              </option>
+              {utilityTemplates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </CustomSelect>
+          </div>
         </div>
+        {templateNotice ? (
+          <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+            {templateNotice}
+          </p>
+        ) : null}
       </div>
 
       {/* Nhóm cảnh báo của thư viện */}
@@ -2276,26 +2619,16 @@ function AlertsPanel({
               Danh sách ngưỡng cảnh báo · {activeCategory?.label ?? alertUtility}
             </h3>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Bật ngưỡng để chọn điểm đo áp dụng. Min / Max riêng của từng điểm đo để trống thì dùng ngưỡng mặc định.
+              Sửa tên, ngưỡng Min / Max mặc định; bật ngưỡng để chọn điểm đo áp dụng. Min / Max riêng của từng điểm đo để
+              trống thì dùng ngưỡng mặc định.
             </p>
           </div>
-          {rulesInGroup.length ? (
-            <button
-              type="button"
-              onClick={restoreLibraryRules}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Khôi phục theo thư viện
-            </button>
-          ) : null}
+
         </div>
 
         {rulesInGroup.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm font-medium text-slate-500">
-            {activeCategory
-              ? `Thư viện cảnh báo của dự án chưa có ngưỡng nào trong nhóm ${activeCategory.label}.`
-              : `Chưa có ngưỡng cảnh báo nào cho loại ${alertUtility}.`}{" "}
-            Liên hệ quản trị viên để chọn mẫu cảnh báo cho dự án.
+            Chưa có ngưỡng cảnh báo nào cho loại {alertUtility}. Chọn mẫu từ thư viện hoặc bấm Thêm ngưỡng cảnh báo.
           </p>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -2331,18 +2664,50 @@ function AlertsPanel({
                       />
                     </button>
                     <div className={`min-w-0 flex-1 ${rule.enabled ? "" : "opacity-65"}`}>
-                      <p className="text-sm font-semibold text-slate-800">
-                        <span className="mr-1.5 text-[11px] font-bold text-slate-400">#{idx + 1}</span>
-                        {rule.name}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold text-slate-400">#{idx + 1}</span>
+                        <input
+                          value={rule.name}
+                          onChange={(e) => updateRule(rule.id, { name: e.target.value })}
+                          aria-label="Tên cảnh báo"
+                          placeholder="Tên cảnh báo"
+                          className="h-8 w-full max-w-md rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-slate-800 outline-none hover:border-slate-200 focus:border-emerald-500 focus:bg-white"
+                        />
+                      </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         <span className="font-mono font-semibold text-slate-600">{rule.parameterKey}</span>
                         {matchedParam ? ` — ${matchedParam.name}` : ""}
-                        {unitDisplay ? ` (${unitDisplay})` : ""} · Ngưỡng mặc định:{" "}
-                        <span className="font-mono font-semibold text-slate-700">
-                          {defaultText ? `${defaultText}${unitDisplay ? ` ${unitDisplay}` : ""}` : "chưa đặt"}
-                        </span>
+                        {unitDisplay ? ` (${unitDisplay})` : ""}
+                        {defaultText ? "" : " · Chưa đặt ngưỡng mặc định"}
                       </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500" data-rule-defaults>
+                        {(
+                          [
+                            ["minValue", "Min mặc định"],
+                            ["maxValue", "Max mặc định"],
+                          ] as const
+                        ).map(([field, label]) => (
+                          <label key={field} className="inline-flex items-center gap-1.5">
+                            {label}
+                            <input
+                              value={rule[field]}
+                              onChange={(e) => updateRule(rule.id, { [field]: e.target.value })}
+                              inputMode="decimal"
+                              placeholder="Bỏ trống"
+                              className="h-8 w-24 rounded-md border border-slate-200 bg-white px-2 font-mono text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                            />
+                          </label>
+                        ))}
+                        <label className="inline-flex items-center gap-1.5">
+                          Đơn vị
+                          <input
+                            value={rule.unit}
+                            onChange={(e) => updateRule(rule.id, { unit: e.target.value })}
+                            placeholder={matchedParam?.unit || "—"}
+                            className="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500"
+                          />
+                        </label>
+                      </div>
                       {rule.enabled ? (
                         <button
                           type="button"
@@ -2354,7 +2719,8 @@ function AlertsPanel({
                         </button>
                       ) : null}
                     </div>
-                    <div className="w-36 shrink-0">
+                    <div className="flex shrink-0 items-start gap-2">
+                      <div className="w-36">
                       <CustomSelect
                         value={rule.severity}
                         onChange={(e) => updateRule(rule.id, { severity: e.target.value as AlertSeverityLevel })}
@@ -2370,6 +2736,16 @@ function AlertsPanel({
                         <option value="warning">Cảnh báo</option>
                         <option value="info">Thông tin</option>
                       </CustomSelect>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeRule(rule.id)}
+                        title="Xoá ngưỡng này khỏi dự án"
+                        aria-label="Xoá ngưỡng"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <TrashIcon />
+                      </button>
                     </div>
                   </div>
 
@@ -2457,7 +2833,56 @@ function AlertsPanel({
             })}
           </div>
         )}
+        <div className="border-t border-slate-100 p-3">
+          {addingParam ? (
+            <div className="flex flex-wrap items-center gap-2" data-add-rule>
+              <CustomSelect
+                value=""
+                searchable
+                onChange={(e) => addRule(e.target.value)}
+                className="h-10 w-full rounded-lg border border-emerald-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500 sm:w-[420px]"
+              >
+                <option value="">
+                  {paramOptions.length ? "-- Chọn tham số cần cảnh báo --" : `Chưa có tham số nào cho loại ${alertUtility}`}
+                </option>
+                {paramOptions.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.key} — {option.label}
+                    {option.unit ? ` (${option.unit})` : ""}
+                  </option>
+                ))}
+              </CustomSelect>
+              <button
+                type="button"
+                onClick={() => setAddingParam(false)}
+                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Đóng
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAddingParam(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 py-3 text-sm font-semibold text-slate-600 transition-colors hover:border-emerald-500 hover:bg-emerald-50/30 hover:text-emerald-700"
+            >
+              <span className="text-base leading-none text-emerald-600">+</span> Thêm ngưỡng cảnh báo
+            </button>
+          )}
+        </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingTemplate)}
+        title="Áp dụng mẫu cảnh báo"
+        description={`Thay toàn bộ ngưỡng cảnh báo loại ${alertUtility} của dự án bằng mẫu "${pendingTemplate?.name ?? ""}"? Mẫu trong thư viện không bị thay đổi.`}
+        confirmText="Áp dụng"
+        danger={false}
+        onConfirm={() => {
+          if (pendingTemplate) applyTemplate(pendingTemplate);
+        }}
+        onCancel={() => setPendingTemplate(null)}
+      />
 
       {/* Ngưỡng vận hành điện năng tiêu thụ (hiển thị trong nhóm Energy hoặc chế độ Thông tin chung) */}
       {isElectricUtility && (currentGroupId === "energy" || classify === "Thông tin chung (Info)") ? (

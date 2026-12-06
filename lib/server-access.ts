@@ -97,6 +97,9 @@ const ANY_SIGNED_IN = new Set([
   "ghg-templates",
   "report-templates",
   "customer-accounts",
+  // Khách hàng chọn mẫu cảnh báo / chi phí cho dự án của mình (chỉ đọc; sửa thư viện vẫn chỉ quản trị viên).
+  "alert-library",
+  "cost-library",
 ]);
 const STAFF_READ = new Set([
   "accounts",
@@ -107,8 +110,6 @@ const STAFF_READ = new Set([
   "telegram-chats",
   "notification-test",
   "notifications",
-  "alert-library",
-  "cost-library",
   "meter-replacements",
 ]);
 const PROJECT_SCOPED = new Set([
@@ -292,12 +293,12 @@ export async function authorizeGatewayWrite(body: Row): Promise<Response | null>
   if (!session) return unauthorized();
   if (hasPermission(session, "gateway.update")) return null;
   const action = text(body.action);
-  if (action === "threshold" || action === "delete-threshold") {
+  if (action === "threshold" || action === "delete-threshold" || action === "clear-threshold") {
     // Trang cảnh báo trong Sửa dự án đồng bộ ngưỡng xuống gateway.
     if (hasPermission(session, "projects.update")) return null;
     // Khách hàng: chỉ đặt ngưỡng cho đúng đồng hồ thuộc dự án của mình.
     const serial = text(body.meterId);
-    if (action === "threshold" && session.portal === "customer" && serial && !text(body.gatewayId)) {
+    if ((action === "threshold" || action === "clear-threshold") && session.portal === "customer" && serial && !text(body.gatewayId)) {
       const projectId = session.projectId ?? "";
       if (!canWriteProject(session, projectId)) return denied();
       const rows = await queryRows<Row>(

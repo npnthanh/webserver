@@ -21,6 +21,16 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.16.0",
+    date: "2026-12-06",
+    changes: [
+      add("Trang Cấu hình → Cảnh báo của dự án: chọn mẫu từ thư viện cảnh báo, sửa tên và ngưỡng Min / Max, thêm hoặc xoá ngưỡng ngay trong dự án."),
+      add("Trang Cấu hình → Chi phí của dự án: chọn mẫu từ thư viện chi phí để điền sẵn biểu giá rồi sửa tiếp."),
+      improve("Mẫu đã chọn được chép vào dự án: sửa trong dự án không ảnh hưởng mẫu của thư viện, sửa mẫu cũng không ảnh hưởng dự án."),
+      fix("Xoá hoặc tắt ngưỡng cảnh báo của đồng hồ thì ngưỡng cũ không còn tiếp tục báo."),
+    ],
+  },
+  {
     version: "1.15.1",
     date: "2026-12-06",
     changes: [
