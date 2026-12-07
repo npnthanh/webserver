@@ -17,6 +17,8 @@ import {
 } from "@/lib/industrial-electricity";
 import { hydrateProjectSettings, saveProjectSettings } from "@/lib/project-settings";
 import { readUtilityBands } from "@/lib/utility-tariff";
+import { normalizeGroups, normalizeTiers, readPricingMode, tierLabel } from "@/lib/price-tiers";
+import { readUtilityPricing } from "@/lib/tariff-engine";
 import { vietnamNow } from "@/lib/vietnam-time";
 
 type CostConfig = Record<string, unknown> & {
@@ -27,7 +29,14 @@ type CostConfig = Record<string, unknown> & {
   templateByUtility?: Record<string, string>;
   /** Chỉ số tính sản lượng theo mẫu đã áp (loại không phải điện). */
   indexKeyByUtility?: Record<string, string>;
-  electricity?: { voltageLevel?: string; prices?: Partial<Record<"normal" | "off" | "peak" | "none", string>> };
+  electricity?: {
+    voltageLevel?: string;
+    prices?: Partial<Record<"normal" | "off" | "peak" | "none", string>>;
+    groups?: unknown;
+    pricingMode?: string;
+    tiers?: unknown;
+  };
+  utilityPricing?: Record<string, unknown>;
 };
 
 function record(value: unknown): Record<string, unknown> {
@@ -90,6 +99,11 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
           ...(Array.isArray(costConfig.slots) && costConfig.slots.length
             ? { slots: costConfig.slots as TariffHistoryEntry["slots"] }
             : {}),
+          ...(normalizeGroups(costConfig.electricity?.groups).length
+            ? { groups: normalizeGroups(costConfig.electricity?.groups) }
+            : {}),
+          pricingMode: readPricingMode(costConfig.electricity?.pricingMode),
+          tiers: normalizeTiers(costConfig.electricity?.tiers),
         });
       }
       const entry: TariffHistoryEntry = {
@@ -100,6 +114,9 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
         slots: template.electricity.slots.length
           ? template.electricity.slots.map((slot) => ({ ...slot }))
           : evnTouSlots(template.electricity.prices),
+        ...(template.electricity.groups?.length ? { groups: template.electricity.groups.map((g) => ({ ...g })) } : {}),
+        pricingMode: template.electricity.pricingMode ?? "tou",
+        tiers: (template.electricity.tiers ?? []).map((tier) => ({ ...tier })),
       };
       const index = history.findIndex((item) => item.applyDate === effectiveDate);
       if (index >= 0) history[index] = entry;
@@ -109,12 +126,22 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
         applyDate: effectiveDate,
         slots: entry.slots,
         tariffHistory: history,
-        electricity: { voltageLevel: entry.voltageLevel, prices: entry.prices },
+        electricity: {
+          voltageLevel: entry.voltageLevel,
+          prices: entry.prices,
+          ...(entry.groups ? { groups: entry.groups } : {}),
+          pricingMode: entry.pricingMode,
+          tiers: entry.tiers,
+        },
       });
     } else {
       const bands = (template.bands ?? []).map((band) => ({ ...band }));
       next.utilityBands = { ...costConfig.utilityBands, [utility]: bands };
       next.flatPrices = { ...costConfig.flatPrices, [utility]: bands[0]?.price ?? "" };
+      next.utilityPricing = {
+        ...costConfig.utilityPricing,
+        [utility]: { mode: template.pricingMode ?? "tou", tiers: (template.tiers ?? []).map((tier) => ({ ...tier })) },
+      };
       if (template.indexKey) next.indexKeyByUtility = { ...costConfig.indexKeyByUtility, [utility]: template.indexKey };
     }
     try {
@@ -158,6 +185,10 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
       const tou = resolveTouPrices(costConfig.electricity.voltageLevel, costConfig.electricity.prices);
       const unknown = parseTariffPrice(costConfig.electricity.prices?.none);
       const unknownText = unknown > 0 ? ` · Không xác định ${formatTariffPrice(unknown)}` : "";
+      if (readPricingMode(costConfig.electricity.pricingMode) === "tiered") {
+        const tiers = normalizeTiers(costConfig.electricity.tiers);
+        return `Bậc thang: ${tiers.map((tier, i) => `${tierLabel(tiers, i)}: ${tier.price || "chưa đặt giá"}`).join(" · ")} đ/kWh`;
+      }
       const slots = (Array.isArray(costConfig.slots) ? costConfig.slots : []) as { name?: string; from?: string; to?: string; price?: string }[];
       if (slots.length) {
         return `${slots
@@ -170,6 +201,12 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
     }
     const bands = readUtilityBands(costConfig, utility);
     const indexKey = costConfig.indexKeyByUtility?.[utility];
+    const pricing = readUtilityPricing(costConfig, utility);
+    if (pricing.mode === "tiered") {
+      return `${indexKey ? `Chỉ số ${indexKey} · ` : ""}Bậc thang: ${pricing.tiers
+        .map((tier, i) => `${tierLabel(pricing.tiers, i, "")}: ${tier.price || "chưa đặt giá"}`)
+        .join(" · ")}`;
+    }
     return `${indexKey ? `Chỉ số ${indexKey} · ` : ""}${bands
       .map((band) => `${band.label || "Khung"} ${band.from}–${band.to}: ${band.price || "chưa đặt giá"}`)
       .join(" · ")}`;

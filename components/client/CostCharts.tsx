@@ -26,24 +26,29 @@ import {
 } from "@/lib/gateway-series";
 import { declaredParamsForType, hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { consumptionUnitWith } from "@/lib/report-config";
-import { priceAt, readUtilityBands, type UtilityBand } from "@/lib/utility-tariff";
+import { readUtilityBands } from "@/lib/utility-tariff";
 import {
+  activeElectricTariff,
   formatTariffPrice,
-  parseTariffPrice,
-  resolveElectricityRateAt,
   resolveTouPrices,
-  slotBandGroup,
   voltageLevelById,
   type SavedElectricityCostConfig,
-  type TouPrices,
   type VoltageLevelId,
-  resolveUnknownPriceAt,
   type VietnamClockParts,
 } from "@/lib/industrial-electricity";
+import {
+  createElectricPricer,
+  createUtilityPricer,
+  electricBandMeta,
+  electricTieredBetween,
+  monthStartOf,
+  readUtilityPricing,
+  utilityBandMeta,
+} from "@/lib/tariff-engine";
 import { walkEnergySlots, walkIndexSamples } from "@/lib/energy-slots";
 import { hydrateProjectSettings } from "@/lib/project-settings";
 import { hydrateProjects, resolveMeterTypes, type MeterType } from "@/lib/projects";
-import { vietnamFromDate, vietnamFromStored, type VietnamParts } from "@/lib/vietnam-time";
+import { vietnamFromStored } from "@/lib/vietnam-time";
 
 type CostPoint = {
   id: string;
@@ -64,19 +69,9 @@ const ENERGY_KIND_META: Record<string, "bolt" | "heat" | "air" | "steam" | "wate
   Nước: "water",
 };
 
-const TOU = [
-  { id: "peak", label: "Cao", color: "#e67e22" },
-  { id: "normal", label: "Thường", color: "#27ae60" },
-  { id: "off", label: "Thấp", color: "#7ec8e3" },
-  { id: "none", label: "Không xác định", color: "#9aa3af" },
-] as const;
-
-type Band = "peak" | "normal" | "off" | "none";
 type CostBar = { key: string | number; label: string; light: number; dark: number };
-type TouKwh = Record<Band, number>;
-type RateSource =
-  | { kind: "flat"; price: number }
-  | { kind: "tou"; prices: TouPrices; costConfig?: SavedElectricityCostConfig };
+/** Theo nhóm khung giờ / bậc (id → giá trị). */
+type BandTotals = Record<string, number>;
 
 function formatVnd(n: number) {
   return formatAppNumber(Math.round(n), { maxDecimals: 0 });
@@ -86,149 +81,97 @@ function formatKwh(n: number) {
   return formatAppNumber(n, { maxDecimals: 3 });
 }
 
-function emptyKwh(): TouKwh {
-  return { peak: 0, normal: 0, off: 0, none: 0 };
-}
+const sumValues = (values: BandTotals) => Object.values(values).reduce((sum, value) => sum + value, 0);
 
-function sourceConfig(source: Extract<RateSource, { kind: "tou" }>): SavedElectricityCostConfig {
-  return (
-    source.costConfig ?? {
-      electricity: {
-        prices: {
-          normal: String(source.prices.normal),
-          off: String(source.prices.off),
-          peak: String(source.prices.peak),
-        },
-      },
-    }
-  );
+function emptyBars(filter: TimeFilterValue): CostBar[] {
+  return getTimeFilterPeriods(filter).map((period) => ({ key: period.key, label: period.label, light: 0, dark: 0 }));
 }
-
-function rateAt(
-  source: RateSource,
-  parts: VietnamParts | VietnamClockParts,
-): { price: number; band: Band; label?: string } {
-  if (source.kind === "flat") return { price: source.price, band: "normal" };
-  return resolveElectricityRateAt(sourceConfig(source), parts);
-}
-
-/** Đơn giá phần điện năng "Không xác định" khung giờ (mặc định = giá giờ bình thường). */
-function unknownRateAt(source: RateSource, parts: VietnamParts | VietnamClockParts) {
-  if (source.kind === "flat") return source.price;
-  return resolveUnknownPriceAt(sourceConfig(source), parts);
-}
-
-function addSlotCost(
-  filter: TimeFilterValue,
-  bars: CostBar[],
-  tou: TouKwh,
-  kwh: TouKwh,
-  source: RateSource,
-  at: string,
-  deltaKwh: number,
-  /** "none": phần điện năng không xác định được khung giờ (khoảng mất dữ liệu vắt qua nhiều khung giờ). */
-  forceBand?: "none",
-) {
-  if (deltaKwh <= 0) return false;
-  const parts = vietnamFromStored(at);
-  const bucket = periodIndexForInstant(filter, at, bars.length);
-  if (!parts || bucket < 0) return false;
-  const rate = forceBand ? { price: unknownRateAt(source, parts), band: forceBand } : rateAt(source, parts);
-  const cost = deltaKwh * rate.price;
-  bars[bucket].dark += cost;
-  tou[rate.band] += cost;
-  kwh[rate.band] += deltaKwh;
-  return true;
-}
-
-function costBarsFromSlots(filter: TimeFilterValue, slots: GatewayEnergySlot[], source: RateSource) {
-  const bars: CostBar[] = getTimeFilterPeriods(filter).map((period) => ({
-    key: period.key,
-    label: period.label,
-    light: 0,
-    dark: 0,
-  }));
-  const tou = emptyKwh();
-  const kwh = emptyKwh();
-  const { ordered, lastIndexKwh } = walkEnergySlots(slots, (parts: VietnamClockParts) => rateAt(source, parts).band, {
-    slot: (at) => {
-      const bucket = periodIndexForInstant(filter, at, bars.length);
-      if (bucket >= 0) bars[bucket].light += 1;
-    },
-    energy: (at, delta, unknownBand) => {
-      addSlotCost(filter, bars, tou, kwh, source, at, delta, unknownBand ? "none" : undefined);
-    },
-  });
-  return {
-    bars,
-    tou,
-    kwh,
-    sampleDays: new Set(ordered.map((slot) => slot.day)).size,
-    slotCount: ordered.length,
-    lastIndexKwh,
-  };
-}
-
-type BandCost = { id: string; label: string; range: string; price: number; amount: number; cost: number };
 
 /**
- * Loại không phải điện: mỗi lần chỉ số cộng dồn tăng, phần tăng tính theo đơn giá của khung giờ tại thời điểm
- * đọc (giờ Việt Nam). Chỉ số giảm (thay / reset đồng hồ) thì bắt đầu lại, không trừ ra âm.
+ * Điện của MỘT điểm đo: tiền theo kỳ + theo nhóm khung giờ / bậc. `slots` có thể gồm cả các khung trước kỳ đang xem
+ * (từ đầu tháng, để biết bậc thang) — phần ngoài kỳ chỉ dùng để đếm, không cộng vào kết quả.
+ */
+function costBarsFromSlots(filter: TimeFilterValue, slots: GatewayEnergySlot[], config: SavedElectricityCostConfig | undefined) {
+  const bars = emptyBars(filter);
+  const cost: BandTotals = {};
+  const amount: BandTotals = {};
+  const pricer = createElectricPricer(config);
+  const days = new Set<string>();
+  let count = 0;
+  const { lastIndexKwh } = walkEnergySlots(slots, (parts: VietnamClockParts) => pricer.bandAt(parts), {
+    slot: (at) => {
+      const bucket = periodIndexForInstant(filter, at, bars.length);
+      if (bucket < 0) return;
+      bars[bucket].light += 1;
+      count += 1;
+      const parts = vietnamFromStored(at);
+      if (parts) days.add(parts.date);
+    },
+    energy: (at, delta, unknownBand) => {
+      const parts = delta > 0 ? vietnamFromStored(at) : null;
+      if (!parts) return;
+      const splits = pricer.price(parts, delta, unknownBand);
+      const bucket = periodIndexForInstant(filter, at, bars.length);
+      if (bucket < 0) return;
+      for (const split of splits) {
+        bars[bucket].dark += split.cost;
+        cost[split.band] = (cost[split.band] ?? 0) + split.cost;
+        amount[split.band] = (amount[split.band] ?? 0) + split.amount;
+      }
+    },
+  });
+  return { bars, cost, amount, sampleDays: days.size, slotCount: count, lastIndexKwh };
+}
+
+/**
+ * Loại không phải điện: mỗi lần chỉ số cộng dồn tăng, phần tăng tính theo khung giờ tại thời điểm đọc (giờ Việt
+ * Nam) hoặc theo bậc thang của tháng. Chỉ số giảm (thay / reset đồng hồ) thì bắt đầu lại, không trừ ra âm.
  */
 function utilityCostFromSamples(
   filter: TimeFilterValue,
   samples: { at: string; values: Record<string, number> }[],
   indexKey: string | undefined,
-  bands: UtilityBand[],
+  costConfig: unknown,
+  utility: string,
 ) {
-  const bars: CostBar[] = getTimeFilterPeriods(filter).map((period) => ({
-    key: period.key,
-    label: period.label,
-    light: 0,
-    dark: 0,
-  }));
-  const byBand = new Map<string, BandCost>();
-  for (const band of bands) {
-    byBand.set(band.id, {
-      id: band.id,
-      label: band.label || "Khung giờ",
-      range: `${band.from}–${band.to}`,
-      price: priceAt([band], Number(band.from.slice(0, 2)) || 0, Number(band.from.slice(3, 5)) || 0)?.price ?? 0,
-      amount: 0,
-      cost: 0,
-    });
-  }
-  let amount = 0;
+  const bars = emptyBars(filter);
+  const cost: BandTotals = {};
+  const amount: BandTotals = {};
+  const pricer = createUtilityPricer(costConfig, utility);
   let count = 0;
   const days = new Set<string>();
   const last = walkIndexSamples(
     samples.map((sample) => ({ at: sample.at, value: indexKey ? sample.values[indexKey] : undefined })),
     {
       sample: (at) => {
-        count += 1;
         const bucket = periodIndexForInstant(filter, at, bars.length);
-        if (bucket >= 0) bars[bucket].light += 1;
+        if (bucket < 0) return;
+        count += 1;
+        bars[bucket].light += 1;
         const parts = vietnamFromStored(at);
         if (parts) days.add(parts.date);
       },
       increase: (at, delta) => {
-        const bucket = periodIndexForInstant(filter, at, bars.length);
         const parts = vietnamFromStored(at);
-        const hit = parts ? priceAt(bands, parts.hour, parts.minute) : null;
-        const cost = delta * (hit?.price ?? 0);
-        if (bucket >= 0) bars[bucket].dark += cost;
-        const key = hit?.band.id ?? "none";
-        const entry =
-          byBand.get(key) ??
-          { id: "none", label: "Ngoài khung giờ", range: "—", price: 0, amount: 0, cost: 0 };
-        entry.amount += delta;
-        entry.cost += cost;
-        byBand.set(key, entry);
-        amount += delta;
+        if (!parts) return;
+        const splits = pricer.price(parts, delta);
+        const bucket = periodIndexForInstant(filter, at, bars.length);
+        if (bucket < 0) return;
+        for (const split of splits) {
+          bars[bucket].dark += split.cost;
+          cost[split.band] = (cost[split.band] ?? 0) + split.cost;
+          amount[split.band] = (amount[split.band] ?? 0) + split.amount;
+        }
       },
     },
   );
-  return { bars, bands: [...byBand.values()], amount, last, count, days: days.size };
+  return { bars, cost, amount, last, count, days: days.size };
+}
+
+/** Ngày trước `day` (YYYY-MM-DD). */
+function dayBefore(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
 function costLabel(energy: string) {
@@ -265,9 +208,10 @@ export function CostCharts() {
   const [query, setQuery] = useState("");
   const [slots, setSlots] = useState<GatewayEnergySlot[]>([]);
   const [voltageLevel, setVoltageLevel] = useState<VoltageLevelId>("kv-under-6");
-  const [touPrices, setTouPrices] = useState<TouPrices>(() => resolveTouPrices("kv-under-6").prices);
   const [savedCostConfig, setSavedCostConfig] = useState<SavedElectricityCostConfig | undefined>(undefined);
-  const [flatPrices, setFlatPrices] = useState<Record<string, number>>({});
+  /** Bậc thang: dữ liệu từ đầu tháng tới trước kỳ đang xem (để biết sản lượng đã dùng trong tháng). */
+  const [leadSlots, setLeadSlots] = useState<GatewayEnergySlot[]>([]);
+  const [leadSamples, setLeadSamples] = useState<ProjectGatewaySample[]>([]);
   // Loại không phải điện: sản lượng lấy từ chỉ số "Cộng dồn" của đồng hồ (mẫu gateway trong kỳ).
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
   const [utilitySamples, setUtilitySamples] = useState<ProjectGatewaySample[]>([]);
@@ -308,18 +252,9 @@ export function CostCharts() {
         hydrateProjectSettings(projectId),
       ]).then(([projects, meterRows, settings]) => {
         if (!active) return;
-        const saved = settings.costConfig as (SavedElectricityCostConfig & {
-          flatPrices?: Record<string, string>;
-        }) | undefined;
+        const saved = settings.costConfig as SavedElectricityCostConfig | undefined;
         setSavedCostConfig(saved);
-        const tariff = resolveTouPrices(saved?.electricity?.voltageLevel, saved?.electricity?.prices);
-        setVoltageLevel(tariff.levelId);
-        setTouPrices(tariff.prices);
-        setFlatPrices(
-          Object.fromEntries(
-            Object.entries(saved?.flatPrices ?? {}).map(([key, value]) => [key, parseTariffPrice(value)]),
-          ),
-        );
+        setVoltageLevel(resolveTouPrices(saved?.electricity?.voltageLevel, saved?.electricity?.prices).levelId);
         const project = projects.find((item) => item.id === projectId);
         const types = resolveMeterTypes(project);
         setEnergyKinds(types);
@@ -411,11 +346,14 @@ export function CostCharts() {
     () => (isElectric ? [] : declaredParamsForType(devices, energy)),
     [devices, energy, isElectric],
   );
-  /** Khung giờ tính chi phí của loại đang xem (Cấu hình → Chi phí). */
-  const utilityBands = useMemo(
-    () => (isElectric ? [] : readUtilityBands(savedCostConfig, energy)),
-    [isElectric, savedCostConfig, energy],
-  );
+  /** Loại không phải điện chưa đặt đơn giá nào (khung giờ hoặc bậc thang). */
+  const utilityNoPrice = useMemo(() => {
+    if (isElectric) return false;
+    const pricing = readUtilityPricing(savedCostConfig, energy);
+    return pricing.mode === "tiered"
+      ? pricing.tiers.every((tier) => !tier.price.trim())
+      : readUtilityBands(savedCostConfig, energy).every((band) => !band.price.trim());
+  }, [isElectric, savedCostConfig, energy]);
   /** Đơn vị sản lượng (Điện: kWh; loại khác: theo chỉ số cộng dồn đã khai báo). */
   const amountUnit = isElectric ? "kWh" : consumptionUnitWith(energy, declaredParams) || "đơn vị";
 
@@ -453,60 +391,83 @@ export function CostCharts() {
     [pointsForEnergy, selectedIds],
   );
 
-  const rateSource = useMemo<RateSource>(() => {
-    if (energy === "Điện") return { kind: "tou", prices: touPrices, costConfig: savedCostConfig };
-    return { kind: "flat", price: flatPrices[energy] ?? 0 };
-  }, [energy, flatPrices, savedCostConfig, touPrices]);
+  const { span, tiered, activeTariff } = useMemo(() => {
+    const range = timeFilterSpan(timeFilter);
+    return {
+      span: range,
+      tiered: isElectric
+        ? electricTieredBetween(savedCostConfig, range.from, range.to)
+        : readUtilityPricing(savedCostConfig, energy).mode === "tiered",
+      activeTariff: isElectric ? activeElectricTariff(savedCostConfig, range.to) : null,
+    };
+  }, [timeFilter, isElectric, savedCostConfig, energy]);
+  const leadFrom = monthStartOf(span.from);
+  const leadTo = tiered && span.from > leadFrom ? dayBefore(span.from) : "";
+
+  useEffect(() => {
+    if (!leadTo) return;
+    let active = true;
+    if (isElectric) {
+      void loadProjectGatewayEnergySlots(projectId, leadFrom, leadTo).then((summary) => {
+        if (active) setLeadSlots(summary.slots);
+      });
+    } else {
+      void loadProjectGatewaySamples(projectId, { from: leadFrom, to: leadTo }).then((rows) => {
+        if (active) setLeadSamples(rows);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [projectId, isElectric, leadFrom, leadTo, reloadKey]);
 
   const series = useMemo(
     () => {
       if (!isElectric) {
-        // Chi phí = phần chỉ số cộng dồn tăng thêm × đơn giá của khung giờ tại thời điểm tăng.
+        // Chi phí = phần chỉ số cộng dồn tăng thêm × đơn giá của khung giờ / bậc tại thời điểm tăng.
         return selectedPoints.map((point) => {
           const device = point.deviceId ? devices.find((item) => item.id === point.deviceId) : undefined;
           const indexKey = device?.registers?.find((row) => row.cumulative && row.address?.trim())?.address.trim();
           const result = utilityCostFromSamples(
             timeFilter,
-            utilitySamples
+            [...(leadTo ? leadSamples : []), ...utilitySamples]
               .filter((sample) => sample.meterPointId === point.id)
               .sort((a, b) => a.at.localeCompare(b.at)),
             indexKey,
-            utilityBands,
+            savedCostConfig,
+            energy,
           );
-          const cost = result.bands.reduce((sum, band) => sum + band.cost, 0);
           return {
             point,
             bars: result.bars,
-            tou: { ...emptyKwh(), normal: cost },
-            kwh: { ...emptyKwh(), normal: result.amount },
+            cost: result.cost,
+            amount: result.amount,
             sampleDays: result.days,
             slotCount: result.count,
             lastIndexKwh: result.last ?? 0,
             hasIndex: Boolean(indexKey),
-            bandCosts: result.bands,
           };
         });
       }
       return selectedPoints.map((point) => {
         const result = costBarsFromSlots(
           timeFilter,
-          slots.filter((slot) => slot.meterPointId === point.id),
-          rateSource,
+          [...(leadTo ? leadSlots : []), ...slots].filter((slot) => slot.meterPointId === point.id),
+          savedCostConfig,
         );
         return {
           point,
           bars: result.bars,
-          tou: result.tou,
-          kwh: result.kwh,
+          cost: result.cost,
+          amount: result.amount,
           sampleDays: result.sampleDays,
           slotCount: result.slotCount,
           lastIndexKwh: result.lastIndexKwh,
           hasIndex: true,
-          bandCosts: [] as BandCost[],
         };
       });
     },
-    [rateSource, slots, selectedPoints, timeFilter, isElectric, devices, utilitySamples, utilityBands],
+    [slots, leadSlots, leadSamples, leadTo, selectedPoints, timeFilter, isElectric, devices, utilitySamples, savedCostConfig, energy],
   );
   /** Điểm đo không phải điện chưa chọn chỉ số tính sản lượng (chi phí sẽ bằng 0). */
   const pointsWithoutIndex = isElectric ? [] : series.filter((item) => !item.hasIndex).map((item) => item.point);
@@ -536,45 +497,43 @@ export function CostCharts() {
     [series],
   );
 
-  const tou = useMemo(
-    () => series.reduce(
-      (sum, item) => ({
-        peak: sum.peak + item.tou.peak,
-        normal: sum.normal + item.tou.normal,
-        off: sum.off + item.tou.off,
-        none: sum.none + item.tou.none,
-      }),
-      { peak: 0, normal: 0, off: 0, none: 0 },
-    ),
-    [series],
-  );
-
-  const kwh = useMemo(
-    () => series.reduce(
-      (sum, item) => ({
-        peak: sum.peak + item.kwh.peak,
-        normal: sum.normal + item.kwh.normal,
-        off: sum.off + item.kwh.off,
-        none: sum.none + item.kwh.none,
-      }),
-      emptyKwh(),
-    ),
-    [series],
-  );
-  /** Đơn giá phần "Không xác định": bình quân thực tế trong kỳ; kỳ chưa có phần này thì lấy giá cài đặt hiện hành. */
-  const unknownPrice =
-    kwh.none > 0 ? tou.none / kwh.none : unknownRateAt(rateSource, vietnamFromDate(new Date()));
+  /** Tiền / sản lượng theo nhóm khung giờ / bậc, cộng mọi điểm đo đang chọn. */
+  const tou = useMemo(() => {
+    const out: BandTotals = {};
+    for (const item of series) for (const [band, value] of Object.entries(item.cost)) out[band] = (out[band] ?? 0) + value;
+    return out;
+  }, [series]);
+  const kwh = useMemo(() => {
+    const out: BandTotals = {};
+    for (const item of series) for (const [band, value] of Object.entries(item.amount)) out[band] = (out[band] ?? 0) + value;
+    return out;
+  }, [series]);
+  const totalAmount = sumValues(kwh);
 
   const customSlots = savedCostConfig?.slots ?? [];
-  const voltageLabel = customSlots.length
-    ? `Biểu giá theo ${customSlots.length} khung giờ tự đặt`
-    : voltageLevelById(voltageLevel).label;
-  /** Đơn giá hiển thị của nhóm: bình quân thực tế trong kỳ; kỳ chưa có sản lượng thì lấy giá cài đặt hiện hành. */
-  const bandPrice = (band: "normal" | "off" | "peak") => {
-    if (kwh[band] > 0) return tou[band] / kwh[band];
-    const slot = customSlots.find((item) => slotBandGroup(item) === band && parseTariffPrice(item.price) > 0);
-    return slot ? parseTariffPrice(slot.price) : touPrices[band];
-  };
+  const tariffLabel = tiered
+    ? "Bậc thang theo sản lượng tháng của từng điểm đo"
+    : !isElectric
+      ? "Theo khung giờ"
+      : customSlots.length
+        ? `Biểu giá theo ${customSlots.length} khung giờ tự đặt (${activeTariff?.groups.length ?? 3} nhóm)`
+        : voltageLevelById(voltageLevel).label;
+  /** Dòng thống kê: nhóm / bậc của biểu giá + mục phát sinh khác; "Không xác định" chỉ hiện khi có. */
+  const bandRows = useMemo(() => {
+    const metas = isElectric ? electricBandMeta(savedCostConfig, span) : utilityBandMeta(savedCostConfig, energy, amountUnit);
+    const rows = metas.filter(
+      (meta) => (tiered ? meta.id.startsWith("tier-") || (kwh[meta.id] ?? 0) > 0 : meta.id !== "none") || (kwh[meta.id] ?? 0) > 0,
+    );
+    for (const id of Object.keys(kwh)) {
+      if (!rows.some((row) => row.id === id) && (kwh[id] ?? 0) > 0) {
+        rows.push(metas.find((meta) => meta.id === id) ?? { id, label: id === "none" ? "Chưa đặt giá" : id, color: "#94a3b8" });
+      }
+    }
+    if (isElectric && !tiered && !rows.some((row) => row.id === "none")) {
+      rows.push(metas.find((meta) => meta.id === "none") ?? { id: "none", label: "Không xác định", color: "#9aa3af" });
+    }
+    return rows;
+  }, [isElectric, savedCostConfig, span, energy, amountUnit, tiered, kwh]);
 
   function togglePoint(id: string) {
     selectionTouched.current = true;
@@ -803,9 +762,9 @@ export function CostCharts() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[15px] font-semibold text-slate-800">Chi tiết chi phí</h2>
-                {!isElectric && (pointsWithoutIndex.length > 0 || utilityBands.every((band) => !band.price.trim())) ? (
+                {!isElectric && (pointsWithoutIndex.length > 0 || utilityNoPrice) ? (
                   <p className="mt-1 rounded-md bg-amber-50 px-2.5 py-1.5 text-[11.5px] text-amber-800">
-                    {utilityBands.every((band) => !band.price.trim()) ? `Chưa đặt đơn giá ${energy.toLowerCase()}. ` : ""}
+                    {utilityNoPrice ? `Chưa đặt đơn giá ${energy.toLowerCase()}. ` : ""}
                     {pointsWithoutIndex.length > 0
                       ? `Chưa chọn chỉ số tính sản lượng cho: ${pointsWithoutIndex.map((point) => point.name).join(", ")}. `
                       : ""}
@@ -902,7 +861,7 @@ export function CostCharts() {
             )}
           </article>
 
-          {isElectric ? (
+          {selectedPoints.length > 0 ? (
           <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
             <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
               <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
@@ -937,56 +896,56 @@ export function CostCharts() {
 
             <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                 <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
-                  TIỀN ĐIỆN THEO KHUNG GIỜ
+                  {`TIỀN ${isElectric ? "ĐIỆN" : energy.toUpperCase()} THEO ${tiered ? "BẬC" : "KHUNG GIỜ"}`}
                 </h2>
-                <p className="mt-1 text-center text-[11px] text-slate-400">{voltageLabel}</p>
-                <TouChart values={tou} />
-                <table className="mt-2 w-full text-left text-[11px]">
+                <p className="mt-1 text-center text-[11px] text-slate-400">{tariffLabel}</p>
+                <TouChart
+                  items={bandRows.map((row) => ({ label: row.label.replace(/\s*\(.*\)$/, ""), color: row.color, value: tou[row.id] ?? 0 }))}
+                />
+                <table className="mt-2 w-full text-left text-[11px]" data-band-table>
                   <thead className="text-slate-400">
                     <tr>
-                      <th className="py-1 font-semibold">Khung giờ</th>
-                      <th className="py-1 text-right font-semibold">kWh</th>
+                      <th className="py-1 font-semibold">{tiered ? "Bậc" : "Khung giờ"}</th>
+                      <th className="py-1 text-right font-semibold">{amountUnit}</th>
                       <th className="py-1 text-right font-semibold">Đơn giá</th>
                       <th className="py-1 text-right font-semibold">Thành tiền</th>
                     </tr>
                   </thead>
                   <tbody className="text-slate-700">
-                    {(
-                      [
-                        ["normal", "Bình thường"],
-                        ["off", "Thấp điểm"],
-                        ["peak", "Cao điểm"],
-                        ["none", "Không xác định"],
-                      ] as const
-                    ).map(([band, label]) => (
-                      <tr key={band} className="border-t border-slate-100">
-                        <td className="py-1.5">
-                          {label}
-                          {band === "none" ? (
-                            <span className="block text-[10px] text-slate-400">Mất dữ liệu vắt qua nhiều khung giờ</span>
-                          ) : null}
-                        </td>
-                        <td className="py-1.5 text-right font-mono">{formatKwh(kwh[band])}</td>
-                        <td className="py-1.5 text-right font-mono">
-                          {formatTariffPrice(band === "none" ? unknownPrice : bandPrice(band))}
-                        </td>
-                        <td className="py-1.5 text-right font-mono">{formatVnd(tou[band])}</td>
-                      </tr>
-                    ))}
+                    {bandRows.map((row) => {
+                      const amount = kwh[row.id] ?? 0;
+                      return (
+                        <tr key={row.id} className="border-t border-slate-100" data-band-row={row.id}>
+                          <td className="py-1.5">
+                            <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: row.color }} />
+                            {row.label}
+                            {row.id === "none" && isElectric ? (
+                              <span className="block text-[10px] text-slate-400">Mất dữ liệu vắt qua nhiều khung giờ</span>
+                            ) : null}
+                          </td>
+                          <td className="py-1.5 text-right font-mono">{formatKwh(amount)}</td>
+                          <td className="py-1.5 text-right font-mono">
+                            {amount > 0 ? formatTariffPrice((tou[row.id] ?? 0) / amount) : "—"}
+                          </td>
+                          <td className="py-1.5 text-right font-mono">{formatVnd(tou[row.id] ?? 0)}</td>
+                        </tr>
+                      );
+                    })}
                     <tr className="border-t border-slate-200 font-semibold text-slate-800">
                       <td className="py-1.5">Tổng</td>
-                      <td className="py-1.5 text-right font-mono">
-                        {formatKwh(kwh.normal + kwh.off + kwh.peak + kwh.none)}
-                      </td>
+                      <td className="py-1.5 text-right font-mono">{formatKwh(totalAmount)}</td>
                       <td />
-                      <td className="py-1.5 text-right font-mono">
-                        {formatVnd(tou.normal + tou.off + tou.peak + tou.none)}
-                      </td>
+                      <td className="py-1.5 text-right font-mono" data-band-total>{formatVnd(sumValues(tou))}</td>
                     </tr>
                   </tbody>
                 </table>
+                {tiered ? (
+                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                    Bậc tính theo sản lượng cộng dồn từ đầu tháng của từng điểm đo, sang tháng mới tính lại từ bậc 1.
+                  </p>
+                ) : null}
                 <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
-                  Tiền điện năng trước thuế. Chưa gồm VAT và công suất phản kháng.
+                  {isElectric ? "Tiền điện năng trước thuế. Chưa gồm VAT và công suất phản kháng." : "Chưa gồm VAT."}
                 </p>
               </article>
           </div>
@@ -996,9 +955,7 @@ export function CostCharts() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500">
           <p className="inline-flex items-center gap-2">
             <span className={`h-2.5 w-2.5 rounded-full ${grandTotal > 0 ? "bg-emerald-500" : "bg-slate-300"}`} />
-            {`Tổng chi phí kỳ lọc: ${formatVnd(grandTotal)} VNĐ · Tổng sản lượng: ${formatKwh(
-              kwh.normal + kwh.off + kwh.peak + kwh.none,
-            )} ${amountUnit}`}
+            {`Tổng chi phí kỳ lọc: ${formatVnd(grandTotal)} VNĐ · Tổng sản lượng: ${formatKwh(totalAmount)} ${amountUnit}`}
           </p>
         </div>
       </div>
@@ -1222,19 +1179,13 @@ function Donut({
   );
 }
 
-function TouChart({ values }: { values: { peak: number; normal: number; off: number; none: number } }) {
-  const W = 300;
+function TouChart({ items }: { items: { label: string; color: string; value: number }[] }) {
+  const W = Math.max(300, items.length * 70);
   const H = 180;
   const pad = { l: 18, r: 18, t: 28, b: 38 };
   const innerW = W - pad.l - pad.r;
-  const yMax = Math.max(values.peak, values.normal, values.off, values.none, 1);
+  const yMax = Math.max(1, ...items.map((item) => item.value));
   const yAt = (v: number) => pad.t + ((yMax - v) / yMax) * (H - pad.t - pad.b);
-  const items = [
-    { label: "Cao", color: TOU[0].color, value: values.peak },
-    { label: "Thường", color: TOU[1].color, value: values.normal },
-    { label: "Thấp", color: TOU[2].color, value: values.off },
-    { label: "Không xác định", color: TOU[3].color, value: values.none },
-  ];
   const groupW = innerW / items.length;
   const barW = 28;
 

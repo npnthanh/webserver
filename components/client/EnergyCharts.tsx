@@ -49,7 +49,17 @@ import {
   industrialBand,
   industrialBandAt,
   inferSlotMs,
+  type SavedElectricityCostConfig,
+  type VietnamClockParts,
 } from "@/lib/industrial-electricity";
+import { walkEnergySlots } from "@/lib/energy-slots";
+import { createElectricPricer, electricBandMeta, electricTieredBetween, monthStartOf } from "@/lib/tariff-engine";
+
+/** Ngày trước `day` (YYYY-MM-DD). */
+function dayBeforeDay(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
 import { METER_PARAMETERS, registerToKwh } from "@/lib/meter-parameters";
 import {
   isParamAllowed,
@@ -490,6 +500,9 @@ export function EnergyCharts() {
   const projectId = params?.id ?? "default";
   // Tham số vẽ trên từng biểu đồ (Cấu hình → Tham số biểu đồ).
   const [chartParams, setChartParams] = useState<ChartParameterConfig>({});
+  /** Biểu giá điện (nhóm khung giờ / bậc thang) để chia sản lượng theo nhóm. */
+  const [costConfig, setCostConfig] = useState<SavedElectricityCostConfig | undefined>(undefined);
+  const [leadSlots, setLeadSlots] = useState<GatewayEnergySlot[]>([]);
   const [utilityHidden, setUtilityHidden] = useState<UtilityChartHidden>({});
   useEffect(() => {
     let active = true;
@@ -497,6 +510,7 @@ export function EnergyCharts() {
       .then((settings) => {
         if (!active) return;
         setChartParams(readChartParameterConfig(settings));
+        setCostConfig(settings.costConfig as SavedElectricityCostConfig | undefined);
         setUtilityHidden(readUtilityChartHidden(settings as Record<string, unknown>));
         setChartDisplay({ showMarkers: readChartShowMarkers(settings) });
       })
@@ -944,16 +958,47 @@ export function EnergyCharts() {
 
   const grandTotal = pointTotals.reduce((s, item) => s + item.total, 0);
 
+  const { bandSpan, bandTiered } = useMemo(() => {
+    const range = timeFilterSpan(timeFilter);
+    return { bandSpan: range, bandTiered: electricTieredBetween(costConfig, range.from, range.to) };
+  }, [timeFilter, costConfig]);
+  const leadFrom = monthStartOf(bandSpan.from);
+  const leadTo = isElectric && bandTiered && bandSpan.from > leadFrom ? dayBeforeDay(bandSpan.from) : "";
+  useEffect(() => {
+    if (!leadTo) return;
+    let active = true;
+    void loadProjectGatewayEnergySlots(projectId, leadFrom, leadTo).then((summary) => {
+      if (active) setLeadSlots(summary.slots);
+    });
+    return () => {
+      active = false;
+    };
+  }, [projectId, leadFrom, leadTo]);
+
+  /** Sản lượng theo nhóm khung giờ / bậc của biểu giá (Cấu hình → Chi phí). */
   const tou = useMemo(() => {
-    const result = { peak: 0, normal: 0, off: 0, none: 0 };
+    const result: Record<string, number> = {};
+    const add = (band: string, value: number) => {
+      result[band] = (result[band] ?? 0) + value;
+    };
+    const length = getTimeFilterPeriods(timeFilter).length;
     for (const point of selectedPoints) {
+      const pricer = createElectricPricer(costConfig);
       const slots = energySlots.filter((slot) => slot.meterPointId === point.id);
       if (slots.length > 0) {
-        const computed = energyAndTouFromSlots(timeFilter, slots).tou;
-        result.peak += computed.peak;
-        result.normal += computed.normal;
-        result.off += computed.off;
-        result.none += computed.none;
+        walkEnergySlots(
+          [...(leadTo ? leadSlots.filter((slot) => slot.meterPointId === point.id) : []), ...slots],
+          (parts: VietnamClockParts) => pricer.bandAt(parts),
+          {
+            energy: (at, kwh, unknownBand) => {
+              const parts = kwh > 0 ? vietnamFromStored(at) : null;
+              if (!parts) return;
+              const splits = pricer.price(parts, kwh, unknownBand);
+              if (periodIndexForInstant(timeFilter, at, length) < 0) return;
+              for (const split of splits) add(split.band, split.amount);
+            },
+          },
+        );
         continue;
       }
       const samples = gatewayByPoint.get(point.id);
@@ -975,24 +1020,26 @@ export function EnergyCharts() {
         if (delta <= 0 || delta >= 500) continue;
         const parts = vietnamFromStored(ordered[i].at);
         if (!parts) {
-          result.none += delta;
+          add("none", delta);
           continue;
         }
-        const band = industrialBand(
-          civilWeekday(parts.year, parts.month, parts.day),
-          parts.hour,
-          parts.minute,
-        );
-        result[band] += delta;
+        for (const split of pricer.price(parts, delta)) add(split.band, split.amount);
       }
     }
-    return {
-      peak: Math.round(result.peak * 100) / 100,
-      normal: Math.round(result.normal * 100) / 100,
-      off: Math.round(result.off * 100) / 100,
-      none: Math.round(result.none * 100) / 100,
-    };
-  }, [energySlots, gatewayByPoint, selectedPoints, timeFilter]);
+    return Object.fromEntries(Object.entries(result).map(([band, value]) => [band, Math.round(value * 100) / 100]));
+  }, [energySlots, leadSlots, leadTo, gatewayByPoint, selectedPoints, timeFilter, costConfig]);
+  /** Cột của biểu đồ theo khung giờ: nhóm / bậc của biểu giá; "Không xác định" chỉ hiện khi có. */
+  const touItems = useMemo(() => {
+    const metas = electricBandMeta(costConfig, bandSpan);
+    const items = metas
+      .filter((meta) => (bandTiered ? meta.id.startsWith("tier-") : meta.id !== "none") || (tou[meta.id] ?? 0) > 0)
+      .map((meta) => ({ id: meta.id, label: meta.label.replace(/\s*\(.*\)$/, ""), color: meta.color, value: tou[meta.id] ?? 0 }));
+    if (!bandTiered && !items.some((item) => item.id === "none")) {
+      items.push({ id: "none", label: "Không xác định", color: "#9aa3af", value: tou.none ?? 0 });
+    }
+    return items;
+  }, [costConfig, bandSpan, tou, bandTiered]);
+
 
   const totals = useMemo(() => {
     if (isConsumptionChart) {
@@ -1506,9 +1553,9 @@ export function EnergyCharts() {
                 {isElectric ? (
                   <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
                     <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
-                      TỔNG HỢP TIÊU THỤ THEO KHUNG GIỜ
+                      {bandTiered ? "TỔNG HỢP TIÊU THỤ THEO BẬC" : "TỔNG HỢP TIÊU THỤ THEO KHUNG GIỜ"}
                     </h2>
-                    <TouConsumptionChart values={tou} />
+                    <TouConsumptionChart items={touItems} />
                     <p className="mt-1 text-right text-[11px] text-slate-400">({consumptionUnit})</p>
                   </article>
                 ) : null}
@@ -1878,30 +1925,13 @@ function ConsumptionDonut({
   );
 }
 
-const TOU_COLORS = [
-  { id: "peak", label: "Cao", color: "#e67e22" },
-  { id: "normal", label: "Trung", color: "#27ae60" },
-  { id: "off", label: "Thấp", color: "#7ec8e3" },
-  { id: "none", label: "Không xác định", color: "#9aa3af" },
-] as const;
-
-function TouConsumptionChart({
-  values,
-}: {
-  values: { peak: number; normal: number; off: number; none: number };
-}) {
-  const W = 300;
+function TouConsumptionChart({ items }: { items: { id: string; label: string; color: string; value: number }[] }) {
+  const W = Math.max(300, items.length * 70);
   const H = 180;
   const pad = { l: 18, r: 18, t: 28, b: 38 };
   const innerW = W - pad.l - pad.r;
-  const yMax = Math.max(values.peak, values.normal, values.off, values.none, 1);
+  const yMax = Math.max(1, ...items.map((item) => item.value));
   const yAt = (v: number) => pad.t + ((yMax - v) / yMax) * (H - pad.t - pad.b);
-  const items = [
-    { label: TOU_COLORS[0].label, color: TOU_COLORS[0].color, value: values.peak },
-    { label: TOU_COLORS[1].label, color: TOU_COLORS[1].color, value: values.normal },
-    { label: TOU_COLORS[2].label, color: TOU_COLORS[2].color, value: values.off },
-    { label: TOU_COLORS[3].label, color: TOU_COLORS[3].color, value: values.none },
-  ];
   const groupW = innerW / items.length;
   const barW = 28;
 

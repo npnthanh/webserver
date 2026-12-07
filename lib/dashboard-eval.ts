@@ -514,14 +514,14 @@ export function evalDonut(ctx: DashContext, donut: DashDonut): DonutData {
     const merged = new Map<string, Slice>();
     for (const meter of counted) {
       for (const band of pointOf(ctx, "cur", meter.id)?.bands ?? []) {
-        const slice = merged.get(band.id) ?? { id: band.id, name: band.label, value: 0, color: "" };
+        const slice = merged.get(band.id) ?? { id: band.id, name: band.label, value: 0, color: band.color ?? "" };
         slice.value += band[field];
         merged.set(band.id, slice);
       }
     }
     slices = [...merged.values()].filter((slice) => slice.id !== "none" || slice.value > 0);
     slices.forEach((slice, index) => {
-      slice.color = BAND_COLORS[slice.id] ?? PALETTE[index % PALETTE.length];
+      slice.color = BAND_COLORS[slice.id] ?? (slice.color || PALETTE[index % PALETTE.length]);
     });
   } else if (donut.groupBy === "utility") {
     slices = utilities.map((utility, index) => ({

@@ -36,6 +36,22 @@ import {
 } from "@/lib/devices";
 import { vietnamNow } from "@/lib/vietnam-time";
 import { bandIssues, defaultUtilityBands, readUtilityBands, type UtilityBand } from "@/lib/utility-tariff";
+import {
+  DEFAULT_PRICING,
+  PricingModeToggle,
+  SlotGroupEditor,
+  TierEditor,
+  type PricingState,
+} from "@/components/client/PricingEditors";
+import {
+  DEFAULT_SLOT_GROUPS,
+  defaultTiers,
+  normalizeGroups,
+  normalizeTiers,
+  readPricingMode,
+  type SlotGroup,
+} from "@/lib/price-tiers";
+import { readUtilityPricing, type UtilityPricing } from "@/lib/tariff-engine";
 import { hasPermission, isAdminRole } from "@/lib/permissions";
 import { hydrateProjects, loadProjects, resolveMeterTypes, type Project } from "@/lib/projects";
 import {
@@ -142,13 +158,36 @@ type SavedCostConfig = {
   tariffHistory?: TariffHistoryEntry[];
   flatPrices?: Record<string, string>;
   utilityBands?: Record<string, UtilityBand[]>;
+  utilityPricing?: Record<string, UtilityPricing>;
   /** Mẫu Thư viện chi phí đã chọn cho từng loại điểm đo. */
   templateByUtility?: Record<string, string>;
   electricity?: {
     voltageLevel?: VoltageLevelId;
     prices?: Partial<TouPriceInputs>;
+    groups?: SlotGroup[];
+    pricingMode?: string;
+    tiers?: unknown;
   };
 };
+
+/** Trường cách tính giá điện để lưu (electricity / mốc lịch sử). */
+export function pricingFields(pricing: PricingState) {
+  return {
+    groups: pricing.groups.map((group) => ({ ...group })),
+    pricingMode: pricing.mode,
+    tiers: pricing.tiers.map((tier) => ({ ...tier })),
+  };
+}
+
+/** Trường cách tính giá đã lưu (để làm mốc "biểu giá cũ"). */
+function savedPricingFields(electricity: { groups?: SlotGroup[]; pricingMode?: string; tiers?: unknown } | undefined) {
+  const groups = normalizeGroups(electricity?.groups);
+  return {
+    ...(groups.length ? { groups } : {}),
+    pricingMode: readPricingMode(electricity?.pricingMode),
+    tiers: normalizeTiers(electricity?.tiers),
+  };
+}
 
 export function tariffInputs(levelId: string | undefined): TouPriceInputs {
   const prices = pricesForLevel(levelId);
@@ -254,6 +293,9 @@ export function ClientConfig() {
   const [flatPrices, setFlatPrices] = useState<Record<string, string>>({});
   /** Khung giờ tính chi phí theo loại không phải điện (chưa cấu hình = 1 khung cả ngày theo đơn giá cũ). */
   const [utilityBands, setUtilityBands] = useState<Record<string, UtilityBand[]>>({});
+  /** Cách tính giá điện (khung giờ + nhóm tự đặt / bậc thang) và của các loại khác. */
+  const [electricPricing, setElectricPricing] = useState<PricingState>(DEFAULT_PRICING);
+  const [utilityPricing, setUtilityPricing] = useState<Record<string, UtilityPricing>>({});
   /** Mẫu Thư viện chi phí quản trị viên đã áp (trang Sửa dự án → Cấu hình chi phí): giữ nguyên khi lưu. */
   const [costTemplateByUtility, setCostTemplateByUtility] = useState<Record<string, string>>({});
   const [voltageLevel, setVoltageLevel] = useState<VoltageLevelId>(DEFAULT_VOLTAGE_LEVEL);
@@ -403,6 +445,8 @@ export function ClientConfig() {
       setSavedTariffBaseline(null);
       setFlatPrices({});
       setUtilityBands({});
+      setElectricPricing(DEFAULT_PRICING);
+      setUtilityPricing({});
       setCostTemplateByUtility({});
       setVoltageLevel(DEFAULT_VOLTAGE_LEVEL);
       setTouPrices(tariffInputs(DEFAULT_VOLTAGE_LEVEL));
@@ -422,7 +466,25 @@ export function ClientConfig() {
           ...(baseUnknown > 0 ? { none: formatTariffPrice(baseUnknown) } : {}),
         },
         ...(savedCost.slots?.length ? { slots: savedCost.slots.map((slot) => ({ ...slot })) } : {}),
+        ...savedPricingFields(savedCost.electricity),
       });
+    }
+    {
+      const groups = normalizeGroups(savedCost.electricity?.groups);
+      setElectricPricing({
+        mode: readPricingMode(savedCost.electricity?.pricingMode),
+        tiers: normalizeTiers(savedCost.electricity?.tiers),
+        groups: groups.length ? groups : DEFAULT_SLOT_GROUPS.map((group) => ({ ...group })),
+      });
+      const rawPricing = (savedCost as { utilityPricing?: Record<string, unknown> }).utilityPricing;
+      setUtilityPricing(
+        Object.fromEntries(
+          Object.keys(rawPricing && typeof rawPricing === "object" ? rawPricing : {}).map((name) => [
+            name,
+            readUtilityPricing(savedCost, name),
+          ]),
+        ),
+      );
     }
     setSlots(savedCost.slots?.length ? savedCost.slots.map((slot) => ({ ...slot })) : []);
     setTariffHistory(savedCost.tariffHistory?.length ? savedCost.tariffHistory.map((h) => ({ ...h })) : []);
@@ -607,6 +669,7 @@ export function ClientConfig() {
           voltageLevel,
           prices: { ...touPrices },
           slots: slots.map((s) => ({ ...s })),
+          ...pricingFields(electricPricing),
         };
         const existingIdx = nextHistory.findIndex((item) => item.applyDate === effectiveDate);
         if (existingIdx >= 0) {
@@ -627,10 +690,12 @@ export function ClientConfig() {
               ...Object.fromEntries(Object.entries(utilityBands).map(([name, bands]) => [name, bands[0]?.price ?? ""])),
             },
             utilityBands,
+            utilityPricing,
             templateByUtility: costTemplateByUtility,
             electricity: {
               voltageLevel,
               prices: touPrices,
+              ...pricingFields(electricPricing),
             },
           },
         });
@@ -810,6 +875,16 @@ export function ClientConfig() {
                 onTouPrice={(band, value) => setTouPrices((current) => ({ ...current, [band]: value }))}
                 bands={utilityBands[utility] ?? defaultUtilityBands(flatPrices[utility] ?? "")}
                 onBands={(next) => setUtilityBands((current) => ({ ...current, [utility]: next }))}
+                pricing={
+                  utility === "Điện"
+                    ? electricPricing
+                    : { ...(utilityPricing[utility] ?? { mode: "tou", tiers: [] }), groups: DEFAULT_SLOT_GROUPS }
+                }
+                onPricing={(next) =>
+                  utility === "Điện"
+                    ? setElectricPricing(next)
+                    : setUtilityPricing((current) => ({ ...current, [utility]: { mode: next.mode, tiers: next.tiers } }))
+                }
                 indexSources={meters
                   .filter((meter) => meter.utility === utility)
                   .map((meter) => ({
@@ -1518,6 +1593,8 @@ export function CostPanel({
   indexOptions = [],
   indexKey = "",
   onIndexKey,
+  pricing = DEFAULT_PRICING,
+  onPricing,
 }: {
   utility: Utility;
   utilities: string[];
@@ -1546,8 +1623,13 @@ export function CostPanel({
   indexOptions?: { key: string; label: string; unit: string; cumulative?: boolean }[];
   indexKey?: string;
   onIndexKey?: (key: string) => void;
+  /** Cách tính giá của loại đang sửa (khung giờ / bậc thang; nhóm khung giờ của Điện). */
+  pricing?: PricingState;
+  onPricing?: (next: PricingState) => void;
 }) {
   const isElectric = utility === "Điện";
+  const setMode = (mode: PricingState["mode"]) =>
+    onPricing?.({ ...pricing, mode, tiers: mode === "tiered" && !pricing.tiers.length ? defaultTiers() : pricing.tiers });
   const [indexError, setIndexError] = useState("");
   const unitMeta: Record<string, { title: string; hint: string; unit: string; defaultPrice: string }> = {
     Điện: {
@@ -1607,7 +1689,23 @@ export function CostPanel({
 
       {isElectric ? (
         <div className="mt-5 space-y-5">
+          <PricingModeToggle mode={pricing.mode} onMode={setMode} unit="kWh" />
+          {pricing.mode === "tiered" ? (
+            <div>
+              <p className="text-[15px] font-semibold text-slate-800">Biểu giá điện bậc thang</p>
+              <div className="mt-2">
+                <TierEditor
+                  tiers={pricing.tiers}
+                  onTiers={(tiers) => onPricing?.({ ...pricing, tiers })}
+                  unit="kWh"
+                  priceUnit="đ/kWh"
+                />
+              </div>
+            </div>
+          ) : (
           <ElectricSlotEditor
+            groups={pricing.groups}
+            onGroups={(groups) => onPricing?.({ ...pricing, groups })}
             slots={slots}
             onSlotsChange={onSlotsChange}
             touPrices={touPrices}
@@ -1615,6 +1713,7 @@ export function CostPanel({
             onVoltageLevel={onVoltageLevel}
             applyDate={libraryMode ? "" : applyDate}
           />
+          )}
           {/* Lịch sử các mốc thay đổi biểu giá theo ngày áp dụng */}
           {tariffHistory.length > 0 && !libraryMode ? (
             <div className="rounded-lg border border-slate-200 bg-white p-4">
@@ -1631,7 +1730,12 @@ export function CostPanel({
                       <span className="font-semibold text-slate-800">
                         {h.applyDate ? `Từ ngày ${formatIsoDate(h.applyDate)}:` : "Biểu giá cũ (trước các mốc bên dưới):"}
                       </span>{" "}
-                      {h.slots && h.slots.length > 0 ? (
+                      {h.pricingMode === "tiered" ? (
+                        <span>
+                          Bậc thang {h.tiers?.length ?? 0} bậc (
+                          {(h.tiers ?? []).map((t, idx) => `Bậc ${idx + 1}: ${t.price || 0} đ`).join(", ")})
+                        </span>
+                      ) : h.slots && h.slots.length > 0 ? (
                         <span>
                           {h.slots.length} khung giá tùy chỉnh (
                           {h.slots.map((s) => `${s.name}: ${s.price} đ`).join(", ")})
@@ -1690,6 +1794,20 @@ export function CostPanel({
               )}
             </div>
           ) : null}
+          <div className="mt-4">
+            <PricingModeToggle mode={pricing.mode} onMode={setMode} unit={indexParam?.unit || meta.unit.replace(/^VNĐ\//, "")} />
+          </div>
+          {pricing.mode === "tiered" ? (
+            <div className="mt-4">
+              <TierEditor
+                tiers={pricing.tiers}
+                onTiers={(tiers) => onPricing?.({ ...pricing, tiers })}
+                unit={indexParam?.unit || meta.unit.replace(/^VNĐ\//, "")}
+                priceUnit={priceUnit}
+              />
+            </div>
+          ) : (
+          <>
           <p className="mt-4 rounded-md bg-slate-50 px-3 py-2 text-[12px] text-slate-500">
             Chia ngày thành các khung giờ, mỗi khung một đơn giá ({priceUnit}). Chỉ có một giá thì để một khung 00:00 – 24:00.
             Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
@@ -1775,6 +1893,8 @@ export function CostPanel({
               + THÊM KHUNG GIỜ
             </button>
           </div>
+          </>
+          )}
 
           {/* Gateway gửi thông số nào là chỉ số tích lũy (VD tổng m³) → server tính sản lượng × đơn giá */}
           {libraryMode ? null : (
@@ -1854,8 +1974,6 @@ export function CostPanel({
   );
 }
 
-const SLOT_GROUP_LABELS: Record<TouBand, string> = { normal: "Bình thường", off: "Thấp điểm", peak: "Cao điểm" };
-
 /**
  * Biểu giá điện theo khung giờ tự đặt (giống bảng khung giờ của nước / khí): mỗi khung có tên, giờ, nhóm quy đổi
  * (Bình thường / Thấp điểm / Cao điểm, dùng cho thống kê), có áp dụng Chủ nhật không và đơn giá.
@@ -1863,6 +1981,8 @@ const SLOT_GROUP_LABELS: Record<TouBand, string> = { normal: "Bình thường", 
  * Giờ không thuộc khung nào (VD Chủ nhật trong khung không áp dụng Chủ nhật) tính theo khung Bình thường đầu tiên.
  */
 function ElectricSlotEditor({
+  groups,
+  onGroups,
   slots,
   onSlotsChange,
   touPrices,
@@ -1870,6 +1990,8 @@ function ElectricSlotEditor({
   onVoltageLevel,
   applyDate,
 }: {
+  groups: SlotGroup[];
+  onGroups: (next: SlotGroup[]) => void;
   slots: Slot[];
   onSlotsChange: (next: Slot[]) => void;
   touPrices: TouPriceInputs;
@@ -1878,6 +2000,12 @@ function ElectricSlotEditor({
   applyDate: string;
 }) {
   const rows: Slot[] = slots.length ? slots : evnTouSlots(touPrices);
+  const groupOf = (slot: Slot) => {
+    const id = slot.bandGroup ?? (/cao/i.test(slot.name) ? "peak" : /thấp/i.test(slot.name) ? "off" : "normal");
+    return groups.some((group) => group.id === id) ? id : (groups[0]?.id ?? "normal");
+  };
+  const colorOf = (id: string) => groups.find((group) => group.id === id)?.color ?? "#27ae60";
+  const firstGroup = groups[0]?.id ?? "normal";
   const patch = (index: number, change: Partial<Slot>) =>
     onSlotsChange(rows.map((slot, i) => (i === index ? { ...slot, ...change } : slot)));
   const issues = bandIssues(rows.map((slot) => ({ id: slot.id, label: slot.name, from: slot.from, to: slot.to, price: slot.price })));
@@ -1890,8 +2018,8 @@ function ElectricSlotEditor({
         <p className="text-[15px] font-semibold text-slate-800">Biểu giá điện theo khung giờ</p>
         <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
           Chia ngày thành các khung giờ, mỗi khung một đơn giá (đ/kWh). Đặt tên mẫu theo biểu giá áp dụng (VD &quot;Biểu giá
-          điện 2026 - Dưới 6 kV&quot;) rồi tự đặt khung giờ và đơn giá. Nhóm của khung dùng để thống kê sản lượng Bình
-          thường / Thấp điểm / Cao điểm. Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
+          điện 2026 - Dưới 6 kV&quot;) rồi tự đặt khung giờ và đơn giá. Mỗi khung thuộc một nhóm (thêm / bớt / đổi tên
+          được) để thống kê sản lượng, chi phí theo nhóm. Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
           {applyDate ? (
             <>
               {" "}
@@ -1900,6 +2028,8 @@ function ElectricSlotEditor({
           ) : null}
         </p>
       </div>
+
+      <SlotGroupEditor groups={groups} onGroups={onGroups} usedIds={[...new Set(rows.map(groupOf))]} />
 
       <div className="overflow-x-auto rounded-md border border-slate-200">
         <table className="w-full min-w-[940px] text-left text-sm">
@@ -1916,13 +2046,13 @@ function ElectricSlotEditor({
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((slot, index) => {
-              const group = slot.bandGroup ?? (/cao/i.test(slot.name) ? "peak" : /thấp/i.test(slot.name) ? "off" : "normal");
+              const group = groupOf(slot);
               const sunday = slot.applySunday ?? group !== "peak";
               return (
                 <tr key={slot.id} data-slot-row>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <span className="h-6 w-1 shrink-0 rounded-full" style={{ backgroundColor: slot.color || SLOT_GROUP_COLORS[group] }} />
+                      <span className="h-6 w-1 shrink-0 rounded-full" style={{ backgroundColor: colorOf(group) }} />
                       <input
                         value={slot.name}
                         aria-label="Tên khung giờ"
@@ -1943,14 +2073,14 @@ function ElectricSlotEditor({
                       value={group}
                       aria-label="Nhóm khung giờ"
                       onChange={(e) => {
-                        const next = e.target.value as TouBand;
-                        patch(index, { bandGroup: next, color: SLOT_GROUP_COLORS[next] });
+                        const next = e.target.value;
+                        patch(index, { bandGroup: next, color: colorOf(next) });
                       }}
                       className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
                     >
-                      {(Object.keys(SLOT_GROUP_LABELS) as TouBand[]).map((key) => (
-                        <option key={key} value={key}>
-                          {SLOT_GROUP_LABELS[key]}
+                      {groups.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name || "(chưa đặt tên)"}
                         </option>
                       ))}
                     </CustomSelect>
@@ -2021,11 +2151,11 @@ function ElectricSlotEditor({
               {
                 id: `slot-${Date.now()}`,
                 name: `Khung ${rows.length + 1}`,
-                color: SLOT_GROUP_COLORS.normal,
+                color: colorOf(firstGroup),
                 from: "",
                 to: "",
                 price: "",
-                bandGroup: "normal",
+                bandGroup: firstGroup,
                 applySunday: true,
               },
             ])

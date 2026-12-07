@@ -1,4 +1,16 @@
 import { formatAppNumber, parseAppNumber } from "@/lib/number-format";
+import {
+  DEFAULT_SLOT_GROUPS,
+  UNKNOWN_BAND_META,
+  normalizeGroups,
+  normalizeTiers,
+  readPricingMode,
+  tierBands,
+  type BandMeta,
+  type PriceTier,
+  type PricingMode,
+  type SlotGroup,
+} from "@/lib/price-tiers";
 
 /** Biểu giá điện sản xuất, Quyết định 1279/QĐ-BCT ngày 09/05/2025. Chưa gồm VAT. */
 export const INDUSTRIAL_TARIFF_DECISION = "1279/QĐ-BCT ngày 09/05/2025";
@@ -71,8 +83,8 @@ export type CustomTariffSlot = {
   to: string;
   /** Đơn giá đ/kWh */
   price: string;
-  /** Nhóm quy đổi biểu đồ (peak / normal / off) */
-  bandGroup?: TouBand;
+  /** Nhóm của khung (id trong danh sách nhóm: normal / off / peak hoặc nhóm tự thêm). */
+  bandGroup?: string;
   /** Có áp dụng Chủ nhật không (mặc định true trừ khung Cao điểm) */
   applySunday?: boolean;
 };
@@ -103,6 +115,11 @@ export type TariffHistoryEntry = {
   prices: Record<TouBand, string> & { none?: string };
   /** Nếu có danh sách khung giờ tùy chỉnh (ví dụ 4 khung giá) thì ưu tiên tính theo slots */
   slots?: CustomTariffSlot[];
+  /** Danh sách nhóm khung giờ (bỏ trống = Bình thường / Thấp điểm / Cao điểm). */
+  groups?: SlotGroup[];
+  /** "tiered": bậc thang theo sản lượng tháng của từng điểm đo (không dùng khung giờ). */
+  pricingMode?: PricingMode;
+  tiers?: PriceTier[];
 };
 
 export type SavedElectricityCostConfig = {
@@ -113,9 +130,84 @@ export type SavedElectricityCostConfig = {
   electricity?: {
     voltageLevel?: string;
     prices?: Partial<Record<TouBand | "none", unknown>>;
+    groups?: SlotGroup[];
+    pricingMode?: PricingMode;
+    tiers?: PriceTier[];
   };
   tariffHistory?: TariffHistoryEntry[];
 };
+
+/** Biểu giá điện đang hiệu lực tại một ngày (mốc lịch sử gần nhất, hoặc cấu hình hiện tại). */
+export function activeElectricTariff(config: SavedElectricityCostConfig | undefined, dayKey: string) {
+  const history = Array.isArray(config?.tariffHistory) ? config!.tariffHistory : [];
+  if (history.length > 0) {
+    const sorted = [...history]
+      .map((item) => ({ ...item, normDate: normalizeDateKey(item.applyDate) || "0000-01-01" }))
+      .sort((a, b) => a.normDate.localeCompare(b.normDate));
+    let active = sorted[0];
+    for (const entry of sorted) {
+      if (entry.normDate <= dayKey) active = entry;
+    }
+    return {
+      mode: readPricingMode(active.pricingMode),
+      tiers: normalizeTiers(active.tiers),
+      groups: electricGroups(active.groups),
+    };
+  }
+  return {
+    mode: readPricingMode(config?.electricity?.pricingMode),
+    tiers: normalizeTiers(config?.electricity?.tiers),
+    groups: electricGroups(config?.electricity?.groups),
+  };
+}
+
+/** Nhóm khung giờ đã lưu; chưa đặt thì 3 nhóm mặc định. */
+export function electricGroups(raw: unknown): SlotGroup[] {
+  const groups = normalizeGroups(raw);
+  return groups.length ? groups : DEFAULT_SLOT_GROUPS.map((group) => ({ ...group }));
+}
+
+/**
+ * Các mục thống kê (nhóm khung giờ / bậc) của biểu giá điện, gộp qua mọi mốc lịch sử, theo thứ tự xuất hiện,
+ * cuối cùng là "Không xác định". Dùng làm nhãn / màu cho biểu đồ, báo cáo.
+ */
+export function electricBandMeta(
+  config: SavedElectricityCostConfig | undefined,
+  /** Chỉ lấy các mốc có hiệu lực trong khoảng ngày này (YYYY-MM-DD); bỏ trống = mọi mốc. */
+  range?: { from: string; to: string },
+): BandMeta[] {
+  const sources: { mode: PricingMode; tiers: PriceTier[]; groups: SlotGroup[] }[] = [];
+  const history = (Array.isArray(config?.tariffHistory) ? config!.tariffHistory : [])
+    .map((item) => ({ item, start: normalizeDateKey(item.applyDate) || "0000-01-01" }))
+    .sort((x, y) => x.start.localeCompare(y.start));
+  history.forEach(({ item: entry, start }, index) => {
+    if (range) {
+      const nextStart = history[index + 1]?.start;
+      // Mốc đầu tiên áp dụng cả cho các ngày trước nó (giống activeElectricTariff).
+      if (index > 0 && start > range.to) return;
+      if (nextStart && nextStart <= range.from) return;
+    }
+    sources.push({ mode: readPricingMode(entry.pricingMode), tiers: normalizeTiers(entry.tiers), groups: electricGroups(entry.groups) });
+  });
+  if (!history.length) {
+    sources.push({
+      mode: readPricingMode(config?.electricity?.pricingMode),
+      tiers: normalizeTiers(config?.electricity?.tiers),
+      groups: electricGroups(config?.electricity?.groups),
+    });
+  }
+  const out = new Map<string, BandMeta>();
+  // Mốc mới nhất đặt tên / màu sau cùng (tên mới thắng).
+  for (const source of sources) {
+    const metas =
+      source.mode === "tiered"
+        ? tierBands(source.tiers)
+        : source.groups.map((group) => ({ id: group.id, label: group.name, color: group.color }));
+    for (const meta of metas) out.set(meta.id, meta);
+  }
+  out.set(UNKNOWN_BAND_META.id, UNKNOWN_BAND_META);
+  return [...out.values()];
+}
 
 function parseHmMinutes(hm: string, isEnd = false) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
@@ -143,7 +235,7 @@ function normalizeDateKey(input: string | undefined): string {
 export function resolveElectricityRateAt(
   config: SavedElectricityCostConfig | undefined,
   parts: { year: number; month: number; day: number; hour: number; minute: number; date?: string },
-): { price: number; band: TouBand; slotName?: string } {
+): { price: number; band: string; slotName?: string } {
   const dayKey =
     parts.date ??
     `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
@@ -183,25 +275,27 @@ export function resolveElectricityRateAt(
   return { price: baseTou.prices[band], band };
 }
 
-/** Nhóm quy đổi của khung giờ tự đặt (theo lựa chọn, không có thì đoán theo tên). */
-export function slotBandGroup(slot: Pick<CustomTariffSlot, "name" | "bandGroup">): TouBand {
+/** Nhóm của khung giờ tự đặt (theo lựa chọn, không có thì đoán theo tên). */
+export function slotBandGroup(slot: Pick<CustomTariffSlot, "name" | "bandGroup">): string {
   return slot.bandGroup ?? (/cao/i.test(slot.name) ? "peak" : /thấp/i.test(slot.name) ? "off" : "normal");
 }
 
 /**
  * Giờ không thuộc khung tự đặt nào (VD Chủ nhật trong khung Cao điểm không áp dụng Chủ nhật, hoặc giờ bị bỏ trống):
- * tính theo khung nhóm Bình thường đầu tiên có giá.
+ * tính theo khung nhóm Bình thường đầu tiên có giá (không còn nhóm Bình thường thì khung có giá đầu tiên).
  */
-function normalSlotRate(slots: CustomTariffSlot[]): { price: number; band: TouBand; slotName: string } | null {
-  const slot = slots.find((item) => slotBandGroup(item) === "normal" && parseTariffPrice(item.price) > 0);
-  return slot ? { price: parseTariffPrice(slot.price), band: "normal", slotName: slot.name } : null;
+export function normalSlotRate(slots: CustomTariffSlot[]): { price: number; band: string; slotName: string } | null {
+  const slot =
+    slots.find((item) => slotBandGroup(item) === "normal" && parseTariffPrice(item.price) > 0) ??
+    slots.find((item) => parseTariffPrice(item.price) > 0);
+  return slot ? { price: parseTariffPrice(slot.price), band: slotBandGroup(slot), slotName: slot.name } : null;
 }
 
 function matchCustomSlot(
   slots: CustomTariffSlot[],
   weekday: number,
   minuteOfDay: number,
-): { price: number; band: TouBand; slotName: string } | null {
+): { price: number; band: string; slotName: string } | null {
   for (const slot of slots) {
     const price = parseTariffPrice(slot.price);
     if (price <= 0) continue;

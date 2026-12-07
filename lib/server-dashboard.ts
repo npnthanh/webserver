@@ -17,24 +17,18 @@ import {
   getProjectParamSeries,
   type GatewayEnergySlot,
 } from "@/lib/gateway-store";
-import {
-  resolveElectricityRateAt,
-  resolveUnknownPriceAt,
-  type SavedElectricityCostConfig,
-  type VietnamClockParts,
-} from "@/lib/industrial-electricity";
+import { type SavedElectricityCostConfig, type VietnamClockParts } from "@/lib/industrial-electricity";
 import { registerToKwh } from "@/lib/meter-parameters";
 import { isElectricMeterType } from "@/lib/report-config";
 import { jsonField, queryRows } from "@/lib/server-db";
 import { addStat, isStatsReady, loadDayStats, type DayStat } from "@/lib/server-gateway-stats";
-import { priceAt, readUtilityBands } from "@/lib/utility-tariff";
+import { createElectricPricer, createUtilityPricer, electricBandMeta, utilityBandMeta } from "@/lib/tariff-engine";
 import { vietnamFromStored, vietnamNow } from "@/lib/vietnam-time";
 
 type Row = Record<string, unknown>;
 type Point = { id: string; utility: string; indexKey: string };
 
 const pad = (value: number) => String(value).padStart(2, "0");
-const BAND_LABELS = { peak: "Cao điểm", normal: "Bình thường", off: "Thấp điểm", none: "Không xác định" } as const;
 
 /** Cache theo tiến trình, gộp các lời gọi trùng đang chạy. */
 const cache = new Map<string, { until: number; value: Promise<unknown> }>();
@@ -83,29 +77,30 @@ function electricMonth(slots: GatewayEnergySlot[], config: SavedElectricityCostC
   const result = emptyPoint();
   const power = new Map<string, number>();
   if (!slots.length) return { result, power };
-  const bands: Record<keyof typeof BAND_LABELS, DashBand> = {
-    peak: { id: "peak", label: BAND_LABELS.peak, amount: 0, cost: 0 },
-    normal: { id: "normal", label: BAND_LABELS.normal, amount: 0, cost: 0 },
-    off: { id: "off", label: BAND_LABELS.off, amount: 0, cost: 0 },
-    none: { id: "none", label: BAND_LABELS.none, amount: 0, cost: 0 },
-  };
+  const bands = new Map<string, DashBand>(
+    electricBandMeta(config, {
+      from: slots.reduce((min, slot) => (slot.day < min ? slot.day : min), slots[0].day),
+      to: slots.reduce((max, slot) => (slot.day > max ? slot.day : max), slots[0].day),
+    }).map((meta) => [meta.id, { id: meta.id, label: meta.label, color: meta.color, amount: 0, cost: 0 }]),
+  );
+  const pricer = createElectricPricer(config);
   let amount = 0;
   let cost = 0;
-  walkEnergySlots(slots, (parts: VietnamClockParts) => resolveElectricityRateAt(config, parts).band, {
+  walkEnergySlots(slots, (parts: VietnamClockParts) => pricer.bandAt(parts), {
     energy: (at, kwh, unknownBand) => {
       const parts = kwh > 0 ? vietnamFromStored(at) : null;
       if (!parts) return;
-      const rate = unknownBand
-        ? { band: "none" as const, price: resolveUnknownPriceAt(config, parts) }
-        : resolveElectricityRateAt(config, parts);
-      const money = kwh * rate.price;
-      bands[rate.band].amount += kwh;
-      bands[rate.band].cost += money;
       const day = (result.days[parts.date] ??= [0, 0]);
-      day[0] += kwh;
-      day[1] += money;
-      amount += kwh;
-      cost += money;
+      for (const split of pricer.price(parts, kwh, unknownBand)) {
+        const band = bands.get(split.band) ?? { id: split.band, label: split.band, amount: 0, cost: 0 };
+        band.amount += split.amount;
+        band.cost += split.cost;
+        bands.set(split.band, band);
+        day[0] += split.amount;
+        day[1] += split.cost;
+        amount += split.amount;
+        cost += split.cost;
+      }
     },
     slot: (at) => {
       const parts = vietnamFromStored(at);
@@ -115,7 +110,7 @@ function electricMonth(slots: GatewayEnergySlot[], config: SavedElectricityCostC
   });
   result.amount = amount;
   result.cost = cost;
-  result.bands = Object.values(bands);
+  result.bands = [...bands.values()];
   const daily = new Map<string, { first: number; last: number }>();
   for (const slot of [...slots].sort((a, b) => a.day.localeCompare(b.day) || a.hour - b.hour || a.minute - b.minute)) {
     const entry = daily.get(slot.day);
@@ -129,10 +124,12 @@ function electricMonth(slots: GatewayEnergySlot[], config: SavedElectricityCostC
 function utilityMonth(samples: { at: string; values: Record<string, number> }[], point: Point, costConfig: unknown) {
   const result = emptyPoint();
   if (!point.indexKey) return result;
-  const bands = readUtilityBands(costConfig, point.utility);
   const byBand = new Map<string, DashBand>(
-    bands.map((band) => [band.id, { id: band.id, label: band.label || `${band.from}–${band.to}`, amount: 0, cost: 0 }]),
+    utilityBandMeta(costConfig, point.utility)
+      .filter((meta) => meta.id !== "none")
+      .map((meta) => [meta.id, { id: meta.id, label: meta.label, color: meta.color, amount: 0, cost: 0 }]),
   );
+  const pricer = createUtilityPricer(costConfig, point.utility);
   let amount = 0;
   let cost = 0;
   const last = walkIndexSamples(
@@ -144,20 +141,18 @@ function utilityMonth(samples: { at: string; values: Record<string, number> }[],
       },
       increase: (at, delta) => {
         const parts = vietnamFromStored(at);
-        const hit = parts ? priceAt(bands, parts.hour, parts.minute) : null;
-        const money = delta * (hit?.price ?? 0);
-        const key = hit?.band.id ?? "none";
-        const band = byBand.get(key) ?? { id: "none", label: "Ngoài khung giờ", amount: 0, cost: 0 };
-        band.amount += delta;
-        band.cost += money;
-        byBand.set(key, band);
-        if (parts) {
-          const day = (result.days[parts.date] ??= [0, 0]);
-          day[0] += delta;
-          day[1] += money;
+        if (!parts) return;
+        const day = (result.days[parts.date] ??= [0, 0]);
+        for (const split of pricer.price(parts, delta)) {
+          const band = byBand.get(split.band) ?? { id: "none", label: "Ngoài khung giờ", amount: 0, cost: 0 };
+          band.amount += split.amount;
+          band.cost += split.cost;
+          byBand.set(band.id, band);
+          day[0] += split.amount;
+          day[1] += split.cost;
+          amount += split.amount;
+          cost += split.cost;
         }
-        amount += delta;
-        cost += money;
       },
     },
   );

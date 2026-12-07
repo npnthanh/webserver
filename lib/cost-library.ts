@@ -1,5 +1,13 @@
 import { dbFetch, emitDbChange } from "@/lib/db-client";
 import type { UtilityBand } from "@/lib/utility-tariff";
+import {
+  normalizeGroups,
+  normalizeTiers,
+  readPricingMode,
+  type PriceTier,
+  type PricingMode,
+  type SlotGroup,
+} from "@/lib/price-tiers";
 
 /**
  * Thư viện chi phí (Cấu hình → Thư viện chi phí): nhiều mẫu biểu giá có tên theo loại điểm đo.
@@ -12,8 +20,8 @@ export type CostTemplateSlot = {
   from: string;
   to: string;
   price: string;
-  /** Nhóm quy đổi để thống kê (Bình thường / Thấp điểm / Cao điểm). */
-  bandGroup?: "normal" | "off" | "peak";
+  /** Nhóm để thống kê (id trong danh sách nhóm của biểu giá; mặc định Bình thường / Thấp điểm / Cao điểm). */
+  bandGroup?: string;
   /** Có áp dụng ngày Chủ nhật không (mặc định có). */
   applySunday?: boolean;
 };
@@ -28,7 +36,14 @@ export type CostTemplate = {
     voltageLevel: string;
     prices: { normal: string; off: string; peak: string; none: string };
     slots: CostTemplateSlot[];
+    /** Nhóm khung giờ tự đặt (bỏ trống = 3 nhóm mặc định). */
+    groups?: SlotGroup[];
+    pricingMode?: PricingMode;
+    tiers?: PriceTier[];
   };
+  /** Loại khác: "tiered" = bậc thang theo sản lượng tháng (thay cho khung giờ). */
+  pricingMode?: PricingMode;
+  tiers?: PriceTier[];
   /** Loại khác: khung giờ và đơn giá. */
   bands?: UtilityBand[];
   /** Loại khác: chỉ số cộng dồn tính sản lượng (tên thông số gateway, VD "Vm3"). */
@@ -70,14 +85,17 @@ export function normalizeCostTemplates(payload: unknown): CostTemplate[] {
               from: text(slot.from),
               to: text(slot.to),
               price: text(slot.price),
-              ...(slot.bandGroup === "normal" || slot.bandGroup === "off" || slot.bandGroup === "peak"
-                ? { bandGroup: slot.bandGroup }
-                : {}),
+              ...(text(slot.bandGroup) ? { bandGroup: text(slot.bandGroup) } : {}),
               ...(typeof slot.applySunday === "boolean" ? { applySunday: slot.applySunday } : {}),
             };
           }),
+          ...(normalizeGroups(electricity.groups).length ? { groups: normalizeGroups(electricity.groups) } : {}),
+          ...(readPricingMode(electricity.pricingMode) === "tiered" ? { pricingMode: "tiered" as const } : {}),
+          ...(normalizeTiers(electricity.tiers).length ? { tiers: normalizeTiers(electricity.tiers) } : {}),
         };
       }
+      if (readPricingMode(item.pricingMode) === "tiered") template.pricingMode = "tiered";
+      if (normalizeTiers(item.tiers).length) template.tiers = normalizeTiers(item.tiers);
       if (Array.isArray(item.bands)) {
         template.bands = item.bands.map((bandRaw, index) => {
           const band = record(bandRaw);

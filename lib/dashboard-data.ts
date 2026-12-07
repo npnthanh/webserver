@@ -1,6 +1,6 @@
 /** Dữ liệu trang chủ dự án do server tính sẵn (POST /api/gateway/series). Dùng chung hai phía. */
 
-export type DashBand = { id: string; label: string; amount: number; cost: number };
+export type DashBand = { id: string; label: string; amount: number; cost: number; color?: string };
 
 export type DashParamDay = { min: number; max: number; sum: number; count: number; delta: number };
 export type DashParam = {

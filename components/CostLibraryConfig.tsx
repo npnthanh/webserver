@@ -5,6 +5,7 @@ import { CostPanel, tariffInputs, type Slot, type TouPriceInputs } from "@/compo
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadCostTemplates, saveCostTemplates, type CostTemplate } from "@/lib/cost-library";
 import { DEFAULT_VOLTAGE_LEVEL, evnTouSlots, type VoltageLevelId } from "@/lib/industrial-electricity";
+import { DEFAULT_SLOT_GROUPS } from "@/lib/price-tiers";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
 import { declaredParamsForType, hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { defaultUtilityBands, type UtilityBand } from "@/lib/utility-tariff";
@@ -117,6 +118,19 @@ export function CostLibraryConfig() {
   /** Sửa biểu giá của mẫu đang mở. Không tự lưu: bấm "Lưu thay đổi" (tự lưu cũ không báo gì nên người dùng tưởng chưa lưu). */
   function patch(next: Partial<CostTemplate>) {
     setDraft((current) => (current ? { ...current, ...next } : current));
+  }
+
+  /** Sửa phần Điện của mẫu, giữ nguyên các trường khác (nhóm, bậc, khung giờ…). */
+  function patchElectric(next: Partial<NonNullable<CostTemplate["electricity"]>>) {
+    setDraft((current) => {
+      if (!current) return current;
+      const base = current.electricity ?? {
+        voltageLevel: DEFAULT_VOLTAGE_LEVEL,
+        prices: tariffInputs(DEFAULT_VOLTAGE_LEVEL),
+        slots: [],
+      };
+      return { ...current, electricity: { ...base, ...next } };
+    });
   }
 
   function selectType(type: string) {
@@ -244,8 +258,10 @@ export function CostLibraryConfig() {
                     {item.name}
                     <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
                       {item.electricity
-                        ? `${item.electricity.slots.length || 4} khung giờ${item.electricity.prices.none ? ` · không xác định ${item.electricity.prices.none} đ` : ""}`
-                        : `${item.bands?.length ?? 0} khung giờ${item.indexKey ? ` · theo ${item.indexKey}` : " · chưa chọn chỉ số"}`}
+                        ? item.electricity.pricingMode === "tiered"
+                          ? `Bậc thang ${item.electricity.tiers?.length ?? 0} bậc`
+                          : `${item.electricity.slots.length || 4} khung giờ${item.electricity.groups?.length ? ` · ${item.electricity.groups.length} nhóm` : ""}${item.electricity.prices.none ? ` · không xác định ${item.electricity.prices.none} đ` : ""}`
+                        : `${item.pricingMode === "tiered" ? `Bậc thang ${item.tiers?.length ?? 0} bậc` : `${item.bands?.length ?? 0} khung giờ`}${item.indexKey ? ` · theo ${item.indexKey}` : " · chưa chọn chỉ số"}`}
                     </span>
                   </button>
                 ))
@@ -344,28 +360,26 @@ export function CostLibraryConfig() {
                     voltageLevel={(electricity?.voltageLevel ?? DEFAULT_VOLTAGE_LEVEL) as VoltageLevelId}
                     touPrices={prices}
                     slots={(electricity?.slots ?? []) as Slot[]}
-                    onSlotsChange={(slots) =>
-                      patch({ electricity: { voltageLevel: electricity?.voltageLevel ?? DEFAULT_VOLTAGE_LEVEL, prices, slots } })
-                    }
+                    onSlotsChange={(slots) => patchElectric({ slots })}
                     tariffHistory={[]}
                     onTariffHistoryChange={() => undefined}
                     onVoltageLevel={(levelId) =>
-                      patch({
-                        electricity: {
-                          voltageLevel: levelId,
-                          prices: { ...tariffInputs(levelId), none: prices.none },
-                          slots: electricity?.slots ?? [],
-                        },
-                      })
+                      patchElectric({ voltageLevel: levelId, prices: { ...tariffInputs(levelId), none: prices.none } })
                     }
-                    onTouPrice={(band, value) =>
-                      patch({
-                        electricity: {
-                          voltageLevel: electricity?.voltageLevel ?? DEFAULT_VOLTAGE_LEVEL,
-                          prices: { ...prices, [band]: value },
-                          slots: electricity?.slots ?? [],
-                        },
-                      })
+                    onTouPrice={(band, value) => patchElectric({ prices: { ...prices, [band]: value } })}
+                    pricing={
+                      electricity
+                        ? {
+                            mode: electricity.pricingMode ?? "tou",
+                            tiers: electricity.tiers ?? [],
+                            groups: electricity.groups?.length ? electricity.groups : DEFAULT_SLOT_GROUPS,
+                          }
+                        : { mode: draft.pricingMode ?? "tou", tiers: draft.tiers ?? [], groups: DEFAULT_SLOT_GROUPS }
+                    }
+                    onPricing={(next) =>
+                      electricity
+                        ? patchElectric({ pricingMode: next.mode, tiers: next.tiers, groups: next.groups })
+                        : patch({ pricingMode: next.mode, tiers: next.tiers })
                     }
                     bands={draft.bands ?? defaultUtilityBands()}
                     onBands={(bands: UtilityBand[]) => patch({ bands })}

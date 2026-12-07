@@ -1998,6 +1998,8 @@ export async function POST(request: NextRequest, context: Params) {
           meterType: asString(item.meterType).trim().slice(0, 100),
           ...(item.electricity && typeof item.electricity === "object" ? { electricity: item.electricity } : {}),
           ...(Array.isArray(item.bands) ? { bands: item.bands } : {}),
+          ...(item.pricingMode === "tiered" ? { pricingMode: "tiered" } : {}),
+          ...(Array.isArray(item.tiers) ? { tiers: (item.tiers as unknown[]).slice(0, 50) } : {}),
           ...(asString(item.indexKey).trim() ? { indexKey: asString(item.indexKey).trim().slice(0, 64) } : {}),
         }))
         .filter((item) => item.id && item.name && item.meterType);

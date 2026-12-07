@@ -61,15 +61,16 @@ import {
   type GhgEmissionSource,
 } from "@/lib/ghg-sources";
 import {
-  resolveElectricityRateAt,
   resolveTouPrices,
-  resolveUnknownPriceAt,
   voltageLevelById,
   type SavedElectricityCostConfig,
   type VoltageLevelId,
   bandForGap,
   inferSlotMs,
 } from "@/lib/industrial-electricity";
+import { walkEnergySlots } from "@/lib/energy-slots";
+import { DEFAULT_SLOT_GROUPS, UNKNOWN_BAND_META, type BandMeta } from "@/lib/price-tiers";
+import { createElectricPricer, electricBandMeta, electricTieredBetween, monthStartOf } from "@/lib/tariff-engine";
 import { METER_PARAMETERS, readMeterValue, registerToKwh } from "@/lib/meter-parameters";
 import { hydrateProjectSettings, saveProjectSettings } from "@/lib/project-settings";
 import { hydrateProjects, loadProjects } from "@/lib/projects";
@@ -138,6 +139,33 @@ function swapNote(swaps: GatewayMeterSwap[]) {
       return `${when}: ${oldPart} → ${newPart}${swap.auto ? " (tự phát hiện, chưa có biên bản)" : ""}`;
     })
     .join("; ");
+}
+
+/** Ngày liền trước (YYYY-MM-DD). */
+function previousDay(day: string) {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
+type BandSum = Record<string, { kwh: number; vnd: number }>;
+
+function addBand(target: BandSum, band: string, kwh: number, vnd: number) {
+  const item = target[band] ?? (target[band] = { kwh: 0, vnd: 0 });
+  item.kwh += kwh;
+  item.vnd += vnd;
+}
+
+/** Cột theo nhóm khung giờ / bậc: `band:<id>:kwh`, `band:<id>:vnd`. */
+const bandFieldKey = (id: string, kind: "kwh" | "vnd") => `band:${id}:${kind}`;
+
+function bandCells(bands: BandSum, metas: BandMeta[]) {
+  const cells: Record<string, { display: string; raw: ExcelCellValue }> = {};
+  for (const meta of metas) {
+    const item = bands[meta.id] ?? { kwh: 0, vnd: 0 };
+    cells[bandFieldKey(meta.id, "kwh")] = { display: formatNum(item.kwh, 3), raw: Number(item.kwh.toFixed(3)) };
+    cells[bandFieldKey(meta.id, "vnd")] = { display: `${formatVnd(item.vnd)} VNĐ`, raw: Math.round(item.vnd) };
+  }
+  return cells;
 }
 
 function formatNum(value: number, digits = 2) {
@@ -219,6 +247,8 @@ export function ClientReports({
 
   // Dữ liệu thực của dự án
   const [slots, setSlots] = useState<GatewayEnergySlot[]>([]);
+  /** Bậc thang: dữ liệu từ đầu tháng tới trước kỳ báo cáo (chỉ để đếm sản lượng đã dùng trong tháng). */
+  const [leadSlots, setLeadSlots] = useState<GatewayEnergySlot[]>([]);
   const [meterSwaps, setMeterSwaps] = useState<GatewayMeterSwap[]>([]);
   const [latestSamples, setLatestSamples] = useState<ProjectGatewaySample[]>([]);
   const [ghgSources, setGhgSources] = useState<GhgEmissionSource[]>([]);
@@ -323,6 +353,23 @@ export function ClientReports({
       active = false;
     };
   }, [projectId, initialId]);
+
+  const { leadFrom, leadTo } = useMemo(() => {
+    const span = timeFilterSpan(timeFilter);
+    const from = monthStartOf(span.from);
+    const tiered = electricTieredBetween(electricCost, span.from, span.to);
+    return { leadFrom: from, leadTo: tiered && span.from > from ? previousDay(span.from) : "" };
+  }, [timeFilter, electricCost]);
+  useEffect(() => {
+    if (!leadTo) return;
+    let active = true;
+    void loadProjectGatewayEnergySlots(projectId, leadFrom, leadTo).then((summary) => {
+      if (active) setLeadSlots(summary.slots);
+    });
+    return () => {
+      active = false;
+    };
+  }, [projectId, leadFrom, leadTo]);
 
   // Tải dữ liệu điện năng theo kỳ thời gian đã chọn
   useEffect(() => {
@@ -437,14 +484,38 @@ export function ClientReports({
   );
   const utilityUnit = consumptionUnitWith(reportUtility, declaredParams);
 
+  /**
+   * Nhóm khung giờ tự đặt / bậc thang: thay các cột Bình thường – Thấp điểm – Cao điểm – Không xác định
+   * bằng cột theo từng nhóm / bậc của biểu giá đang dùng.
+   */
+  const customBands = useMemo<BandMeta[] | null>(() => {
+    if (!electricReport) return null;
+    const metas = electricBandMeta(electricCost, timeFilterSpan(timeFilter));
+    const defaults = [...DEFAULT_SLOT_GROUPS.map((g) => ({ id: g.id, label: g.name })), UNKNOWN_BAND_META];
+    const same =
+      metas.length === defaults.length &&
+      metas.every((meta) => defaults.some((d) => d.id === meta.id && d.label === meta.label));
+    return same ? null : metas;
+  }, [electricReport, electricCost, timeFilter]);
   // Chỉ các trường quản trị viên cho phép xem (Quản lý dự án → Cấu hình báo cáo); trường theo loại điểm đo.
-  const activeFields = useMemo(
-    () =>
-      reportFieldsFor(reportId, reportUtility, declaredParams).filter((field) =>
-        isReportFieldAllowed(reportConfig, reportId, field.key),
-      ),
-    [reportId, reportUtility, declaredParams, reportConfig],
-  );
+  // Biểu giá có nhóm tự đặt / bậc thang: 4 trường khung giờ gộp thành một trường "theo nhóm / bậc".
+  const activeFields = useMemo(() => {
+    const fields = reportFieldsFor(reportId, reportUtility, declaredParams).filter((field) =>
+      isReportFieldAllowed(reportConfig, reportId, field.key),
+    );
+    if (!customBands) return fields;
+    const tiered = customBands.some((meta) => meta.id.startsWith("tier-"));
+    const what = tiered ? "bậc" : "nhóm khung giờ";
+    return fields
+      .filter((field) => !["offKwh", "peakKwh", "noneKwh", "offVnd", "peakVnd", "noneVnd"].includes(field.key))
+      .map((field) =>
+        field.key === "normalKwh"
+          ? { ...field, label: `Sản lượng theo ${what} (kWh)` }
+          : field.key === "normalVnd"
+            ? { ...field, label: `Tiền theo ${what} (VNĐ)` }
+            : field,
+      );
+  }, [reportId, reportUtility, declaredParams, reportConfig, customBands]);
   const savedFieldKeys = fieldsByReport[reportId];
   const selectedFieldKeys = useMemo(() => {
     const keys = activeFields.map((f) => f.key);
@@ -462,10 +533,31 @@ export function ClientReports({
     if (picked.length === 0) picked = activeFields.filter((f) => f.defaultChecked !== false).map((f) => f.key);
     return picked.length ? picked : keys;
   }, [activeFields, savedFieldKeys]);
-  const visibleColumns = useMemo(
-    () => activeFields.filter((f) => selectedFieldKeys.includes(f.key)),
-    [activeFields, selectedFieldKeys],
-  );
+  const visibleColumns = useMemo(() => {
+    const picked = activeFields.filter((f) => selectedFieldKeys.includes(f.key));
+    if (!customBands) return picked;
+    const groups: { keys: string[]; kind: "kwh" | "vnd"; unit: string }[] = [
+      { keys: ["normalKwh", "offKwh", "peakKwh", "noneKwh"], kind: "kwh", unit: "kWh" },
+      { keys: ["normalVnd", "offVnd", "peakVnd", "noneVnd"], kind: "vnd", unit: "VNĐ" },
+    ];
+    const out: typeof picked = [];
+    for (const field of picked) {
+      const group = groups.find((g) => g.keys.includes(field.key));
+      if (!group) {
+        out.push(field);
+        continue;
+      }
+      if (out.some((f) => f.key.startsWith("band:") && f.key.endsWith(`:${group.kind}`))) continue;
+      for (const meta of customBands) {
+        out.push({
+          ...field,
+          key: bandFieldKey(meta.id, group.kind),
+          label: group.kind === "kwh" ? `${meta.label} (${group.unit})` : `Tiền ${meta.label} (${group.unit})`,
+        });
+      }
+    }
+    return out;
+  }, [activeFields, selectedFieldKeys, customBands]);
 
   /** Ghi lựa chọn trường của loại điểm đo đang xem, giữ nguyên trường của loại khác trong cùng báo cáo. */
   const setCurrentFields = (next: string[], keepParamMarker = true) => {
@@ -556,6 +648,8 @@ export function ClientReports({
       let peakVnd = 0;
       let noneKwh = 0;
       let noneVnd = 0;
+      let totalKwhAll = 0;
+      let totalVndAll = 0;
 
       const byPeriod = periods.map((p) => ({
         key: p.key,
@@ -574,6 +668,8 @@ export function ClientReports({
         peakVnd: 0,
         noneKwh: 0,
         noneVnd: 0,
+        totalVnd: 0,
+        bands: {} as BandSum,
       }));
 
       const slotAt = (slot: (typeof meterSlots)[number]) => {
@@ -583,8 +679,24 @@ export function ClientReports({
           .slice(0, 19);
       };
       const slotMs = inferSlotMs(meterSlots.map(slotAt));
+      // Một bộ tính giá cho mỗi điểm đo (bậc thang đếm sản lượng tháng riêng từng điểm đo).
+      const pricer = createElectricPricer(electricCost);
       const bandAt = (parts: { year: number; month: number; day: number; hour: number; minute: number }) =>
-        resolveElectricityRateAt(electricCost, parts).band;
+        pricer.bandAt(parts);
+      if (leadTo) {
+        // Sản lượng từ đầu tháng tới trước kỳ: chỉ để biết đã dùng bao nhiêu trong tháng (không cộng vào báo cáo).
+        walkEnergySlots(
+          leadSlots.filter((s) => s.meterPointId === meter.id),
+          bandAt,
+          {
+            energy: (at, kwh, unknownBand) => {
+              const parts = vietnamFromStored(at);
+              if (parts) pricer.price(parts, kwh, unknownBand);
+            },
+          },
+        );
+      }
+      const bands: BandSum = {};
       let previousKwh: number | null = null;
       let prevAt: string | null = null;
       for (const slot of meterSlots) {
@@ -600,29 +712,51 @@ export function ClientReports({
         prevAt = at;
         const pIdx = periodIndexForInstant(timeFilter, at, periods.length);
         const parts = { year: y, month: m, day: d, hour: slot.hour, minute: slot.minute };
-        const { band, price: rate } = resolveElectricityRateAt(electricCost, parts);
-        const unknownRate = resolveUnknownPriceAt(electricCost, parts);
         // Khoảng mất dữ liệu vắt qua nhiều khung giờ: phần tích lại tính vào "Không xác định".
         const unknownKwh = gap > 0 && bandForGap(gapFrom, at, slotMs, bandAt) === "none" ? gap : 0;
-        const bandKwh = delta - unknownKwh;
-        const cost = bandKwh * rate;
-        const unknownCost = unknownKwh * unknownRate;
-        noneKwh += unknownKwh;
-        noneVnd += unknownCost;
-
-        if (band === "normal") {
-          normalKwh += bandKwh;
-          normalVnd += cost;
-        } else if (band === "off") {
-          offKwh += bandKwh;
-          offVnd += cost;
-        } else {
-          peakKwh += bandKwh;
-          peakVnd += cost;
+        const splits = [
+          ...pricer.price(parts, delta - unknownKwh),
+          ...pricer.price(parts, unknownKwh, true),
+        ];
+        const bucket = pIdx >= 0 ? byPeriod[pIdx] : undefined;
+        for (const split of splits) {
+          addBand(bands, split.band, split.amount, split.cost);
+          if (bucket) addBand(bucket.bands, split.band, split.amount, split.cost);
+          if (split.band === "normal") {
+            normalKwh += split.amount;
+            normalVnd += split.cost;
+            if (bucket) {
+              bucket.normalKwh += split.amount;
+              bucket.normalVnd += split.cost;
+            }
+          } else if (split.band === "off") {
+            offKwh += split.amount;
+            offVnd += split.cost;
+            if (bucket) {
+              bucket.offKwh += split.amount;
+              bucket.offVnd += split.cost;
+            }
+          } else if (split.band === "peak") {
+            peakKwh += split.amount;
+            peakVnd += split.cost;
+            if (bucket) {
+              bucket.peakKwh += split.amount;
+              bucket.peakVnd += split.cost;
+            }
+          } else if (split.band === "none") {
+            noneKwh += split.amount;
+            noneVnd += split.cost;
+            if (bucket) {
+              bucket.noneKwh += split.amount;
+              bucket.noneVnd += split.cost;
+            }
+          }
+          if (bucket) bucket.totalVnd += split.cost;
+          totalVndAll += split.cost;
+          totalKwhAll += split.amount;
         }
 
-        if (pIdx >= 0 && byPeriod[pIdx]) {
-          const bucket = byPeriod[pIdx];
+        if (bucket) {
           if (bucket.firstKwh === null) {
             bucket.firstKwh = startKwh;
             bucket.rawFirstKwh = slot.rawFirstKwh;
@@ -630,18 +764,6 @@ export function ClientReports({
           bucket.lastKwh = slot.lastKwh;
           bucket.rawLastKwh = slot.rawLastKwh;
           bucket.deltaKwh += delta;
-          bucket.noneKwh += unknownKwh;
-          bucket.noneVnd += unknownCost;
-          if (band === "normal") {
-            bucket.normalKwh += bandKwh;
-            bucket.normalVnd += cost;
-          } else if (band === "off") {
-            bucket.offKwh += bandKwh;
-            bucket.offVnd += cost;
-          } else {
-            bucket.peakKwh += bandKwh;
-            bucket.peakVnd += cost;
-          }
         }
       }
 
@@ -655,8 +777,8 @@ export function ClientReports({
         if (pIdx < 0) continue;
         swapsByPeriod.set(pIdx, [...(swapsByPeriod.get(pIdx) ?? []), swap]);
       }
-      const totalKwh = normalKwh + offKwh + peakKwh + noneKwh;
-      const totalVnd = normalVnd + offVnd + peakVnd + noneVnd;
+      const totalKwh = totalKwhAll;
+      const totalVnd = totalVndAll;
 
       const latestSample = latestSamples.find((s) => s.meterPointId === meter.id);
       const liveValues = latestSample?.values ?? {};
@@ -688,6 +810,7 @@ export function ClientReports({
         noneKwh,
         noneVnd,
         totalVnd,
+        bands,
         uAvg,
         iAvg,
         pNow,
@@ -698,7 +821,7 @@ export function ClientReports({
         allPeriods: byPeriod.map((b, index) => ({ ...b, swapNote: swapNote(swapsByPeriod.get(index) ?? []) })),
       };
     });
-  }, [selectedMeters, slots, meterSwaps, timeFilter, electricCost, latestSamples]);
+  }, [selectedMeters, slots, leadSlots, leadTo, meterSwaps, timeFilter, electricCost, latestSamples]);
 
   // Loại không phải điện: thống kê từ mẫu gateway theo thông số khai báo của đồng hồ.
   const utilityCalcs = useMemo(() => {
@@ -744,6 +867,20 @@ export function ClientReports({
     const grandTotalKwh = meterCalculations.reduce((s, m) => s + m.totalKwh, 0);
     const grandTotalVnd = meterCalculations.reduce((s, m) => s + m.totalVnd, 0);
     const voltageLabel = voltageLevelById(voltageLevel).label;
+    /** Nhóm / bậc tự đặt: 3 nhóm có sản lượng lớn nhất làm chỉ số tóm tắt. */
+    const topBands = (kind: "kwh" | "vnd") =>
+      (customBands ?? [])
+        .map((meta) => ({
+          meta,
+          value: meterCalculations.reduce((sum, m) => sum + (m.bands[meta.id]?.[kind] ?? 0), 0),
+        }))
+        .sort((a, b) => b.value - a.value)
+        .slice(0, 3)
+        .map(({ meta, value }) =>
+          kind === "kwh"
+            ? { label: meta.label, value: `${formatNum(value, 3)} kWh` }
+            : { label: `Chi phí ${meta.label}`, value: `${formatVnd(value)} VNĐ` },
+        );
     const alertCfg = normalizeAlertConfig(userAlertSettings);
 
     if (reportId === "overview") {
@@ -808,6 +945,7 @@ export function ClientReports({
           offKwh: { display: formatNum(item.offKwh, 3), raw: Number(item.offKwh.toFixed(3)) },
           peakKwh: { display: formatNum(item.peakKwh, 3), raw: Number(item.peakKwh.toFixed(3)) },
           noneKwh: { display: formatNum(item.noneKwh, 3), raw: Number(item.noneKwh.toFixed(3)) },
+          ...bandCells(item.bands, customBands ?? []),
           meterSwap: { display: item.swapNote || "—", raw: item.swapNote },
           uAvg: { display: `${formatNum(item.uAvg, 1)} V`, raw: Number(item.uAvg.toFixed(1)) },
           iAvg: { display: `${formatNum(item.iAvg, 2)} A`, raw: Number(item.iAvg.toFixed(2)) },
@@ -834,6 +972,7 @@ export function ClientReports({
             offKwh: { display: formatNum(b.offKwh, 3), raw: Number(b.offKwh.toFixed(3)) },
             peakKwh: { display: formatNum(b.peakKwh, 3), raw: Number(b.peakKwh.toFixed(3)) },
             noneKwh: { display: formatNum(b.noneKwh, 3), raw: Number(b.noneKwh.toFixed(3)) },
+            ...bandCells(b.bands, customBands ?? []),
             meterSwap: { display: b.swapNote || "—", raw: b.swapNote },
             uAvg: { display: `${formatNum(item.uAvg, 1)} V`, raw: Number(item.uAvg.toFixed(1)) },
             iAvg: { display: `${formatNum(item.iAvg, 2)} A`, raw: Number(item.iAvg.toFixed(2)) },
@@ -843,6 +982,9 @@ export function ClientReports({
       return {
         kpis: [
           { label: "Tổng điện năng tiêu hao", value: `${formatNum(grandTotalKwh, 3)} kWh` },
+          ...(customBands
+            ? topBands("kwh")
+            : [
           {
             label: "Giờ bình thường",
             value: `${formatNum(
@@ -864,6 +1006,7 @@ export function ClientReports({
               3,
             )} kWh`,
           },
+              ]),
         ],
         chartBars: (meterCalculations[0]?.byPeriod.length
           ? meterCalculations[0].byPeriod
@@ -894,6 +1037,7 @@ export function ClientReports({
             offVnd: { display: `${formatVnd(item.offVnd)} VNĐ`, raw: Math.round(item.offVnd) },
             peakVnd: { display: `${formatVnd(item.peakVnd)} VNĐ`, raw: Math.round(item.peakVnd) },
             noneVnd: { display: `${formatVnd(item.noneVnd)} VNĐ`, raw: Math.round(item.noneVnd) },
+            ...bandCells(item.bands, customBands ?? []),
             totalVnd: { display: `${formatVnd(item.totalVnd)} VNĐ`, raw: Math.round(item.totalVnd) },
             sharePct: { display: `${formatNum(share, 1)}%`, raw: Number(share.toFixed(1)) },
           };
@@ -902,7 +1046,7 @@ export function ClientReports({
       const detailRows: Record<string, { display: string; raw: ExcelCellValue }>[] =
         meterCalculations.flatMap((item) =>
           (item.byPeriod.length > 0 ? item.byPeriod : item.allPeriods.slice(0, 12)).map((b) => {
-            const rowTotal = b.normalVnd + b.offVnd + b.peakVnd + b.noneVnd;
+            const rowTotal = b.totalVnd;
             const share = grandTotalVnd > 0 ? (rowTotal / grandTotalVnd) * 100 : 0;
             return {
               period: { display: b.label, raw: b.label },
@@ -916,6 +1060,7 @@ export function ClientReports({
               offVnd: { display: `${formatVnd(b.offVnd)} VNĐ`, raw: Math.round(b.offVnd) },
               peakVnd: { display: `${formatVnd(b.peakVnd)} VNĐ`, raw: Math.round(b.peakVnd) },
               noneVnd: { display: `${formatVnd(b.noneVnd)} VNĐ`, raw: Math.round(b.noneVnd) },
+              ...bandCells(b.bands, customBands ?? []),
               totalVnd: { display: `${formatVnd(rowTotal)} VNĐ`, raw: Math.round(rowTotal) },
               sharePct: { display: `${formatNum(share, 1)}%`, raw: Number(share.toFixed(1)) },
             };
@@ -925,6 +1070,9 @@ export function ClientReports({
       return {
         kpis: [
           { label: "Tổng chi phí năng lượng", value: `${formatVnd(grandTotalVnd)} VNĐ` },
+          ...(customBands
+            ? topBands("vnd")
+            : [
           {
             label: "Chi phí giờ bình thường",
             value: `${formatVnd(
@@ -943,6 +1091,7 @@ export function ClientReports({
               meterCalculations.reduce((s, m) => s + m.peakVnd, 0),
             )} VNĐ`,
           },
+              ]),
         ],
         chartBars: meterCalculations.map((m) => ({
           label: m.meter.name,
@@ -1220,6 +1369,7 @@ export function ClientReports({
     declaredParams,
     utilityCalcs,
     utilityAlertEvents,
+    customBands,
   ]);
 
   /** Mẫu kéo thả riêng của loại báo cáo đang xem (không có = bố cục chuẩn). */
@@ -1746,7 +1896,7 @@ export function ClientReports({
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold tracking-wider text-slate-700 uppercase">
-                  2. Chọn trường dữ liệu xuất vào mẫu báo cáo ({visibleColumns.length}/{activeFields.length} trường)
+                  2. Chọn trường dữ liệu xuất vào mẫu báo cáo ({activeFields.filter((f) => selectedFieldKeys.includes(f.key)).length}/{activeFields.length} trường)
                 </p>
                 <p className="text-[11px] text-slate-500">
                   Tích chọn các cột thông số cần đưa vào bản xem trước và file xuất (.pdf / .xlsx)

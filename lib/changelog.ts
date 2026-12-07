@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.19.0",
+    date: "2026-12-07",
+    changes: [
+      add("Biểu giá bậc thang theo sản lượng tháng (như giá điện sinh hoạt): VD 0–100 kWh một giá, 100–200 kWh giá khác, phần trên mức cuối một giá. Sản lượng đếm riêng cho từng điểm đo, sang tháng mới đếm lại từ 0. Chọn \"Theo khung giờ\" hoặc \"Bậc thang theo sản lượng tháng\" ở Thư viện chi phí và Cấu hình → Chi phí, áp dụng cho Điện, Nước và các loại khác."),
+      add("Nhóm khung giờ tự thêm / bớt / đổi tên / đổi màu (không còn cố định Bình thường / Thấp điểm / Cao điểm). Biểu đồ điện năng, Chi phí, Báo cáo và Trang chủ thống kê theo các nhóm hoặc bậc đã đặt."),
+      improve("Báo cáo tiêu hao và Báo cáo chi phí: khi dùng nhóm tự đặt hoặc bậc thang, các cột khung giờ được thay bằng cột theo từng nhóm / bậc."),
+    ],
+  },
+  {
     version: "1.18.1",
     date: "2026-12-06",
     changes: [
