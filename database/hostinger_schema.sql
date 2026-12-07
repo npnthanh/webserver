@@ -320,7 +320,10 @@ CREATE TABLE `gateway_alarms` (
   `max_value` decimal(20,6) DEFAULT NULL,
   `packet_id` bigint(20) unsigned DEFAULT NULL,
   `created_at` varchar(40) NOT NULL,
+  `alarm_type` int(11) DEFAULT NULL,
+  `alarm_key` varchar(191) DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_gateway_alarm_key` (`alarm_key`),
   KEY `idx_gateway_alarms_created` (`created_at`),
   KEY `idx_gateway_alarms_gateway` (`gateway_id`,`created_at`),
   KEY `idx_gateway_alarms_source` (`source`,`created_at`)

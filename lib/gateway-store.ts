@@ -1,4 +1,6 @@
 import "server-only";
+import { alarmCodeName, alarmTimeToStored, alarmTypeName } from "@/lib/alarm-codes";
+import { getAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { emsDb, jsonField, queryRows } from "@/lib/server-db";
 import {
@@ -13,7 +15,6 @@ import {
   DEFAULT_TIME_UPDATE_SECONDS,
   DISPOSITION_LABEL,
   METER_MODEL_BY_CODE,
-  alarmName,
   buildAck,
   finiteNumber,
   parseGatewayPacket,
@@ -146,6 +147,9 @@ export type GatewayAlarmView = {
   alarmCode: number | null;
   alarmName: string | null;
   alarmValue: number | null;
+  /** Alarm_T (pickup / dropout); null = bản tin kiểu cũ. */
+  alarmType: number | null;
+  alarmTypeName: string | null;
   parameterName: string | null;
   parameterValue: number | null;
   minValue: number | null;
@@ -400,6 +404,11 @@ async function createSchema() {
   await emsDb.query(
     "ALTER TABLE gateway_devices ADD COLUMN hmac_secret VARCHAR(128) NULL",
   ).catch(() => undefined);
+  // Cảnh báo tức thời mới (Alarm_T / Alarm_C / Alarm_V / Alarm_D): loại pickup / dropout + khoá chống ghi trùng
+  // (firmware gửi lại cùng một cảnh báo trong nhiều bản tin liên tiếp).
+  await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN alarm_type INT NULL").catch(() => undefined);
+  await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN alarm_key VARCHAR(191) NULL").catch(() => undefined);
+  await emsDb.query("ALTER TABLE gateway_alarms ADD UNIQUE KEY uq_gateway_alarm_key (alarm_key)").catch(() => undefined);
   await emsDb.query(
     "ALTER TABLE gateway_samples ADD UNIQUE KEY uq_gateway_sample_time (gateway_id, meter_id, received_at, packet_number)",
   ).catch(() => undefined);
@@ -1359,7 +1368,7 @@ export async function getGatewayConsole(input: { from?: string; to?: string; gat
     },
     packets: packetViews,
     packetCount: totalPackets,
-    alarms: alarms.map(mapAlarm),
+    alarms: withAlarmNames(alarms.map(mapAlarm), await getAlarmCodeConfig()),
     alarmCount: asCount(alarmCountRows[0]?.total),
     logs: logs.map(mapLog),
     logCount: asCount(logCountRows[0]?.total),
@@ -1503,19 +1512,27 @@ async function insertAcceptedAlarms(
 ) {
   const hasGatewayAlarm = packet.dateTimeAlarm != null || packet.idAlarm != null || packet.valueAlarm != null;
   if (hasGatewayAlarm) {
+    const alarmConfig = await getAlarmCodeConfig();
+    const occurredAt = alarmTimeToStored(packet.dateTimeAlarm) ?? alarmTimeToStored(packet.readingTime);
+    // Cùng đồng hồ + loại + mã + thời điểm cảnh báo = một cảnh báo (firmware lặp lại trong các bản tin sau).
+    const alarmKey = packet.dateTimeAlarm
+      ? [packet.gatewayId, packet.meterId, packet.alarmType ?? "", packet.idAlarm ?? "", packet.dateTimeAlarm].join("|").slice(0, 191)
+      : null;
     await connection.execute(
-      `INSERT INTO gateway_alarms (
+      `INSERT IGNORE INTO gateway_alarms (
         source, gateway_id, meter_model, meter_id, occurred_at, alarm_code, alarm_name,
-        alarm_value, packet_id, created_at
-      ) VALUES ('gateway', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        alarm_value, alarm_type, alarm_key, packet_id, created_at
+      ) VALUES ('gateway', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         packet.gatewayId,
         packet.meterModel,
         packet.meterId,
-        packet.dateTimeAlarm ?? packet.readingTime,
+        occurredAt,
         packet.idAlarm,
-        alarmName(packet.idAlarm),
+        alarmCodeName(alarmConfig, packet.idAlarm),
         packet.valueAlarm,
+        packet.alarmType,
+        alarmKey,
         packetId,
         receivedAt,
       ],
@@ -1619,6 +1636,19 @@ function mapPacket(row: RowDataPacket): GatewayPacketView {
   };
 }
 
+/** Tên cảnh báo theo bảng mã hiện tại (đổi tên mã thì cảnh báo cũ cũng hiện tên mới). */
+function withAlarmNames(alarms: GatewayAlarmView[], config: Awaited<ReturnType<typeof getAlarmCodeConfig>>) {
+  return alarms.map((alarm) =>
+    alarm.source === "gateway"
+      ? {
+          ...alarm,
+          alarmName: alarmCodeName(config, alarm.alarmCode) ?? alarm.alarmName,
+          alarmTypeName: alarmTypeName(config, alarm.alarmType),
+        }
+      : alarm,
+  );
+}
+
 function mapAlarm(row: RowDataPacket): GatewayAlarmView {
   return {
     id: Number(row.id),
@@ -1630,6 +1660,8 @@ function mapAlarm(row: RowDataPacket): GatewayAlarmView {
     alarmCode: row.alarm_code == null ? null : Number(row.alarm_code),
     alarmName: textOrNull(row.alarm_name),
     alarmValue: row.alarm_value == null ? null : Number(row.alarm_value),
+    alarmType: row.alarm_type == null ? null : Number(row.alarm_type),
+    alarmTypeName: null,
     parameterName: textOrNull(row.parameter_name),
     parameterValue: row.parameter_value == null ? null : Number(row.parameter_value),
     minValue: row.min_value == null ? null : Number(row.min_value),

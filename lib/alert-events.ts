@@ -20,6 +20,8 @@ export type AlertEvent = {
   pointCode?: string;
   pointName?: string;
   utility?: string;
+  /** Cảnh báo tức thời gateway loại dropout: đã hết vượt ngưỡng (hiện "Bình thường"). */
+  cleared?: boolean;
   /** Kết quả gửi thông báo thật (notification_log), server trả kèm. */
   deliveries?: { channel: string; recipient: string; delivered: boolean; error?: string }[];
 };

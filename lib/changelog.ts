@@ -21,6 +21,16 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.20.0",
+    date: "2026-12-07",
+    changes: [
+      add("Cảnh báo tức thời firmware mới (Alarm_T / Alarm_C / Alarm_V / Alarm_D): hệ thống đọc loại (Pickup / Dropout), mã cảnh báo, giá trị và thời điểm cảnh báo do đồng hồ gửi. Cùng một cảnh báo gửi lặp trong nhiều bản tin chỉ ghi một lần."),
+      add("Trang mới Cấu hình → Mã cảnh báo gateway: khai báo mã số tương ứng với tên cảnh báo và đơn vị (giống mã MT / MM), thêm / sửa / xoá được. Đổi tên thì cảnh báo đã ghi cũng hiện theo tên mới. Thư viện cảnh báo chọn mã theo bảng này."),
+      fix("Cảnh báo tức thời từ gateway không hiện trong Nhật ký cảnh báo của dự án. Cảnh báo Dropout (hết vượt ngưỡng) hiện là Bình thường và không tính vào số cảnh báo ở Trang chủ."),
+      fix("Các trường cảnh báo không còn bị lưu nhầm thành thông số đo."),
+    ],
+  },
+  {
     version: "1.19.0",
     date: "2026-12-07",
     changes: [

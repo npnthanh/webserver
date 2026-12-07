@@ -62,19 +62,21 @@ export interface AlertItem {
   category: AlertCategory;
   message: string;
   deliveries: DeliveryChannelStatus[];
+  /** Gateway báo hết vượt ngưỡng (dropout). */
+  cleared?: boolean;
 }
 
 
 /** Trạng thái hiển thị của cảnh báo: chỉ "Bình thường" (đã trở lại, VD có kết nối lại) hoặc "Vượt ngưỡng". */
 type AlertState = "normal" | "exceeded";
 
-function alertState(item: Pick<AlertItem, "parameter">): AlertState {
-  return item.parameter === "Kết nối trở lại" ? "normal" : "exceeded";
+function alertState(item: Pick<AlertItem, "parameter" | "cleared">): AlertState {
+  return item.parameter === "Kết nối trở lại" || item.cleared ? "normal" : "exceeded";
 }
 
 const ALERT_STATE_LABEL: Record<AlertState, string> = { normal: "Bình thường", exceeded: "Vượt ngưỡng" };
 
-function AlertStateBadge({ item, size = "md" }: { item: Pick<AlertItem, "parameter">; size?: "sm" | "md" }) {
+function AlertStateBadge({ item, size = "md" }: { item: Pick<AlertItem, "parameter" | "cleared">; size?: "sm" | "md" }) {
   const state = alertState(item);
   return (
     <span
@@ -151,6 +153,7 @@ function dbAlertToItem(event: AlertEvent, config: AlertConfig): AlertItem {
       `${paramMeta?.name ?? event.parameter}: giá trị đo ${event.value}${unit ? ` ${unit}` : ""}`,
     // Trạng thái gửi thật từ nhật ký gửi thông báo (không còn suy diễn từ cấu hình mẫu).
     deliveries: event.deliveries ?? [],
+    cleared: event.cleared === true,
   };
 }
 

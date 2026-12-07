@@ -97,6 +97,7 @@ const ANY_SIGNED_IN = new Set([
   "ghg-templates",
   "report-templates",
   "customer-accounts",
+  "alarm-codes",
 ]);
 const STAFF_READ = new Set([
   "accounts",
@@ -129,6 +130,7 @@ const STAFF_WRITE = new Set([
   "report-templates",
   "alert-library",
   "cost-library",
+  "alarm-codes",
   "notification-settings",
   "notification-test",
   "telegram-chats",

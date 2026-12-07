@@ -180,6 +180,7 @@ export function alertsInMonth(ctx: DashContext, meters: ClientMeter[] | null, wh
       sameMonth(event.occurredAt, year, month) &&
       (!until || event.occurredAt.replace(" ", "T").slice(0, 19) < until) &&
       !(isConnectivityEvent(event) && event.parameter === "Kết nối trở lại") &&
+      !event.cleared &&
       (!ids || (event.meterPointId !== undefined && event.meterPointId !== null && ids.has(event.meterPointId))),
   ).length;
 }

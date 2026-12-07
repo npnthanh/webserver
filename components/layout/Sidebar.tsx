@@ -54,6 +54,12 @@ const navGroups: {
         permission: "libraries.view",
       },
       {
+        href: "/cau-hinh/ma-canh-bao",
+        label: "Mã cảnh báo gateway",
+        icon: AlertLibraryIcon,
+        permission: "libraries.view",
+      },
+      {
         href: "/cau-hinh/thu-vien-canh-bao",
         label: "Thư viện cảnh báo",
         icon: AlertLibraryIcon,

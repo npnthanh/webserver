@@ -6,7 +6,9 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { loadAlertTemplates, type AlertTemplate } from "@/lib/alert-library";
 import { DEFAULT_USER_ALERT_RULES } from "@/lib/alert-config";
-import { alarmName, alarmUnitHint } from "@/lib/gateway-protocol";
+import { alarmUnitHint } from "@/lib/gateway-protocol";
+import { DEFAULT_ALARM_CONFIG, alarmCodeDef, type AlarmCodeConfig } from "@/lib/alarm-codes";
+import { loadAlarmCodes } from "@/lib/alarm-codes-client";
 import {
   METER_PARAMETERS,
   parametersForChart,
@@ -378,6 +380,19 @@ export function AlertConfig({
   const [alarmsByCategory, setAlarmsByCategory] = useState(initialAlarms);
   const [gateways, setGateways] = useState<GatewayDeviceSnapshot[]>([]);
   const [liveAlarms, setLiveAlarms] = useState<LiveGatewayAlarm[]>([]);
+  /** Bảng mã cảnh báo gateway (Cấu hình → Mã cảnh báo gateway). */
+  const [alarmCodes, setAlarmCodes] = useState<AlarmCodeConfig>(DEFAULT_ALARM_CONFIG);
+  useEffect(() => {
+    let active = true;
+    void loadAlarmCodes()
+      .then((config) => {
+        if (active) setAlarmCodes(config);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [gatewayThresholds, setGatewayThresholds] = useState<GatewayThresholdRow[]>([]);
   const [syncNotice, setSyncNotice] = useState("");
   const [settingsReady, setSettingsReady] = useState(false);
@@ -924,8 +939,8 @@ export function AlertConfig({
                 <p className="mt-1 max-w-3xl text-sm text-slate-500">
                   Trang này chỉ phục vụ cấu hình những cảnh báo tức thời từ dữ liệu Gateway bắn về (tham số{" "}
                   <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">VAL</code> và{" "}
-                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">IDAlarm</code> /{" "}
-                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">ValueAlarm</code>
+                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">Alarm_C</code> /{" "}
+                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">Alarm_V</code>
                   ). Các cấu hình cảnh báo vận hành khác đặt ở trang người dùng (<strong>Cấu hình → Cảnh báo</strong>).
                 </p>
                 <p className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-emerald-600">
@@ -1086,13 +1101,14 @@ export function AlertConfig({
                             const nextKey = e.target.value;
                             if (nextKey.startsWith("IDAlarm:")) {
                               const idNum = Number(nextKey.split(":")[1]);
-                              const hwName = alarmName(idNum) ?? `Cảnh báo #${idNum}`;
-                              const hwUnit = alarmUnitHint(idNum, categoryId);
+                              const def = alarmCodeDef(alarmCodes, idNum);
+                              const hwName = def?.name ?? `Cảnh báo gateway #${idNum}`;
+                              const hwUnit = def?.unit || alarmUnitHint(null, categoryId);
                               updateAlarm(categoryId, alarm.id, {
                                 parameterKey: nextKey,
                                 alarmId: String(idNum),
                                 name: hwName,
-                                description: `Mã IDAlarm=${idNum} do firmware gateway bắn trực tiếp`,
+                                description: `Mã cảnh báo (Alarm_C)=${idNum} do firmware gateway bắn trực tiếp`,
                                 unit: hwUnit,
                               });
                               return;
@@ -1122,9 +1138,14 @@ export function AlertConfig({
                               </option>
                             );
                           })}
-                          {electric ? <option value="IDAlarm:1">IDAlarm #1 — Quá áp (V)</option> : null}
-                          {electric ? <option value="IDAlarm:2">IDAlarm #2 — Quá dòng (A)</option> : null}
-                          {electric ? <option value="IDAlarm:3">IDAlarm #3 — Quá áp (V)</option> : null}
+                          {electric
+                            ? alarmCodes.codes.map((item) => (
+                                <option key={`alarm-${item.code}`} value={`IDAlarm:${item.code}`}>
+                                  Mã cảnh báo #{item.code} — {item.name}
+                                  {item.unit ? ` (${item.unit})` : ""}
+                                </option>
+                              ))
+                            : null}
                         </CustomSelect>
                       </div>
 

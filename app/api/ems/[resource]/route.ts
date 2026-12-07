@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { alarmCodeDef, alarmTypeDef, alarmTypeName } from "@/lib/alarm-codes";
+import { getAlarmCodeConfig, saveAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { NextRequest } from "next/server";
 import { normalizeAccountRole } from "@/lib/accounts";
@@ -115,6 +117,7 @@ const RESOURCE_NAMES = new Set([
   "project-deletions",
   "alert-library",
   "cost-library",
+  "alarm-codes",
   "meter-replacements",
   "report-templates",
   "project-public",
@@ -886,8 +889,9 @@ async function getResource(resource: string, request: NextRequest) {
         `SELECT ga.id, ga.source, ga.gateway_id AS gatewayId, ga.meter_model AS meterModel,
                 ga.meter_id AS meterId, ga.occurred_at AS occurredAt, ga.created_at AS createdAt,
                 ga.alarm_code AS alarmCode, ga.alarm_name AS alarmName, ga.alarm_value AS alarmValue,
+                ga.alarm_type AS alarmType,
                 ga.parameter_name AS parameterName, ga.parameter_value AS parameterValue,
-                ga.min_value AS minValue, ga.max_value AS maxValue,
+                ga.min_value AS \`minValue\`, ga.max_value AS \`maxValue\`,
                 mp.id AS meterPointId, mp.project_id AS projectId, mp.code AS pointCode,
                 mp.name AS pointName, mp.utility
            FROM gateway_alarms ga
@@ -901,11 +905,18 @@ async function getResource(resource: string, request: NextRequest) {
         projectId ? [projectId, projectId, projectId] : [],
       );
 
+      const alarmConfig = await getAlarmCodeConfig();
       for (const gw of gwRows) {
         const isGatewayHw = asString(gw.source) === "gateway";
+        const codeNum = gw.alarmCode == null ? null : asNumber(gw.alarmCode);
+        const typeNum = gw.alarmType == null ? null : asNumber(gw.alarmType);
+        const codeDef = isGatewayHw ? alarmCodeDef(alarmConfig, codeNum) : undefined;
+        const typeDef = isGatewayHw ? alarmTypeDef(alarmConfig, typeNum) : undefined;
+        const typeLabel = isGatewayHw && typeNum != null ? alarmTypeName(alarmConfig, typeNum) : null;
         const param = isGatewayHw
-          ? asString(gw.alarmName) || `IDAlarm #${asNumber(gw.alarmCode)}`
+          ? codeDef?.name || asString(gw.alarmName) || `Mã cảnh báo #${codeNum}`
           : asString(gw.parameterName) || "Gateway";
+        const hwUnit = codeDef?.unit ?? "";
         const val = isGatewayHw ? asNumber(gw.alarmValue) : asNumber(gw.parameterValue);
         const minVal = gw.minValue == null ? null : asNumber(gw.minValue);
         const maxVal = gw.maxValue == null ? null : asNumber(gw.maxValue);
@@ -919,12 +930,14 @@ async function getResource(resource: string, request: NextRequest) {
           occurredAt: normalizedTime,
           parameter: param,
           value: val,
-          unit: "",
+          unit: isGatewayHw ? hwUnit : "",
           severity: isGatewayHw ? "critical" : "warning",
-          status: "active",
+          // Dropout = hết vượt ngưỡng: ghi nhận như cảnh báo đã kết thúc.
+          status: typeDef?.kind === "dropout" ? "resolved" : "active",
+          cleared: typeDef?.kind === "dropout",
           category: undefined,
           message: isGatewayHw
-            ? `Cảnh báo tức thời từ Gateway (${param}): giá trị ${val}`
+            ? `Cảnh báo tức thời từ Gateway (${param}${typeLabel ? ` · ${typeLabel}` : ""}): giá trị ${val}${hwUnit ? ` ${hwUnit}` : ""}`
             : `Thông số ${param} = ${val} vượt ngưỡng cài đặt (${minVal != null ? `Min ${minVal}` : ""}${minVal != null && maxVal != null ? " / " : ""}${maxVal != null ? `Max ${maxVal}` : ""})`,
           thresholdValue: thresh,
           pointCode: asString(gw.pointCode) || asString(gw.meterId) || `GW-${gw.gatewayId}`,
@@ -932,8 +945,9 @@ async function getResource(resource: string, request: NextRequest) {
           utility: asString(gw.utility) || "Điện",
         });
       }
-    } catch {
+    } catch (error) {
       // Bảng gateway_alarms chưa khởi tạo hoặc truy vấn phụ lỗi thì vẫn trả về mappedEvents
+      console.error("[alert-events] không đọc được cảnh báo gateway", error);
     }
 
     // Trạng thái gửi thông báo thật (notification_log) thay cho dữ liệu mẫu.
@@ -1900,6 +1914,11 @@ export async function GET(request: NextRequest, context: Params) {
       const gate = await requirePermission("projects.view");
       if (!gate.ok) return forbidden();
     }
+    if (resource === "alarm-codes") {
+      // Bảng mã cảnh báo gateway: trang cấu hình cảnh báo (quản trị + khách) cần tên mã; chỉ cần đã đăng nhập.
+      if (!(await getServerSession())) return forbidden();
+      return Response.json(await getAlarmCodeConfig());
+    }
     if (resource === "report-templates") {
       // Trang Báo cáo của cả tài khoản quản trị lẫn khách hàng đều chọn mẫu: chỉ cần đã đăng nhập.
       if (!(await getServerSession())) return forbidden();
@@ -1985,6 +2004,11 @@ export async function POST(request: NextRequest, context: Params) {
     if (resource === "alert-library") {
       const gate = await requirePermission("libraries.update");
       if (!gate.ok) return forbidden("Không có quyền chỉnh sửa thư viện cảnh báo.");
+    }
+    if (resource === "alarm-codes") {
+      const gate = await requirePermission("libraries.update");
+      if (!gate.ok) return forbidden("Không có quyền sửa bảng mã cảnh báo gateway.");
+      return Response.json(await saveAlarmCodeConfig(body));
     }
     if (resource === "cost-library") {
       const gate = await requirePermission("libraries.update");

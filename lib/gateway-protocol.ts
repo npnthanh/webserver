@@ -1,3 +1,5 @@
+import { ALARM_FIELDS, ALARM_VALUE_KEYS } from "@/lib/alarm-codes";
+
 export const PROTOCOL_VERSION = "1.0";
 export const DEFAULT_TIME_UPDATE_SECONDS = 30;
 export const CLOCK_SKEW_MS = 20_000;
@@ -72,9 +74,11 @@ export type NormalizedPacket = {
   isReplay: boolean;
   error: number;
   values: Record<string, unknown>;
+  /** Cảnh báo tức thời: Alarm_D (Unix time) / Alarm_C (mã) / Alarm_V (giá trị) / Alarm_T (pickup / dropout). */
   dateTimeAlarm: string | null;
   idAlarm: number | null;
   valueAlarm: number | null;
+  alarmType: number | null;
   checksum: string;
   hmac: string | null;
   shortKeys: boolean;
@@ -344,9 +348,10 @@ export function parseGatewayPacket(rawText: string): GatewayParse {
     isReplay,
     error,
     values,
-    dateTimeAlarm: asText(readField(sourceValues, ["DateTimeAlarm", "DTA"])),
-    idAlarm: finiteInt(readField(sourceValues, ["IDAlarm", "IDA"])),
-    valueAlarm: finiteNumber(readField(sourceValues, ["ValueAlarm", "VALA"])),
+    dateTimeAlarm: asText(readAlarmField(sourceValues, source, ALARM_FIELDS.time)),
+    idAlarm: finiteInt(readAlarmField(sourceValues, source, ALARM_FIELDS.code)),
+    valueAlarm: finiteNumber(readAlarmField(sourceValues, source, ALARM_FIELDS.value)),
+    alarmType: finiteInt(readAlarmField(sourceValues, source, ALARM_FIELDS.type)),
     checksum: String(checksumField).trim(),
     hmac:
       hmacField == null || String(hmacField).trim() === ""
@@ -374,6 +379,12 @@ function usesShortKeys(source: Record<string, unknown>) {
   const hasShort = short.some((key) => Object.prototype.hasOwnProperty.call(source, key));
   const hasLong = long.some((key) => Object.prototype.hasOwnProperty.call(source, key));
   return hasShort && !hasLong;
+}
+
+/** Trường cảnh báo: trong VAL (firmware hiện tại), dự phòng ở ngoài VAL. */
+function readAlarmField(values: Record<string, unknown>, source: Record<string, unknown>, names: readonly string[]) {
+  const inValues = readField(values, [...names]);
+  return inValues !== undefined ? inValues : readField(source, [...names]);
 }
 
 function readField(source: Record<string, unknown>, names: string[]) {
@@ -462,6 +473,8 @@ function compactMeterValues(values: Record<string, unknown>) {
   const compact: Record<string, number | null> = {};
   for (const [key, value] of Object.entries(values)) {
     if (key === "MID" || key === "meterId") continue;
+    // Trường cảnh báo tức thời không phải thông số đo.
+    if (ALARM_VALUE_KEYS.has(key)) continue;
     if (value == null) {
       compact[key] = null;
       continue;
