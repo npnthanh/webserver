@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.1",
+    date: "2026-12-07",
+    changes: [
+      improve("Nút xoá dòng ở bảng khung giờ, bậc thang, nhóm khung giờ, mã cảnh báo gateway, bảng nhập khí nhà kính và cột báo cáo đổi từ dấu \"×\" nhỏ sang nút thùng rác có viền, dễ thấy hơn và giống các trang khác."),
+    ],
+  },
+  {
     version: "1.21.0",
     date: "2026-12-07",
     changes: [

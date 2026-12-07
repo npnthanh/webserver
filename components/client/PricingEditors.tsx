@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import {
   DEFAULT_SLOT_GROUPS,
   GROUP_COLORS,
@@ -136,14 +137,10 @@ export function TierEditor({
                   </td>
                   <td className="px-3 py-2 text-right">
                     {rows.length > 1 ? (
-                      <button
-                        type="button"
-                        aria-label="Xóa bậc"
+                      <DeleteButton
+                        label="Xóa bậc"
                         onClick={() => onTiers(rows.filter((_, i) => i !== index))}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        ×
-                      </button>
+                      />
                     ) : null}
                   </td>
                 </tr>
@@ -219,16 +216,13 @@ export function SlotGroupEditor({
                 onChange={(e) => patch(group.id, { name: e.target.value })}
                 className="h-7 w-32 rounded border border-slate-200 px-2 text-[13px] text-slate-800 outline-none focus:border-emerald-500"
               />
-              <button
-                type="button"
-                aria-label="Xóa nhóm"
+              <DeleteButton
+                label="Xóa nhóm"
+                onClick={() => onGroups(groups.filter((item) => item.id !== group.id))}
                 disabled={used || groups.length <= 1}
                 title={used ? "Đang có khung giờ thuộc nhóm này" : undefined}
-                onClick={() => onGroups(groups.filter((item) => item.id !== group.id))}
-                className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-              >
-                ×
-              </button>
+                size="sm"
+              />
             </div>
           );
         })}

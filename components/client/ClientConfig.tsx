@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -1854,14 +1855,10 @@ export function CostPanel({
                     </td>
                     <td className="px-3 py-2 text-right">
                       {bands.length > 1 ? (
-                        <button
-                          type="button"
+                        <DeleteButton
+                          label="Xóa khung giờ"
                           onClick={() => onBands(bands.filter((item) => item.id !== band.id))}
-                          aria-label="Xóa khung giờ"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          ×
-                        </button>
+                        />
                       ) : null}
                     </td>
                   </tr>
@@ -2127,14 +2124,10 @@ function ElectricSlotEditor({
                   </td>
                   <td className="px-3 py-2 text-right">
                     {rows.length > 1 ? (
-                      <button
-                        type="button"
+                      <DeleteButton
+                        label="Xóa khung giờ"
                         onClick={() => onSlotsChange(rows.filter((_, i) => i !== index))}
-                        aria-label="Xóa khung giờ"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        ×
-                      </button>
+                      />
                     ) : null}
                   </td>
                 </tr>

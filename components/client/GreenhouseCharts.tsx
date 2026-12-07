@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -1275,15 +1276,11 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                             ) : null}
                             <td className="px-1 py-1.5 text-center">
                               {rows.length > 1 ? (
-                                <button
-                                  type="button"
+                                <DeleteButton
+                                  label="Xóa dòng"
                                   onClick={() => removeDraftRow(key, rowIndex)}
-                                  title="Xóa dòng"
-                                  aria-label="Xóa dòng"
-                                  className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                                >
-                                  ×
-                                </button>
+                                  size="sm"
+                                />
                               ) : null}
                             </td>
                           </tr>

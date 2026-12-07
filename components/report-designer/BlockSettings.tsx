@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import { useState, type ReactNode } from "react";
 import { richLine, type BlockBorder, type DesignBlock, type TableColumn } from "@/lib/report-design";
 import type { ReportFieldDef } from "@/lib/report-config";
@@ -202,15 +203,12 @@ function TableColumns({
                   <button type="button" onClick={() => move(index, index + 1)} disabled={index === columns.length - 1} title="Xuống" className="px-0.5 text-slate-500 disabled:opacity-30">
                     ↓
                   </button>
-                  <button
-                    type="button"
+                  <DeleteButton
+                    label="Bỏ cột"
                     onClick={() => onChange(columns.filter((_, i) => i !== index))}
                     disabled={columns.length === 1}
-                    title="Bỏ cột"
-                    className="px-1 text-slate-400 hover:text-rose-600 disabled:opacity-30"
-                  >
-                    ×
-                  </button>
+                    size="sm"
+                  />
                 </li>
               );
             })}

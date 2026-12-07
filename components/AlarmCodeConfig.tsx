@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import { useEffect, useMemo, useState } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DEFAULT_ALARM_CONFIG, type AlarmCodeConfig as Config, type AlarmKind } from "@/lib/alarm-codes";
@@ -106,8 +107,6 @@ export function AlarmCodeConfig() {
 
   const input =
     "h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500";
-  const removeButton =
-    "inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600";
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
@@ -212,14 +211,10 @@ export function AlarmCodeConfig() {
                         </CustomSelect>
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          aria-label="Xóa loại cảnh báo"
-                          className={removeButton}
+                        <DeleteButton
+                          label="Xóa loại cảnh báo"
                           onClick={() => setTypes(types.filter((r) => r.key !== row.key))}
-                        >
-                          ×
-                        </button>
+                        />
                       </td>
                     </tr>
                   ))}
@@ -296,14 +291,10 @@ export function AlarmCodeConfig() {
                         />
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          aria-label="Xóa mã cảnh báo"
-                          className={removeButton}
+                        <DeleteButton
+                          label="Xóa mã cảnh báo"
                           onClick={() => setCodes(codes.filter((r) => r.key !== row.key))}
-                        >
-                          ×
-                        </button>
+                        />
                       </td>
                     </tr>
                   ))}
