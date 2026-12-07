@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.0",
+    date: "2026-12-07",
+    changes: [
+      add("Biểu giá điện theo khung giờ: chọn mỗi ngày trong tuần (Thứ 2 … Chủ nhật) dùng những khung giờ nào để tính tiền, VD Thứ 2 – Thứ 6 dùng 3 khung, Thứ 7 và Chủ nhật dùng khung \"Cả ngày\". Bảng \"Lịch áp dụng theo ngày\" ở Thư viện chi phí và Cấu hình → Chi phí, có nút \"Giống Thứ 2\" và báo ngày nào còn thiếu giờ hoặc trùng giờ."),
+      improve("Thay ô \"Chủ nhật\" của từng khung giờ bằng lịch áp dụng theo ngày. Biểu giá đã lưu vẫn tính như cũ."),
+    ],
+  },
+  {
     version: "1.20.0",
     date: "2026-12-07",
     changes: [

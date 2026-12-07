@@ -85,9 +85,48 @@ export type CustomTariffSlot = {
   price: string;
   /** Nhóm của khung (id trong danh sách nhóm: normal / off / peak hoặc nhóm tự thêm). */
   bandGroup?: string;
-  /** Có áp dụng Chủ nhật không (mặc định true trừ khung Cao điểm) */
+  /** Có áp dụng Chủ nhật không (mặc định true trừ khung Cao điểm). Bản cũ, có `days` thì dùng `days`. */
   applySunday?: boolean;
+  /** Các ngày trong tuần áp dụng khung này (0 = Chủ nhật, 1 = Thứ 2 … 6 = Thứ 7). Bỏ trống = theo applySunday. */
+  days?: number[];
 };
+
+/** Thứ tự hiển thị: Thứ 2 → Chủ nhật. */
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+export const WEEKDAY_LABELS: Record<number, string> = {
+  0: "Chủ nhật",
+  1: "Thứ 2",
+  2: "Thứ 3",
+  3: "Thứ 4",
+  4: "Thứ 5",
+  5: "Thứ 6",
+  6: "Thứ 7",
+};
+
+/** Đọc danh sách ngày đã lưu (0–6, không trùng); không phải mảng = null. */
+export function normalizeSlotDays(raw: unknown): number[] | null {
+  if (!Array.isArray(raw)) return null;
+  const days = new Set<number>();
+  for (const item of raw) {
+    const n = typeof item === "number" ? item : Number(item);
+    if (Number.isInteger(n) && n >= 0 && n <= 6) days.add(n);
+  }
+  return WEEKDAY_ORDER.filter((day) => days.has(day));
+}
+
+/** Các ngày khung giờ được áp dụng (khung cũ chưa chọn ngày: mọi ngày, trừ Chủ nhật nếu không áp dụng Chủ nhật). */
+export function slotDays(slot: Pick<CustomTariffSlot, "name" | "bandGroup" | "applySunday" | "days">): number[] {
+  const days = normalizeSlotDays(slot.days);
+  if (days) return days;
+  const isPeakLike = slot.bandGroup === "peak" || /cao\s*điểm/i.test(slot.name);
+  const sunday = slot.applySunday ?? !isPeakLike;
+  return WEEKDAY_ORDER.filter((day) => day !== 0 || sunday);
+}
+
+/** Các khung áp dụng cho một ngày trong tuần. */
+export function slotsForWeekday<T extends CustomTariffSlot>(slots: T[], weekday: number): T[] {
+  return slots.filter((slot) => slotDays(slot).includes(weekday));
+}
 
 /** Màu mặc định theo nhóm khung giờ. */
 export const SLOT_GROUP_COLORS: Record<TouBand, string> = { normal: "#27ae60", off: "#7ec8e3", peak: "#e67e22" };
@@ -253,7 +292,10 @@ export function resolveElectricityRateAt(
       if (entry.normDate <= dayKey) active = entry;
     }
     if (active.slots && active.slots.length > 0) {
-      const matched = matchCustomSlot(active.slots, weekday, minuteOfDay) ?? normalSlotRate(active.slots);
+      const matched =
+        matchCustomSlot(active.slots, weekday, minuteOfDay) ??
+        normalSlotRate(slotsForWeekday(active.slots, weekday)) ??
+        normalSlotRate(active.slots);
       if (matched) return matched;
     }
     const resolved = resolveTouPrices(active.voltageLevel, active.prices);
@@ -265,7 +307,10 @@ export function resolveElectricityRateAt(
   const configApplyDate = normalizeDateKey(config?.applyDate);
   const customSlots = Array.isArray(config?.slots) ? config!.slots : [];
   if (customSlots.length > 0 && (!configApplyDate || dayKey >= configApplyDate)) {
-    const matched = matchCustomSlot(customSlots, weekday, minuteOfDay) ?? normalSlotRate(customSlots);
+    const matched =
+      matchCustomSlot(customSlots, weekday, minuteOfDay) ??
+      normalSlotRate(slotsForWeekday(customSlots, weekday)) ??
+      normalSlotRate(customSlots);
     if (matched) return matched;
   }
 
@@ -281,7 +326,7 @@ export function slotBandGroup(slot: Pick<CustomTariffSlot, "name" | "bandGroup">
 }
 
 /**
- * Giờ không thuộc khung tự đặt nào (VD Chủ nhật trong khung Cao điểm không áp dụng Chủ nhật, hoặc giờ bị bỏ trống):
+ * Giờ không thuộc khung tự đặt nào (VD ngày không áp dụng khung Cao điểm, hoặc giờ bị bỏ trống):
  * tính theo khung nhóm Bình thường đầu tiên có giá (không còn nhóm Bình thường thì khung có giá đầu tiên).
  */
 export function normalSlotRate(slots: CustomTariffSlot[]): { price: number; band: string; slotName: string } | null {
@@ -299,10 +344,7 @@ function matchCustomSlot(
   for (const slot of slots) {
     const price = parseTariffPrice(slot.price);
     if (price <= 0) continue;
-    const isPeakLike =
-      slot.bandGroup === "peak" || /cao\s*điểm/i.test(slot.name);
-    const applySun = slot.applySunday ?? !isPeakLike;
-    if (weekday === 0 && !applySun) continue;
+    if (!slotDays(slot).includes(weekday)) continue;
     const startMin = parseHmMinutes(slot.from, false);
     const endMin = parseHmMinutes(slot.to, true);
     const inSlot =

@@ -65,6 +65,10 @@ import {
   INDUSTRIAL_VOLTAGE_LEVELS,
   pricesForLevel,
   resolveTouPrices,
+  slotDays,
+  slotsForWeekday,
+  WEEKDAY_LABELS,
+  WEEKDAY_ORDER,
   type CustomTariffSlot,
   type TariffHistoryEntry,
   type TouBand,
@@ -1976,9 +1980,10 @@ export function CostPanel({
 
 /**
  * Biểu giá điện theo khung giờ tự đặt (giống bảng khung giờ của nước / khí): mỗi khung có tên, giờ, nhóm quy đổi
- * (Bình thường / Thấp điểm / Cao điểm, dùng cho thống kê), có áp dụng Chủ nhật không và đơn giá.
+ * (Bình thường / Thấp điểm / Cao điểm, dùng cho thống kê) và đơn giá; bảng "Lịch áp dụng" chọn mỗi ngày (Thứ 2 … Chủ nhật)
+ * dùng những khung nào (VD Thứ 2–6 dùng 3 khung, Thứ 7 / Chủ nhật dùng 2 khung).
  * Chưa đặt khung nào thì hiển thị 4 khung theo lịch EVN với đơn giá hiện tại; sửa một ô là lưu thành khung riêng.
- * Giờ không thuộc khung nào (VD Chủ nhật trong khung không áp dụng Chủ nhật) tính theo khung Bình thường đầu tiên.
+ * Giờ không thuộc khung nào của ngày đó tính theo khung Bình thường đầu tiên.
  */
 function ElectricSlotEditor({
   groups,
@@ -2008,10 +2013,37 @@ function ElectricSlotEditor({
   const firstGroup = groups[0]?.id ?? "normal";
   const patch = (index: number, change: Partial<Slot>) =>
     onSlotsChange(rows.map((slot, i) => (i === index ? { ...slot, ...change } : slot)));
-  const issues = bandIssues(rows.map((slot) => ({ id: slot.id, label: slot.name, from: slot.from, to: slot.to, price: slot.price })));
+  const toBands = (list: Slot[]) =>
+    list.map((slot) => ({ id: slot.id, label: slot.name, from: slot.from, to: slot.to, price: slot.price }));
+  const issues = bandIssues(toBands(rows));
   const normalRow = rows.find((slot) => (slot.bandGroup ?? "normal") === "normal" && parseTariffPrice(slot.price) > 0);
   const missingPrice = rows.some((slot) => !(parseTariffPrice(slot.price) > 0));
-  const sundayOff = rows.filter((slot) => slot.applySunday === false).map((slot) => slot.name || "(chưa đặt tên)");
+  /** Mỗi ngày: các khung áp dụng, giờ còn trống, giờ trùng (giờ sai định dạng đã báo riêng). */
+  const dayChecks = WEEKDAY_ORDER.map((day) => {
+    const list = slotsForWeekday(rows, day);
+    const check = bandIssues(toBands(list));
+    return { day, count: list.length, gaps: check.gaps, overlaps: check.overlaps };
+  });
+  const unusedSlots = rows.filter((slot) => slotDays(slot).length === 0).map((slot) => slot.name || "(chưa đặt tên)");
+  const setDays = (index: number, days: number[]) => {
+    const ordered = WEEKDAY_ORDER.filter((day) => days.includes(day));
+    patch(index, { days: ordered, applySunday: ordered.includes(0) });
+  };
+  const toggleDay = (index: number, day: number, on: boolean) => {
+    const current = slotDays(rows[index]);
+    setDays(index, on ? [...current, day] : current.filter((item) => item !== day));
+  };
+  /** Ngày `day` dùng đúng các khung như Thứ 2. */
+  const copyMonday = (day: number) =>
+    onSlotsChange(
+      rows.map((slot) => {
+        const current = slotDays(slot);
+        const want = current.includes(1);
+        const next = want ? [...current.filter((item) => item !== day), day] : current.filter((item) => item !== day);
+        const ordered = WEEKDAY_ORDER.filter((item) => next.includes(item));
+        return { ...slot, days: ordered, applySunday: ordered.includes(0) };
+      }),
+    );
   return (
     <div className="space-y-4" data-electric-slots>
       <div>
@@ -2032,14 +2064,13 @@ function ElectricSlotEditor({
       <SlotGroupEditor groups={groups} onGroups={onGroups} usedIds={[...new Set(rows.map(groupOf))]} />
 
       <div className="overflow-x-auto rounded-md border border-slate-200">
-        <table className="w-full min-w-[940px] text-left text-sm">
+        <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-400">
             <tr>
               <th className="min-w-[200px] px-3 py-2">TÊN KHUNG GIỜ</th>
               <th className="w-36 px-3 py-2">TỪ (GIỜ : PHÚT)</th>
               <th className="w-36 px-3 py-2">ĐẾN (GIỜ : PHÚT)</th>
               <th className="w-36 px-3 py-2">NHÓM</th>
-              <th className="w-20 px-3 py-2 text-center">CHỦ NHẬT</th>
               <th className="w-36 px-3 py-2">ĐƠN GIÁ (đ/kWh)</th>
               <th className="w-12 px-3 py-2" />
             </tr>
@@ -2047,7 +2078,6 @@ function ElectricSlotEditor({
           <tbody className="divide-y divide-slate-100">
             {rows.map((slot, index) => {
               const group = groupOf(slot);
-              const sunday = slot.applySunday ?? group !== "peak";
               return (
                 <tr key={slot.id} data-slot-row>
                   <td className="px-3 py-2">
@@ -2085,15 +2115,6 @@ function ElectricSlotEditor({
                       ))}
                     </CustomSelect>
                   </td>
-                  <td className="px-3 py-2 text-center">
-                    <input
-                      type="checkbox"
-                      aria-label="Áp dụng Chủ nhật"
-                      checked={sunday}
-                      onChange={(e) => patch(index, { applySunday: e.target.checked })}
-                      className="h-4 w-4 accent-emerald-600"
-                    />
-                  </td>
                   <td className="px-3 py-2">
                     <input
                       value={slot.price}
@@ -2127,21 +2148,7 @@ function ElectricSlotEditor({
           {issues.invalid.length ? (
             <p className="text-rose-600">Giờ không hợp lệ ở: {issues.invalid.join(", ")} (định dạng HH:MM, VD 06:30).</p>
           ) : null}
-          {issues.gaps.length ? (
-            <p className="text-amber-700">
-              Chưa có khung giờ cho: {issues.gaps.join(", ")} — điện năng trong khoảng này tính theo khung Bình thường
-              {normalRow ? ` (${normalRow.price} đ/kWh)` : ""}.
-            </p>
-          ) : null}
-          {issues.overlaps.length ? (
-            <p className="text-amber-700">Các khung trùng nhau ở: {issues.overlaps.join(", ")} — tính theo khung đứng trước.</p>
-          ) : null}
           {missingPrice ? <p className="text-amber-700">Có khung chưa đặt đơn giá (khung đó tính theo khung Bình thường).</p> : null}
-          {sundayOff.length ? (
-            <p className="text-slate-500">
-              Chủ nhật không áp dụng: {sundayOff.join(", ")} — giờ đó tính theo khung Bình thường.
-            </p>
-          ) : null}
         </div>
         <button
           type="button"
@@ -2157,6 +2164,7 @@ function ElectricSlotEditor({
                 price: "",
                 bandGroup: firstGroup,
                 applySunday: true,
+                days: [...WEEKDAY_ORDER],
               },
             ])
           }
@@ -2164,6 +2172,84 @@ function ElectricSlotEditor({
         >
           + THÊM KHUNG GIỜ
         </button>
+      </div>
+
+      <div className="space-y-2" data-slot-schedule>
+        <div>
+          <p className="text-[11px] font-semibold tracking-wide text-slate-400">LỊCH ÁP DỤNG THEO NGÀY</p>
+          <p className="mt-0.5 text-[11.5px] text-slate-500">
+            Chọn mỗi ngày trong tuần dùng những khung giờ nào để tính tiền (VD Thứ 2 – Thứ 6 dùng 3 khung, Thứ 7 và Chủ
+            nhật dùng 2 khung). Giờ trong ngày không thuộc khung nào tính theo khung Bình thường
+            {normalRow ? ` (${normalRow.price} đ/kWh)` : ""}; các khung trùng giờ thì tính theo khung đứng trước.
+          </p>
+        </div>
+        <div className="overflow-x-auto rounded-md border border-slate-200">
+          <table className="w-full text-left text-sm" style={{ minWidth: `${260 + rows.length * 120}px` }}>
+            <thead className="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-400">
+              <tr>
+                <th className="w-24 px-3 py-2">NGÀY</th>
+                {rows.map((slot) => (
+                  <th key={slot.id} className="px-2 py-2 text-center font-semibold normal-case">
+                    <span className="flex items-center justify-center gap-1.5">
+                      <span className="h-3 w-1 shrink-0 rounded-full" style={{ backgroundColor: colorOf(groupOf(slot)) }} />
+                      <span className="max-w-[140px] truncate text-[12px] text-slate-600">{slot.name || "(chưa đặt tên)"}</span>
+                    </span>
+                    <span className="block font-mono text-[10.5px] font-normal text-slate-400">
+                      {slot.from || "--:--"}–{slot.to || "--:--"}
+                    </span>
+                  </th>
+                ))}
+                <th className="min-w-[200px] px-3 py-2">KIỂM TRA</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {dayChecks.map((check) => (
+                <tr key={check.day} data-day-row={check.day}>
+                  <td className="px-3 py-2">
+                    <span className="block font-semibold text-slate-700">{WEEKDAY_LABELS[check.day]}</span>
+                    {check.day !== 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => copyMonday(check.day)}
+                        className="text-[10.5px] font-semibold text-emerald-600 hover:underline"
+                      >
+                        Giống Thứ 2
+                      </button>
+                    ) : null}
+                  </td>
+                  {rows.map((slot, index) => (
+                    <td key={slot.id} className="px-2 py-2 text-center">
+                      <input
+                        type="checkbox"
+                        aria-label={`${WEEKDAY_LABELS[check.day]} dùng ${slot.name || "khung chưa đặt tên"}`}
+                        checked={slotDays(slot).includes(check.day)}
+                        onChange={(e) => toggleDay(index, check.day, e.target.checked)}
+                        className="h-4 w-4 cursor-pointer accent-emerald-600"
+                      />
+                    </td>
+                  ))}
+                  <td className="px-3 py-2 text-[11.5px]" data-day-status>
+                    {check.count === 0 ? (
+                      <span className="text-amber-700">Chưa chọn khung nào — cả ngày tính theo khung Bình thường</span>
+                    ) : check.gaps.length || check.overlaps.length ? (
+                      <span className="block space-y-0.5">
+                        {check.gaps.length ? <span className="block text-amber-700">Thiếu giờ: {check.gaps.join(", ")}</span> : null}
+                        {check.overlaps.length ? (
+                          <span className="block text-amber-700">Trùng giờ: {check.overlaps.join(", ")}</span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="text-emerald-700">Đủ 24 giờ ({check.count} khung)</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {unusedSlots.length ? (
+          <p className="text-[11.5px] text-slate-500">Khung chưa dùng ngày nào: {unusedSlots.join(", ")}.</p>
+        ) : null}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">

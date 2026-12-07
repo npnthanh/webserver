@@ -1,5 +1,6 @@
 import { dbFetch, emitDbChange } from "@/lib/db-client";
 import type { UtilityBand } from "@/lib/utility-tariff";
+import { normalizeSlotDays } from "@/lib/industrial-electricity";
 import {
   normalizeGroups,
   normalizeTiers,
@@ -24,6 +25,8 @@ export type CostTemplateSlot = {
   bandGroup?: string;
   /** Có áp dụng ngày Chủ nhật không (mặc định có). */
   applySunday?: boolean;
+  /** Ngày trong tuần áp dụng (0 = Chủ nhật … 6 = Thứ 7). */
+  days?: number[];
 };
 
 export type CostTemplate = {
@@ -87,6 +90,7 @@ export function normalizeCostTemplates(payload: unknown): CostTemplate[] {
               price: text(slot.price),
               ...(text(slot.bandGroup) ? { bandGroup: text(slot.bandGroup) } : {}),
               ...(typeof slot.applySunday === "boolean" ? { applySunday: slot.applySunday } : {}),
+              ...(normalizeSlotDays(slot.days) ? { days: normalizeSlotDays(slot.days)! } : {}),
             };
           }),
           ...(normalizeGroups(electricity.groups).length ? { groups: normalizeGroups(electricity.groups) } : {}),
