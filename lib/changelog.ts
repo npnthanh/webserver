@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.22.0",
+    date: "2026-12-09",
+    changes: [
+      add(
+        "Trạng thái dự án \"Tạm dừng\" nay có tác dụng: hệ thống vẫn ghi số liệu nhưng không phát sinh cảnh báo mới và không gửi thông báo; trang dự án hiện dải báo đang tạm dừng. Chuyển lại \"Hoạt động\" là cảnh báo chạy tiếp. Ô chọn trạng thái có ghi chú tác dụng của từng trạng thái.",
+      ),
+    ],
+  },
+  {
     version: "1.21.6",
     date: "2026-12-09",
     changes: [

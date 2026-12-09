@@ -114,13 +114,15 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
   try {
     await ensureProjectSettingsTable();
     await fixMisclassifiedAlertCategories();
-    let projectIds: string[] = [];
-    if (targetProjectId) {
-      projectIds = [targetProjectId];
-    } else {
-      const projRows = await queryRows<Row>("SELECT id FROM projects ORDER BY id LIMIT 500").catch(() => [] as Row[]);
-      projectIds = projRows.map((r) => asString(r.id)).filter(Boolean);
-    }
+    // Dự án "Tạm dừng": không sinh cảnh báo mới (dữ liệu vẫn ghi bình thường). Bật lại "Hoạt động" là đánh giá tiếp.
+    const projRows = await (targetProjectId
+      ? queryRows<Row>("SELECT id, status FROM projects WHERE id = ? LIMIT 1", [targetProjectId])
+      : queryRows<Row>("SELECT id, status FROM projects ORDER BY id LIMIT 500")
+    ).catch(() => [] as Row[]);
+    const projectIds = projRows
+      .filter((r) => asString(r.status) !== "paused")
+      .map((r) => asString(r.id))
+      .filter(Boolean);
 
     const nowMs = Date.now();
     for (const pid of projectIds) {

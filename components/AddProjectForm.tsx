@@ -368,6 +368,13 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                 </CustomSelect>
                 <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
               </div>
+              <span className="mt-1 block text-[11px] text-slate-500">
+                {status === "paused"
+                  ? "Tạm dừng: vẫn ghi số liệu, nhưng không phát sinh cảnh báo mới và không gửi thông báo."
+                  : status === "maintenance"
+                    ? "Bảo trì: chỉ là nhãn hiển thị, dự án vẫn chạy và cảnh báo bình thường."
+                    : "Hoạt động: ghi số liệu, phát sinh cảnh báo và gửi thông báo bình thường."}
+              </span>
             </Field>
           </div>
 

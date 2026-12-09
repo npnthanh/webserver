@@ -231,6 +231,14 @@ export function ClientShell({
         ) : null}
       </div>
 
+      {resolved.status === "paused" ? (
+        <div
+          data-project-paused
+          className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800 sm:px-6"
+        >
+          Dự án đang tạm dừng: hệ thống vẫn ghi số liệu nhưng không phát sinh cảnh báo mới và không gửi thông báo.
+        </div>
+      ) : null}
       <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
 
       <footer className="hidden sm:flex h-9 shrink-0 items-center justify-between gap-4 border-t border-slate-200/80 bg-white px-4 text-[11px] text-slate-400 sm:px-6">

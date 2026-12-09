@@ -509,7 +509,7 @@ export async function notifyAlertEvent(notice: AlertNotice) {
     if (!anyEnabled) return;
 
     const [projectRows, recipients] = await Promise.all([
-      queryRows<Row>("SELECT name FROM projects WHERE id = ? LIMIT 1", [notice.projectId]),
+      queryRows<Row>("SELECT name, status FROM projects WHERE id = ? LIMIT 1", [notice.projectId]),
       queryRows<Row>(
         `SELECT name, email, phone, channels, telegram_chat_id AS telegramChatId, zalo_user_id AS zaloUserId
            FROM alert_recipients WHERE project_id = ?`,
@@ -517,6 +517,8 @@ export async function notifyAlertEvent(notice: AlertNotice) {
       ),
     ]);
     if (!recipients.length) return;
+    // Dự án "Tạm dừng": không gửi thông báo cảnh báo.
+    if (text(projectRows[0]?.status) === "paused") return;
     const projectName = text(projectRows[0]?.name) || notice.projectId;
     const severity = SEVERITY_LABEL[notice.severity] ?? notice.severity.toUpperCase();
     const at = formatStoredVietnam(notice.occurredAt) ?? notice.occurredAt;
