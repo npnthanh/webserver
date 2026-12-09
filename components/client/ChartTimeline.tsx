@@ -117,7 +117,7 @@ export function ChartTimeline({
         onPointerDown={handleTrackClick}
         className={`relative ${
           compact ? "h-7" : "h-8"
-        } w-full cursor-pointer touch-none select-none rounded-[3px] border border-slate-300 bg-slate-50/80`}
+        } w-full cursor-pointer touch-none select-none rounded-[3px] border border-line-strong bg-canvas/80`}
       >
         {spark ? (
           <svg
@@ -156,7 +156,7 @@ export function ChartTimeline({
           className="group absolute -top-0.5 -bottom-0.5 z-10 flex w-6 cursor-ew-resize touch-none items-center justify-center"
           title="Kéo để chỉnh điểm bắt đầu"
         >
-          <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-white shadow-xs group-hover:bg-sky-50">
+          <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-surface shadow-xs group-hover:bg-sky-50">
             <span className="h-3.5 w-0.5 bg-sky-600" />
           </div>
         </div>
@@ -168,22 +168,22 @@ export function ChartTimeline({
           className="group absolute -top-0.5 -bottom-0.5 z-10 flex w-6 cursor-ew-resize touch-none items-center justify-center"
           title="Kéo để chỉnh điểm kết thúc"
         >
-          <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-white shadow-xs group-hover:bg-sky-50">
+          <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-surface shadow-xs group-hover:bg-sky-50">
             <span className="h-3.5 w-0.5 bg-sky-600" />
           </div>
         </div>
       </div>
 
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>
-          Đang xem: <strong className="font-mono text-slate-700">{startLabel}</strong> →{" "}
-          <strong className="font-mono text-slate-700">{endLabel}</strong>
+          Đang xem: <strong className="font-mono text-ink-2">{startLabel}</strong> →{" "}
+          <strong className="font-mono text-ink-2">{endLabel}</strong>
         </span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => stepZoom(-Math.max(2, Math.round(last * 0.2)))}
-            className="rounded border border-slate-200 bg-white px-2 py-0.5 font-bold text-slate-700 hover:border-sky-400 hover:text-sky-600"
+            className="rounded border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-sky-400 hover:text-sky-600"
             title="Phóng to (+)"
           >
             +
@@ -191,7 +191,7 @@ export function ChartTimeline({
           <button
             type="button"
             onClick={() => stepZoom(Math.max(2, Math.round(last * 0.2)))}
-            className="rounded border border-slate-200 bg-white px-2 py-0.5 font-bold text-slate-700 hover:border-sky-400 hover:text-sky-600"
+            className="rounded border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-sky-400 hover:text-sky-600"
             title="Thu nhỏ (-)"
           >
             −
@@ -202,7 +202,7 @@ export function ChartTimeline({
             className={`rounded border px-2 py-0.5 font-semibold ${
               isZoomed
                 ? "border-sky-500 bg-sky-50 text-sky-700 hover:bg-sky-100"
-                : "border-slate-200 bg-slate-50 text-slate-400"
+                : "border-line bg-canvas text-muted"
             }`}
           >
             100%

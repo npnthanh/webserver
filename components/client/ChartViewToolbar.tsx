@@ -129,17 +129,17 @@ export function ChartDataTable({
 
   return (
     <div className="mt-3">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas/80 px-3.5 py-2.5">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-slate-800">
+          <p className="text-xs font-semibold text-ink">
             {rowCountLabel ?? `Bảng số liệu (${rows.length} dòng dữ liệu)`}
           </p>
-          {subtitle ? <p className="mt-0.5 text-[11px] text-slate-500">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-0.5 text-xs text-muted">{subtitle}</p> : null}
         </div>
         <button
           type="button"
           onClick={handleExport}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
         >
           <ExcelIcon className="h-3.5 w-3.5" />
           Xuất Excel (.xlsx)
@@ -147,12 +147,12 @@ export function ChartDataTable({
       </div>
 
       {rows.length === 0 ? (
-        <p className="py-12 text-center text-sm text-slate-400">{emptyMessage}</p>
+        <p className="py-12 text-center text-sm text-muted">{emptyMessage}</p>
       ) : (
-        <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200 bg-white">
+        <div className="max-h-[420px] overflow-auto rounded-lg border border-line bg-surface">
           <table className="w-full min-w-[480px] text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
-              <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-500">
+            <thead className="sticky top-0 z-10 bg-canvas/95 backdrop-blur-xs">
+              <tr className="border-b border-line text-xs font-semibold text-muted">
                 {columns.map((col, idx) => (
                   <th
                     key={`${col.header}-${idx}`}
@@ -164,10 +164,10 @@ export function ChartDataTable({
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {rows.map((row, rowIdx) => (
-                <tr key={`${row.label}-${rowIdx}`} className="text-slate-600 hover:bg-slate-50/70">
-                  <td className="px-3 py-2 font-medium whitespace-nowrap text-slate-700">
+                <tr key={`${row.label}-${rowIdx}`} className="text-ink-2 hover:bg-canvas/70">
+                  <td className="px-3 py-2 font-medium whitespace-nowrap text-ink-2">
                     {row.label}
                   </td>
                   {row.values.map((cell, cellIdx) => (
@@ -206,8 +206,8 @@ function ToolbarIconBtn({
       type="button"
       title={label}
       onClick={onClick}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 transition-colors ${
-        active ? "bg-slate-100 text-slate-900" : "hover:bg-slate-100 hover:text-slate-700"
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors ${
+        active ? "bg-subtle text-ink" : "hover:bg-subtle hover:text-ink-2"
       }`}
     >
       {children}

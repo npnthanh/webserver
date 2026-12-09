@@ -39,20 +39,20 @@ export function ClientDashboard({ project }: { project: Project }) {
 
   const today = vietnamNow().date;
   return (
-    <div className="min-h-full bg-[#f4f6f8]">
+    <div className="min-h-full bg-canvas">
       <div className="mx-auto flex max-w-[1320px] flex-col gap-4 px-3 py-4 sm:px-6 sm:py-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-slate-900 sm:text-[30px]">{project.customer}</h1>
+          <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-[30px]">{project.customer}</h1>
           <div className="flex flex-wrap items-center gap-2.5">
             {last ? (
-              <span className="text-[13px] text-slate-500">
+              <span className="text-[13px] text-muted">
                 Cập nhật {last.date === today ? last.label.slice(11, 16) : last.label.slice(0, 16)}
               </span>
             ) : null}
             {canConfigure ? (
               <Link
                 href={`/chinh-sua-du-an/${encodeURIComponent(project.id)}/trang-chu`}
-                className="inline-flex h-10 items-center rounded-[10px] border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex h-10 items-center rounded-[10px] border border-line bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-canvas"
               >
                 Cấu hình
               </Link>
@@ -68,7 +68,7 @@ export function ClientDashboard({ project }: { project: Project }) {
         {base ? (
           <DashboardView projectId={project.id} config={base.config} base={base} context={context} />
         ) : (
-          <p className="py-20 text-center text-sm text-slate-400">Đang tải trang chủ...</p>
+          <p className="py-20 text-center text-sm text-muted">Đang tải trang chủ...</p>
         )}
       </div>
     </div>

@@ -705,24 +705,24 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
     <div className="mx-auto max-w-[1600px] p-4 sm:p-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
         {/* Cột trái: Cây phân cấp phát thải */}
-        <aside className="self-start rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs lg:sticky lg:top-6">
+        <aside className="self-start rounded-card border border-line bg-surface p-4 shadow-xs lg:sticky lg:top-6">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-bold tracking-wider text-slate-500 uppercase">
+            <h2 className="text-xs font-bold tracking-wider text-muted uppercase">
               Danh mục nguồn phát thải
             </h2>
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">
               {computedRows.length} nguồn
             </span>
           </div>
 
           {/* Ô tìm kiếm */}
           <div className="relative mb-3">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm nguồn phát thải..."
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pr-3 pl-8 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white"
+              className="h-9 w-full rounded-xl border border-line bg-canvas/70 pr-3 pl-8 text-xs text-ink-2 outline-none placeholder:text-muted focus:border-brand focus:bg-surface"
             />
           </div>
 
@@ -732,8 +732,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             onClick={() => setSelection({ kind: "all" })}
             className={`mb-2 flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-all ${
               selection.kind === "all"
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                ? "bg-brand text-white shadow-xs"
+                : "bg-canvas text-ink-2 hover:bg-subtle"
             }`}
           >
             <span className="flex items-center gap-2">
@@ -741,10 +741,10 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               <span>Tổng hợp toàn nhà máy</span>
             </span>
             <span
-              className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] ${
+              className={`rounded-md px-1.5 py-0.5 font-mono text-xs ${
                 selection.kind === "all"
                   ? "bg-white/20 text-white"
-                  : "bg-white text-slate-600"
+                  : "bg-surface text-ink-2"
               }`}
             >
               {formatNumber(grandTotalTons)} t
@@ -763,13 +763,13 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               return (
                 <div
                   key={sc.id}
-                  className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50"
+                  className="overflow-hidden rounded-xl border border-line bg-canvas/50"
                 >
                   <div
                     className={`flex items-center justify-between px-2.5 py-2 transition-colors ${
                       scopeActive
-                        ? "bg-emerald-50 text-emerald-900"
-                        : "hover:bg-slate-100/80"
+                        ? "bg-brand-soft text-brand-deep"
+                        : "hover:bg-subtle/80"
                     }`}
                   >
                     <button
@@ -781,10 +781,10 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: colors.dot }}
                       />
-                      <span className="truncate text-xs font-bold text-slate-800">
+                      <span className="truncate text-xs font-bold text-ink">
                         {sc.label}
                       </span>
-                      <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200/70">
+                      <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs font-semibold text-muted ring-1 ring-line">
                         {formatNumber(scTotal)} t
                       </span>
                     </button>
@@ -792,7 +792,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       type="button"
                       onClick={() => toggleScopeExpand(sc.id)}
                       aria-label={`Thu gọn / mở rộng ${sc.label}`}
-                      className="ml-1 flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-white hover:text-slate-600"
+                      className="ml-1 flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-surface hover:text-ink-2"
                     >
                       <ChevronDownIcon
                         className={`h-3.5 w-3.5 transition-transform ${
@@ -803,7 +803,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                   </div>
 
                   {isOpen && (
-                    <ul className="space-y-0.5 border-t border-slate-100 bg-white p-1.5">
+                    <ul className="space-y-0.5 border-t border-line bg-surface p-1.5">
                       {sc.items.map((item) => {
                         const active =
                           selection.kind === "source" && selection.sourceId === item.id;
@@ -816,12 +816,12 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                               }
                               className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                                 active
-                                  ? "bg-emerald-50 font-semibold text-emerald-800 ring-1 ring-emerald-200"
-                                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                                  ? "bg-brand-soft font-semibold text-brand ring-1 ring-brand/30"
+                                  : "text-ink-2 hover:bg-canvas hover:text-ink"
                               }`}
                             >
                               <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                              <span className="shrink-0 font-mono text-[11px] text-slate-500">
+                              <span className="shrink-0 font-mono text-xs text-muted">
                                 {formatNumber(item.tons)}
                               </span>
                             </button>
@@ -829,7 +829,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                         );
                       })}
                       {sc.items.length === 0 && (
-                        <li className="px-2.5 py-2 text-[11px] text-slate-400">
+                        <li className="px-2.5 py-2 text-xs text-muted">
                           Không có nguồn phù hợp
                         </li>
                       )}
@@ -844,18 +844,18 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
         {/* Khu vực chính */}
         <div className="space-y-6">
           {/* Header ngữ cảnh + Bộ lọc thời gian */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-surface px-5 py-4 shadow-xs">
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-slate-900">{headerTitle}</h1>
-                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                <h1 className="text-base font-bold text-ink">{headerTitle}</h1>
+                <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
                   {formatNumber(totalSelectedTons)} tấn CO₂e
                 </span>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-2">
                   {getTimeFilterLabel(effectiveTimeFilter)}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">{headerSubtitle}</p>
+              <p className="mt-0.5 text-xs text-muted">{headerSubtitle}</p>
             </div>
             <TimeFilterBar
               value={effectiveTimeFilter}
@@ -874,7 +874,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                     key={sc.id}
                     type="button"
                     onClick={() => setSelection({ kind: "scope", scope: sc.id })}
-                    className="group rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition-all hover:border-emerald-300 hover:shadow-sm"
+                    className="group rounded-card border border-line bg-surface p-4 text-left shadow-xs transition-all hover:border-brand/40 hover:shadow-sm"
                   >
                     <div className="flex items-center justify-between">
                       <span
@@ -890,22 +890,22 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                         />
                         {sc.label} ({sc.short})
                       </span>
-                      <span className="text-xs font-semibold text-slate-400 group-hover:text-emerald-600">
+                      <span className="text-xs font-semibold text-muted group-hover:text-brand">
                         {sc.count} nguồn →
                       </span>
                     </div>
                     <div className="mt-3 flex items-baseline justify-between">
                       <div>
-                        <span className="font-mono text-2xl font-bold text-slate-900">
+                        <span className="font-mono text-2xl font-bold text-ink">
                           {formatNumber(sc.tons)}
                         </span>
-                        <span className="ml-1.5 text-xs text-slate-500">tấn CO₂e</span>
+                        <span className="ml-1.5 text-xs text-muted">tấn CO₂e</span>
                       </div>
-                      <span className="font-mono text-sm font-semibold text-slate-700">
+                      <span className="font-mono text-sm font-semibold text-ink-2">
                         {formatNumber(sc.share, 1)}%
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-slate-400">{sc.desc}</p>
+                    <p className="mt-1 text-xs text-muted">{sc.desc}</p>
                   </button>
                 );
               })}
@@ -914,13 +914,13 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
 
           {/* Hàng trên: Bảng chi tiết + Biểu đồ tròn */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <section className="rounded-card border border-line bg-surface p-5 shadow-xs">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase">
+                  <h2 className="text-xs font-bold tracking-wider text-ink uppercase">
                     Chi tiết phát thải (Tấn CO₂e)
                   </h2>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
+                  <p className="mt-0.5 text-xs text-muted">
                     {selection.kind === "all"
                       ? `Tổng hợp ${selectedWithLocalShare.length} nguồn phát thải (${formatNumber(totalSelectedTons)} tấn CO₂e)`
                       : `Hiển thị ${selectedWithLocalShare.length} mục đã chọn`}
@@ -930,7 +930,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                   <button
                     type="button"
                     onClick={() => setSelection({ kind: "all" })}
-                    className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                    className="rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-canvas"
                   >
                     Xem tất cả
                   </button>
@@ -940,7 +940,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 text-[11px] font-semibold text-slate-400 uppercase">
+                    <tr className="border-b border-line text-xs font-semibold text-muted uppercase">
                       <th className="pb-2.5">Hạng mục</th>
                       <th className="pb-2.5">Phạm vi</th>
                       <th className="pb-2.5">Số liệu</th>
@@ -948,7 +948,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       <th className="pb-2.5 text-right">Tỷ trọng (%)</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-line">
                     {selectedWithLocalShare.map((row) => {
                       const colors = SCOPE_COLORS[row.scope];
                       const fixedUnit = row.manualUnit || "lít";
@@ -958,14 +958,14 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                           onClick={() =>
                             setSelection({ kind: "source", sourceId: row.id })
                           }
-                          className="cursor-pointer text-slate-700 transition-colors hover:bg-slate-50/80"
+                          className="cursor-pointer text-ink-2 transition-colors hover:bg-canvas/80"
                         >
-                          <td className="py-3 pr-2 font-medium text-slate-800">
+                          <td className="py-3 pr-2 font-medium text-ink">
                             {row.name}
                           </td>
                           <td className="py-3 pr-2">
                             <span
-                              className="inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold"
+                              className="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold"
                               style={{
                                 backgroundColor: colors.badgeBg,
                                 color: colors.badgeText,
@@ -984,9 +984,9 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                             }}
                           >
                             {row.method === "meter" ? (
-                              <span className="text-[11px] text-slate-400">Từ điểm đo</span>
+                              <span className="text-xs text-muted">Từ điểm đo</span>
                             ) : !canEnterData ? (
-                              <span className="text-[11px] font-medium text-slate-600">
+                              <span className="text-xs font-medium text-ink-2">
                                 {row.activityValue != null && row.activityValue > 0
                                   ? `${formatNumber(row.activityValue)} ${fixedUnit}`
                                   : "Chưa nhập"}
@@ -994,7 +994,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                             ) : (
                               <button
                                 type="button"
-                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                                className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand hover:bg-emerald-100"
                                 title="Nhấn để nhập bảng số liệu 12 tháng hoặc import từ Excel"
                               >
                                 {row.activityValue != null && row.activityValue > 0 ? (
@@ -1007,10 +1007,10 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                               </button>
                             )}
                           </td>
-                          <td className="py-3 text-right font-mono text-slate-800">
+                          <td className="py-3 text-right font-mono text-ink">
                             {formatNumber(row.tons)}
                           </td>
-                          <td className="py-3 text-right font-mono font-semibold text-slate-900">
+                          <td className="py-3 text-right font-mono font-semibold text-ink">
                             {formatNumber(row.localShare, 1)}%
                           </td>
                         </tr>
@@ -1021,8 +1021,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               </div>
 
               {/* Thanh tỷ trọng trực quan */}
-              <div className="mt-6 border-t border-slate-100 pt-5">
-                <h3 className="mb-4 text-xs font-bold tracking-wider text-slate-800 uppercase">
+              <div className="mt-6 border-t border-line pt-5">
+                <h3 className="mb-4 text-xs font-bold tracking-wider text-ink uppercase">
                   Biểu đồ tỷ trọng phát thải
                 </h3>
                 <div className="space-y-3.5">
@@ -1041,11 +1041,11 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       }))
                   ).map((bar) => (
                     <div key={bar.id}>
-                      <div className="mb-1 flex justify-between text-xs text-slate-700">
+                      <div className="mb-1 flex justify-between text-xs text-ink-2">
                         <span className="truncate pr-2">{bar.label}</span>
                         <span className="font-semibold">{formatNumber(bar.share, 1)}%</span>
                       </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-subtle">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{
@@ -1061,14 +1061,14 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             </section>
 
             {/* Biểu đồ tròn */}
-            <section className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+            <section className="flex flex-col rounded-card border border-line bg-surface p-5 shadow-xs">
               <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase">
+                <h2 className="text-xs font-bold tracking-wider text-ink uppercase">
                   {selection.kind === "all"
                     ? "Cơ cấu theo phạm vi (Scope 1, 2, 3)"
                     : "Biểu đồ tròn phát thải"}
                 </h2>
-                <span className="text-[11px] text-slate-400">Đơn vị: %</span>
+                <span className="text-xs text-muted">Đơn vị: %</span>
               </div>
               <div className="flex flex-1 flex-col items-center justify-center py-4">
                 <PieChart slices={pieSlices} total={totalSelectedTons} />
@@ -1077,13 +1077,13 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           </div>
 
           {/* Biểu đồ cột theo thời gian */}
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <section className="rounded-card border border-line bg-surface p-5 shadow-xs">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-xs font-bold tracking-wider text-slate-800 uppercase">
+                <h2 className="text-xs font-bold tracking-wider text-ink uppercase">
                   Biểu đồ cột theo thời gian
                 </h2>
-                <p className="mt-0.5 text-[11px] text-slate-400">
+                <p className="mt-0.5 text-xs text-muted">
                   Lượng phát thải (Tấn CO₂e) của mục đang chọn ·{" "}
                   {getTimeFilterLabel(effectiveTimeFilter)}
                 </p>
@@ -1097,24 +1097,24 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
       {/* Modal nhập bảng số liệu 12 tháng cho nguồn thủ công / import file */}
       {editingSource && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-3 sm:p-4 backdrop-blur-[1px]"
           onClick={() => setEditingSource(null)}
         >
           <div
-            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-card border border-line bg-surface shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Modal: Tiêu đề bên trái + Chọn năm ở góc trên bên phải */}
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Nhập số liệu</h3>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <h3 className="text-base font-bold text-ink">Nhập số liệu</h3>
+                <p className="mt-0.5 text-xs text-muted">
                   {editingSource.name} · Phạm vi {editingSource.scope}
                 </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-600">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-medium text-ink-2">
                   {editingVariables.map((variable) => (
-                    <span key={variable.key} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5">
-                      <strong className="font-mono text-emerald-700">{variable.key}</strong>
+                    <span key={variable.key} className="inline-flex items-center gap-1 rounded-lg bg-subtle px-2 py-0.5">
+                      <strong className="font-mono text-brand">{variable.key}</strong>
                       <span>
                         {variable.label || "Số liệu"} ({variable.unit || "—"})
                         {variable.defaultValue != null ? ` · mặc định ${formatDraftNumber(variable.defaultValue)}` : ""}
@@ -1123,7 +1123,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                   ))}
                 </div>
                 {editingSource.formula ? (
-                  <p className="mt-1 font-mono text-[11px] text-slate-500">
+                  <p className="mt-1 font-mono text-xs text-muted">
                     Công thức: {editingSource.formula.replace(/\{Giá trị thủ công\}/g, "{A}")}
                   </p>
                 ) : null}
@@ -1131,7 +1131,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
 
               {/* Góc trên bên phải: Lựa chọn năm nhập số liệu */}
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Năm số liệu:</span>
+                <span className="text-xs font-semibold text-muted">Năm số liệu:</span>
                 <div className="relative min-w-[116px]">
                   <CustomSelect
                     value={modalYear}
@@ -1139,7 +1139,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       setModalYear(Number(e.target.value));
                       setImportNotice("");
                     }}
-                    className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-emerald-200 bg-emerald-50/70 pr-8 pl-3 text-xs font-bold text-emerald-900 shadow-xs outline-none transition-colors hover:border-emerald-300 focus:border-emerald-500"
+                    className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-brand/30 bg-brand-soft/70 pr-8 pl-3 text-xs font-bold text-brand-deep shadow-xs outline-none transition-colors hover:border-brand/40 focus:border-brand"
                   >
                     {ENTRY_YEARS.map((y) => (
                       <option key={y} value={y}>
@@ -1147,7 +1147,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       </option>
                     ))}
                   </CustomSelect>
-                  <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-emerald-700">
+                  <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-brand">
                     ▾
                   </span>
                 </div>
@@ -1155,10 +1155,10 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             </div>
 
             {/* Thanh công cụ Import Excel / Tải file mẫu */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-2.5">
-              <span className="text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/70 px-5 py-2.5">
+              <span className="text-xs text-muted">
                 Định dạng chuẩn: dấu cách ngăn cách hàng nghìn, dấu phẩy thập phân (VD:{" "}
-                <strong className="font-mono text-slate-700">43 215,5</strong>)
+                <strong className="font-mono text-ink-2">43 215,5</strong>)
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -1175,14 +1175,14 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2.5 text-xs font-semibold text-emerald-700 shadow-2xs hover:bg-emerald-50 transition-colors"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand/30 bg-surface px-2.5 text-xs font-semibold text-brand shadow-2xs hover:bg-brand-soft transition-colors"
                 >
                   <span>↑ Import từ Excel / CSV</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadTemplate}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 shadow-2xs hover:bg-slate-100 transition-colors"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 shadow-2xs hover:bg-subtle transition-colors"
                 >
                   <span>↓ Tải file mẫu (.xlsx)</span>
                 </button>
@@ -1190,21 +1190,21 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             </div>
 
             {importNotice ? (
-              <div className="border-b border-emerald-100 bg-emerald-50/70 px-5 py-2 text-xs font-medium text-emerald-800">
+              <div className="border-b border-brand/15 bg-brand-soft/70 px-5 py-2 text-xs font-medium text-brand">
                 {importNotice}
               </div>
             ) : null}
 
             {/* Bảng nhập số liệu 12 tháng: cột A, B, C…; mỗi tháng có thể nhiều dòng (được cộng dồn) */}
             <div className="flex-1 overflow-y-auto px-5 py-3">
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div className="overflow-x-auto rounded-xl border border-line">
                 <table className="w-full min-w-[560px] text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+                  <thead className="border-b border-line bg-canvas text-xs font-semibold text-muted">
                     <tr>
                       <th className="w-28 px-3 py-2.5 uppercase">Tháng</th>
                       {editingVariables.map((variable) => (
                         <th key={variable.key} className="min-w-[140px] px-3 py-2.5">
-                          <span className="font-mono text-emerald-700">{variable.key}</span>
+                          <span className="font-mono text-brand">{variable.key}</span>
                           {variable.label ? <span className="ml-1 normal-case">· {variable.label}</span> : null}
                         </th>
                       ))}
@@ -1223,14 +1223,14 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                     return (
                       <tbody
                         key={m}
-                        className={`border-b border-slate-100 last:border-b-0 ${
-                          isCurrentActiveMonth ? "bg-emerald-50/35" : "hover:bg-slate-50/60"
+                        className={`border-b border-line last:border-b-0 ${
+                          isCurrentActiveMonth ? "bg-brand-soft/35" : "hover:bg-canvas/60"
                         }`}
                       >
                         {rows.map((row, rowIndex) => (
                           <tr key={rowIndex}>
                             {rowIndex === 0 ? (
-                              <td rowSpan={rows.length} className="px-3 py-2 align-top font-semibold text-slate-800">
+                              <td rowSpan={rows.length} className="px-3 py-2 align-top font-semibold text-ink">
                                 <span>Tháng {m}</span>
                                 {isCurrentActiveMonth ? (
                                   <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -1239,7 +1239,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                                   type="button"
                                   onClick={() => addDraftRow(key)}
                                   title="Thêm một lần nhập trong tháng (các dòng được cộng dồn)"
-                                  className="mt-1 block text-[11px] font-medium text-emerald-700 hover:underline"
+                                  className="mt-1 block text-xs font-medium text-brand hover:underline"
                                 >
                                   + Thêm dòng
                                 </button>
@@ -1258,9 +1258,9 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                                       variable.defaultValue != null ? formatDraftNumber(variable.defaultValue) : "0"
                                     }
                                     aria-label={`Tháng ${m} - ${variable.key}`}
-                                    className="h-8 w-full rounded-lg border border-slate-200 bg-white pr-12 pl-2.5 font-mono text-xs font-semibold text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                                    className="h-8 w-full rounded-lg border border-line bg-surface pr-12 pl-2.5 font-mono text-xs font-semibold text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
                                   />
-                                  <span className="pointer-events-none absolute top-1/2 right-2 max-w-[44px] -translate-y-1/2 truncate text-[11px] font-medium text-slate-400">
+                                  <span className="pointer-events-none absolute top-1/2 right-2 max-w-[44px] -translate-y-1/2 truncate text-xs font-medium text-muted">
                                     {variable.unit}
                                   </span>
                                 </div>
@@ -1269,7 +1269,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                             {rowIndex === 0 ? (
                               <td
                                 rowSpan={rows.length}
-                                className="px-3 py-2 text-right align-top font-mono font-semibold text-slate-800"
+                                className="px-3 py-2 text-right align-top font-mono font-semibold text-ink"
                               >
                                 {formatNumber(monthTons)}
                               </td>
@@ -1288,7 +1288,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       </tbody>
                     );
                   })}
-                  <tfoot className="border-t border-slate-200 bg-slate-50 font-semibold text-slate-900">
+                  <tfoot className="border-t border-line bg-canvas font-semibold text-ink">
                     {(() => {
                       const sums: Record<string, number> = {};
                       let sumTons = 0;
@@ -1302,12 +1302,12 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                         <tr>
                           <td className="px-3 py-2.5">Tổng năm {modalYear}</td>
                           {editingVariables.map((variable) => (
-                            <td key={variable.key} className="px-3 py-2.5 font-mono text-emerald-700">
+                            <td key={variable.key} className="px-3 py-2.5 font-mono text-brand">
                               {formatNumber(sums[variable.key] ?? 0)}{" "}
-                              <span className="font-sans text-[11px] font-medium text-slate-500">{variable.unit}</span>
+                              <span className="font-sans text-xs font-medium text-muted">{variable.unit}</span>
                             </td>
                           ))}
-                          <td className="px-3 py-2.5 text-right font-mono text-emerald-700">
+                          <td className="px-3 py-2.5 text-right font-mono text-brand">
                             {formatNumber(sumTons)} tấn
                           </td>
                           <td />
@@ -1317,29 +1317,29 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                   </tfoot>
                 </table>
               </div>
-              <p className="mt-2 text-[11px] text-slate-500">
+              <p className="mt-2 text-xs text-muted">
                 Một tháng nhập nhiều lần (VD nhiều hóa đơn) thì bấm <strong>+ Thêm dòng</strong>: các dòng được cộng dồn
                 theo từng cột rồi mới áp công thức. Ô để trống trong dòng có số liệu sẽ lấy giá trị mặc định.
               </p>
             </div>
 
             {/* Footer Modal */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5">
-              <p className="text-[11px] text-slate-400">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5">
+              <p className="text-xs text-muted">
                 Hệ thống tính tấn CO₂e theo công thức đã cấu hình của nguồn này.
               </p>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingSource(null)}
-                  className="h-9 rounded-xl border border-slate-200 px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  className="h-9 rounded-xl border border-line px-3.5 text-xs font-semibold text-ink-2 hover:bg-canvas"
                 >
                   Hủy
                 </button>
                 <button
                   type="button"
                   onClick={saveManualEdit}
-                  className="h-9 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="h-9 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover"
                 >
                   Lưu số liệu
                 </button>
@@ -1409,15 +1409,15 @@ function PieChart({
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-mono text-xl font-bold text-slate-900">
+          <span className="font-mono text-xl font-bold text-ink">
             {formatNumber(total)}
           </span>
-          <span className="text-[11px] text-slate-400">tấn CO₂e</span>
+          <span className="text-xs text-muted">tấn CO₂e</span>
         </div>
       </div>
 
       {/* Chú giải */}
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-[11px] text-slate-600">
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-ink-2">
         {slices.map((s) => (
           <span key={s.id} className="inline-flex items-center gap-1.5">
             <span
@@ -1425,7 +1425,7 @@ function PieChart({
               style={{ backgroundColor: s.color }}
             />
             <span className="max-w-[200px] truncate">{s.label}</span>
-            <strong className="font-mono text-slate-800">
+            <strong className="font-mono text-ink">
               {formatNumber(s.share, 1)}%
             </strong>
           </span>
@@ -1451,18 +1451,18 @@ function BarChart({ data }: { data: { label: string; value: number; parts: Stack
       <div className="min-w-[680px]">
         <div className="relative flex" style={{ height: chartHeight }}>
           {/* Trục Y */}
-          <div className="flex w-16 flex-col justify-between pr-2 text-right font-mono text-[10px] text-slate-400">
+          <div className="flex w-16 flex-col justify-between pr-2 text-right font-mono text-xs text-muted">
             {[...ticks].reverse().map((t, i) => (
               <span key={i}>{formatNumber(t, maxVal < 1 ? 4 : 1)}</span>
             ))}
           </div>
 
           {/* Lưới + các cột */}
-          <div className="relative flex-1 border-b border-l border-slate-200">
+          <div className="relative flex-1 border-b border-l border-line">
             {[0, 0.25, 0.5, 0.75].map((r, i) => (
               <div
                 key={i}
-                className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-slate-100"
+                className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-line"
                 style={{ top: `${r * 100}%` }}
               />
             ))}
@@ -1479,12 +1479,12 @@ function BarChart({ data }: { data: { label: string; value: number; parts: Stack
                   >
                     {/* Tooltip: tổng + từng phần (giá trị, %) */}
                     <div
-                      className={`pointer-events-none absolute top-1 z-20 hidden min-w-[190px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] whitespace-nowrap shadow-lg group-hover:block ${
+                      className={`pointer-events-none absolute top-1 z-20 hidden min-w-[190px] rounded-lg border border-line bg-surface px-2.5 py-2 text-xs whitespace-nowrap shadow-lg group-hover:block ${
                         leftHalf ? "left-1/2 ml-3" : "right-1/2 mr-3"
                       }`}
                     >
-                      <p className="font-semibold text-slate-500">{d.label}</p>
-                      <p className="mt-0.5 font-bold text-slate-800">
+                      <p className="font-semibold text-muted">{d.label}</p>
+                      <p className="mt-0.5 font-bold text-ink">
                         Tổng: <span className="font-mono">{formatNumber(d.value)}</span> tấn CO₂e
                       </p>
                       {d.parts.length > 1 || (d.parts.length === 1 && d.parts[0].label) ? (
@@ -1492,7 +1492,7 @@ function BarChart({ data }: { data: { label: string; value: number; parts: Stack
                           {d.parts.map((part) => (
                             <div key={part.id} className="flex items-center gap-1.5">
                               <span className="h-2 w-2 shrink-0 rounded-xs" style={{ backgroundColor: part.color }} />
-                              <span className="max-w-[140px] truncate text-slate-600">{part.label}</span>
+                              <span className="max-w-[140px] truncate text-ink-2">{part.label}</span>
                               <span className="ml-auto pl-2 font-mono font-semibold" style={{ color: part.color }}>
                                 {formatNumber(part.value)} t (
                                 {formatNumber(d.value > 0 ? (part.value / d.value) * 100 : 0, 1)}%)
@@ -1527,7 +1527,7 @@ function BarChart({ data }: { data: { label: string; value: number; parts: Stack
 
         {/* Nhãn trục X */}
         <div className="mt-2 flex pl-16">
-          <div className="flex flex-1 justify-around gap-1 px-2 text-[10px] text-slate-400">
+          <div className="flex flex-1 justify-around gap-1 px-2 text-xs text-muted">
             {data.map((d, idx) => {
               const show =
                 data.length <= 14 || idx % 2 === 0 || idx === data.length - 1;

@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.1.0",
+    date: "2026-12-10",
+    changes: [
+      improve(
+        "Giao diện mới (giai đoạn 2): các trang của dự án (Trang chủ, Sơ đồ, Biểu đồ, Chi phí, Khí nhà kính, Cảnh báo, Báo cáo, Cấu hình) dùng chung bộ màu xanh ngọc nền sáng; nút đang chọn đổi sang màu xanh thương hiệu, chữ nhỏ được nâng lên tối thiểu 12px cho dễ đọc. Nội dung và chức năng giữ nguyên.",
+      ),
+    ],
+  },
+  {
     version: "2.0.0",
     date: "2026-12-09",
     changes: [

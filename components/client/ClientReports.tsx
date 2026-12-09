@@ -1626,10 +1626,10 @@ export function ClientReports({
   // Dự án mới: quản trị viên chưa chọn mẫu báo cáo → chưa có loại báo cáo / trường dữ liệu nào.
   if (reportConfigured === false) {
     return (
-      <div className="flex h-full min-h-0 items-center justify-center bg-[#f4f6f9] p-6">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center shadow-xs">
-          <h1 className="text-base font-bold text-slate-800">Dự án chưa có mẫu báo cáo</h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-500">
+      <div className="flex h-full min-h-0 items-center justify-center bg-canvas p-6">
+        <div className="max-w-md rounded-card border border-line bg-surface px-6 py-8 text-center shadow-xs">
+          <h1 className="text-base font-bold text-ink">Dự án chưa có mẫu báo cáo</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
             Quản trị viên chưa chọn mẫu báo cáo cho dự án này. Vui lòng liên hệ quản trị viên để được cấu hình
             (Sửa dự án → Cấu hình báo cáo → chọn mẫu từ Thư viện báo cáo).
           </p>
@@ -1639,12 +1639,12 @@ export function ClientReports({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col md:flex-row bg-[#f4f6f9]">
+    <div className="flex h-full min-h-0 flex-col md:flex-row bg-canvas">
       {/* Thanh chọn 6 loại báo cáo & mẫu trên Mobile */}
-      <div className="flex shrink-0 flex-col gap-2 border-b border-slate-200 bg-white px-3 py-2.5 md:hidden">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-surface px-3 py-2.5 md:hidden">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-slate-800">Danh Sách Báo Cáo</span>
-          <span className="max-w-[210px] truncate text-[11px] text-slate-500" title={templateLabel}>
+          <span className="text-xs font-bold text-ink">Danh Sách Báo Cáo</span>
+          <span className="max-w-[210px] truncate text-xs text-muted" title={templateLabel}>
             Mẫu: {templateLabel}
           </span>
         </div>
@@ -1658,8 +1658,8 @@ export function ClientReports({
                 onClick={() => pickReport(item.id)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                   active
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "bg-slate-100/80 text-slate-700 hover:bg-slate-200/70"
+                    ? "bg-brand text-white shadow-xs"
+                    : "bg-subtle/80 text-ink-2 hover:bg-slate-200/70"
                 }`}
               >
                 <span>
@@ -1672,24 +1672,24 @@ export function ClientReports({
       </div>
 
       {/* Sidebar Danh sách 6 loại báo cáo trên Desktop / Tablet */}
-      <aside className="hidden md:flex w-[256px] shrink-0 flex-col border-r border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h1 className="text-[16px] font-bold text-slate-800">Danh Sách Báo Cáo</h1>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+      <aside className="hidden md:flex w-[256px] shrink-0 flex-col border-r border-line bg-surface">
+        <div className="border-b border-line px-5 py-4">
+          <h1 className="text-[16px] font-bold text-ink">Danh Sách Báo Cáo</h1>
+          <p className="mt-0.5 text-xs text-muted">
             Chọn loại báo cáo & mẫu xuất file
           </p>
         </div>
         <div className="px-4 py-3">
           {/* Mẫu do quản trị viên chọn (Sửa dự án → Cấu hình báo cáo), đã chép vào cấu hình của dự án. */}
-          <p className="mb-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+          <p className="mb-1.5 text-xs font-bold tracking-wider text-muted uppercase">
             Mẫu báo cáo áp dụng
           </p>
-          <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700">
+          <p className="rounded-md border border-line bg-canvas px-3 py-2 text-xs font-medium text-ink-2">
             {templateLabel}
           </p>
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-          <p className="mb-1.5 px-2 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+          <p className="mb-1.5 px-2 text-xs font-bold tracking-wider text-muted uppercase">
             {visibleReports.length} loại báo cáo
           </p>
           {visibleReports.map((item, index) => {
@@ -1701,16 +1701,16 @@ export function ClientReports({
                 onClick={() => pickReport(item.id)}
                 className={`mb-1 flex h-10 w-full items-center justify-between rounded-lg px-3 text-left text-[13px] font-medium transition-colors ${
                   active
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-slate-700 hover:bg-slate-50"
+                    ? "bg-brand text-white shadow-xs"
+                    : "text-ink-2 hover:bg-canvas"
                 }`}
               >
                 <span>
                   {index + 1}. {item.name}
                 </span>
                 <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                    active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                  className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                    active ? "bg-white/20 text-white" : "bg-subtle text-muted"
                   }`}
                 >
                   { (fieldsByReport[item.id] ?? reportConfig.allowedFields[item.id]).length } trường
@@ -1724,14 +1724,14 @@ export function ClientReports({
       {/* Main Content */}
       <div className="min-w-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-4 lg:p-6">
         {/* Khung Cấu hình tham số & trường dữ liệu báo cáo */}
-        <section className="rounded-xl border border-slate-200 bg-white px-3.5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:px-6 sm:py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <section className="rounded-xl border border-line bg-surface px-3.5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:px-6 sm:py-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
                 Mã mẫu: {headerFooter.formCode}
               </span>
-              <h2 className="mt-1 text-[20px] font-bold text-slate-800">{report.name}</h2>
-              <p className="mt-0.5 text-xs text-slate-500">{report.subtitle}</p>
+              <h2 className="mt-1 text-[20px] font-bold text-ink">{report.name}</h2>
+              <p className="mt-0.5 text-xs text-muted">{report.subtitle}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1739,7 +1739,7 @@ export function ClientReports({
                 <button
                   type="button"
                   onClick={() => setDesigning(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand/40 bg-brand-soft px-3 text-xs font-semibold text-brand hover:bg-emerald-100"
                 >
                   ✎ Thiết kế mẫu
                 </button>
@@ -1749,8 +1749,8 @@ export function ClientReports({
                 onClick={() => setShowHeaderFooterEditor((v) => !v)}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   showHeaderFooterEditor
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "border-brand/40 bg-brand-soft text-brand"
+                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
                 }`}
               >
                 Thiết lập Header & Footer
@@ -1760,8 +1760,8 @@ export function ClientReports({
                 onClick={() => setShowPreview((v) => !v)}
                 className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   showPreview
-                    ? "border-slate-800 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "border-brand bg-brand text-white"
+                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
                 }`}
               >
                 {showPreview ? "Đang bật Xem trước" : "Xem trước báo cáo"}
@@ -1769,7 +1769,7 @@ export function ClientReports({
               <button
                 type="button"
                 onClick={handleExportExcel}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-600 bg-white px-3.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand bg-surface px-3.5 text-xs font-semibold text-brand hover:bg-brand-soft"
               >
                 <DownloadIcon />
                 Xuất Excel (.xlsx)
@@ -1777,7 +1777,7 @@ export function ClientReports({
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover"
               >
                 <FileIcon />
                 Xuất PDF (.pdf)
@@ -1786,9 +1786,9 @@ export function ClientReports({
           </div>
 
           {/* Chọn thời gian báo cáo (TimeFilterBar: Ngày, Tháng, Năm, Tùy chọn từ giờ đến ngày/năm) */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas/70 px-4 py-3">
             <div>
-              <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+              <p className="text-xs font-bold tracking-wider text-muted uppercase">
                 1. Chọn khoảng thời gian trích xuất báo cáo
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -1801,13 +1801,13 @@ export function ClientReports({
                 />
                 {reportId === "comparison" ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-600">Kỳ đối chiếu:</span>
+                    <span className="text-xs font-semibold text-ink-2">Kỳ đối chiếu:</span>
                     <CustomSelect
                       value={comparisonBaseline}
                       onChange={(e) =>
                         setComparisonBaseline(e.target.value as ComparisonBaseline)
                       }
-                      className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500"
+                      className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-brand"
                     >
                       <option value="prev_period">Kỳ liền kề trước đó</option>
                       <option value="prev_month">Cùng kỳ tháng trước</option>
@@ -1822,10 +1822,10 @@ export function ClientReports({
           </div>
 
           {/* Chọn điểm đo: hiển thị sẵn để tích chọn (không cần mở ô chọn) */}
-          <div className="mt-4 rounded-xl border border-slate-200 p-4">
+          <div className="mt-4 rounded-xl border border-line p-4">
             {projectMeterTypes.length > 1 ? (
-              <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-                <span className="text-xs font-bold tracking-wider text-slate-700 uppercase">Loại điểm đo</span>
+              <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-line pb-3">
+                <span className="text-xs font-bold tracking-wider text-ink-2 uppercase">Loại điểm đo</span>
                 {projectMeterTypes.map((type) => (
                   <button
                     key={type}
@@ -1833,8 +1833,8 @@ export function ClientReports({
                     onClick={() => changeUtility(type)}
                     className={`h-8 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                       type === reportUtility
-                        ? "border-emerald-500 bg-emerald-600 text-white shadow-xs"
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        ? "border-brand bg-brand text-white shadow-xs"
+                        : "border-line bg-surface text-ink-2 hover:bg-canvas"
                     }`}
                   >
                     {type}
@@ -1844,23 +1844,23 @@ export function ClientReports({
             ) : null}
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold tracking-wider text-slate-700 uppercase">
+                <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
                   Điểm đo đưa vào báo cáo ({selectedMeters.length}/{utilityMeters.length} điểm đo)
                 </p>
-                <p className="text-[11px] text-slate-500">Tích chọn các điểm đo cần đưa vào bản xem trước và file xuất</p>
+                <p className="text-xs text-muted">Tích chọn các điểm đo cần đưa vào bản xem trước và file xuất</p>
               </div>
               <button
                 type="button"
                 onClick={() =>
                   setSelectedMeterIds((list) => Array.from(new Set([...list, ...utilityMeters.map((m) => m.id)])))
                 }
-                className="text-xs font-semibold text-emerald-600 hover:underline"
+                className="text-xs font-semibold text-brand hover:underline"
               >
                 Chọn tất cả
               </button>
             </div>
             {utilityMeters.length === 0 ? (
-              <p className="py-2 text-xs text-slate-400">Dự án chưa có điểm đo loại {reportUtility}.</p>
+              <p className="py-2 text-xs text-muted">Dự án chưa có điểm đo loại {reportUtility}.</p>
             ) : (
               <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {utilityMeters.map((item) => {
@@ -1871,18 +1871,18 @@ export function ClientReports({
                       title={`(${item.code}) ${item.name}`}
                       className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
                         checked
-                          ? "border-emerald-200 bg-emerald-50/70 font-semibold text-emerald-900"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          ? "border-brand/30 bg-brand-soft/70 font-semibold text-brand-deep"
+                          : "border-line bg-surface text-ink-2 hover:bg-canvas"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleMeter(item.id)}
-                        className="h-3.5 w-3.5 rounded accent-emerald-600"
+                        className="h-3.5 w-3.5 rounded accent-brand"
                       />
                       <span className="truncate">
-                        <span className="font-normal text-slate-500">({item.code})</span> {item.name}
+                        <span className="font-normal text-muted">({item.code})</span> {item.name}
                       </span>
                     </label>
                   );
@@ -1892,13 +1892,13 @@ export function ClientReports({
           </div>
 
           {/* Chọn các trường dữ liệu (cột) xuất vào file mẫu */}
-          <div className="mt-4 rounded-xl border border-slate-200 p-4">
+          <div className="mt-4 rounded-xl border border-line p-4">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold tracking-wider text-slate-700 uppercase">
+                <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
                   2. Chọn trường dữ liệu xuất vào mẫu báo cáo ({activeFields.filter((f) => selectedFieldKeys.includes(f.key)).length}/{activeFields.length} trường)
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-muted">
                   Tích chọn các cột thông số cần đưa vào bản xem trước và file xuất (.pdf / .xlsx)
                 </p>
               </div>
@@ -1906,21 +1906,21 @@ export function ClientReports({
                 <button
                   type="button"
                   onClick={selectAllFields}
-                  className="font-semibold text-emerald-600 hover:underline"
+                  className="font-semibold text-brand hover:underline"
                 >
                   Chọn tất cả
                 </button>
                 <button
                   type="button"
                   onClick={resetDefaultFields}
-                  className="font-medium text-slate-500 hover:underline"
+                  className="font-medium text-muted hover:underline"
                 >
                   Mặc định
                 </button>
               </div>
             </div>
             {!electricReport && (declaredParams.length === 0 || !declaredParams.some((p) => p.cumulative)) ? (
-              <p className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+              <p className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs leading-relaxed text-amber-900">
                 {declaredParams.length === 0
                   ? `Đồng hồ loại ${reportUtility} chưa khai báo thông số đo nào. `
                   : `Đồng hồ loại ${reportUtility} chưa có thông số đánh dấu "Cộng dồn" nên chưa tính được sản lượng tiêu thụ. `}
@@ -1935,15 +1935,15 @@ export function ClientReports({
                     key={field.key}
                     className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
                       checked
-                        ? "border-emerald-200 bg-emerald-50/70 font-semibold text-emerald-900"
-                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        ? "border-brand/30 bg-brand-soft/70 font-semibold text-brand-deep"
+                        : "border-line bg-surface text-ink-2 hover:bg-canvas"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleField(field.key)}
-                      className="h-3.5 w-3.5 rounded accent-emerald-600"
+                      className="h-3.5 w-3.5 rounded accent-brand"
                     />
                     <span className="truncate">{field.label}</span>
                   </label>
@@ -1954,13 +1954,13 @@ export function ClientReports({
 
           {/* Khung Thiết lập Header & Footer của mẫu báo cáo (mở khi bấm nút) */}
           {showHeaderFooterEditor ? (
-            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/30 p-4">
+            <div className="mt-4 rounded-xl border border-brand/30 bg-brand-soft/30 p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold tracking-wider text-emerald-900 uppercase">
+                  <p className="text-xs font-bold tracking-wider text-brand-deep uppercase">
                     Cấu hình Header & Footer mẫu báo cáo (Dùng cho bản xem trước & xuất PDF/Excel)
                   </p>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-xs text-ink-2">
                     Tùy chỉnh tên đơn vị, mã biểu mẫu, bộ phận lập và các chức danh ký duyệt ở chân báo cáo.
                   </p>
                 </div>
@@ -1968,14 +1968,14 @@ export function ClientReports({
                   type="button"
                   onClick={() => void handleSaveTemplateConfig()}
                   disabled={savingTemplate}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
                 >
                   {savingTemplate ? "Đang lưu..." : "Lưu mẫu Header / Footer"}
                 </button>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <label className="block">
-                  <span className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
+                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
                     Tên đơn vị / Header trên
                   </span>
                   <input
@@ -1983,11 +1983,11 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, companyName: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
+                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
                     Bộ phận / Phòng ban lập
                   </span>
                   <input
@@ -1995,11 +1995,11 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, department: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
+                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
                     Mã biểu mẫu (Header phải)
                   </span>
                   <input
@@ -2007,11 +2007,11 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, formCode: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-mono font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs font-mono font-semibold text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
+                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
                     Chức danh cột ký 1 (Footer)
                   </span>
                   <input
@@ -2019,11 +2019,11 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, preparedByTitle: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
+                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
                     Chức danh cột ký 2 (Footer)
                   </span>
                   <input
@@ -2031,11 +2031,11 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, reviewedByTitle: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
+                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
                     Chức danh cột ký 3 (Footer)
                   </span>
                   <input
@@ -2043,11 +2043,11 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, approvedByTitle: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block sm:col-span-2 lg:col-span-3">
-                  <span className="mb-1 block text-[10px] font-bold text-slate-500 uppercase">
+                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
                     Ghi chú chân trang (Footer Note)
                   </span>
                   <input
@@ -2055,7 +2055,7 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, footerNote: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
                   />
                 </label>
               </div>
@@ -2063,16 +2063,16 @@ export function ClientReports({
           ) : null}
 
           {saveNotice ? (
-            <p className="mt-2 text-right text-xs font-semibold text-emerald-600">{saveNotice}</p>
+            <p className="mt-2 text-right text-xs font-semibold text-brand">{saveNotice}</p>
           ) : null}
 
           {/* Các tùy chọn bố cục báo cáo */}
-          <ol className="mt-3 divide-y divide-slate-100">
+          <ol className="mt-3 divide-y divide-line">
             <SettingRow index={1} label="Tiêu đề báo cáo:">
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="h-9 w-full max-w-[440px] rounded-md border border-slate-200 px-3 text-sm font-semibold tracking-wide text-slate-800 outline-none focus:border-emerald-500"
+                className="h-9 w-full max-w-[440px] rounded-md border border-line px-3 text-sm font-semibold tracking-wide text-ink outline-none focus:border-brand"
               />
             </SettingRow>
             <SettingRow index={2} label="Hiển thị Biểu đồ trong báo cáo:">
@@ -2089,7 +2089,7 @@ export function ClientReports({
                 <CustomSelect
                   value={format}
                   onChange={(e) => setFormat(e.target.value as Format)}
-                  className="h-9 min-w-[140px] rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+                  className="h-9 min-w-[140px] rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
                 >
                   <option value=".pdf">.pdf (Bản in chuẩn A4)</option>
                   <option value=".xlsx">.xlsx (Bảng tính Excel)</option>
@@ -2097,7 +2097,7 @@ export function ClientReports({
                 <button
                   type="button"
                   onClick={handlePrimaryExport}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover"
                 >
                   <DownloadIcon />
                   Xuất báo cáo ({format})
@@ -2109,9 +2109,9 @@ export function ClientReports({
 
         {/* BẢN XEM TRƯỚC BÁO CÁO (LIVE PREVIEW TRƯỚC KHI XUẤT) */}
         {showPreview ? (
-          <section className="rounded-xl border border-slate-300 bg-white p-3.5 shadow-sm sm:p-6 lg:p-8">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-slate-200 pb-3">
-              <span className="inline-flex items-center gap-2 text-[11px] sm:text-xs font-bold tracking-wider text-slate-500 uppercase">
+          <section className="rounded-xl border border-line-strong bg-surface p-3.5 shadow-sm sm:p-6 lg:p-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-line pb-3">
+              <span className="inline-flex items-center gap-2 text-xs sm:text-xs font-bold tracking-wider text-muted uppercase">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
                 Xem trước mẫu báo cáo ({templateLabel})
               </span>
@@ -2119,14 +2119,14 @@ export function ClientReports({
                 <button
                   type="button"
                   onClick={handleExportExcel}
-                  className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  className="rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-subtle"
                 >
                   Tải file .xlsx
                 </button>
                 <button
                   type="button"
                   onClick={handleExportPdf}
-                  className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="rounded-md bg-brand px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-hover"
                 >
                   In / Xuất .pdf
                 </button>
@@ -2134,48 +2134,48 @@ export function ClientReports({
             </div>
 
             {design ? (
-              <div className="overflow-auto rounded-lg bg-slate-100 p-3">
+              <div className="overflow-auto rounded-lg bg-subtle p-3">
                 <ReportPaper html={renderReportHtml(design, renderData, { screen: true })} design={design} zoom={80} />
               </div>
             ) : (
             <>
             {/* HEADER MẪU BÁO CÁO */}
-            <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-emerald-600 pb-4">
+            <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-brand pb-4">
               <div>
-                <p className="text-xs sm:text-sm font-extrabold tracking-wide text-emerald-700 uppercase">
+                <p className="text-xs sm:text-sm font-extrabold tracking-wide text-brand uppercase">
                   {headerFooter.companyName}
                 </p>
-                <p className="mt-0.5 text-xs font-semibold text-slate-700">
-                  Cơ sở / Dự án: <span className="font-bold text-slate-900">{projectName}</span>
+                <p className="mt-0.5 text-xs font-semibold text-ink-2">
+                  Cơ sở / Dự án: <span className="font-bold text-ink">{projectName}</span>
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-muted">
                   Bộ phận lập: {headerFooter.department}
                 </p>
               </div>
-              <div className="text-left sm:text-right text-xs text-slate-600">
+              <div className="text-left sm:text-right text-xs text-ink-2">
                 <p>
-                  <span className="font-semibold text-slate-800">Mã biểu mẫu:</span>{" "}
-                  <span className="font-mono font-bold text-emerald-700">
+                  <span className="font-semibold text-ink">Mã biểu mẫu:</span>{" "}
+                  <span className="font-mono font-bold text-brand">
                     {headerFooter.formCode}
                   </span>
                 </p>
                 <p className="mt-0.5">
-                  <span className="font-semibold text-slate-800">Mẫu báo cáo:</span> {templateLabel}
+                  <span className="font-semibold text-ink">Mẫu báo cáo:</span> {templateLabel}
                 </p>
                 <p className="mt-0.5">
-                  <span className="font-semibold text-slate-800">Kỳ báo cáo:</span> {periodLabel}
+                  <span className="font-semibold text-ink">Kỳ báo cáo:</span> {periodLabel}
                 </p>
               </div>
             </header>
 
             {/* TIÊU ĐỀ CHÍNH */}
             <div className="my-4 sm:my-5 text-center">
-              <h3 className="text-base sm:text-xl font-extrabold tracking-wide text-slate-900 uppercase">
+              <h3 className="text-base sm:text-xl font-extrabold tracking-wide text-ink uppercase">
                 {title}
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Kỳ dữ liệu: <strong className="text-slate-700">{periodLabel}</strong> · Điểm đo:{" "}
-                <strong className="text-slate-700">
+              <p className="mt-1 text-xs text-muted">
+                Kỳ dữ liệu: <strong className="text-ink-2">{periodLabel}</strong> · Điểm đo:{" "}
+                <strong className="text-ink-2">
                   {selectedMeters.map((m) => m.name).join(", ") || "Tất cả điểm đo"}
                 </strong>
               </p>
@@ -2186,20 +2186,20 @@ export function ClientReports({
               {builtReportData.kpis.map((kpi) => (
                 <div
                   key={kpi.label}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 sm:px-3.5 sm:py-2.5"
+                  className="rounded-xl border border-line bg-canvas/70 px-3 py-2 sm:px-3.5 sm:py-2.5"
                 >
-                  <p className="text-[10px] sm:text-[10.5px] font-semibold tracking-wider text-slate-500 uppercase">
+                  <p className="text-xs sm:text-xs font-semibold tracking-wider text-muted uppercase">
                     {kpi.label}
                   </p>
-                  <p className="mt-1 text-sm sm:text-base font-bold text-emerald-700">{kpi.value}</p>
+                  <p className="mt-1 text-sm sm:text-base font-bold text-brand">{kpi.value}</p>
                 </div>
               ))}
             </div>
 
             {/* BIỂU ĐỒ TRONG BẢN XEM TRƯỚC */}
             {chart === "Có" && builtReportData.chartBars.length > 0 ? (
-              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4">
-                <p className="mb-3 text-xs font-bold tracking-wider text-slate-700 uppercase">
+              <div className="mt-5 rounded-xl border border-line bg-canvas/40 p-3 sm:p-4">
+                <p className="mb-3 text-xs font-bold tracking-wider text-ink-2 uppercase">
                   Biểu đồ trực quan theo kỳ báo cáo
                 </p>
                 <div className="space-y-2">
@@ -2207,16 +2207,16 @@ export function ClientReports({
                     const pct = Math.max(2, Math.round((bar.value / maxPreviewBar) * 100));
                     return (
                       <div key={`${bar.label}-${idx}`} className="flex items-center gap-2 sm:gap-3 text-xs">
-                        <span className="w-24 sm:w-36 shrink-0 truncate font-medium text-slate-700">
+                        <span className="w-24 sm:w-36 shrink-0 truncate font-medium text-ink-2">
                           {bar.label}
                         </span>
                         <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-slate-200/70">
                           <div
-                            className="h-full rounded-md bg-emerald-600 transition-all"
+                            className="h-full rounded-md bg-brand transition-all"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="w-20 sm:w-28 shrink-0 text-right font-mono text-[11px] sm:text-xs font-semibold text-slate-800">
+                        <span className="w-20 sm:w-28 shrink-0 text-right font-mono text-xs sm:text-xs font-semibold text-ink">
                           {formatAppNumber(bar.value, { maxDecimals: 4 })} {bar.unit}
                         </span>
                       </div>
@@ -2229,7 +2229,7 @@ export function ClientReports({
             {/* BẢNG DỮ LIỆU TỔNG HỢP */}
             {summary === "Có" ? (
               <div className="mt-5">
-                <h4 className="mb-2 text-xs font-bold tracking-wider text-slate-800 uppercase">
+                <h4 className="mb-2 text-xs font-bold tracking-wider text-ink uppercase">
                   I. Bảng dữ liệu tổng hợp ({builtReportData.summaryRows.length} dòng)
                 </h4>
                 <PreviewDataTable
@@ -2242,7 +2242,7 @@ export function ClientReports({
             {/* BẢNG DỮ LIỆU CHI TIẾT */}
             {detail === "Có" ? (
               <div className="mt-5">
-                <h4 className="mb-2 text-xs font-bold tracking-wider text-slate-800 uppercase">
+                <h4 className="mb-2 text-xs font-bold tracking-wider text-ink uppercase">
                   II. Bảng dữ liệu chi tiết ({builtReportData.detailRows.length} dòng)
                 </h4>
                 <PreviewDataTable
@@ -2253,25 +2253,25 @@ export function ClientReports({
             ) : null}
 
             {/* FOOTER MẪU BÁO CÁO (CHỮ KÝ & GHI CHÚ CHÂN TRANG) */}
-            <footer className="mt-8 border-t border-slate-200 pt-5">
-              <div className="grid grid-cols-3 gap-4 text-center text-xs text-slate-800">
+            <footer className="mt-8 border-t border-line pt-5">
+              <div className="grid grid-cols-3 gap-4 text-center text-xs text-ink">
                 <div>
                   <p className="font-bold">{headerFooter.preparedByTitle}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">(Ký, ghi rõ họ tên)</p>
+                  <p className="mt-0.5 text-xs text-muted">(Ký, ghi rõ họ tên)</p>
                   <div className="h-14" />
                 </div>
                 <div>
                   <p className="font-bold">{headerFooter.reviewedByTitle}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">(Ký, ghi rõ họ tên)</p>
+                  <p className="mt-0.5 text-xs text-muted">(Ký, ghi rõ họ tên)</p>
                   <div className="h-14" />
                 </div>
                 <div>
                   <p className="font-bold">{headerFooter.approvedByTitle}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">(Ký, đóng dấu)</p>
+                  <p className="mt-0.5 text-xs text-muted">(Ký, đóng dấu)</p>
                   <div className="h-14" />
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-slate-200 pt-3 text-[11px] text-slate-400">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-xs text-muted">
                 <span>{headerFooter.footerNote}</span>
                 <span className="font-mono">{headerFooter.formCode}</span>
               </div>
@@ -2306,20 +2306,20 @@ function PreviewDataTable({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="rounded-lg border border-slate-200 bg-slate-50 py-8 text-center text-xs text-slate-400">
+      <p className="rounded-lg border border-line bg-canvas py-8 text-center text-xs text-muted">
         Chưa có dữ liệu trong khoảng thời gian đã chọn.
       </p>
     );
   }
   return (
-    <div className="max-h-[380px] overflow-auto rounded-lg border border-slate-200">
+    <div className="max-h-[380px] overflow-auto rounded-lg border border-line">
       <table className="w-full min-w-[640px] text-left text-xs">
-        <thead className="sticky top-0 bg-slate-100 text-[11px] font-bold text-slate-700">
+        <thead className="sticky top-0 bg-subtle text-xs font-bold text-ink-2">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`border-b border-slate-200 px-3 py-2.5 ${
+                className={`border-b border-line px-3 py-2.5 ${
                   col.align === "right" ? "text-right" : "text-left"
                 }`}
               >
@@ -2328,13 +2328,13 @@ function PreviewDataTable({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {rows.map((row, idx) => (
-            <tr key={idx} className="hover:bg-slate-50/80">
+            <tr key={idx} className="hover:bg-canvas/80">
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`px-3 py-2 text-slate-700 ${
+                  className={`px-3 py-2 text-ink-2 ${
                     col.align === "right" ? "text-right font-mono" : ""
                   }`}
                 >
@@ -2360,7 +2360,7 @@ function SettingRow({
 }) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <p className="text-[13.5px] font-medium text-slate-700">
+      <p className="text-[13.5px] font-medium text-ink-2">
         {index}. {label}
       </p>
       {children}
@@ -2379,7 +2379,7 @@ function YesNoSelect({
     <CustomSelect
       value={value}
       onChange={(e) => onChange(e.target.value as YesNo)}
-      className="h-9 min-w-[140px] rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+      className="h-9 min-w-[140px] rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
     >
       <option value="Có">Có</option>
       <option value="Không">Không</option>

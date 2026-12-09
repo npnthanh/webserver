@@ -100,20 +100,20 @@ export function HarmonicsChart({
         startAtZero
         headerControls={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1 text-[12px] font-medium text-slate-700 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-line bg-canvas/70 px-2.5 py-1 text-xs font-medium text-ink-2 shadow-2xs">
               {ORDER_GROUPS.map((group) => (
                 <label key={group.id} className="inline-flex cursor-pointer items-center gap-1.5">
                   <input
                     type="checkbox"
                     checked={orderGroups.includes(group.id)}
                     onChange={() => toggleGroup(group.id)}
-                    className="accent-emerald-600"
+                    className="accent-brand"
                   />
                   {group.label}
                 </label>
               ))}
             </div>
-            <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
+            <div className="inline-flex rounded-md border border-line bg-canvas p-0.5">
               {[3, 5, 7, 9].map((ord) => (
                 <button
                   key={ord}
@@ -121,8 +121,8 @@ export function HarmonicsChart({
                   onClick={() => setSelectedOrder(ord)}
                   className={`h-7 rounded px-2.5 text-xs font-semibold transition-colors ${
                     selectedOrder === ord
-                      ? "bg-emerald-600 text-white shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-brand text-white shadow-2xs"
+                      : "text-ink-2 hover:text-ink"
                   }`}
                 >
                   Bậc H{ord}

@@ -295,7 +295,7 @@ export function TimeFilterBar({
 
   return (
     <div className={`flex w-full flex-wrap items-center gap-2 font-sans sm:gap-2.5 ${className}`}>
-      <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-slate-200/90 bg-white p-1 shadow-xs">
+      <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-surface p-1 shadow-xs">
         {modes.map((item) => {
           const active = value.mode === item.id;
           return (
@@ -311,8 +311,8 @@ export function TimeFilterBar({
               }
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                 active
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-brand text-white shadow-xs"
+                  : "text-ink-2 hover:bg-canvas hover:text-ink"
               }`}
             >
               {item.label}
@@ -326,17 +326,17 @@ export function TimeFilterBar({
           type="button"
           aria-label="Kỳ trước"
           onClick={() => onChange(shiftTimeFilter(value, -1))}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-xs hover:bg-slate-50"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-2 shadow-xs hover:bg-canvas"
         >
           ‹
         </button>
         {value.mode === "day" && (
-          <div className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-xs whitespace-nowrap">
-            <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+          <div className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-medium text-ink-2 shadow-xs whitespace-nowrap">
+            <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
             <VietnamDateInput
               value={value.date}
               onChange={(date) => onChange(withCivilDate(value, date))}
-              className="min-w-[5.25rem] border-0 bg-transparent text-xs font-semibold text-slate-900 outline-none"
+              className="min-w-[5.25rem] border-0 bg-transparent text-xs font-semibold text-ink outline-none"
             />
           </div>
         )}
@@ -353,7 +353,7 @@ export function TimeFilterBar({
             <CustomSelect
               value={value.year}
               onChange={(e) => onChange({ ...value, year: Number(e.target.value) })}
-              className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white pr-8 pl-3 text-xs font-semibold whitespace-nowrap text-slate-900 shadow-xs outline-none transition-colors hover:border-slate-300 focus:border-emerald-500"
+              className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-line bg-surface pr-8 pl-3 text-xs font-semibold whitespace-nowrap text-ink shadow-xs outline-none transition-colors hover:border-line-strong focus:border-brand"
             >
               {years.map((y) => (
                 <option key={y} value={y}>
@@ -361,7 +361,7 @@ export function TimeFilterBar({
                 </option>
               ))}
             </CustomSelect>
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-400">
+            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted">
               ▾
             </span>
           </div>
@@ -386,7 +386,7 @@ export function TimeFilterBar({
           type="button"
           aria-label="Kỳ sau"
           onClick={() => onChange(shiftTimeFilter(value, 1))}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-xs hover:bg-slate-50"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-2 shadow-xs hover:bg-canvas"
         >
           ›
         </button>
@@ -459,7 +459,7 @@ export function DateSelectionControl({
   onRangeChange: (startDate: string, endDate: string) => void;
   compact?: boolean;
 }) {
-  const textClass = compact ? "text-[12px]" : "text-xs";
+  const textClass = compact ? "text-xs" : "text-xs";
   const [open, setOpen] = useState(false);
   const [today] = useState(() => vietnamNow().date);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -541,21 +541,21 @@ export function DateSelectionControl({
         onClick={() => (open ? setOpen(false) : openPicker())}
         aria-expanded={open}
         aria-label="Chọn khoảng thời gian"
-        className={`inline-flex min-h-9 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 sm:px-3 ${textClass} font-medium text-slate-700 shadow-xs transition-colors hover:border-slate-300`}
+        className={`inline-flex min-h-9 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-surface px-2.5 py-1 sm:px-3 ${textClass} font-medium text-ink-2 shadow-xs transition-colors hover:border-line-strong`}
       >
-        <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+        <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
         <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <span className="text-slate-400">Từ</span>
-          <span className="font-semibold text-slate-900">{formatCivilDateTime(startLocal)}</span>
+          <span className="text-muted">Từ</span>
+          <span className="font-semibold text-ink">{formatCivilDateTime(startLocal)}</span>
         </span>
         <span className="inline-flex items-center gap-1 whitespace-nowrap">
-          <span className="text-slate-400">→ Đến</span>
-          <span className="font-semibold text-slate-900">{formatCivilDateTime(endLocal)}</span>
+          <span className="text-muted">→ Đến</span>
+          <span className="font-semibold text-ink">{formatCivilDateTime(endLocal)}</span>
         </span>
       </button>
 
       {open ? (
-        <div className="absolute top-full left-1/2 z-50 mt-1.5 w-[min(340px,calc(100vw-24px))] -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700 shadow-xl">
+        <div className="absolute top-full left-1/2 z-50 mt-1.5 w-[min(340px,calc(100vw-24px))] -translate-x-1/2 rounded-xl border border-line bg-surface p-3 text-xs text-ink-2 shadow-xl">
           <div className="mb-2.5 flex flex-wrap gap-1">
             {quickRanges(today).map((range) => {
               const active = fromDay === range.from && (toDay ?? fromDay) === range.to;
@@ -570,8 +570,8 @@ export function DateSelectionControl({
                     setToTime("23:59");
                     setViewMonth(range.to.slice(0, 7));
                   }}
-                  className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
-                    active ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  className={`rounded-md px-2 py-1 text-xs font-semibold transition-colors ${
+                    active ? "bg-brand text-white" : "bg-subtle text-ink-2 hover:bg-slate-200"
                   }`}
                 >
                   {range.label}
@@ -582,14 +582,14 @@ export function DateSelectionControl({
 
           <div className="mb-1.5 flex items-center justify-between">
             <StepButton label="Tháng trước" onClick={() => setViewMonth(shiftMonthKey(viewMonth, -1))} />
-            <span className="text-sm font-semibold text-slate-900">
+            <span className="text-sm font-semibold text-ink">
               Tháng {String(viewMonthIndex).padStart(2, "0")}/{viewYear}
             </span>
             <StepButton label="Tháng sau" onClick={() => setViewMonth(shiftMonthKey(viewMonth, 1))} />
           </div>
           <div className="grid grid-cols-7 gap-y-0.5 text-center" onMouseLeave={() => setHoverDay(null)}>
             {WEEKDAY_LABELS.map((label) => (
-              <span key={label} className="py-1 text-[10px] font-semibold text-slate-400">
+              <span key={label} className="py-1 text-xs font-semibold text-muted">
                 {label}
               </span>
             ))}
@@ -605,12 +605,12 @@ export function DateSelectionControl({
                   onMouseEnter={() => setHoverDay(day)}
                   className={`h-8 text-xs font-semibold transition-colors ${
                     isEdge
-                      ? "rounded-lg bg-emerald-600 text-white"
+                      ? "rounded-lg bg-brand text-white"
                       : inRange
-                        ? "bg-emerald-50 text-emerald-800"
+                        ? "bg-brand-soft text-brand"
                         : day === today
-                          ? "rounded-lg text-emerald-700 ring-1 ring-emerald-300 ring-inset hover:bg-slate-100"
-                          : "rounded-lg text-slate-700 hover:bg-slate-100"
+                          ? "rounded-lg text-brand ring-1 ring-emerald-300 ring-inset hover:bg-subtle"
+                          : "rounded-lg text-ink-2 hover:bg-subtle"
                   }`}
                 >
                   {Number(day.slice(8, 10))}
@@ -618,31 +618,31 @@ export function DateSelectionControl({
               );
             })}
           </div>
-          <p className="mt-1.5 text-center text-[11px] text-slate-400">
+          <p className="mt-1.5 text-center text-xs text-muted">
             {toDay === null ? "Bấm chọn ngày kết thúc" : "Bấm một ngày để chọn lại ngày bắt đầu"}
           </p>
 
-          <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5">
+          <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-line pt-2.5">
             <TimePicker label="Giờ bắt đầu" hour={fromHour} minute={fromMin} onChange={setFromTime} />
             <TimePicker label="Giờ kết thúc" hour={toHour} minute={toMin} onChange={setToTime} />
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-            <span className="text-[11px] font-semibold text-slate-600">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
+            <span className="text-xs font-semibold text-ink-2">
               {formatCivilDate(fromDay)} {fromTime} → {formatCivilDate(toDay ?? fromDay)} {toTime}
             </span>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                className="h-8 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
               >
                 Hủy
               </button>
               <button
                 type="button"
                 onClick={apply}
-                className="h-8 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                className="h-8 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-hover"
               >
                 Áp dụng
               </button>
@@ -666,10 +666,10 @@ function TimePicker({
   onChange: (time: string) => void;
 }) {
   const selectClass =
-    "h-8 min-w-0 flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white px-1 text-center font-mono text-xs font-bold text-slate-900 outline-none focus:border-emerald-500";
+    "h-8 min-w-0 flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 text-center font-mono text-xs font-bold text-ink outline-none focus:border-brand";
   return (
     <div>
-      <span className="mb-1 block text-[10px] font-semibold tracking-wider text-slate-400 uppercase">{label}</span>
+      <span className="mb-1 block text-xs font-semibold tracking-wider text-muted uppercase">{label}</span>
       <div className="flex items-center gap-1">
         <select value={hour} onChange={(e) => onChange(`${e.target.value}:${minute}`)} aria-label={`${label} - giờ`} className={selectClass}>
           {HOURS_24.map((h) => (
@@ -678,7 +678,7 @@ function TimePicker({
             </option>
           ))}
         </select>
-        <span className="font-mono font-bold text-slate-400">:</span>
+        <span className="font-mono font-bold text-muted">:</span>
         <select value={minute} onChange={(e) => onChange(`${hour}:${e.target.value}`)} aria-label={`${label} - phút`} className={selectClass}>
           {MINUTES_60.map((m) => (
             <option key={m} value={m}>
@@ -726,16 +726,16 @@ function MonthField({ month, onChange }: { month: string; onChange: (month: stri
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
         aria-label="Chọn tháng"
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold whitespace-nowrap text-slate-900 shadow-xs transition-colors hover:border-slate-300"
+        className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink shadow-xs transition-colors hover:border-line-strong"
       >
-        <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+        <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
         <span>Tháng {String(monthIndex).padStart(2, "0")}/{year}</span>
       </button>
       {open ? (
-        <div className="absolute left-1/2 z-40 mt-1 w-[232px] -translate-x-1/2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg sm:left-auto sm:right-0 sm:translate-x-0">
+        <div className="absolute left-1/2 z-40 mt-1 w-[232px] -translate-x-1/2 rounded-xl border border-line bg-surface p-3 shadow-lg sm:left-auto sm:right-0 sm:translate-x-0">
           <div className="mb-2 flex items-center justify-between">
             <StepButton label="Năm trước" onClick={() => choose(year - 1, monthIndex)} />
-            <span className="text-sm font-semibold text-slate-900">{year}</span>
+            <span className="text-sm font-semibold text-ink">{year}</span>
             <StepButton label="Năm sau" onClick={() => choose(year + 1, monthIndex)} />
           </div>
           <div className="grid grid-cols-3 gap-1">
@@ -750,7 +750,7 @@ function MonthField({ month, onChange }: { month: string; onChange: (month: stri
                     setOpen(false);
                   }}
                   className={`h-8 rounded-lg text-xs font-semibold ${
-                    active ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"
+                    active ? "bg-brand text-white" : "text-ink-2 hover:bg-subtle"
                   }`}
                 >
                   {label}
@@ -771,7 +771,7 @@ function StepButton({ label, onClick }: { label: string; onClick: () => void }) 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink"
     >
       {previous ? "‹" : "›"}
     </button>

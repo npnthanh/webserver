@@ -589,14 +589,14 @@ export function SampleTrendChart({
   const bottomSpacerHeight = Math.max(0, (totalTableRows - endRowIdx) * VIRTUAL_ROW_HEIGHT);
 
   return (
-    <div className="w-full min-w-0 rounded-lg border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
+    <div className="w-full min-w-0 rounded-lg border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
       {/* Header Title */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
         <div className="hidden sm:block sm:w-28" />
-        <h3 className="flex-1 text-center text-[16px] font-bold text-slate-800">{title}</h3>
-        <div className="flex items-center justify-end gap-1.5 text-[11px]">
+        <h3 className="flex-1 text-center text-[16px] font-bold text-ink">{title}</h3>
+        <div className="flex items-center justify-end gap-1.5 text-xs">
           {parsedSamples.length > 0 ? (
-            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200">
+            <span className="rounded-full bg-brand-soft px-2.5 py-0.5 font-medium text-brand ring-1 ring-brand/30">
               {medianStepSec < 60
                 ? `Thời gian thực (${medianStepSec}s/lần)`
                 : medianStepSec < 3600
@@ -609,7 +609,7 @@ export function SampleTrendChart({
 
       {/* Sub-header controls (dropdowns / channel selectors) */}
       {headerControls ? (
-        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-3 border-b border-slate-100 pb-2.5">
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-3 border-b border-line pb-2.5">
           {headerControls}
         </div>
       ) : null}
@@ -619,9 +619,9 @@ export function SampleTrendChart({
         <div className="mt-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h4 className="text-[18px] font-bold text-slate-800">Bảng dữ liệu</h4>
+              <h4 className="text-[18px] font-bold text-ink">Bảng dữ liệu</h4>
               {isZoomed ? (
-                <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                <div className="inline-flex rounded-md border border-line bg-canvas p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -630,8 +630,8 @@ export function SampleTrendChart({
                     }}
                     className={`rounded px-2.5 py-1 font-medium ${
                       tableScope === "all"
-                        ? "bg-white text-slate-800 shadow-2xs"
-                        : "text-slate-500 hover:text-slate-700"
+                        ? "bg-surface text-ink shadow-2xs"
+                        : "text-muted hover:text-ink-2"
                     }`}
                   >
                     Toàn bộ ({parsedSamples.length})
@@ -644,8 +644,8 @@ export function SampleTrendChart({
                     }}
                     className={`rounded px-2.5 py-1 font-medium ${
                       tableScope === "zoom"
-                        ? "bg-white text-slate-800 shadow-2xs"
-                        : "text-slate-500 hover:text-slate-700"
+                        ? "bg-surface text-ink shadow-2xs"
+                        : "text-muted hover:text-ink-2"
                     }`}
                   >
                     Vùng đang phóng to ({visibleSamples.length})
@@ -658,7 +658,7 @@ export function SampleTrendChart({
                 type="button"
                 onClick={exportTableExcel}
                 disabled={tableRowsSource.length === 0}
-                className="inline-flex h-8 items-center gap-1.5 rounded border border-emerald-600 bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded border border-brand bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
               >
                 Xuất Excel (.xlsx)
               </button>
@@ -674,11 +674,11 @@ export function SampleTrendChart({
 
           <div
             onScroll={(e) => setTableScrollTop(e.currentTarget.scrollTop)}
-            className="max-h-[500px] overflow-auto border border-slate-200"
+            className="max-h-[500px] overflow-auto border border-line"
           >
             <table className="w-full min-w-[540px] border-collapse text-center text-[13px]">
-              <thead className="sticky top-0 z-10 bg-slate-50 text-slate-700 shadow-2xs">
-                <tr className="border-b border-slate-300">
+              <thead className="sticky top-0 z-10 bg-canvas text-ink-2 shadow-2xs">
+                <tr className="border-b border-line-strong">
                   <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Thời gian</th>
                   {series.map((s) => (
                     <th
@@ -691,10 +691,10 @@ export function SampleTrendChart({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 text-slate-700">
+              <tbody className="divide-y divide-line text-ink-2">
                 {totalTableRows === 0 ? (
                   <tr>
-                    <td colSpan={series.length + 1} className="py-12 text-center text-sm text-slate-400">
+                    <td colSpan={series.length + 1} className="py-12 text-center text-sm text-muted">
                       Chưa có mẫu dữ liệu trong khoảng thời gian đã chọn.
                     </td>
                   </tr>
@@ -709,15 +709,15 @@ export function SampleTrendChart({
                       <tr
                         key={`${item.timeMs}-${startRowIdx + idx}`}
                         style={{ height: `${VIRTUAL_ROW_HEIGHT}px` }}
-                        className="hover:bg-slate-50/80"
+                        className="hover:bg-canvas/80"
                       >
-                        <td className="px-3.5 py-1.5 font-mono text-[12.5px] whitespace-nowrap text-slate-700">
+                        <td className="px-3.5 py-1.5 font-mono text-[13px] whitespace-nowrap text-ink-2">
                           {item.timeText}
                         </td>
                         {series.map((s) => {
                           const val = readVal(item.raw, s);
                           return (
-                            <td key={s.key} className="px-3.5 py-1.5 font-mono text-[12.5px] whitespace-nowrap">
+                            <td key={s.key} className="px-3.5 py-1.5 font-mono text-[13px] whitespace-nowrap">
                               {val == null
                                 ? "-"
                                 : formatAppNumber(val, {
@@ -741,9 +741,9 @@ export function SampleTrendChart({
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-muted">
               Hiển thị thời gian thực từng bản tin:{" "}
-              <strong className="text-slate-700">{formatAppNumber(tableRowsSource.length, 0)}</strong> bản ghi
+              <strong className="text-ink-2">{formatAppNumber(tableRowsSource.length, 0)}</strong> bản ghi
               {medianStepSec < 60 ? ` (chu kỳ ~${medianStepSec}s/lần)` : ""}
             </span>
             <button
@@ -768,7 +768,7 @@ export function SampleTrendChart({
                     key={s.key}
                     type="button"
                     onClick={() => toggleSeries(s.key)}
-                    className={`inline-flex items-center gap-1.5 text-[12px] font-medium transition-opacity ${
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium transition-opacity ${
                       hidden ? "opacity-35 line-through" : "opacity-100"
                     }`}
                   >
@@ -785,7 +785,7 @@ export function SampleTrendChart({
                         />
                       ) : null}
                     </svg>
-                    <span className="text-slate-700">{s.label}</span>
+                    <span className="text-ink-2">{s.label}</span>
                   </button>
                 );
               })}
@@ -799,7 +799,7 @@ export function SampleTrendChart({
                   setTableScrollTop(0);
                   setTableMode(true);
                 }}
-                className="inline-flex h-7 items-center gap-1 rounded border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                className="inline-flex h-7 items-center gap-1 rounded border border-line bg-surface px-2 text-xs font-medium text-ink-2 hover:border-line-strong hover:bg-canvas"
               >
                 <DocTableIcon className="h-4 w-4" />
                 <span className="hidden sm:inline">Bảng chi tiết</span>
@@ -809,7 +809,7 @@ export function SampleTrendChart({
                   type="button"
                   title="Làm mới dữ liệu"
                   onClick={onRefresh}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas"
                 >
                   <ReloadIcon className="h-4 w-4" />
                 </button>
@@ -872,7 +872,7 @@ export function SampleTrendChart({
                 {/* Đơn vị trục tung (V, A, Hz, kW, ...) */}
                 {/* Canh trái từ mép khung: đơn vị dài (VD "kW / kVAR / kVA" khi tích nhiều nhóm) không bị cắt. */}
                 {unitLabel ? (
-                  <text x={4} y={15} textAnchor="start" className="fill-slate-500" fontSize="11">
+                  <text x={4} y={15} textAnchor="start" className="fill-muted" fontSize="11">
                     ({unitLabel})
                   </text>
                 ) : null}
@@ -901,7 +901,7 @@ export function SampleTrendChart({
                         x={pad.l - 8}
                         y={y + 3.5}
                         textAnchor="end"
-                        className="fill-slate-500"
+                        className="fill-muted"
                         fontSize="10.5"
                       >
                         {label}
@@ -932,7 +932,7 @@ export function SampleTrendChart({
                       x={t.x}
                       y={H - 8}
                       textAnchor="middle"
-                      className="fill-slate-500"
+                      className="fill-muted"
                       fontSize="10.5"
                     >
                       {t.label}
@@ -1173,7 +1173,7 @@ export function SampleTrendChart({
             <div
               ref={sliderRef}
               onPointerDown={handleTrackPointerDown}
-              className="relative h-8 w-full cursor-pointer touch-none select-none rounded-[3px] border border-slate-300 bg-slate-50/80"
+              className="relative h-8 w-full cursor-pointer touch-none select-none rounded-[3px] border border-line-strong bg-canvas/80"
             >
               {/* Đường preview thu nhỏ của chuỗi dữ liệu */}
               <svg
@@ -1220,11 +1220,11 @@ export function SampleTrendChart({
                 className="group absolute -top-0.5 -bottom-0.5 z-10 flex w-6 cursor-ew-resize touch-none items-center justify-center"
                 title="Kéo để chỉnh điểm bắt đầu zoom"
               >
-                <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-white shadow-xs group-hover:bg-sky-50">
+                <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-surface shadow-xs group-hover:bg-sky-50">
                   <span className="h-3.5 w-0.5 bg-sky-600" />
                 </div>
                 {isZoomed ? (
-                  <span className="pointer-events-none absolute -top-5 left-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-white shadow-2xs">
+                  <span className="pointer-events-none absolute -top-5 left-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-white shadow-2xs">
                     {formatHandleTime(viewStartMs, totalSpanMs)}
                   </span>
                 ) : null}
@@ -1237,11 +1237,11 @@ export function SampleTrendChart({
                 className="group absolute -top-0.5 -bottom-0.5 z-10 flex w-6 cursor-ew-resize touch-none items-center justify-center"
                 title="Kéo để chỉnh điểm kết thúc zoom"
               >
-                <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-white shadow-xs group-hover:bg-sky-50">
+                <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-surface shadow-xs group-hover:bg-sky-50">
                   <span className="h-3.5 w-0.5 bg-sky-600" />
                 </div>
                 {isZoomed ? (
-                  <span className="pointer-events-none absolute -top-5 right-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-white shadow-2xs">
+                  <span className="pointer-events-none absolute -top-5 right-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-white shadow-2xs">
                     {formatHandleTime(viewEndMs, totalSpanMs)}
                   </span>
                 ) : null}
@@ -1249,14 +1249,14 @@ export function SampleTrendChart({
             </div>
 
             {/* Thanh điều khiển nhanh mức Zoom & thông tin mẫu đang xem */}
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
               <span>
                 Đang xem:{" "}
-                <strong className="font-mono text-slate-700">
+                <strong className="font-mono text-ink-2">
                   {formatVietnamTimestamp(viewStartMs)}
                 </strong>{" "}
                 →{" "}
-                <strong className="font-mono text-slate-700">
+                <strong className="font-mono text-ink-2">
                   {formatVietnamTimestamp(viewEndMs)}
                 </strong>{" "}
                 ({formatAppNumber(visibleSamples.length, 0)}/
@@ -1264,34 +1264,34 @@ export function SampleTrendChart({
               </span>
 
               <div className="flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-[10.5px] text-slate-400">Thu phóng nhanh:</span>
+                <span className="mr-1 text-xs text-muted">Thu phóng nhanh:</span>
                 {totalSpanMs <= 48 * 3600 * 1000 ? (
                   <>
                     <button
                       type="button"
                       onClick={() => applyPresetSpan(15 * 60 * 1000)}
-                      className="rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-600 hover:border-sky-400 hover:text-sky-600"
+                      className="rounded border border-line bg-surface px-2 py-0.5 font-semibold text-ink-2 hover:border-sky-400 hover:text-sky-600"
                     >
                       15p
                     </button>
                     <button
                       type="button"
                       onClick={() => applyPresetSpan(30 * 60 * 1000)}
-                      className="rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-600 hover:border-sky-400 hover:text-sky-600"
+                      className="rounded border border-line bg-surface px-2 py-0.5 font-semibold text-ink-2 hover:border-sky-400 hover:text-sky-600"
                     >
                       30p
                     </button>
                     <button
                       type="button"
                       onClick={() => applyPresetSpan(60 * 60 * 1000)}
-                      className="rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-600 hover:border-sky-400 hover:text-sky-600"
+                      className="rounded border border-line bg-surface px-2 py-0.5 font-semibold text-ink-2 hover:border-sky-400 hover:text-sky-600"
                     >
                       1h
                     </button>
                     <button
                       type="button"
                       onClick={() => applyPresetSpan(3 * 3600 * 1000)}
-                      className="rounded border border-slate-200 bg-white px-2 py-0.5 font-semibold text-slate-600 hover:border-sky-400 hover:text-sky-600"
+                      className="rounded border border-line bg-surface px-2 py-0.5 font-semibold text-ink-2 hover:border-sky-400 hover:text-sky-600"
                     >
                       3h
                     </button>
@@ -1301,7 +1301,7 @@ export function SampleTrendChart({
                   type="button"
                   onClick={() => stepZoom(0.65)}
                   title="Phóng to (+)"
-                  className="rounded border border-slate-200 bg-white px-2 py-0.5 font-bold text-slate-700 hover:border-sky-400 hover:text-sky-600"
+                  className="rounded border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-sky-400 hover:text-sky-600"
                 >
                   +
                 </button>
@@ -1309,7 +1309,7 @@ export function SampleTrendChart({
                   type="button"
                   onClick={() => stepZoom(1.45)}
                   title="Thu nhỏ (-)"
-                  className="rounded border border-slate-200 bg-white px-2 py-0.5 font-bold text-slate-700 hover:border-sky-400 hover:text-sky-600"
+                  className="rounded border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-sky-400 hover:text-sky-600"
                 >
                   −
                 </button>
@@ -1319,7 +1319,7 @@ export function SampleTrendChart({
                   className={`rounded border px-2 py-0.5 font-semibold ${
                     isZoomed
                       ? "border-sky-500 bg-sky-50 text-sky-700 hover:bg-sky-100"
-                      : "border-slate-200 bg-slate-50 text-slate-400"
+                      : "border-line bg-canvas text-muted"
                   }`}
                 >
                   100%

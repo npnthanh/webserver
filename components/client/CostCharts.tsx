@@ -576,32 +576,32 @@ export function CostCharts() {
   };
 
   return (
-    <div className="flex h-full min-h-0 bg-[#f4f6f9]">
+    <div className="flex h-full min-h-0 bg-canvas">
       {pointsOpen ? (
         <button
           type="button"
           aria-label="Đóng danh sách điểm đo"
-          className="fixed inset-0 z-30 bg-slate-900/40 md:hidden"
+          className="fixed inset-0 z-30 bg-ink/40 md:hidden"
           onClick={() => setPointsOpen(false)}
         />
       ) : null}
       <aside
         className={`${
           pointsOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
-        } w-[min(270px,85vw)] shrink-0 flex-col border-r border-slate-200 bg-white shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[270px]`}
+        } w-[min(270px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[270px]`}
       >
-        <div className="border-b border-slate-100 px-5 py-4">
+        <div className="border-b border-line px-5 py-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h1 className="text-[18px] font-bold text-slate-800">Biểu Đồ Chi Phí</h1>
-              <p className="mt-1 text-[10px] font-semibold tracking-[0.14em] text-slate-400">
+              <h1 className="text-[18px] font-bold text-ink">Biểu Đồ Chi Phí</h1>
+              <p className="mt-1 text-xs font-semibold tracking-[0.14em] text-muted">
                 ANALYSIS CATEGORIES
               </p>
             </div>
             <button
               type="button"
               onClick={() => setPointsOpen(false)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 md:hidden"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-subtle md:hidden"
               aria-label="Đóng"
             >
               ×
@@ -610,46 +610,46 @@ export function CostCharts() {
         </div>
 
         <div className="px-4 py-3">
-          <p className="mb-2 text-[11px] font-semibold tracking-[0.08em] text-slate-400">
+          <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">
             LOẠI CHI PHÍ
           </p>
-          <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700">
+          <div className="rounded-md border border-line bg-canvas px-3 py-2.5 text-sm font-medium text-ink-2">
             {costLabel(energy)}
           </div>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
-          <p className="mb-1 text-[11px] font-semibold tracking-[0.08em] text-slate-400">
+          <p className="mb-1 text-xs font-semibold tracking-[0.08em] text-muted">
             DANH SÁCH ĐIỂM ĐO · {energy.toUpperCase()}
           </p>
-          <p className="mb-2 text-[11px] leading-4 text-slate-500">
+          <p className="mb-2 text-xs leading-4 text-muted">
             Tick chọn điểm đo cần hiển thị tham số trên biểu đồ
           </p>
           <label className="relative mb-2 block">
-            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
               <SearchIcon className="h-3.5 w-3.5" />
             </span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm điểm đo..."
-              className="h-9 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 transition-colors"
+              className="h-9 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand transition-colors"
             />
           </label>
-          <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted">
             <span>Đã chọn {selectedPoints.length}/{filteredPoints.length}</span>
             <span className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={selectAllVisible}
-                className="font-semibold text-emerald-600 hover:underline"
+                className="font-semibold text-brand hover:underline"
               >
                 Chọn tất cả
               </button>
               <button
                 type="button"
                 onClick={clearSelection}
-                className="font-medium text-slate-500 hover:underline"
+                className="font-medium text-muted hover:underline"
               >
                 Bỏ chọn
               </button>
@@ -657,7 +657,7 @@ export function CostCharts() {
           </div>
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {filteredPoints.length === 0 ? (
-              <li className="py-8 text-center text-sm text-slate-400">
+              <li className="py-8 text-center text-sm text-muted">
                 Không có điểm đo loại {energy}
               </li>
             ) : (
@@ -668,15 +668,15 @@ export function CostCharts() {
                     <label
                       className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2.5 transition-colors ${
                         checked
-                          ? "bg-emerald-600 text-white shadow-xs font-medium"
-                          : "text-slate-700 hover:bg-slate-50"
+                          ? "bg-brand text-white shadow-xs font-medium"
+                          : "text-ink-2 hover:bg-canvas"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => togglePoint(point.id)}
-                        className="h-4 w-4 shrink-0 rounded border border-white/40 bg-white accent-emerald-600"
+                        className="h-4 w-4 shrink-0 rounded border border-white/40 bg-surface accent-brand"
                       />
                       <span
                         className="h-2.5 w-2.5 shrink-0 rounded-[2px] ring-1 ring-black/10"
@@ -685,14 +685,14 @@ export function CostCharts() {
                       <span className="min-w-0 flex-1">
                         <span
                           className={`block truncate text-[13px] font-semibold ${
-                            checked ? "text-white" : "text-slate-800"
+                            checked ? "text-white" : "text-ink"
                           }`}
                         >
                           {index + 1}. {point.name}
                         </span>
                         <span
-                          className={`block truncate text-[11px] ${
-                            checked ? "text-white/75" : "text-slate-400"
+                          className={`block truncate text-xs ${
+                            checked ? "text-white/75" : "text-muted"
                           }`}
                         >
                           ({point.code})
@@ -710,7 +710,7 @@ export function CostCharts() {
           <button
             type="button"
             onClick={() => setReloadKey((value) => value + 1)}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 text-[13px] font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors shadow-xs"
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-soft text-[13px] font-semibold text-brand hover:bg-emerald-100 transition-colors shadow-xs"
           >
             <RefreshIcon className="h-4 w-4" />
             Làm mới dữ liệu
@@ -724,11 +724,11 @@ export function CostCharts() {
             <button
               type="button"
               onClick={() => setPointsOpen(true)}
-              className="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 md:hidden"
+              className="inline-flex h-9 items-center rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink-2 md:hidden"
             >
               Điểm đo ({selectedPoints.length})
             </button>
-            <div className="inline-flex overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+            <div className="inline-flex overflow-x-auto rounded-xl border border-line bg-surface p-1 shadow-xs">
             {energyKinds.map((item) => {
               const active = energy === item;
               return (
@@ -737,7 +737,7 @@ export function CostCharts() {
                   type="button"
                   onClick={() => setEnergy(item)}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-all ${
-                    active ? "bg-slate-900 text-white shadow-xs" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                    active ? "bg-brand text-white shadow-xs" : "text-ink-2 hover:text-ink hover:bg-canvas"
                   }`}
                 >
                   <EnergyGlyph type={ENERGY_KIND_META[item] ?? "bolt"} className="h-3.5 w-3.5" />
@@ -758,12 +758,12 @@ export function CostCharts() {
         </div>
 
         <div className="mt-4 flex w-full min-w-0 flex-col gap-4">
-          <article className="w-full min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <article className="w-full min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-semibold text-slate-800">Chi tiết chi phí</h2>
+                <h2 className="text-[15px] font-semibold text-ink">Chi tiết chi phí</h2>
                 {!isElectric && (pointsWithoutIndex.length > 0 || utilityNoPrice) ? (
-                  <p className="mt-1 rounded-md bg-amber-50 px-2.5 py-1.5 text-[11.5px] text-amber-800">
+                  <p className="mt-1 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
                     {utilityNoPrice ? `Chưa đặt đơn giá ${energy.toLowerCase()}. ` : ""}
                     {pointsWithoutIndex.length > 0
                       ? `Chưa chọn chỉ số tính sản lượng cho: ${pointsWithoutIndex.map((point) => point.name).join(", ")}. `
@@ -771,9 +771,9 @@ export function CostCharts() {
                     Cài ở Cấu hình → Chi phí → {energy}.
                   </p>
                 ) : null}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
                   {selectedPoints.length === 0 ? (
-                    <span className="text-slate-400">Chọn điểm đo bên trái</span>
+                    <span className="text-muted">Chọn điểm đo bên trái</span>
                   ) : (
                     selectedPoints.map((point) => (
                       <span key={point.id} className="inline-flex items-center gap-1.5">
@@ -786,7 +786,7 @@ export function CostCharts() {
                     ))
                   )}
                   {showSum && selectedPoints.length > 0 ? (
-                    <span className="font-semibold text-emerald-600">
+                    <span className="font-semibold text-brand">
                       Σ {formatVnd(grandTotal)} VND
                     </span>
                   ) : null}
@@ -811,7 +811,7 @@ export function CostCharts() {
               </div>
             </div>
             {series.length === 0 ? (
-              <p className="py-16 text-center text-sm text-slate-400">
+              <p className="py-16 text-center text-sm text-muted">
                 Chưa có điểm đo loại {energy} để hiển thị chi phí
               </p>
             ) : (
@@ -863,8 +863,8 @@ export function CostCharts() {
 
           {selectedPoints.length > 0 ? (
           <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
-            <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-              <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
+            <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
                 TỔNG HỢP CHI PHÍ THEO ĐIỂM ĐO
               </h2>
               <Donut value={grandTotal} segments={pointTotals} />
@@ -874,7 +874,7 @@ export function CostCharts() {
                   return (
                     <div
                       key={item.point.id}
-                      className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2 text-[12px] text-slate-700"
+                      className="rounded-xl border border-line bg-canvas/80 px-3 py-2 text-xs text-ink-2"
                     >
                       <p className="flex items-start gap-2">
                         <span
@@ -894,16 +894,16 @@ export function CostCharts() {
               </div>
             </article>
 
-            <article className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                <h2 className="text-center text-[13px] font-bold tracking-wide text-slate-700">
+            <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
                   {`TIỀN ${isElectric ? "ĐIỆN" : energy.toUpperCase()} THEO ${tiered ? "BẬC" : "KHUNG GIỜ"}`}
                 </h2>
-                <p className="mt-1 text-center text-[11px] text-slate-400">{tariffLabel}</p>
+                <p className="mt-1 text-center text-xs text-muted">{tariffLabel}</p>
                 <TouChart
                   items={bandRows.map((row) => ({ label: row.label.replace(/\s*\(.*\)$/, ""), color: row.color, value: tou[row.id] ?? 0 }))}
                 />
-                <table className="mt-2 w-full text-left text-[11px]" data-band-table>
-                  <thead className="text-slate-400">
+                <table className="mt-2 w-full text-left text-xs" data-band-table>
+                  <thead className="text-muted">
                     <tr>
                       <th className="py-1 font-semibold">{tiered ? "Bậc" : "Khung giờ"}</th>
                       <th className="py-1 text-right font-semibold">{amountUnit}</th>
@@ -911,16 +911,16 @@ export function CostCharts() {
                       <th className="py-1 text-right font-semibold">Thành tiền</th>
                     </tr>
                   </thead>
-                  <tbody className="text-slate-700">
+                  <tbody className="text-ink-2">
                     {bandRows.map((row) => {
                       const amount = kwh[row.id] ?? 0;
                       return (
-                        <tr key={row.id} className="border-t border-slate-100" data-band-row={row.id}>
+                        <tr key={row.id} className="border-t border-line" data-band-row={row.id}>
                           <td className="py-1.5">
                             <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: row.color }} />
                             {row.label}
                             {row.id === "none" && isElectric ? (
-                              <span className="block text-[10px] text-slate-400">Mất dữ liệu vắt qua nhiều khung giờ</span>
+                              <span className="block text-xs text-muted">Mất dữ liệu vắt qua nhiều khung giờ</span>
                             ) : null}
                           </td>
                           <td className="py-1.5 text-right font-mono">{formatKwh(amount)}</td>
@@ -931,7 +931,7 @@ export function CostCharts() {
                         </tr>
                       );
                     })}
-                    <tr className="border-t border-slate-200 font-semibold text-slate-800">
+                    <tr className="border-t border-line font-semibold text-ink">
                       <td className="py-1.5">Tổng</td>
                       <td className="py-1.5 text-right font-mono">{formatKwh(totalAmount)}</td>
                       <td />
@@ -940,11 +940,11 @@ export function CostCharts() {
                   </tbody>
                 </table>
                 {tiered ? (
-                  <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                  <p className="mt-2 text-xs leading-relaxed text-muted">
                     Bậc tính theo sản lượng cộng dồn từ đầu tháng của từng điểm đo, sang tháng mới tính lại từ bậc 1.
                   </p>
                 ) : null}
-                <p className="mt-2 text-[11px] leading-relaxed text-slate-400">
+                <p className="mt-2 text-xs leading-relaxed text-muted">
                   {isElectric ? "Tiền điện năng trước thuế. Chưa gồm VAT và công suất phản kháng." : "Chưa gồm VAT."}
                 </p>
               </article>
@@ -952,7 +952,7 @@ export function CostCharts() {
           ) : null}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <p className="inline-flex items-center gap-2">
             <span className={`h-2.5 w-2.5 rounded-full ${grandTotal > 0 ? "bg-emerald-500" : "bg-slate-300"}`} />
             {`Tổng chi phí kỳ lọc: ${formatVnd(grandTotal)} VNĐ · Tổng sản lượng: ${formatKwh(totalAmount)} ${amountUnit}`}
@@ -1008,7 +1008,7 @@ function MultiCostBarChart({
       className="h-full w-full"
       onMouseLeave={() => onHover(null)}
     >
-      <text x={pad.l} y="16" className="fill-slate-400" fontSize="12">
+      <text x={pad.l} y="16" className="fill-muted" fontSize="12">
         (VND)
       </text>
       {ticks.map((v) => {
@@ -1016,7 +1016,7 @@ function MultiCostBarChart({
         return (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="#eceff3" />
-            <text x={pad.l - 8} y={y + 4} textAnchor="end" className="fill-slate-400" fontSize="11">
+            <text x={pad.l - 8} y={y + 4} textAnchor="end" className="fill-muted" fontSize="11">
               {axis.format(v)}
             </text>
           </g>
@@ -1073,7 +1073,7 @@ function MultiCostBarChart({
                 x={gx + groupW / 2}
                 y={H - 10}
                 textAnchor="middle"
-                className="fill-slate-500"
+                className="fill-muted"
                 fontSize={W < 420 ? "10" : "11"}
               >
                 {bar.label}
@@ -1093,7 +1093,7 @@ function MultiCostBarChart({
             return (
               <g transform={`translate(${tipX}, ${pad.t + 6})`} pointerEvents="none">
                 <rect width={tipW} height={44 + series.length * 30} rx="6" fill="white" stroke="#e2e8f0" />
-                <text x="10" y="17" className="fill-slate-500" fontSize="11" fontWeight="600">
+                <text x="10" y="17" className="fill-muted" fontSize="11" fontWeight="600">
                   {all[hover].label}
                 </text>
                 <text x="10" y="35" className="fill-slate-800" fontSize="12" fontWeight="700">
@@ -1168,12 +1168,12 @@ function Donut({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <p
-          className="font-bold leading-none whitespace-nowrap text-slate-800"
+          className="font-bold leading-none whitespace-nowrap text-ink"
           style={{ fontSize: fitTextSize(formatVnd(value), 22, 90) }}
         >
           {formatVnd(value)}
         </p>
-        <p className="mt-1 text-[12px] text-slate-500">VND</p>
+        <p className="mt-1 text-xs text-muted">VND</p>
       </div>
     </div>
   );
@@ -1254,7 +1254,7 @@ function IconBtn({
       title={label}
       onClick={onClick}
       className={`flex h-8 w-8 items-center justify-center rounded-md ${
-        active ? "bg-slate-100 text-slate-700" : "text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        active ? "bg-subtle text-ink-2" : "text-muted hover:bg-subtle hover:text-ink-2"
       }`}
     >
       {children}
