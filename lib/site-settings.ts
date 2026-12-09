@@ -23,12 +23,11 @@ export type SiteSettings = {
   notifyPrefix: string;
 };
 
-export const SITE_ASSETS = ["logo", "logoDark", "favicon", "loginImage"] as const;
+export const SITE_ASSETS = ["logo", "favicon", "loginImage"] as const;
 export type SiteAssetId = (typeof SITE_ASSETS)[number];
 /** Dung lượng tối đa (byte) của từng ảnh. */
 export const ASSET_LIMIT: Record<SiteAssetId, number> = {
   logo: 1024 * 1024,
-  logoDark: 1024 * 1024,
   favicon: 512 * 1024,
   loginImage: 3 * 1024 * 1024,
 };
@@ -55,7 +54,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 };
 export const DEFAULT_SITE: SiteInfo = {
   ...DEFAULT_SITE_SETTINGS,
-  assets: { logo: "", logoDark: "", favicon: "", loginImage: "" },
+  assets: { logo: "", favicon: "", loginImage: "" },
 };
 
 export const SITE_LIMITS: Record<Exclude<keyof SiteSettings, "showName">, number> = {

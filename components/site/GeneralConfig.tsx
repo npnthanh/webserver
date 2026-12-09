@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { BoltIcon, LoginBrand, SidebarBrand } from "@/components/site/SiteProvider";
+import { BoltIcon, SidebarBrand } from "@/components/site/SiteProvider";
 import { useUnsaved } from "@/components/site/WebsiteTabs";
 import { dbFetch } from "@/lib/db-client";
 import {
@@ -25,7 +25,7 @@ type Changes = Partial<Record<SiteAssetId, string | null>>;
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/x-icon,image/vnd.microsoft.icon,.ico,.svg";
 /** Cạnh dài tối đa (px): ảnh lớn hơn tự thu nhỏ trước khi gửi. */
-const MAX_SIDE: Record<SiteAssetId, number> = { logo: 800, logoDark: 800, favicon: 256, loginImage: 1920 };
+const MAX_SIDE: Record<SiteAssetId, number> = { logo: 800, favicon: 256, loginImage: 1920 };
 
 function settingsOf(site: SiteInfo): SiteSettings {
   const { assets, ...settings } = site;
@@ -207,19 +207,9 @@ export function GeneralConfig() {
       </Section>
 
       <Section title="Logo và favicon">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <ImageField id="logo" label="Logo" hint="PNG / SVG nền trong suốt. Tối đa 1 MB." src={src("logo")} onChange={change}>
             <BoltIcon className="h-8 w-8 text-brand" />
-          </ImageField>
-          <ImageField
-            id="logoDark"
-            label="Logo nền tối (trang đăng nhập)"
-            hint="Không bắt buộc. Trống = dùng Logo trên nền trắng."
-            src={src("logoDark")}
-            dark
-            onChange={change}
-          >
-            <BoltIcon className="h-8 w-8 text-emerald-400" />
           </ImageField>
           <ImageField id="favicon" label="Favicon" hint="Ảnh vuông PNG / ICO / SVG. Tối đa 512 KB." src={src("favicon")} onChange={change}>
             <img src={DEFAULT_FAVICON} alt="" className="h-8 w-8" />
@@ -243,8 +233,8 @@ export function GeneralConfig() {
           <PreviewBox label="Menu quản trị">
             <SidebarBrand site={preview} logoSrc={src("logo")} subtitle={preview.tagline} />
           </PreviewBox>
-          <PreviewBox label="Trang đăng nhập" dark>
-            <LoginBrand site={preview} logoSrc={src("logo")} darkSrc={src("logoDark")} />
+          <PreviewBox label="Trang đăng nhập">
+            <LoginPreview site={preview} logoSrc={src("logo")} />
           </PreviewBox>
           <PreviewBox label="Tab trình duyệt">
             <div className="flex min-w-0 items-center gap-2 rounded-t-lg bg-subtle px-3 py-2">
@@ -257,9 +247,9 @@ export function GeneralConfig() {
 
       <Section title="Trang đăng nhập">
         <div className="grid gap-4 sm:grid-cols-2">
-          {text("loginTitle", "Dòng chữ lớn 1")}
-          {text("loginHighlight", "Dòng chữ lớn 2 (màu xanh)")}
-          <div className="sm:col-span-2">{text("loginText", "Mô tả")}</div>
+          {text("loginTitle", "Nhãn khẩu hiệu – phần 1")}
+          {text("loginHighlight", "Nhãn khẩu hiệu – phần 2", "", "Hai phần ghép thành nhãn xanh dưới logo.")}
+          <div className="sm:col-span-2">{text("loginText", "Mô tả (dòng nhỏ dưới nhãn)")}</div>
           <div className="sm:col-span-2">
             <ImageField
               id="loginImage"
@@ -347,7 +337,6 @@ function ImageField({
   label,
   hint,
   src,
-  dark = false,
   tall = false,
   onChange,
   children,
@@ -356,7 +345,6 @@ function ImageField({
   label: string;
   hint: string;
   src: string;
-  dark?: boolean;
   tall?: boolean;
   onChange: (id: SiteAssetId, value: string | null) => void;
   /** Hình hiện khi chưa tải ảnh (mặc định của hệ thống). */
@@ -395,7 +383,7 @@ function ImageField({
         data-asset={id}
         className={`flex items-center justify-center overflow-hidden rounded-xl border border-dashed border-line-strong p-2 ${
           tall ? "h-44" : "h-24"
-        } ${dark ? "bg-brand-deep" : "bg-canvas"}`}
+        } bg-canvas`}
       >
         {src ? <img src={src} alt={label} className={`max-h-full max-w-full object-contain ${tall ? "rounded-lg" : ""}`} /> : children}
       </div>
@@ -425,14 +413,31 @@ function ImageField({
   );
 }
 
-function PreviewBox({ label, dark = false, children }: { label: string; dark?: boolean; children: ReactNode }) {
+/** Đầu thẻ đăng nhập (components/auth/LoginForm.tsx) thu nhỏ: logo, tên, khẩu hiệu. */
+function LoginPreview({ site, logoSrc }: { site: SiteInfo; logoSrc: string }) {
+  const wide = Boolean(logoSrc) && !site.showName;
+  const slogan = [site.loginTitle, site.loginHighlight].filter(Boolean).join(" ");
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-1 text-center">
+      <div className="flex min-w-0 items-center gap-2">
+        {logoSrc ? (
+          <img src={logoSrc} alt={site.name} className={wide ? "h-8 max-w-[160px] object-contain" : "h-7 w-7 rounded-md object-contain"} />
+        ) : (
+          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-brand text-white">
+            <BoltIcon className="h-4 w-4" />
+          </span>
+        )}
+        {wide ? null : <span className="truncate text-sm font-bold text-ink">{site.name}</span>}
+      </div>
+      {slogan ? <span className="max-w-full truncate rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">{slogan}</span> : null}
+    </div>
+  );
+}
+
+function PreviewBox({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div
-        className={`flex h-20 items-center overflow-hidden rounded-xl border px-4 ${
-          dark ? "border-brand-deep bg-brand-deep" : "border-line bg-surface"
-        }`}
-      >
+      <div className="flex h-20 items-center overflow-hidden rounded-xl border border-line bg-surface px-4">
         <div className="w-full min-w-0">{children}</div>
       </div>
       <p className="mt-1 text-xs text-muted">{label}</p>

@@ -42,6 +42,8 @@ function ensureSchema() {
          PRIMARY KEY (name)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     );
+    // Bỏ "Logo nền tối" (trang đăng nhập nay là thẻ nền trắng, dùng Logo thường): xoá ảnh cũ nếu còn.
+    await emsDb.query("DELETE FROM site_assets WHERE name = 'logoDark'");
   })().catch((error) => {
     schemaReady = null;
     throw error;
@@ -126,7 +128,6 @@ function sniffImage(data: Buffer): string | null {
 
 const LABEL: Record<SiteAssetId, string> = {
   logo: "Logo",
-  logoDark: "Logo nền tối",
   favicon: "Favicon",
   loginImage: "Ảnh nền đăng nhập",
 };

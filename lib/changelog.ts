@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.3.2",
+    date: "2026-12-10",
+    changes: [
+      improve(
+        "Cấu hình website: bỏ mục \"Logo nền tối\" (trang đăng nhập mới dùng logo thường trên thẻ nền trắng); ô xem trước trang đăng nhập và tên các ô chữ của trang đăng nhập cập nhật theo bố cục mới.",
+      ),
+    ],
+  },
+  {
     version: "2.3.1",
     date: "2026-12-10",
     changes: [
