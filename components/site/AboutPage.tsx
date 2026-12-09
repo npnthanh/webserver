@@ -64,7 +64,7 @@ export function AboutPage() {
             <p className="text-lg leading-tight font-bold break-words text-ink">{site.name}</p>
             {site.tagline ? <p className="text-sm text-muted">{site.tagline}</p> : null}
           </div>
-          <span className="rounded-full bg-ink px-3 py-1 text-sm font-semibold text-white tabular-nums">v{APP_VERSION}</span>
+          <span className="rounded-full bg-ink px-3 py-1 text-sm font-semibold text-surface tabular-nums">v{APP_VERSION}</span>
         </div>
         {site.description ? <p className="mt-4 text-sm leading-relaxed text-ink-2">{site.description}</p> : null}
         <dl className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">

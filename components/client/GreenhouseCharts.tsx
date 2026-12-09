@@ -106,9 +106,9 @@ type ComputedRow = GhgEmissionSource & {
 };
 
 const SCOPE_COLORS: Record<ScopeId, { bar: string; badgeBg: string; badgeText: string; dot: string }> = {
-  1: { bar: "#10b981", badgeBg: "#ecfdf5", badgeText: "#047857", dot: "#10b981" },
-  2: { bar: "#3b82f6", badgeBg: "#eff6ff", badgeText: "#1d4ed8", dot: "#3b82f6" },
-  3: { bar: "#f59e0b", badgeBg: "#fffbeb", badgeText: "#b45309", dot: "#f59e0b" },
+  1: { bar: "#10b981", badgeBg: "var(--color-emerald-50, #ecfdf5)", badgeText: "var(--color-emerald-700, #047857)", dot: "#10b981" },
+  2: { bar: "#3b82f6", badgeBg: "var(--color-blue-50, #eff6ff)", badgeText: "var(--color-blue-700, #1d4ed8)", dot: "#3b82f6" },
+  3: { bar: "#f59e0b", badgeBg: "var(--color-amber-50, #fffbeb)", badgeText: "var(--color-amber-700, #b45309)", dot: "#f59e0b" },
 };
 
 const SOURCE_PALETTE = [
@@ -1391,7 +1391,7 @@ function PieChart({
             cy="120"
             r={radius}
             fill="none"
-            stroke="#f1f5f9"
+            stroke="var(--line)"
             strokeWidth={strokeWidth}
           />
           {segments.map((seg) => (

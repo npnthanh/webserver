@@ -21,6 +21,18 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.3.0",
+    date: "2026-12-10",
+    changes: [
+      add(
+        "Giao diện tối: nút mặt trăng/mặt trời ở thanh trên cùng (trang quản trị và trang dự án) để chuyển giữa giao diện sáng và tối. Lựa chọn được nhớ trên từng máy, mặc định vẫn là giao diện sáng.",
+      ),
+      improve(
+        "Điện thoại: thanh trên cùng của trang dự án gọn hơn (nút quay lại và đăng xuất chỉ hiện biểu tượng) để tên dự án không bị che.",
+      ),
+    ],
+  },
+  {
     version: "2.2.0",
     date: "2026-12-10",
     changes: [

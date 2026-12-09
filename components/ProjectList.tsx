@@ -421,14 +421,14 @@ export function ProjectList() {
       />
 
       {requestNotice ? (
-        <div className="fixed bottom-8 right-8 z-50 max-w-sm rounded-xl bg-ink px-4 py-3 text-xs font-medium text-white shadow-2xl">
+        <div className="fixed bottom-8 right-8 z-50 max-w-sm rounded-xl bg-ink px-4 py-3 text-xs font-medium text-surface shadow-2xl">
           {requestNotice}
         </div>
       ) : null}
 
       {/* Copy Alert Toast */}
       {copiedId && (
-        <div className="fixed bottom-8 right-8 z-50 flex items-center gap-2 rounded-xl bg-ink px-4 py-3 text-xs font-medium text-white shadow-2xl animate-fadeIn">
+        <div className="fixed bottom-8 right-8 z-50 flex items-center gap-2 rounded-xl bg-ink px-4 py-3 text-xs font-medium text-surface shadow-2xl animate-fadeIn">
           <span className="h-2 w-2 rounded-full bg-emerald-400" />
           <span>Đã sao chép link và tài khoản khách hàng vào clipboard!</span>
         </div>

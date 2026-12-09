@@ -437,7 +437,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-white/95 px-1 py-3 backdrop-blur">
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface/95 px-1 py-3 backdrop-blur">
         {notice ? (
           <span className={`text-sm font-medium ${notice.ok ? "text-brand" : "text-rose-600"}`}>{notice.text}</span>
         ) : null}

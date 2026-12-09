@@ -270,7 +270,7 @@ function SidebarBody({
         {config ? (
           <div>
             {!collapsed && project && (
-              <div className="mb-4 rounded-xl border border-[#D4EBE0] bg-[#F2F9F6] p-3">
+              <div className="mb-4 rounded-xl border border-brand/20 bg-brand-soft/60 p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-brand">Dự án hiện tại</span>
                   <span className="font-mono text-xs text-muted">{project.id}</span>

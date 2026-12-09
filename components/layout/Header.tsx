@@ -3,6 +3,7 @@
 import { useAuth } from "@/components/auth/useAuth";
 import { useSidebar } from "@/components/layout/SidebarContext";
 import { NotificationBell } from "@/components/layout/NotificationBell";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 export function Header() {
   const { session } = useAuth();
@@ -53,6 +54,7 @@ export function Header() {
       {/* Right Actions & Status */}
       <div className="flex shrink-0 items-center gap-2 sm:gap-3.5">
         {/* Thông báo: dự án khởi tạo / yêu cầu xoá cần Admin khác duyệt / dự án đã xoá */}
+        <ThemeToggle className="h-10 w-10" />
         {session?.portal === "admin" ? <NotificationBell /> : null}
 
         <div className="h-8 w-px bg-line hidden sm:block" />

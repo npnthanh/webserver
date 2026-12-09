@@ -69,9 +69,9 @@ export function Toaster() {
           role={item.kind === "error" ? "alert" : "status"}
           className={`toast-in pointer-events-auto flex items-start gap-3 rounded-xl border bg-surface px-4 py-3 shadow-pop ${
             item.kind === "success"
-              ? "border-[#B7E0CC]"
+              ? "border-brand/30"
               : item.kind === "error"
-                ? "border-[#F5C2BD]"
+                ? "border-danger/30"
                 : "border-line"
           }`}
         >

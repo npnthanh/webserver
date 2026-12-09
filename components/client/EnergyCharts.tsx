@@ -1527,7 +1527,7 @@ export function EnergyCharts() {
                       return (
                         <div
                           key={item.point.id}
-                          className="rounded-md bg-[#eaf3fb] px-3 py-2 text-xs text-ink-2"
+                          className="rounded-md bg-sky-50 px-3 py-2 text-xs text-ink-2"
                         >
                           <p className="flex items-start gap-2">
                             <span
@@ -1762,7 +1762,7 @@ function MultiConsumptionBarChart({
           const label = axis.format(v);
           return (
             <g key={tickIndex}>
-              <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="#eceff3" />
+              <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="var(--line)" />
               <text x={pad.l - 8} y={y + 4} textAnchor="end" className="fill-muted" fontSize="11">
                 {label}
               </text>
@@ -1840,7 +1840,7 @@ function MultiConsumptionBarChart({
               const shortName = (name: string) => (name.length > 16 ? `${name.slice(0, 15)}…` : name);
               return (
                 <g transform={`translate(${tipX}, ${pad.t + 6})`} pointerEvents="none">
-                  <rect width={tipW} height={44 + series.length * 17} rx="6" fill="white" stroke="#e2e8f0" />
+                  <rect width={tipW} height={44 + series.length * 17} rx="6" fill="var(--surface)" stroke="var(--line)" />
                   <text x="10" y="17" className="fill-muted" fontSize="11" fontWeight="600">
                     {base[hover].label}
                   </text>
@@ -1889,7 +1889,7 @@ function ConsumptionDonut({
   return (
     <div className="relative mx-auto my-3 h-[168px] w-[168px]">
       <svg viewBox="0 0 160 160" className="h-full w-full">
-        <circle cx="80" cy="80" r={r} fill="none" stroke="#e8eef4" strokeWidth="22" />
+        <circle cx="80" cy="80" r={r} fill="none" stroke="var(--line)" strokeWidth="22" />
         {segments.map((item) => {
           const portion = value > 0 ? item.total / value : 0;
           const dash = portion * c;
@@ -2032,7 +2032,7 @@ function LineChart({
         const y = pad.t + innerH * (1 - t);
         return (
           <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="#eef1f5" />
+            <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="var(--line)" />
             <text x={pad.l - 8} y={y + 4} textAnchor="end" className="fill-muted" fontSize="11">
               {Math.round(yMin + (yMax - yMin) * t)}
             </text>
@@ -2073,7 +2073,7 @@ function LineChart({
               height={22 + Math.max(names.length, 1) * 14}
               rx="6"
               fill="white"
-              stroke="#e2e8f0"
+              stroke="var(--line)"
             />
             <text x="10" y="18" className="fill-muted" fontSize="11">
               {hover === 24 ? "23:59" : `${String(hover).padStart(2, "0")}:00`}

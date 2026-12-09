@@ -396,7 +396,7 @@ export function AddAccountForm() {
               </h3>
             </div>
             {role === "Admin" ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-surface">
                 Toàn bộ dự án ({projects.length})
               </span>
             ) : (

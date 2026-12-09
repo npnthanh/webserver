@@ -27,7 +27,7 @@ export function DeleteButton({
       disabled={disabled}
       onClick={onClick}
       data-delete-button
-      className={`inline-flex shrink-0 items-center justify-center border border-line-strong bg-surface text-muted transition-colors hover:border-[#F5C2BD] hover:bg-danger-soft hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line-strong disabled:hover:bg-surface disabled:hover:text-muted ${box}`}
+      className={`inline-flex shrink-0 items-center justify-center border border-line-strong bg-surface text-muted transition-colors hover:border-danger/30 hover:bg-danger-soft hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line-strong disabled:hover:bg-surface disabled:hover:text-muted ${box}`}
     >
       <svg viewBox="0 0 24 24" className={icon} fill="none" aria-hidden>
         <path

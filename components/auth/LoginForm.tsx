@@ -142,7 +142,7 @@ export function LoginForm({
 
           {/* Project Context Badge if applicable */}
           {project && (
-            <div className="mb-5 flex items-center justify-between gap-2 rounded-control border border-[#D4EBE0] bg-[#F2F9F6] px-3.5 py-2.5 text-[13px] text-brand">
+            <div className="mb-5 flex items-center justify-between gap-2 rounded-control border border-brand/20 bg-brand-soft/60 px-3.5 py-2.5 text-[13px] text-brand">
               <div className="flex items-center gap-2">
                 <BuildingIcon className="h-4 w-4 text-brand shrink-0" />
                 <span className="font-medium truncate">{project.name}</span>
@@ -241,7 +241,7 @@ export function LoginForm({
             </div>
 
             {waiting > 0 ? (
-              <div role="alert" className="flex items-center gap-2.5 rounded-control border border-[#F7D9AE] bg-warning-soft p-3 text-[13px] text-warning">
+              <div role="alert" className="flex items-center gap-2.5 rounded-control border border-warning/30 bg-warning-soft p-3 text-[13px] text-warning">
                 <AlertCircleIcon className="h-4 w-4 shrink-0 text-warning" />
                 <span>
                   Đăng nhập sai quá nhiều lần. Thử lại sau{" "}
@@ -254,7 +254,7 @@ export function LoginForm({
 
             {/* Error Message Alert */}
             {error && (
-              <div className="flex items-center gap-2.5 rounded-control border border-[#F5C2BD] bg-danger-soft p-3 text-[13px] text-danger">
+              <div className="flex items-center gap-2.5 rounded-control border border-danger/30 bg-danger-soft p-3 text-[13px] text-danger">
                 <AlertCircleIcon className="h-4 w-4 shrink-0 text-danger" />
                 <span>{error}</span>
               </div>

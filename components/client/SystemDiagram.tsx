@@ -1024,7 +1024,7 @@ function SystemDiagramInner() {
 
               {listedPoints.length === 0 ? (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="rounded-card border border-line bg-white/95 px-6 py-5 text-center shadow-xs">
+                  <div className="rounded-card border border-line bg-surface/95 px-6 py-5 text-center shadow-xs">
                     <CloudIcon className="mx-auto mb-2 h-8 w-8 text-slate-300" />
                     <p className="text-xs font-medium text-muted">
                       Chưa có điểm đo nào cho loại {energy}.
@@ -1167,7 +1167,7 @@ function NodeSettingsPanel({
                       <li key={param.key}>
                         <label
                           className={`flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 transition-colors ${
-                            active ? "bg-surface shadow-xs ring-1 ring-brand/30" : "hover:bg-white/80"
+                            active ? "bg-surface shadow-xs ring-1 ring-brand/30" : "hover:bg-surface/80"
                           }`}
                         >
                           <input

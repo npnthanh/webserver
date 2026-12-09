@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/useAuth";
 import { logout } from "@/lib/auth";
 import { useSite } from "@/components/site/SiteProvider";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { hydrateProjects, type Project } from "@/lib/projects";
 import { vietnamNow } from "@/lib/vietnam-time";
 
@@ -63,7 +64,7 @@ export function ClientShell({
             href={base}
             title={resolved.customer}
             aria-label={resolved.customer}
-            className="flex items-center gap-2 min-w-0 shrink-0"
+            className="flex items-center gap-2 min-w-0 sm:shrink-0"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-brand text-[13px] font-bold text-white">
               {resolved.logoUrl ? (
@@ -76,7 +77,7 @@ export function ClientShell({
                 resolved.initials
               )}
             </div>
-            <span className="truncate text-sm font-semibold text-ink max-w-[130px] sm:hidden">
+            <span className="min-w-0 truncate text-sm font-semibold text-ink sm:hidden">
               {resolved.customer}
             </span>
           </Link>
@@ -113,23 +114,26 @@ export function ClientShell({
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {session?.portal === "admin" ? (
             <Link
               href="/"
               title="Quay lại danh sách dự án"
-              className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line-strong bg-surface px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:border-brand/30 hover:bg-brand-soft hover:text-brand"
+              aria-label="Quay lại danh sách dự án"
+              className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-2 sm:px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:border-brand/30 hover:bg-brand-soft hover:text-brand"
             >
               <ArrowLeftIcon className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden lg:inline">Quay lại danh sách dự án</span>
-              <span className="lg:hidden">Dự án</span>
+              <span className="hidden sm:inline lg:hidden">Dự án</span>
             </Link>
           ) : null}
 
+          <ThemeToggle className="h-9 w-9" />
+
           <div className="h-8 w-px bg-line hidden sm:block" />
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-ink font-semibold text-white text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-surface text-xs">
               {(session?.displayName ?? session?.username ?? resolved.customer).slice(0, 2).toUpperCase()}
             </div>
             <div className="hidden text-left leading-tight md:block">
@@ -151,9 +155,15 @@ export function ClientShell({
                 logout();
                 if (portal === "admin") router.replace("/");
               }}
-              className="inline-flex h-9 items-center rounded-control border border-line-strong bg-surface px-2.5 text-[13px] font-medium text-ink-2 hover:bg-danger-soft hover:text-danger hover:border-danger/30 transition-colors ml-0.5"
+              title="Đăng xuất"
+              className="inline-flex h-9 min-w-9 items-center justify-center rounded-control border border-line-strong bg-surface px-2 text-[13px] font-medium text-ink-2 hover:bg-danger-soft hover:text-danger hover:border-danger/30 transition-colors sm:ml-0.5 sm:px-2.5"
             >
-              Đăng xuất
+              {/* Điện thoại: chỉ biểu tượng để tên dự án không bị che. */}
+              <svg className="h-4 w-4 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <path d="m16 17 5-5-5-5M21 12H9" />
+              </svg>
+              <span className="sr-only sm:not-sr-only">Đăng xuất</span>
             </button>
           </div>
         </div>
@@ -234,7 +244,7 @@ export function ClientShell({
       {resolved.status === "paused" ? (
         <div
           data-project-paused
-          className="shrink-0 border-b border-[#F7D9AE] bg-warning-soft px-3 py-2 text-[13px] font-medium text-warning sm:px-6 lg:px-8"
+          className="shrink-0 border-b border-warning/30 bg-warning-soft px-3 py-2 text-[13px] font-medium text-warning sm:px-6 lg:px-8"
         >
           Dự án đang tạm dừng: hệ thống vẫn ghi số liệu nhưng không phát sinh cảnh báo mới và không gửi thông báo.
         </div>

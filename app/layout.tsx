@@ -6,6 +6,7 @@ import { SiteProvider } from "@/components/site/SiteProvider";
 import { Toaster } from "@/components/ui/Toaster";
 import { getSiteInfo } from "@/lib/server-site";
 import { DEFAULT_FAVICON, assetUrl } from "@/lib/site-settings";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const inter = Inter({
@@ -29,7 +30,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
   const site = await getSiteInfo();
   return (
-    <html lang="vi" className={`${inter.variable} h-full antialiased`}>
+    <html lang="vi" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className={`${inter.className} h-full overflow-hidden text-ink`}>
         <SiteProvider site={site}>
           <AppFrame>{children}</AppFrame>

@@ -924,7 +924,7 @@ export function AlertConfig({
       {isLibrary ? null : (
         <section
           data-alert-savebar
-          className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-5"
+          className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface/95 px-4 py-3 shadow-sm backdrop-blur sm:px-5"
         >
           <p className="min-w-0 flex-1 text-xs">
             {dirty ? (

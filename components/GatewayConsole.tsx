@@ -253,7 +253,7 @@ export function GatewayConsole() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-xs font-bold text-white">
+                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-xs font-bold text-surface">
                               GW
                             </span>
                             <div>

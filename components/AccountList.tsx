@@ -19,7 +19,7 @@ import { hydrateRoles, roleDisplayName, type RoleDefinition } from "@/lib/roles"
 const PAGE_SIZE = 6;
 
 const ROLE_STYLE: Record<"Admin" | "other", string> = {
-  Admin: "bg-ink text-white shadow-xs",
+  Admin: "bg-ink text-surface shadow-xs",
   other: "bg-brand-soft text-brand border border-brand/30",
 };
 

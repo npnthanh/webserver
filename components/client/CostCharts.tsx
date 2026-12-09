@@ -1015,7 +1015,7 @@ function MultiCostBarChart({
         const y = yAt(v);
         return (
           <g key={v}>
-            <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="#eceff3" />
+            <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="var(--line)" />
             <text x={pad.l - 8} y={y + 4} textAnchor="end" className="fill-muted" fontSize="11">
               {axis.format(v)}
             </text>
@@ -1037,7 +1037,7 @@ function MultiCostBarChart({
               y={pad.t}
               width={Math.max(groupW - 4, 2)}
               height={innerH}
-              fill={hasSamples ? "#ecfdf5" : "transparent"}
+              fill={hasSamples ? "var(--brand-soft)" : "transparent"}
               opacity={hover == null || hover === globalIndex ? 0.85 : 0.35}
             />
             {series.map((item) => {
@@ -1092,7 +1092,7 @@ function MultiCostBarChart({
             const shortName = (name: string) => (name.length > 16 ? `${name.slice(0, 15)}…` : name);
             return (
               <g transform={`translate(${tipX}, ${pad.t + 6})`} pointerEvents="none">
-                <rect width={tipW} height={44 + series.length * 30} rx="6" fill="white" stroke="#e2e8f0" />
+                <rect width={tipW} height={44 + series.length * 30} rx="6" fill="var(--surface)" stroke="var(--line)" />
                 <text x="10" y="17" className="fill-muted" fontSize="11" fontWeight="600">
                   {all[hover].label}
                 </text>
@@ -1113,7 +1113,7 @@ function MultiCostBarChart({
                       <text x={tipW - 10} y={y} fontSize="11" fontWeight="600" textAnchor="end" fill={item.point.color}>
                         {formatVnd(cost)} VND ({formatAppNumber(pct, { minDecimals: 1, maxDecimals: 1 })}%)
                       </text>
-                      <text x="24" y={y + 13} fontSize="10" fill="#64748b">
+                      <text x="24" y={y + 13} fontSize="10" fill="var(--muted)">
                         {samples > 0 ? `${samples} khung đo` : "Không có bản tin"}
                       </text>
                     </g>
@@ -1143,7 +1143,7 @@ function Donut({
   return (
     <div className="relative mx-auto my-3 h-[168px] w-[168px]">
       <svg viewBox="0 0 160 160" className="h-full w-full">
-        <circle cx="80" cy="80" r={r} fill="none" stroke="#e8eef4" strokeWidth="22" />
+        <circle cx="80" cy="80" r={r} fill="none" stroke="var(--line)" strokeWidth="22" />
         {segments.map((item) => {
           const portion = value > 0 ? item.total / value : 0;
           const dash = portion * c;

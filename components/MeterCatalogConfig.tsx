@@ -593,7 +593,7 @@ function SortIcon({ dir }: { dir: SortDir }) {
 function CodeBadge({ code, prefix }: { code: number | null | undefined; prefix?: string }) {
   if (code == null) return <span className="text-xs text-muted">{prefix ? `${prefix} —` : "Chưa đặt"}</span>;
   return (
-    <span className="inline-flex rounded-md bg-ink px-2 py-0.5 font-mono text-xs font-bold text-white">
+    <span className="inline-flex rounded-md bg-ink px-2 py-0.5 font-mono text-xs font-bold text-surface">
       {prefix ? `${prefix} ${code}` : code}
     </span>
   );

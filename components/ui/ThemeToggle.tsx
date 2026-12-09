@@ -1,0 +1,59 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { THEME_KEY } from "@/lib/theme";
+
+const EVENT = "ems-theme-changed";
+
+function subscribe(onChange: () => void) {
+  // Đổi ở tab khác: áp theo lựa chọn mới rồi báo cập nhật.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== THEME_KEY) return;
+    document.documentElement.classList.toggle("dark", event.newValue === "dark");
+    onChange();
+  };
+  window.addEventListener(EVENT, onChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(EVENT, onChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function isDark() {
+  return document.documentElement.classList.contains("dark");
+}
+
+function setTheme(dark: boolean) {
+  document.documentElement.classList.toggle("dark", dark);
+  try {
+    localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+  } catch {}
+  window.dispatchEvent(new Event(EVENT));
+}
+
+export function ThemeToggle({ className = "" }: { className?: string }) {
+  const dark = useSyncExternalStore(subscribe, isDark, () => false);
+  const label = dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
+  return (
+    <button
+      type="button"
+      onClick={() => setTheme(!dark)}
+      aria-label={label}
+      title={label}
+      data-theme-toggle
+      className={`flex shrink-0 items-center justify-center rounded-[10px] border border-line bg-surface text-ink-2 transition-colors hover:bg-subtle hover:text-ink ${className}`}
+    >
+      {dark ? (
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+      ) : (
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
+        </svg>
+      )}
+    </button>
+  );
+}

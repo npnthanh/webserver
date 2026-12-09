@@ -568,7 +568,7 @@ export function ReportDesigner<Id extends string>({
 
         {/* Xem trước */}
         <section className={`${pane === "preview" ? "flex" : "hidden"} min-h-0 flex-col bg-sky-50/70 lg:flex`}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-white/70 px-3 py-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface/70 px-3 py-1.5 text-xs">
             <span className="font-semibold text-ink">Xem trước mẫu in</span>
             <span className="hidden text-xs text-muted xl:inline">{previewNote}</span>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -634,7 +634,7 @@ export function ReportDesigner<Id extends string>({
           <div className="min-h-0 flex-1 overflow-auto p-4">
             <ReportPaper html={html} design={design} zoom={zoom} />
           </div>
-          <div className="flex items-center justify-end gap-1 border-t border-line bg-white/70 px-3 py-1.5 text-xs">
+          <div className="flex items-center justify-end gap-1 border-t border-line bg-surface/70 px-3 py-1.5 text-xs">
             <button type="button" className={tool} onClick={() => setZoom((value) => Math.max(20, value - 10))} aria-label="Thu nhỏ">−</button>
             <span className="w-12 text-center font-medium">{zoom}%</span>
             <button type="button" className={tool} onClick={() => setZoom((value) => Math.min(200, value + 10))} aria-label="Phóng to">+</button>

@@ -277,7 +277,7 @@ export function CostLibraryConfig() {
 
             {draft ? (
               <div className="min-w-0 space-y-4">
-                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-white/95 p-4 shadow-sm backdrop-blur sm:p-5">
+                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-surface/95 p-4 shadow-sm backdrop-blur sm:p-5">
                   <label className="block w-full min-w-0 flex-1 sm:w-auto sm:min-w-[260px]">
                     <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CHI PHÍ</span>
                     <input

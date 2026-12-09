@@ -530,7 +530,7 @@ function DonutBlock({ config, context, href }: { config: DashboardConfig; contex
                       />
                     ))
                 ) : (
-                  <circle cx="90" cy="90" r={RADIUS} fill="none" stroke="#edf0f3" strokeWidth="22" />
+                  <circle cx="90" cy="90" r={RADIUS} fill="none" stroke="var(--line)" strokeWidth="22" />
                 )}
               </g>
             </svg>

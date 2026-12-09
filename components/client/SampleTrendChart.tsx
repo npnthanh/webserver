@@ -894,7 +894,7 @@ export function SampleTrendChart({
                         x2={W - pad.r}
                         y1={y}
                         y2={y}
-                        stroke="#e2e8f0"
+                        stroke="var(--line)"
                         strokeWidth="1"
                       />
                       <text
@@ -1224,7 +1224,7 @@ export function SampleTrendChart({
                   <span className="h-3.5 w-0.5 bg-sky-600" />
                 </div>
                 {isZoomed ? (
-                  <span className="pointer-events-none absolute -top-5 left-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-white shadow-2xs">
+                  <span className="pointer-events-none absolute -top-5 left-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-surface shadow-2xs">
                     {formatHandleTime(viewStartMs, totalSpanMs)}
                   </span>
                 ) : null}
@@ -1241,7 +1241,7 @@ export function SampleTrendChart({
                   <span className="h-3.5 w-0.5 bg-sky-600" />
                 </div>
                 {isZoomed ? (
-                  <span className="pointer-events-none absolute -top-5 right-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-white shadow-2xs">
+                  <span className="pointer-events-none absolute -top-5 right-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-surface shadow-2xs">
                     {formatHandleTime(viewEndMs, totalSpanMs)}
                   </span>
                 ) : null}
