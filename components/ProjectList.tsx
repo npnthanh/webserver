@@ -21,7 +21,7 @@ const statusMeta: Record<
   active: {
     label: "Hoạt động",
     dot: "bg-emerald-500",
-    pill: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+    pill: "bg-brand-soft text-brand border-brand/30",
   },
   maintenance: {
     label: "Bảo trì",
@@ -31,7 +31,7 @@ const statusMeta: Record<
   paused: {
     label: "Tạm dừng",
     dot: "bg-slate-400",
-    pill: "bg-slate-100 text-slate-600 border-slate-200",
+    pill: "bg-subtle text-ink-2 border-line",
   },
 };
 
@@ -141,7 +141,7 @@ export function ProjectList() {
       {/* 1. TOP HEADER & QUICK STATS BANNER */}
       <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-ink">
             Danh sách dự án
           </h1>
         </div>
@@ -150,7 +150,7 @@ export function ProjectList() {
           {canCreateProjects ? (
             <Link
               href="/tao-du-an"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 sm:px-4 text-xs font-semibold text-white shadow-md shadow-emerald-700/20 hover:from-emerald-500 hover:to-teal-500 transition-all"
+              className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-3.5 sm:px-4 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(11,122,85,.3)] hover:bg-brand-hover transition-colors"
             >
               <span className="text-base font-bold leading-none">+</span>
               Thêm Dự Án Mới
@@ -160,13 +160,13 @@ export function ProjectList() {
       </div>
 
       {/* 4. INDUSTRIAL PROJECT DIRECTORY TABLE WITH LIVE TELEMETRY */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
         {/* Search & Filter Bar */}
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 border-b border-slate-100 p-3.5 sm:p-4 bg-slate-50/50">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 border-b border-line p-3.5 sm:p-4 bg-canvas/50">
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0 max-w-3xl">
             {/* Search Input */}
             <div className="relative flex-1 min-w-0">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">
                 <SearchIcon className="h-4 w-4" />
               </span>
               <input
@@ -177,7 +177,7 @@ export function ProjectList() {
                   setPage(1);
                 }}
                 placeholder="Tìm kiếm dự án, khách hàng hoặc mã PRJ..."
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition-all shadow-xs"
+                className="h-10 w-full rounded-xl border border-line bg-surface pl-10 pr-4 text-xs text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all shadow-xs"
               />
             </div>
 
@@ -211,8 +211,8 @@ export function ProjectList() {
             />
           </div>
 
-          <div className="text-xs text-slate-500">
-            Hiển thị: <strong className="text-slate-800 font-semibold">{filtered.length}</strong> cơ sở
+          <div className="text-xs text-muted">
+            Hiển thị: <strong className="text-ink font-semibold">{filtered.length}</strong> cơ sở
           </div>
         </div>
 
@@ -220,7 +220,7 @@ export function ProjectList() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+              <tr className="border-b border-line bg-canvas/80 text-xs font-semibold tracking-wider text-muted uppercase">
                 <th className="px-5 py-3.5">Cơ sở / Dự án</th>
                 <th className="px-5 py-3.5">Kỹ thuật phụ trách</th>
                 <th className="px-5 py-3.5">Hạ tầng đo</th>
@@ -228,10 +228,10 @@ export function ProjectList() {
                 <th className="px-5 py-3.5 text-right">Điều hành</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-5 py-14 text-center text-slate-400">
+                  <td colSpan={5} className="px-5 py-14 text-center text-muted">
                     Không tìm thấy dự án nào phù hợp với bộ lọc tìm kiếm.
                   </td>
                 </tr>
@@ -255,7 +255,7 @@ export function ProjectList() {
                   return (
                     <tr
                       key={project.id}
-                      className="hover:bg-slate-50/90 transition-colors group"
+                      className="hover:bg-canvas/90 transition-colors group"
                     >
                       {/* Project Name & Code */}
                       <td className="px-5 py-4">
@@ -268,7 +268,7 @@ export function ProjectList() {
                               <img
                                 src={project.logoUrl}
                                 alt={`Logo ${project.customer}`}
-                                className="h-full w-full bg-white object-contain"
+                                className="h-full w-full bg-surface object-contain"
                               />
                             ) : (
                               project.initials
@@ -278,7 +278,7 @@ export function ProjectList() {
                             <Link
                               href={canEditProjects ? `/sua-du-an/${project.id}/chinh-sua` : `/du-an/${project.id}`}
                               title={canEditProjects ? "Sửa thông tin dự án" : "Xem dự án"}
-                              className="font-bold text-slate-900 group-hover:text-emerald-600 transition-colors text-[13px]"
+                              className="font-bold text-ink group-hover:text-brand transition-colors text-[13px]"
                             >
                               {project.name}
                             </Link>
@@ -294,12 +294,12 @@ export function ProjectList() {
                             <div className="flex items-center gap-2.5">
                               <div className="min-w-0 space-y-1">
                                 {managers.length === 0 ? (
-                                  <span className="text-[11px] italic text-slate-400">Chưa phân công</span>
+                                  <span className="text-xs italic text-muted">Chưa phân công</span>
                                 ) : (
                                   managers.map((m) => (
                                     <div key={m.id} className="min-w-0">
-                                      <span className="block text-xs font-bold text-slate-800">{m.fullName || m.username}</span>
-                                      <span className="block font-mono text-[11px] text-slate-400 truncate max-w-[220px]">
+                                      <span className="block text-xs font-bold text-ink">{m.fullName || m.username}</span>
+                                      <span className="block font-mono text-xs text-muted truncate max-w-[220px]">
                                         {m.email}
                                       </span>
                                     </div>
@@ -309,7 +309,7 @@ export function ProjectList() {
                               <button
                                 type="button"
                                 onClick={() => copyCustomerInvite(project, setCopiedId)}
-                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-brand/30 hover:bg-brand-soft hover:text-brand transition-colors"
                                 title="Sao chép link dự án và tài khoản đăng nhập của khách hàng"
                               >
                                 <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -324,7 +324,7 @@ export function ProjectList() {
 
                       {/* Meters status */}
                       <td className="px-5 py-4">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-ink-2">
                           <span className={`h-1.5 w-1.5 rounded-full ${meterDot}`} />
                           {meterLabel}
                         </span>
@@ -333,14 +333,14 @@ export function ProjectList() {
                       {/* Status */}
                       <td className="px-5 py-4">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta[project.status].pill}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta[project.status].pill}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${statusMeta[project.status].dot}`} />
                           {statusMeta[project.status].label}
                         </span>
                         {project.pendingDeletion ? (
                           <span
-                            className="mt-1 block text-[10px] font-semibold text-rose-600"
+                            className="mt-1 block text-xs font-semibold text-rose-600"
                             title={`${project.pendingDeletion.requestedByName} đã yêu cầu xoá, đang chờ Admin khác duyệt`}
                           >
                             Chờ duyệt xoá
@@ -353,7 +353,7 @@ export function ProjectList() {
                         <div className="flex items-center justify-end gap-1.5">
                           <Link
                             href={`/du-an/${project.id}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200/80 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand/30 bg-brand-soft text-brand hover:bg-emerald-100 hover:text-brand transition-colors"
                             title="Xem chi tiết dự án"
                           >
                             <EyeSmallIcon className="h-4 w-4" />
@@ -361,7 +361,7 @@ export function ProjectList() {
                           {canEditProjects ? (
                           <Link
                             href={`/sua-du-an/${project.id}/chinh-sua`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
                             title="Sửa thông tin dự án"
                           >
                             <EditIcon className="h-3.5 w-3.5" />
@@ -375,7 +375,7 @@ export function ProjectList() {
                               setProjectToDelete(project);
                             }}
                             disabled={Boolean(project.pendingDeletion)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-400 disabled:hover:border-slate-200"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted disabled:hover:border-line"
                             title={project.pendingDeletion ? "Đã có yêu cầu xoá, đang chờ Admin khác duyệt" : "Gửi yêu cầu xoá dự án"}
                           >
                             <TrashIcon className="h-3.5 w-3.5" />
@@ -392,7 +392,7 @@ export function ProjectList() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted bg-surface">
           <p>
             Hiển thị {filtered.length === 0 ? 0 : start + 1}-
             {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} dự án
@@ -421,14 +421,14 @@ export function ProjectList() {
       />
 
       {requestNotice ? (
-        <div className="fixed bottom-8 right-8 z-50 max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-2xl">
+        <div className="fixed bottom-8 right-8 z-50 max-w-sm rounded-xl bg-ink px-4 py-3 text-xs font-medium text-white shadow-2xl">
           {requestNotice}
         </div>
       ) : null}
 
       {/* Copy Alert Toast */}
       {copiedId && (
-        <div className="fixed bottom-8 right-8 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-2xl animate-fadeIn">
+        <div className="fixed bottom-8 right-8 z-50 flex items-center gap-2 rounded-xl bg-ink px-4 py-3 text-xs font-medium text-white shadow-2xl animate-fadeIn">
           <span className="h-2 w-2 rounded-full bg-emerald-400" />
           <span>Đã sao chép link và tài khoản khách hàng vào clipboard!</span>
         </div>
@@ -468,7 +468,7 @@ function FilterSelect({
       <CustomSelect
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full sm:w-auto appearance-none rounded-xl border border-slate-200 bg-white py-0 pr-8 pl-3 text-xs font-medium text-slate-700 outline-none hover:border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition-all shadow-xs"
+        className="h-10 w-full sm:w-auto appearance-none rounded-xl border border-line bg-surface py-0 pr-8 pl-3 text-xs font-medium text-ink-2 outline-none hover:border-line-strong focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all shadow-xs"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -476,7 +476,7 @@ function FilterSelect({
           </option>
         ))}
       </CustomSelect>
-      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 text-xs">
+      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted text-xs">
         ▾
       </span>
     </div>
@@ -509,13 +509,13 @@ function Pagination({
         type="button"
         disabled={page === 1}
         onClick={() => onChange(page - 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-30 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas disabled:opacity-30 transition-colors"
       >
         ‹
       </button>
       {items.map((item, idx) =>
         item === "…" ? (
-          <span key={`e-${idx}`} className="px-1 text-slate-400">
+          <span key={`e-${idx}`} className="px-1 text-muted">
             …
           </span>
         ) : (
@@ -525,8 +525,8 @@ function Pagination({
             onClick={() => onChange(item)}
             className={`h-8 min-w-8 rounded-lg px-2 text-xs font-semibold transition-colors ${
               item === page
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                ? "bg-brand text-white shadow-xs"
+                : "border border-line bg-surface text-ink-2 hover:bg-canvas"
             }`}
           >
             {item}
@@ -537,7 +537,7 @@ function Pagination({
         type="button"
         disabled={page === totalPages}
         onClick={() => onChange(page + 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-30 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas disabled:opacity-30 transition-colors"
       >
         ›
       </button>

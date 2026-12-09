@@ -18,7 +18,7 @@ import { rawParams } from "@/lib/dashboard-eval";
 import { isElectricMeterType } from "@/lib/report-config";
 
 export const inputClass =
-  "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-emerald-500";
+  "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand";
 
 /** Nơi dùng nguồn dữ liệu: quyết định loại dữ liệu và "Tất cả loại" có chọn được không. */
 export type SourcePlace = "card" | "rows" | "column" | "donut";
@@ -81,9 +81,9 @@ export function suggestTitle(source: DashSource, utility: string, base: Dashboar
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold text-slate-600">{label}</p>
+      <p className="mb-1 text-xs font-semibold text-ink-2">{label}</p>
       {children}
-      {hint ? <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs leading-relaxed text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -108,8 +108,8 @@ export function Toggle({
         className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
       />
       <span>
-        <span className="block text-sm font-medium text-slate-800">{label}</span>
-        {hint ? <span className="block text-[11px] leading-relaxed text-slate-400">{hint}</span> : null}
+        <span className="block text-sm font-medium text-ink">{label}</span>
+        {hint ? <span className="block text-xs leading-relaxed text-muted">{hint}</span> : null}
       </span>
     </label>
   );
@@ -127,7 +127,7 @@ export function Segment<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-lg bg-slate-100 p-1">
+    <div role="radiogroup" aria-label={label} className="flex rounded-lg bg-subtle p-1">
       {options.map((option) => (
         <button
           key={option.value}
@@ -136,7 +136,7 @@ export function Segment<T extends string>({
           aria-checked={value === option.value}
           onClick={() => onChange(option.value)}
           className={`min-h-8 flex-1 rounded-md px-2 py-1 text-xs font-semibold ${
-            value === option.value ? "bg-white text-emerald-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
+            value === option.value ? "bg-surface text-brand shadow-xs" : "text-muted hover:text-ink"
           }`}
         >
           {option.label}
@@ -319,32 +319,32 @@ export function PickEditor({
         />
       </Field>
       {pick.points === null ? null : (
-        <div className="rounded-lg border border-slate-200">
+        <div className="rounded-lg border border-line">
           {meters.length > 8 ? (
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Tìm điểm đo..."
               aria-label="Tìm điểm đo"
-              className="h-9 w-full rounded-t-lg border-b border-slate-200 px-3 text-sm outline-none"
+              className="h-9 w-full rounded-t-lg border-b border-line px-3 text-sm outline-none"
             />
           ) : null}
           <ul className="max-h-56 overflow-y-auto py-1">
             {shown.map((meter) => (
               <li key={meter.id}>
-                <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-slate-50">
+                <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-canvas">
                   <input
                     type="checkbox"
                     checked={chosen.includes(meter.id)}
                     onChange={() => toggle(meter.id)}
                     className="h-4 w-4 shrink-0 accent-emerald-600"
                   />
-                  <span className="min-w-0 flex-1 truncate text-slate-800">{meter.name}</span>
-                  <span className="shrink-0 text-[11px] text-slate-400">{meter.utility}</span>
+                  <span className="min-w-0 flex-1 truncate text-ink">{meter.name}</span>
+                  <span className="shrink-0 text-xs text-muted">{meter.utility}</span>
                 </label>
               </li>
             ))}
-            {shown.length === 0 ? <li className="px-3 py-3 text-center text-xs text-slate-400">Không có điểm đo</li> : null}
+            {shown.length === 0 ? <li className="px-3 py-3 text-center text-xs text-muted">Không có điểm đo</li> : null}
           </ul>
         </div>
       )}
@@ -352,7 +352,7 @@ export function PickEditor({
         <p className="text-xs font-medium text-rose-600">Chọn ít nhất một điểm đo.</p>
       ) : null}
       {meters.some((meter) => meter.parentId) && !lockUtility ? (
-        <p className="text-[11px] leading-relaxed text-slate-400">
+        <p className="text-xs leading-relaxed text-muted">
           Khi cộng, điểm đo con không tính thêm lần nữa nếu điểm đo cha cùng loại cũng được chọn.
         </p>
       ) : null}

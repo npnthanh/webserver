@@ -26,9 +26,9 @@ type DeviceKind = "meter" | "inverter" | "thermo" | "water" | "wind" | "steam" |
 type Status = "connected" | "disconnected" | "disabled";
 
 const STATUS_STYLE: Record<Status, { label: string; dot: string; text: string }> = {
-  connected: { label: "Đang kết nối", dot: "bg-emerald-500", text: "text-slate-700" },
+  connected: { label: "Đang kết nối", dot: "bg-emerald-500", text: "text-ink-2" },
   disconnected: { label: "Mất kết nối", dot: "bg-red-500", text: "text-red-500" },
-  disabled: { label: "Chưa gắn đồng hồ", dot: "bg-slate-300", text: "text-slate-400" },
+  disabled: { label: "Chưa gắn đồng hồ", dot: "bg-slate-300", text: "text-muted" },
 };
 
 /** Điểm đo đang kết nối = có mẫu gateway trong cửa sổ online (cùng quy tắc với Sơ đồ hệ thống). */
@@ -314,7 +314,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
         actions={
           <Link
             href={projectConfigPath(project.id, "add-meter")}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             <span className="text-lg leading-none">+</span>
             Thêm mới điểm đo
@@ -323,11 +323,11 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
       />
           <div className="mb-5 grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-3">
             <StatCard label="TỔNG ĐIỂM ĐO" value={String(flatPoints.length)} />
-            <StatCard label="ĐANG KẾT NỐI" value={String(connectedPoints)} valueClass="text-emerald-600" />
+            <StatCard label="ĐANG KẾT NỐI" value={String(connectedPoints)} valueClass="text-brand" />
             <StatCard
               label="KHÔNG KẾT NỐI"
               value={String(disconnectedPoints)}
-              valueClass={disconnectedPoints > 0 ? "text-amber-500" : "text-slate-900"}
+              valueClass={disconnectedPoints > 0 ? "text-amber-500" : "text-ink"}
             />
           </div>
 
@@ -345,8 +345,8 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                   }}
                   className={`inline-flex h-8 items-center rounded-full px-4 text-sm font-semibold transition-colors ${
                     selected
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-emerald-50 hover:text-emerald-700"
+                      ? "bg-brand text-white shadow-xs"
+                      : "bg-surface text-ink-2 ring-1 ring-line hover:bg-brand-soft hover:text-brand"
                   }`}
                 >
                   {type === "all" ? "Tất cả" : type}
@@ -357,7 +357,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
 
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <label className="relative min-w-[240px] flex-1">
-              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
                 <SearchIcon className="h-4 w-4" />
               </span>
               <input
@@ -367,16 +367,16 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                   setPage(1);
                 }}
                 placeholder="Tìm kiếm điểm đo, ID..."
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm outline-none placeholder:text-slate-400 focus:border-emerald-500 transition-colors"
+                className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand transition-colors"
               />
             </label>
           </div>
 
-          <section className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <section className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-100 text-[11px] font-semibold tracking-wide text-slate-400">
+                  <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
                     <th className="px-5 py-3">TÊN / ID ĐIỂM ĐO</th>
                     <th className="px-5 py-3">LOẠI THIẾT BỊ</th>
                     <th className="px-5 py-3">TRẠNG THÁI</th>
@@ -387,13 +387,13 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                 <tbody>
                   {!meterDataReady ? (
                     <tr>
-                      <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-400">
+                      <td colSpan={5} className="px-5 py-10 text-center text-sm text-muted">
                         Đang tải điểm đo của dự án...
                       </td>
                     </tr>
                   ) : pageRows.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-400">
+                      <td colSpan={5} className="px-5 py-10 text-center text-sm text-muted">
                         Chưa có điểm đo nào được cấu hình cho dự án.
                       </td>
                     </tr>
@@ -426,7 +426,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-muted">
               <p>
                 Đang hiển thị {filteredRoots.length === 0 ? 0 : start + 1}-
                 {Math.min(start + PAGE_SIZE, filteredRoots.length)} trên tổng số{" "}
@@ -443,7 +443,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                     return (
                       <span key={n} className="contents">
                         {prev && n - prev > 1 && (
-                          <span className="px-1 text-slate-400">…</span>
+                          <span className="px-1 text-muted">…</span>
                         )}
                         <PageBtn active={n === currentPage} onClick={() => setPage(n)}>
                           {n}
@@ -487,7 +487,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
           deleteError || (
             <div className="space-y-2.5" data-delete-point-warning={deleteHasData ? "data" : "empty"}>
               <p>
-                Xóa điểm đo <strong className="text-slate-800">&quot;{pointToDelete?.name}&quot;</strong> khỏi dự án?
+                Xóa điểm đo <strong className="text-ink">&quot;{pointToDelete?.name}&quot;</strong> khỏi dự án?
                 {pointToDelete?.children?.length ? " Các điểm đo con sẽ chuyển lên cấp trên." : ""}
               </p>
               {deleteHasData ? (
@@ -506,7 +506,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                       các tháng đã qua của dự án sẽ giảm tương ứng.
                     </p>
                   </div>
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
+                  <div className="rounded-lg border border-brand/30 bg-brand-soft px-3 py-2 text-brand-deep">
                     <p className="font-semibold">Muốn chuyển đồng hồ sang dự án khác mà vẫn giữ số liệu cũ?</p>
                     <p className="mt-1">
                       Đừng xóa điểm đo. Vào trang dự án → <strong>Cấu hình → Cụm điểm đo</strong>, bấm{" "}
@@ -514,7 +514,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                       tính từ lúc gắn.
                     </p>
                   </div>
-                  <label className="flex cursor-pointer items-start gap-2 text-slate-700">
+                  <label className="flex cursor-pointer items-start gap-2 text-ink-2">
                     <input
                       type="checkbox"
                       checked={deleteAck}
@@ -572,14 +572,14 @@ function DeviceRows({
 
   return (
     <>
-      <tr className="border-b border-slate-50 last:border-0 hover:bg-slate-50/80">
+      <tr className="border-b border-subtle last:border-0 hover:bg-canvas/80">
         <td className="px-5 py-3.5">
           <div className="flex items-center gap-2" style={{ paddingLeft: depth * 22 }}>
             {hasChildren ? (
               <button
                 type="button"
                 onClick={onToggle}
-                className="flex h-5 w-5 items-center justify-center text-slate-400"
+                className="flex h-5 w-5 items-center justify-center text-muted"
                 aria-label={isOpen ? "Thu gọn" : "Mở rộng"}
               >
                 <ChevronIcon className={`h-3.5 w-3.5 transition-transform ${isOpen ? "rotate-90" : ""}`} />
@@ -587,16 +587,16 @@ function DeviceRows({
             ) : (
               <span className="w-5" />
             )}
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
               <Icon className="h-4 w-4" />
             </span>
             <span>
-              <span className="block font-semibold text-slate-800">{point.name}</span>
-              <span className="block text-xs text-slate-400">{point.sn}</span>
+              <span className="block font-semibold text-ink">{point.name}</span>
+              <span className="block text-xs text-muted">{point.sn}</span>
             </span>
           </div>
         </td>
-        <td className="px-5 py-3.5 text-slate-600">{point.energy}</td>
+        <td className="px-5 py-3.5 text-ink-2">{point.energy}</td>
         <td className="px-5 py-3.5">
           <span className="inline-flex items-center gap-2 text-sm font-medium">
             <span className={`h-2 w-2 rounded-full ${STATUS_STYLE[point.status].dot}`} />
@@ -606,7 +606,7 @@ function DeviceRows({
             <button
               type="button"
               onClick={() => onReplace(point)}
-              className="mt-1 flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100"
+              className="mt-1 flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100"
               title="Chỉ số tụt và không hồi lại — bấm để nhập biên bản thay đồng hồ"
             >
               Nghi thay đồng hồ {suspect.at.slice(8, 10)}/{suspect.at.slice(5, 7)} {suspect.at.slice(11, 16)}
@@ -615,13 +615,13 @@ function DeviceRows({
         </td>
         <td className="px-5 py-3.5">
           {point.value == null ? (
-            <span className="font-semibold text-slate-400">
+            <span className="font-semibold text-muted">
               --.- <span className="text-xs font-medium">{point.unit}</span>
             </span>
           ) : (
-            <span className="text-base font-bold text-emerald-700">
+            <span className="text-base font-bold text-brand">
               {formatValue(point.value, point.unit)}{" "}
-              <span className="text-xs font-semibold text-emerald-600">{point.unit}</span>
+              <span className="text-xs font-semibold text-brand">{point.unit}</span>
             </span>
           )}
         </td>
@@ -631,7 +631,7 @@ function DeviceRows({
               <button
                 type="button"
                 onClick={() => onReplace(point)}
-                className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-emerald-600"
+                className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-brand"
                 aria-label="Thay đồng hồ"
                 title="Thay đồng hồ (biên bản chỉ số chốt / ban đầu)"
               >
@@ -640,7 +640,7 @@ function DeviceRows({
             ) : null}
             <Link
               href={`/chinh-sua-du-an/${encodeURIComponent(projectId)}/diem-do/${encodeURIComponent(point.id)}`}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-emerald-600"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-brand"
               aria-label="Chỉnh sửa điểm đo"
               title="Chỉnh sửa điểm đo"
             >
@@ -649,7 +649,7 @@ function DeviceRows({
             <button
               type="button"
               onClick={() => onDelete(point)}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-rose-50 hover:text-rose-600"
               aria-label="Xóa điểm đo"
               title="Xóa điểm đo"
             >
@@ -689,15 +689,15 @@ function formatValue(value: number, unit: string) {
 function StatCard({
   label,
   value,
-  valueClass = "text-slate-900",
+  valueClass = "text-ink",
 }: {
   label: string;
   value: string;
   valueClass?: string;
 }) {
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <p className="text-[11px] font-semibold tracking-wide text-slate-400">{label}</p>
+    <article className="rounded-xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <p className="text-xs font-semibold tracking-wide text-muted">{label}</p>
       <p className={`mt-2 text-3xl font-bold tracking-tight ${valueClass}`}>{value}</p>
     </article>
   );
@@ -720,7 +720,7 @@ function PageBtn({
       disabled={disabled}
       onClick={onClick}
       className={`flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm font-semibold disabled:opacity-40 transition-colors ${
-        active ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+        active ? "bg-brand text-white shadow-xs" : "text-ink-2 hover:bg-subtle"
       }`}
     >
       {children}

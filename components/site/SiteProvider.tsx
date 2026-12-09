@@ -83,7 +83,7 @@ export function LoginBrand({
           alt={site.name}
           // Chưa có logo nền tối: lót nền trắng để logo thường vẫn đọc được.
           className={`${wide ? "h-12 max-w-[240px] object-left" : "h-10 w-10 shrink-0"} object-contain ${
-            darkSrc ? "" : "rounded-xl bg-white p-1"
+            darkSrc ? "" : "rounded-xl bg-surface p-1"
           }`}
         />
       ) : (

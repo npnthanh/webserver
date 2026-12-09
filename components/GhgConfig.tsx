@@ -517,15 +517,15 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               key={scope.id}
               className={`inline-flex h-9 items-center rounded-xl pl-3.5 text-sm font-semibold transition-all ${
                 active
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"
+                  ? "bg-brand text-white shadow-xs"
+                  : "bg-surface text-ink-2 ring-1 ring-line hover:text-ink"
               }`}
             >
               <button type="button" onClick={() => setActiveScope(scope.id)} className="pr-1">
                 {scope.label}
               </button>
               <span
-                className={`px-2 text-base leading-none ${active ? "text-white/80" : "text-slate-400"}`}
+                className={`px-2 text-base leading-none ${active ? "text-white/80" : "text-muted"}`}
                 aria-hidden
               >
                 ×
@@ -552,15 +552,15 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             const group = groups.find((item) => item.id === id);
             if (group) applyGroup(group);
           }}
-          className={`scroll-mt-20 rounded-xl border bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors ${
-            dropHover ? "border-emerald-500 ring-2 ring-emerald-500/15" : "border-slate-200"
+          className={`scroll-mt-20 rounded-xl border bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors ${
+            dropHover ? "border-brand ring-2 ring-brand/15" : "border-line"
           }`}
         >
           <div className="mb-5 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 shadow-xs">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand shadow-xs">
               <LeafIcon className="h-4 w-4" />
             </span>
-            <h2 className="text-[15px] font-semibold text-slate-800">
+            <h2 className="text-[15px] font-semibold text-ink">
               {editingId ? "Chỉnh sửa nguồn phát thải" : "Thêm mới nguồn phát thải"}
             </h2>
           </div>
@@ -585,7 +585,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             </Field>
 
             <fieldset>
-              <legend className="mb-2 text-[11px] font-semibold tracking-wide text-slate-500">
+              <legend className="mb-2 text-xs font-semibold tracking-wide text-muted">
                 PHƯƠNG THỨC NHẬP SỐ LIỆU
               </legend>
               <div className={`grid gap-3 ${method === "file" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
@@ -600,13 +600,13 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       onClick={() => handleMethodChange(item.id)}
                       className={`flex flex-col items-start gap-2 rounded-xl border px-4 py-3.5 text-left transition-colors ${
                         selected
-                          ? "border-emerald-600 bg-emerald-50/70 text-emerald-700 shadow-[inset_0_0_0_1px_#059669]"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-emerald-50/20"
+                          ? "border-brand bg-brand-soft/70 text-brand shadow-[inset_0_0_0_1px_#059669]"
+                          : "border-line bg-surface text-ink-2 hover:border-brand/30 hover:bg-brand-soft/20"
                       }`}
                     >
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-                          selected ? "bg-emerald-600 text-white shadow-xs" : "bg-slate-50 text-slate-500"
+                          selected ? "bg-brand text-white shadow-xs" : "bg-canvas text-muted"
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -614,8 +614,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       <span>
                         <span className="block text-sm font-semibold">{item.label}</span>
                         <span
-                          className={`mt-0.5 block text-[11px] ${
-                            selected ? "text-emerald-600 font-medium" : "text-slate-400"
+                          className={`mt-0.5 block text-xs ${
+                            selected ? "text-brand font-medium" : "text-muted"
                           }`}
                         >
                           {item.hint}
@@ -638,7 +638,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     }}
                     required
                     disabled={metersLoading || meters.length === 0}
-                    className="input appearance-none pr-9 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+                    className="input appearance-none pr-9 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted"
                   >
                     <option value="">
                       {metersLoading
@@ -653,21 +653,21 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       </option>
                     ))}
                   </CustomSelect>
-                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 </div>
                 {selectedMeter ? (
-                  <div className="mt-3 grid gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-xs sm:grid-cols-3">
+                  <div className="mt-3 grid gap-2 rounded-xl border border-brand/15 bg-brand-soft/60 p-3 text-xs sm:grid-cols-3">
                     <div>
-                      <span className="block text-slate-500">Mã điểm đo</span>
-                      <strong className="mt-0.5 block text-slate-800">{selectedMeter.code}</strong>
+                      <span className="block text-muted">Mã điểm đo</span>
+                      <strong className="mt-0.5 block text-ink">{selectedMeter.code}</strong>
                     </div>
                     <div>
-                      <span className="block text-slate-500">Loại năng lượng</span>
-                      <strong className="mt-0.5 block text-slate-800">{selectedMeter.utility}</strong>
+                      <span className="block text-muted">Loại năng lượng</span>
+                      <strong className="mt-0.5 block text-ink">{selectedMeter.utility}</strong>
                     </div>
                     <div>
-                      <span className="block text-slate-500">Thiết bị</span>
-                      <strong className="mt-0.5 block text-slate-800">
+                      <span className="block text-muted">Thiết bị</span>
+                      <strong className="mt-0.5 block text-ink">
                         {selectedMeter.deviceId ? "Đã gắn thiết bị" : "Chưa gắn thiết bị"}
                       </strong>
                     </div>
@@ -696,33 +696,33 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       </option>
                     ))}
                   </CustomSelect>
-                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 </div>
                 {templateId ? (
-                  <div className="mt-3 grid gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 text-xs sm:grid-cols-2">
+                  <div className="mt-3 grid gap-2 rounded-xl border border-brand/15 bg-brand-soft/60 p-3 text-xs sm:grid-cols-2">
                     <div>
-                      <span className="block text-slate-500">Cột số liệu</span>
-                      <strong className="mt-0.5 block text-slate-800">
+                      <span className="block text-muted">Cột số liệu</span>
+                      <strong className="mt-0.5 block text-ink">
                         {(variables ?? [{ key: "A", label: "Số liệu", unit: manualUnit, defaultValue: null }])
                           .map((variable) => `${variable.key}: ${variable.label && variable.label !== "Số liệu" ? `${variable.label} ` : ""}(${variable.unit || "—"})`)
                           .join(" · ")}
                       </strong>
                     </div>
                     <div>
-                      <span className="block text-slate-500">Hệ số phát thải</span>
-                      <strong className="mt-0.5 block text-slate-800">{selectedGroup?.name ?? "Không dùng"}</strong>
+                      <span className="block text-muted">Hệ số phát thải</span>
+                      <strong className="mt-0.5 block text-ink">{selectedGroup?.name ?? "Không dùng"}</strong>
                     </div>
                     {multipliers.length ? (
                       <div className="sm:col-span-2">
-                        <span className="block text-slate-500">Hệ số nhân</span>
-                        <strong className="mt-0.5 block text-slate-800">
+                        <span className="block text-muted">Hệ số nhân</span>
+                        <strong className="mt-0.5 block text-ink">
                           {multipliers.map((row) => `${row.label} (${row.symbol}) = ${row.value} ${row.unit}`).join(" · ")}
                         </strong>
                       </div>
                     ) : null}
                     <div className="sm:col-span-2">
-                      <span className="block text-slate-500">Công thức</span>
-                      <code className="mt-0.5 block break-all font-mono text-slate-800">{formula}</code>
+                      <span className="block text-muted">Công thức</span>
+                      <code className="mt-0.5 block break-all font-mono text-ink">{formula}</code>
                     </div>
                   </div>
                 ) : null}
@@ -737,7 +737,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       value={manualUnit}
                       onChange={(e) => setManualUnit(e.target.value)}
                       placeholder="Đơn vị (lít, kg, tấn, m³...)"
-                      className="input font-semibold text-slate-800"
+                      className="input font-semibold text-ink"
                       required
                     />
                   </div>
@@ -755,7 +755,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     />
                   </div>
                 </div>
-                <p className="mt-1.5 text-xs text-slate-500">
+                <p className="mt-1.5 text-xs text-muted">
                   Đơn vị (ví dụ: lít, kg, tấn, m³) sẽ được cố định khi khách hàng nhập bảng số liệu 12 tháng hoặc import từ Excel trên trang Khí nhà kính.
                 </p>
               </Field>
@@ -783,16 +783,16 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     </option>
                   ))}
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
               </div>
               {selectedGroup ? (
-                <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
-                  <span className="text-slate-500">Giá trị tự lấy từ thư viện hệ số</span>
+                <div className="mt-2 rounded-lg bg-canvas px-3 py-2 text-xs">
+                  <span className="text-muted">Giá trị tự lấy từ thư viện hệ số</span>
                   <ul className="mt-1.5 space-y-1">
                     {selectedGroup.gases.map((gas) => (
                       <li key={gas.key} className="flex items-center justify-between gap-3">
-                        <span className="font-medium text-slate-700">{plainGasLabel(gas)}</span>
-                        <strong className="font-mono text-slate-800">
+                        <span className="font-medium text-ink-2">{plainGasLabel(gas)}</span>
+                        <strong className="font-mono text-ink">
                           {formatFactorValue(gas.value)} {gas.unit}
                         </strong>
                       </li>
@@ -804,21 +804,21 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 
             <div>
               <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="text-[11px] font-semibold tracking-wide text-slate-500">
+                <span className="text-xs font-semibold tracking-wide text-muted">
                   HỆ SỐ NHÂN
                 </span>
                 <button
                   type="button"
                   onClick={addMultiplier}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-emerald-100"
                 >
                   <span aria-hidden>+</span>
                   Thêm hệ số nhân
                 </button>
               </div>
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div className="overflow-x-auto rounded-xl border border-line">
                 <table className="w-full min-w-[560px] text-left text-xs">
-                  <thead className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  <thead className="border-b border-line bg-canvas text-xs font-semibold uppercase tracking-wide text-muted">
                     <tr>
                       <th className="px-3 py-2">Hệ số</th>
                       <th className="px-3 py-2">Ký hiệu</th>
@@ -829,13 +829,13 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                   </thead>
                   <tbody>
                     {multipliers.map((row) => (
-                      <tr key={row.id} className="border-b border-slate-50 last:border-0">
+                      <tr key={row.id} className="border-b border-subtle last:border-0">
                         <td className="px-2 py-2">
                           <input
                             value={row.label}
                             onChange={(e) => updateMultiplier(row.id, { label: e.target.value })}
                             placeholder="VD: Nhiệt trị"
-                            className="h-9 w-full rounded-lg border border-slate-200 px-2 text-sm outline-none focus:border-emerald-500"
+                            className="h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -847,7 +847,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                               })
                             }
                             placeholder="Q"
-                            className="h-9 w-full rounded-lg border border-slate-200 px-2 font-mono text-sm outline-none focus:border-emerald-500"
+                            className="h-9 w-full rounded-lg border border-line px-2 font-mono text-sm outline-none focus:border-brand"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -865,7 +865,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                             }
                             inputMode="decimal"
                             placeholder="43 215"
-                            className="h-9 w-full rounded-lg border border-slate-200 px-2 font-mono text-sm outline-none focus:border-emerald-500"
+                            className="h-9 w-full rounded-lg border border-line px-2 font-mono text-sm outline-none focus:border-brand"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -873,14 +873,14 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                             value={row.unit}
                             onChange={(e) => updateMultiplier(row.id, { unit: e.target.value })}
                             placeholder="kJ/kg"
-                            className="h-9 w-full rounded-lg border border-slate-200 px-2 text-sm outline-none focus:border-emerald-500"
+                            className="h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
                           />
                         </td>
                         <td className="px-2 py-2">
                           <button
                             type="button"
                             onClick={() => removeMultiplier(row.id)}
-                            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-500"
+                            className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-red-50 hover:text-red-500"
                             aria-label={`Xóa ${row.label || "hệ số nhân"}`}
                           >
                             <TrashIcon className="h-4 w-4" />
@@ -890,7 +890,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     ))}
                     {multipliers.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="px-3 py-4 text-center text-xs text-slate-400">
+                        <td colSpan={5} className="px-3 py-4 text-center text-xs text-muted">
                           Thêm hệ số nhân (vd. nhiệt trị Q). Có thể tính chỉ với hệ số nhân, không cần hệ số phát thải.
                         </td>
                       </tr>
@@ -901,14 +901,14 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             </div>
 
             <Field label="NHẬP CÔNG THỨC TÍNH (TẤN CO₂E)">
-              <div className="overflow-hidden rounded-xl border border-slate-200 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15 transition-all">
+              <div className="overflow-hidden rounded-xl border border-line focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 transition-all">
                 <textarea
                   ref={formulaRef}
                   value={formula}
                   onChange={(e) => setFormula(e.target.value)}
                   rows={4}
                   placeholder={`${activityToken(method)} * [CO2] * {kCO2}`}
-                  className="w-full resize-none bg-white px-3 pt-3 pb-2 font-mono text-sm text-slate-800 outline-none placeholder:text-slate-400"
+                  className="w-full resize-none bg-surface px-3 pt-3 pb-2 font-mono text-sm text-ink outline-none placeholder:text-muted"
                 />
                 <div className="flex flex-wrap items-center justify-end gap-2 px-3 pb-3">
                   {FORMULA_OPERATORS.map((op) => (
@@ -916,7 +916,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       key={op.label}
                       type="button"
                       onClick={() => insertToken(op.insert)}
-                      className="h-7 min-w-7 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm font-bold text-slate-700 hover:bg-slate-50"
+                      className="h-7 min-w-7 rounded-lg border border-line bg-surface px-2 font-mono text-sm font-bold text-ink-2 hover:bg-canvas"
                     >
                       {op.label}
                     </button>
@@ -927,7 +927,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       key={gas.key}
                       type="button"
                       onClick={() => insertToken(gasToken(gas))}
-                      className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                      className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
                     >
                       {gasToken(gas)}
                     </button>
@@ -939,7 +939,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         key={row.id}
                         type="button"
                         onClick={() => insertToken(`{${row.symbol.trim()}}`)}
-                        className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                        className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
                       >
                         [{row.symbol.trim()}]
                       </button>
@@ -948,7 +948,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     <button
                       type="button"
                       onClick={() => insertToken(activityToken(method))}
-                      className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                      className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
                     >
                       [Điểm đo]
                     </button>
@@ -958,7 +958,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         key={variable.key}
                         type="button"
                         onClick={() => insertToken(`{${variable.key}}`)}
-                        className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                        className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
                       >
                         [{variable.key}]
                       </button>
@@ -969,7 +969,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               {formulaError ? (
                 <p className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">⚠ {formulaError}</p>
               ) : (
-                <p className="mt-1.5 text-xs font-medium text-emerald-700">✓ Công thức hợp lệ</p>
+                <p className="mt-1.5 text-xs font-medium text-brand">✓ Công thức hợp lệ</p>
               )}
             </Field>
             </>
@@ -986,23 +986,23 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               </Field>
             </div>
 
-            <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <section className="rounded-xl border border-line bg-canvas/70 p-4">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-800">Lịch sử áp dụng hệ số</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  <h3 className="text-sm font-semibold text-ink">Lịch sử áp dụng hệ số</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
                     Khi cập nhật hệ số, phiên bản cũ sẽ kết thúc vào ngày trước ngày bắt đầu của phiên bản mới.
                   </p>
                 </div>
-                <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                <span className="rounded-full bg-surface px-2 py-1 text-xs font-semibold text-muted ring-1 ring-line">
                   Theo thời gian hiệu lực
                 </span>
               </div>
               {factorHistoryRows.length ? (
                 <>
-                  <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                  <div className="overflow-x-auto rounded-lg border border-line bg-surface">
                     <table className="w-full min-w-[560px] text-left text-xs">
-                      <thead className="border-b border-slate-100 bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <thead className="border-b border-line bg-canvas text-xs font-semibold uppercase tracking-wide text-muted">
                         <tr>
                           <th className="px-3 py-2">Phiên bản</th>
                           <th className="px-3 py-2">Giá trị</th>
@@ -1012,27 +1012,27 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       </thead>
                       <tbody>
                         {factorHistoryRows.map((row) => (
-                          <tr key={row.id} className="border-b border-slate-50 last:border-0">
-                            <td className="px-3 py-2.5 font-medium text-slate-700">{row.label}</td>
-                            <td className="px-3 py-2.5 font-mono text-slate-700">
+                          <tr key={row.id} className="border-b border-subtle last:border-0">
+                            <td className="px-3 py-2.5 font-medium text-ink-2">{row.label}</td>
+                            <td className="px-3 py-2.5 font-mono text-ink-2">
                               {formatFactorValue(row.value)} {row.unit}
                             </td>
-                            <td className="px-3 py-2.5 text-slate-600">{row.validFrom}</td>
+                            <td className="px-3 py-2.5 text-ink-2">{row.validFrom}</td>
                             <td className="px-3 py-2.5">
-                              <span className="font-medium text-emerald-700">{row.validTo}</span>
+                              <span className="font-medium text-brand">{row.validTo}</span>
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <p className="mt-2 text-[11px] text-slate-400">
+                  <p className="mt-2 text-xs text-muted">
                     Chưa có phiên bản cũ trong dữ liệu giao diện hiện tại. Khi thư viện phát sinh phiên bản mới,
                     phiên bản cũ sẽ được hiển thị với ngày kết thúc tương ứng.
                   </p>
                 </>
               ) : (
-                <div className="rounded-lg border border-dashed border-slate-200 bg-white px-3 py-4 text-center text-xs text-slate-400">
+                <div className="rounded-lg border border-dashed border-line bg-surface px-3 py-4 text-center text-xs text-muted">
                   Chọn một hệ số để xem các phiên bản và thời gian hiệu lực.
                 </div>
               )}
@@ -1043,7 +1043,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             <div className="flex items-center gap-3 pt-1">
               <button
                 type="submit"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
               >
                 <SaveIcon className="h-4 w-4" />
                 Lưu
@@ -1051,7 +1051,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               <button
                 type="button"
                 onClick={handleCancel}
-                className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
+                className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
               >
                 Hủy
               </button>
@@ -1062,9 +1062,9 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       </div>
       </>
       ) : (
-      <section className="rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-slate-800">
+      <section className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <h2 className="text-[15px] font-semibold text-ink">
             Danh sách nguồn phát thải
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -1092,7 +1092,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-[11px] font-semibold tracking-wide text-slate-400">
+              <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
                 <th className="px-5 py-3">PHẠM VI</th>
                 <th className="px-5 py-3">TÊN NGUỒN PHÁT THẢI</th>
                 <th className="px-5 py-3">PHƯƠNG THỨC</th>
@@ -1107,23 +1107,23 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                 return (
                   <tr
                     key={source.id}
-                    className="border-b border-slate-50 last:border-0 hover:bg-slate-50/80"
+                    className="border-b border-subtle last:border-0 hover:bg-canvas/80"
                   >
                     <td className="px-5 py-3.5">
-                      <span className="inline-flex rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+                      <span className="inline-flex rounded-md bg-brand-soft px-2 py-1 text-xs font-semibold text-brand">
                         Scope {source.scope}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-medium text-slate-800">{source.name}</td>
+                    <td className="px-5 py-3.5 font-medium text-ink">{source.name}</td>
                     <td className="px-5 py-3.5">
-                      <span className="inline-flex items-center gap-2 text-slate-600">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-slate-50 text-slate-500">
+                      <span className="inline-flex items-center gap-2 text-ink-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-canvas text-muted">
                           <MethodIcon className="h-3.5 w-3.5" />
                         </span>
                         <span>{METHOD_LABEL[source.method]}</span>
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-slate-800">
+                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-ink">
                       {sourceGroup
                         ? sourceGroup.gases
                             .map((gas) => `${plainGasLabel(gas)} ${formatFactorValue(gas.value)}`)
@@ -1139,7 +1139,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         <button
                           type="button"
                           onClick={() => handleEdit(source)}
-                          className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-emerald-600"
+                          className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-brand"
                           aria-label={`Chỉnh sửa ${source.name}`}
                         >
                           <EditIcon className="h-4 w-4" />
@@ -1149,7 +1149,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                           onClick={() =>
                             persistSources(sources.filter((item) => item.id !== source.id))
                           }
-                          className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-500"
+                          className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-red-50 hover:text-red-500"
                           aria-label={`Xóa ${source.name}`}
                         >
                           <TrashIcon className="h-4 w-4" />
@@ -1161,7 +1161,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               })}
               {visibleSources.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-slate-400">
+                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-muted">
                     Chưa có nguồn phát thải trong phạm vi này.
                   </td>
                 </tr>
@@ -1178,7 +1178,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
         {label}
       </span>
       {children}
@@ -1201,8 +1201,8 @@ function FilterChip({
       onClick={onClick}
       className={`h-8 rounded-full px-3 text-sm font-semibold transition-colors ${
         active
-          ? "bg-emerald-600 text-white shadow-xs"
-          : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+          ? "bg-brand text-white shadow-xs"
+          : "bg-surface text-ink-2 ring-1 ring-line hover:bg-canvas"
       }`}
     >
       {children}

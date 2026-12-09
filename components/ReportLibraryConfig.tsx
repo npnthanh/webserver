@@ -229,12 +229,12 @@ export function ReportLibraryConfig() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Thư viện báo cáo</h1>
+      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Thư viện báo cáo</h1>
 
       {message ? (
         <p
           className={`rounded-xl border px-4 py-2.5 text-sm font-medium ${
-            message.kind === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700"
+            message.kind === "ok" ? "border-brand/30 bg-brand-soft text-brand" : "border-rose-200 bg-rose-50 text-rose-700"
           }`}
         >
           {message.text}
@@ -242,11 +242,11 @@ export function ReportLibraryConfig() {
       ) : null}
 
       {loading ? (
-        <p className="text-sm text-slate-400">Đang tải…</p>
+        <p className="text-sm text-muted">Đang tải…</p>
       ) : (
         <>
-          <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-            <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Loại điểm đo</div>
+          <section className="rounded-card border border-line bg-canvas/70 p-3">
+            <div className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.16em] text-muted">Loại điểm đo</div>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Loại điểm đo">
               {types.map((type) => {
                 const count = templates.filter((item) => item.meterType === type).length;
@@ -260,12 +260,12 @@ export function ReportLibraryConfig() {
                     onClick={() => selectType(type)}
                     className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-bold transition-all ${
                       selected
-                        ? "border-emerald-500 bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-500/20"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
+                        ? "border-brand bg-surface text-brand shadow-sm ring-1 ring-brand/20"
+                        : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand"
                     }`}
                   >
                     {type}
-                    <span className="rounded-md bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-500">{count}</span>
+                    <span className="rounded-md bg-subtle px-1.5 text-xs font-semibold text-muted">{count}</span>
                   </button>
                 );
               })}
@@ -273,12 +273,12 @@ export function ReportLibraryConfig() {
           </section>
 
           <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
-            <aside className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
+            <aside className="space-y-2 rounded-card border border-line bg-surface p-3">
               <div className="flex items-center justify-between px-1 pb-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Mẫu · {activeType}</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted">Mẫu · {activeType}</span>
               </div>
               {typeTemplates.length === 0 ? (
-                <p className="px-1 py-4 text-sm text-slate-400">Chưa có mẫu nào cho loại này.</p>
+                <p className="px-1 py-4 text-sm text-muted">Chưa có mẫu nào cho loại này.</p>
               ) : (
                 typeTemplates.map((item) => (
                   <button
@@ -287,12 +287,12 @@ export function ReportLibraryConfig() {
                     onClick={() => openTemplate(item)}
                     className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                       draft?.id === item.id
-                        ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-800"
-                        : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                        ? "border-brand bg-brand-soft font-semibold text-brand"
+                        : "border-line text-ink-2 hover:bg-canvas"
                     }`}
                   >
                     {item.name}
-                    <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
+                    <span className="mt-0.5 block text-xs font-normal text-muted">
                       {item.enabledReports.length} loại báo cáo · xuất {item.layout.format === ".xlsx" ? "Excel" : "PDF"}
                       {Object.keys(item.designs ?? {}).length ? " · mẫu tự thiết kế" : ""}
                     </span>
@@ -303,17 +303,17 @@ export function ReportLibraryConfig() {
                 type="button"
                 onClick={() => openTemplate(blankTemplate(activeType, configuredParamsForType(devices, activeType, paramSources)))}
                 disabled={!activeType}
-                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700 disabled:opacity-50"
+                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand disabled:opacity-50"
               >
-                <span className="text-emerald-600">+</span> Thêm mẫu
+                <span className="text-brand">+</span> Thêm mẫu
               </button>
             </aside>
 
             {draft ? (
-              <section ref={editorRef} className="scroll-mt-20 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <section ref={editorRef} className="scroll-mt-20 space-y-5 rounded-card border border-line bg-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <label className="block w-full min-w-0 flex-1 sm:w-auto sm:min-w-[260px]">
-                    <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">TÊN MẪU BÁO CÁO</span>
+                    <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU BÁO CÁO</span>
                     <input
                       className="input"
                       value={draft.name}
@@ -325,7 +325,7 @@ export function ReportLibraryConfig() {
                     <button
                       type="button"
                       onClick={() => setDesigning(true)}
-                      className="h-10 rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-sm font-semibold whitespace-nowrap text-emerald-700 hover:bg-emerald-100"
+                      className="h-10 rounded-lg border border-brand/40 bg-brand-soft px-3 text-sm font-semibold whitespace-nowrap text-brand hover:bg-emerald-100"
                     >
                       ✎ Thiết kế mẫu
                     </button>
@@ -334,14 +334,14 @@ export function ReportLibraryConfig() {
                         <button
                           type="button"
                           onClick={() => setDraft({ ...draft, id: "", name: `${draft.name} (bản sao)` })}
-                          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                          className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas"
                         >
                           Nhân bản
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(true)}
-                          className="h-10 rounded-lg border border-rose-200 bg-white px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                          className="h-10 rounded-lg border border-rose-200 bg-surface px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
                         >
                           Xoá mẫu
                         </button>
@@ -351,7 +351,7 @@ export function ReportLibraryConfig() {
                       type="button"
                       onClick={() => void save()}
                       disabled={saving}
-                      className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                      className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
                     >
                       {saving ? "Đang lưu..." : draft.id ? "Lưu mẫu" : "Tạo mẫu"}
                     </button>
@@ -362,11 +362,11 @@ export function ReportLibraryConfig() {
                   <div className="grid gap-3 sm:grid-cols-2">
                     {HEADER_FIELDS.map((field) => (
                       <label key={field.key} className={`block ${field.multiline ? "sm:col-span-2" : ""}`}>
-                        <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">{field.label}</span>
+                        <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{field.label}</span>
                         {field.multiline ? (
                           <textarea
                             rows={3}
-                            className="block min-h-[96px] w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2 text-base leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 sm:text-sm"
+                            className="block min-h-[96px] w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-base leading-relaxed text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/15 sm:text-sm"
                             value={draft.headerFooter[field.key]}
                             onChange={(e) => patch({ headerFooter: { ...draft.headerFooter, [field.key]: e.target.value } })}
                           />
@@ -397,8 +397,8 @@ export function ReportLibraryConfig() {
                       const enabled = draft.enabledReports.includes(report.id);
                       const selected = draft.fieldsByReport[report.id] ?? [];
                       return (
-                        <div key={report.id} className={`rounded-xl border p-3 ${enabled ? "border-emerald-200 bg-emerald-50/30" : "border-slate-200"}`}>
-                          <label className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-slate-800">
+                        <div key={report.id} className={`rounded-xl border p-3 ${enabled ? "border-brand/30 bg-brand-soft/30" : "border-line"}`}>
+                          <label className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-ink">
                             <input
                               type="checkbox"
                               checked={enabled}
@@ -406,7 +406,7 @@ export function ReportLibraryConfig() {
                               className="h-4 w-4 accent-emerald-600"
                             />
                             {report.name}
-                            <span className="font-mono text-[11px] font-normal text-slate-400">{report.formCode}</span>
+                            <span className="font-mono text-xs font-normal text-muted">{report.formCode}</span>
                           </label>
                           {enabled ? (
                             <div className="mt-2 space-y-2 sm:pl-6">
@@ -424,10 +424,10 @@ export function ReportLibraryConfig() {
                                       key={field.key}
                                       type="button"
                                       onClick={() => toggleField(report.id, field.key)}
-                                      className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                                      className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
                                         on
-                                          ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                                          : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                                          ? "border-brand bg-brand-soft text-brand"
+                                          : "border-line bg-surface text-muted hover:bg-canvas"
                                       }`}
                                     >
                                       {on ? "✓ " : ""}
@@ -453,7 +453,7 @@ export function ReportLibraryConfig() {
                         ["detail", "Bảng chi tiết"],
                       ] as const
                     ).map(([key, label]) => (
-                      <label key={key} className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                      <label key={key} className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2">
                         <input
                           type="checkbox"
                           checked={draft.layout[key]}
@@ -479,7 +479,7 @@ export function ReportLibraryConfig() {
                 </Block>
               </section>
             ) : (
-              <section className="flex items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-sm text-slate-400">
+              <section className="flex items-center justify-center rounded-card border border-dashed border-line-strong bg-surface p-10 text-sm text-muted">
                 Chọn một mẫu bên trái hoặc bấm “Thêm mẫu”.
               </section>
             )}
@@ -520,8 +520,8 @@ export function ReportLibraryConfig() {
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="space-y-3 border-t border-slate-100 pt-4">
-      <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">{title}</h2>
+    <div className="space-y-3 border-t border-line pt-4">
+      <h2 className="text-xs font-bold uppercase tracking-wider text-muted">{title}</h2>
       {children}
     </div>
   );

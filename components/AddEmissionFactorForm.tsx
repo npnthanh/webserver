@@ -138,20 +138,20 @@ export function AddEmissionFactorForm() {
   return (
     <div className="mx-auto max-w-[980px] p-6 lg:p-8 font-sans">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
           {isEdit ? "Cập nhật hệ số phát thải" : "Thêm hệ số phát thải"}
         </h1>
       </div>
 
       <form
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"
+        className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
         }}
       >
         <div className="mb-6">
-          <h2 className="text-[15px] font-semibold text-slate-800">
+          <h2 className="text-[15px] font-semibold text-ink">
             {isEdit ? "Cập nhật hệ số phát thải" : "Thêm hệ số phát thải mới"}
           </h2>
         </div>
@@ -180,22 +180,22 @@ export function AddEmissionFactorForm() {
         <div className="mt-8">
           <div className="mb-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="text-[15px] font-semibold text-slate-800">
+              <h3 className="text-[15px] font-semibold text-ink">
                 Cấu hình thành phần phát thải
               </h3>
             </div>
             <button
               type="button"
               onClick={addRow}
-              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-emerald-200/80 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand hover:bg-emerald-100 hover:border-brand/40 transition-colors shadow-xs"
             >
               <span className="text-sm font-bold leading-none">+</span>
               Thêm thành phần
             </button>
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="hidden grid-cols-[1.3fr_1fr_1fr_48px] items-center gap-3 border-b border-slate-200 bg-[#f8fafc] px-4 py-2.5 text-[11px] font-semibold tracking-wide text-slate-500 uppercase sm:grid">
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            <div className="hidden grid-cols-[1.3fr_1fr_1fr_48px] items-center gap-3 border-b border-line bg-canvas px-4 py-2.5 text-xs font-semibold tracking-wide text-muted uppercase sm:grid">
               <span>THÀNH PHẦN (KHÍ)</span>
               <span>GIÁ TRỊ</span>
               <span>ĐƠN VỊ</span>
@@ -203,13 +203,13 @@ export function AddEmissionFactorForm() {
             </div>
 
             {rows.length === 0 ? (
-              <div className="px-4 py-10 text-center text-xs text-slate-500">
-                <p className="font-medium text-slate-600">Chưa có thành phần phát thải nào trong danh sách.</p>
-                <p className="mt-1 text-slate-400">Nhấn nút bên dưới để thêm thành phần khí phát thải mới.</p>
+              <div className="px-4 py-10 text-center text-xs text-muted">
+                <p className="font-medium text-ink-2">Chưa có thành phần phát thải nào trong danh sách.</p>
+                <p className="mt-1 text-muted">Nhấn nút bên dưới để thêm thành phần khí phát thải mới.</p>
                 <button
                   type="button"
                   onClick={addRow}
-                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition-colors shadow-xs"
+                  className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover transition-colors shadow-xs"
                 >
                   <span className="text-sm font-bold leading-none">+</span>
                   Thêm thành phần đầu tiên
@@ -220,10 +220,10 @@ export function AddEmissionFactorForm() {
                 // Điện thoại: thẻ 2 hàng (tên khí + nút xoá / giá trị + đơn vị). Từ sm: một hàng 4 cột như bảng.
                 <div
                   key={row.id}
-                  className="grid grid-cols-[1fr_auto] items-center gap-2 border-b border-slate-100 px-3 py-3 last:border-0 transition-colors hover:bg-slate-50/50 sm:grid-cols-[1.3fr_1fr_1fr_48px] sm:gap-3 sm:px-4"
+                  className="grid grid-cols-[1fr_auto] items-center gap-2 border-b border-line px-3 py-3 last:border-0 transition-colors hover:bg-canvas/50 sm:grid-cols-[1.3fr_1fr_1fr_48px] sm:gap-3 sm:px-4"
                 >
                   <div>
-                    <span className="mb-1 block text-[10px] font-semibold tracking-wide text-slate-400 uppercase sm:hidden">
+                    <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase sm:hidden">
                       Thành phần (khí)
                     </span>
                     <input
@@ -231,7 +231,7 @@ export function AddEmissionFactorForm() {
                       onChange={(e) => updateRow(row.id, { label: e.target.value })}
                       placeholder="VD: CO2, CH4, N2O, SF6..."
                       maxLength={20}
-                      className="input font-semibold text-slate-800"
+                      className="input font-semibold text-ink"
                       required
                     />
                   </div>
@@ -239,7 +239,7 @@ export function AddEmissionFactorForm() {
                     <button
                       type="button"
                       onClick={() => setRowToDelete(row)}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors sm:h-9 sm:w-9"
+                      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-50 transition-colors sm:h-9 sm:w-9"
                       title="Xóa thành phần này"
                       aria-label="Xóa thành phần này"
                     >
@@ -249,7 +249,7 @@ export function AddEmissionFactorForm() {
                   {/* sm:contents: từ sm hai ô này nằm thẳng trong lưới 4 cột của hàng */}
                   <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
                     <div>
-                      <span className="mb-1 block text-[10px] font-semibold tracking-wide text-slate-400 uppercase sm:hidden">
+                      <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase sm:hidden">
                         Giá trị
                       </span>
                       <input
@@ -262,7 +262,7 @@ export function AddEmissionFactorForm() {
                       />
                     </div>
                     <div>
-                      <span className="mb-1 block text-[10px] font-semibold tracking-wide text-slate-400 uppercase sm:hidden">
+                      <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase sm:hidden">
                         Đơn vị
                       </span>
                       <input
@@ -283,13 +283,13 @@ export function AddEmissionFactorForm() {
         <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Link
             href="/he-so-phat-thai"
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
+            className="inline-flex h-10 items-center justify-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
           >
             Quay lại thư viện
           </Link>
           <button
             type="submit"
-            className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             {isEdit ? "Cập nhật hệ số" : "Lưu hệ số"}
           </button>
@@ -316,7 +316,7 @@ export function AddEmissionFactorForm() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
         {label}
       </span>
       {children}

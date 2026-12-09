@@ -19,8 +19,8 @@ import { hydrateRoles, roleDisplayName, type RoleDefinition } from "@/lib/roles"
 const PAGE_SIZE = 6;
 
 const ROLE_STYLE: Record<"Admin" | "other", string> = {
-  Admin: "bg-slate-900 text-white shadow-xs",
-  other: "bg-emerald-50 text-emerald-700 border border-emerald-200/60",
+  Admin: "bg-ink text-white shadow-xs",
+  other: "bg-brand-soft text-brand border border-brand/30",
 };
 
 export function AccountList() {
@@ -91,7 +91,7 @@ export function AccountList() {
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
               Quản trị người dùng
             </h1>
           </div>
@@ -99,7 +99,7 @@ export function AccountList() {
         {canCreate ? (
           <Link
             href="/tai-khoan/them-moi"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors shrink-0"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
           >
             <span className="text-base leading-none font-bold">+</span>
             Thêm tài khoản
@@ -115,7 +115,7 @@ export function AccountList() {
 
       {/* Search Input */}
       <div className="relative mb-6 max-w-md">
-        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
           <SearchIcon className="h-4 w-4" />
         </span>
         <input
@@ -125,16 +125,16 @@ export function AccountList() {
             setPage(1);
           }}
           placeholder="Tìm kiếm tài khoản, email hoặc vai trò..."
-          className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-xs"
+          className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-xs text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-1 focus:ring-brand transition-all shadow-xs"
         />
       </div>
 
       {/* Main Table */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+              <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                 <th className="px-5 py-3">Tên người dùng</th>
                 <th className="px-5 py-3">Địa chỉ Email</th>
                 <th className="px-5 py-3">Vai trò phân cấp</th>
@@ -143,40 +143,40 @@ export function AccountList() {
                 <th className="px-5 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {pageRows.map((account) => {
                 const role = normalizeAccountRole(account.role);
                 const assignedIds = account.projectIds ?? [];
                 return (
                 <tr
                   key={account.id}
-                  className="hover:bg-slate-50/80 transition-colors"
+                  className="hover:bg-canvas/80 transition-colors"
                 >
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-200/60 uppercase">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-subtle text-ink-2 font-semibold text-xs border border-line uppercase">
                         {account.username.slice(0, 2)}
                       </div>
-                      <span className="font-semibold text-slate-900">{account.username}</span>
+                      <span className="font-semibold text-ink">{account.username}</span>
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-slate-600 font-mono text-[11px]">
+                  <td className="px-5 py-3.5 text-ink-2 font-mono text-xs">
                     {account.email}
                   </td>
                   <td className="px-5 py-3.5">
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${ROLE_STYLE[role === "Admin" ? "Admin" : "other"]}`}
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${ROLE_STYLE[role === "Admin" ? "Admin" : "other"]}`}
                     >
                       {roleDisplayName(role, roles)}
                     </span>
                   </td>
                   <td className="px-5 py-3.5">
                     {role === "Admin" ? (
-                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                      <span className="inline-flex items-center rounded-md bg-subtle px-2 py-0.5 text-xs font-medium text-ink-2">
                         Toàn bộ dự án ({projects.length})
                       </span>
                     ) : assignedIds.length === 0 ? (
-                      <span className="text-[11px] italic text-slate-400">Chưa gán dự án</span>
+                      <span className="text-xs italic text-muted">Chưa gán dự án</span>
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {assignedIds.map((pid) => {
@@ -184,17 +184,17 @@ export function AccountList() {
                           return (
                             <span
                               key={pid}
-                              className="inline-flex items-center gap-1 rounded-md border border-emerald-200/80 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-medium text-emerald-800"
+                              className="inline-flex items-center gap-1 rounded-md border border-brand/30 bg-brand-soft/70 px-2 py-0.5 text-xs font-medium text-brand"
                             >
                               <span className="font-mono font-semibold">{pid}</span>
-                              {proj ? <span className="text-emerald-600">· {proj.customer || proj.name}</span> : null}
+                              {proj ? <span className="text-brand">· {proj.customer || proj.name}</span> : null}
                             </span>
                           );
                         })}
                       </div>
                     )}
                   </td>
-                  <td className="px-5 py-3.5 text-slate-500 font-mono text-[11px]">
+                  <td className="px-5 py-3.5 text-muted font-mono text-xs">
                     {account.createdAt}
                   </td>
                   <td className="px-5 py-3.5 text-right">
@@ -203,7 +203,7 @@ export function AccountList() {
                         {canEdit ? (
                         <Link
                           href={`/tai-khoan/them-moi?id=${account.id}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
                           title={`Sửa tài khoản ${account.username}`}
                         >
                           <EditIcon className="h-3.5 w-3.5" />
@@ -214,7 +214,7 @@ export function AccountList() {
                           type="button"
                           onClick={() => setAccountToDelete(account)}
                           disabled={!canManageAccountRole(session, account)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-400 disabled:hover:border-slate-200"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted disabled:hover:border-line"
                           title={
                             canManageAccountRole(session, account)
                               ? `Xóa tài khoản ${account.username}`
@@ -228,7 +228,7 @@ export function AccountList() {
                         ) : null}
                       </div>
                     ) : (
-                      <span className="text-[11px] text-slate-400">Chỉ xem</span>
+                      <span className="text-xs text-muted">Chỉ xem</span>
                     )}
                   </td>
                 </tr>
@@ -236,7 +236,7 @@ export function AccountList() {
               })}
               {pageRows.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-xs text-slate-400">
+                  <td colSpan={6} className="px-5 py-12 text-center text-xs text-muted">
                     Không tìm thấy tài khoản nào phù hợp với từ khóa tìm kiếm.
                   </td>
                 </tr>
@@ -246,7 +246,7 @@ export function AccountList() {
         </div>
 
         {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted bg-surface">
           <p>
             Hiển thị {filtered.length === 0 ? 0 : start + 1}-
             {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} tài khoản
@@ -257,7 +257,7 @@ export function AccountList() {
             </PageBtn>
             {pageNumbers.map((p, idx) =>
               p === "ellipsis" ? (
-                <span key={`e-${idx}`} className="px-1 text-slate-400">
+                <span key={`e-${idx}`} className="px-1 text-muted">
                   …
                 </span>
               ) : (
@@ -330,8 +330,8 @@ function PageBtn({
       onClick={onClick}
       className={`flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors disabled:opacity-30 ${
         active
-          ? "bg-emerald-600 text-white shadow-xs"
-          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          ? "bg-brand text-white shadow-xs"
+          : "border border-line bg-surface text-ink-2 hover:bg-canvas"
       }`}
     >
       {children}

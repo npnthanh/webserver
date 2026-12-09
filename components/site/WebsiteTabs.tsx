@@ -41,10 +41,10 @@ export function WebsiteTabs({ children }: { children: ReactNode }) {
 
   return (
     <div className="mx-auto max-w-[1200px] p-4 font-sans sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Cấu hình website</h1>
+      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Cấu hình website</h1>
       <nav
         aria-label="Cấu hình website"
-        className="mt-4 mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none]"
+        className="mt-4 mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]"
       >
         {tabs.map((tab) => {
           const active = pathname === tab.href;
@@ -61,7 +61,7 @@ export function WebsiteTabs({ children }: { children: ReactNode }) {
                 else router.push(tab.href);
               }}
               className={`-mb-px shrink-0 border-b-2 px-2 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
-                active ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-900"
+                active ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
               }`}
             >
               {tab.label}

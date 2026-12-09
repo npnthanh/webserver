@@ -206,10 +206,10 @@ export function AddAccountForm() {
   if (!canManage) {
     return (
       <div className="mx-auto max-w-[640px] p-6 lg:p-8">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        <div className="rounded-card border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
           Vai trò của bạn không có quyền {editingId ? "sửa" : "thêm"} tài khoản người dùng.
           <div className="mt-4">
-            <Link href="/" className="font-semibold text-emerald-700 hover:underline">
+            <Link href="/" className="font-semibold text-brand hover:underline">
               Về danh sách dự án
             </Link>
           </div>
@@ -221,20 +221,20 @@ export function AddAccountForm() {
   return (
     <div className="mx-auto max-w-[980px] p-6 lg:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
           {isEdit ? "Cập nhật tài khoản" : "Thêm tài khoản"}
         </h1>
       </div>
 
       <form
-        className="rounded-xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"
+        className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
         }}
       >
         <div className="mb-6">
-          <h2 className="text-[15px] font-semibold text-slate-800">
+          <h2 className="text-[15px] font-semibold text-ink">
             {isEdit ? "Thông tin tài khoản nội bộ" : "Thêm tài khoản nội bộ mới"}
           </h2>
         </div>
@@ -306,9 +306,9 @@ export function AddAccountForm() {
                   <option value={role}>{role}</option>
                 ) : null}
               </CustomSelect>
-              <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
             </div>
-            {roleLockReason ? <p className="mt-1.5 text-[11px] font-medium text-amber-700">{roleLockReason}</p> : null}
+            {roleLockReason ? <p className="mt-1.5 text-xs font-medium text-amber-700">{roleLockReason}</p> : null}
           </Field>
           {!isEdit ? (
             <Field label="MẬT KHẨU">
@@ -326,10 +326,10 @@ export function AddAccountForm() {
         </div>
 
         {isEdit ? (
-          <div className="mt-6 border-t border-slate-100 pt-6">
+          <div className="mt-6 border-t border-line pt-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h3 className="text-[14px] font-semibold text-slate-800">
+                <h3 className="text-[14px] font-semibold text-ink">
                   {resetMode ? "Đặt lại mật khẩu" : "Đổi mật khẩu"}
                 </h3>
               </div>
@@ -342,7 +342,7 @@ export function AddAccountForm() {
                   setConfirmPassword("");
                   setError("");
                 }}
-                className="text-xs font-semibold text-emerald-700 hover:underline"
+                className="text-xs font-semibold text-brand hover:underline"
               >
                 {resetMode ? "Đổi bằng mật khẩu cũ" : "Quên mật khẩu cũ? Đặt lại mật khẩu"}
               </button>
@@ -388,36 +388,36 @@ export function AddAccountForm() {
         ) : null}
 
         {/* Danh sách các dự án / khách hàng được quản trị */}
-        <div className="mt-6 border-t border-slate-100 pt-6">
+        <div className="mt-6 border-t border-line pt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-[14px] font-semibold text-slate-800">
+              <h3 className="text-[14px] font-semibold text-ink">
                 Các dự án / khách hàng được quản trị
               </h3>
             </div>
             {role === "Admin" ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white">
                 Toàn bộ dự án ({projects.length})
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand-soft px-3 py-1 text-xs font-semibold text-brand">
                 Đã chọn {selectedProjectIds.length} / {projects.length} dự án
               </span>
             )}
           </div>
 
           {role === "Admin" ? (
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="mt-4 rounded-xl border border-line bg-canvas/70 p-4">
               {projects.length === 0 ? (
-                <p className="text-xs text-slate-500">Hiện chưa có dự án nào trên hệ thống.</p>
+                <p className="text-xs text-muted">Hiện chưa có dự án nào trên hệ thống.</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {projects.map((project) => (
                     <span
                       key={project.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-2xs"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 shadow-2xs"
                     >
-                      <span className="font-mono font-semibold text-emerald-700">{project.id}</span>
+                      <span className="font-mono font-semibold text-brand">{project.id}</span>
                       <span className="text-slate-300">•</span>
                       <span>{project.customer || project.name}</span>
                     </span>
@@ -433,20 +433,20 @@ export function AddAccountForm() {
                   value={projectSearch}
                   onChange={(e) => setProjectSearch(e.target.value)}
                   placeholder="Tìm kiếm mã dự án, tên dự án hoặc khách hàng..."
-                  className="h-9 w-full max-w-sm rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-emerald-500"
+                  className="h-9 w-full max-w-sm rounded-lg border border-line bg-surface px-3 text-xs text-ink outline-none placeholder:text-muted focus:border-brand"
                 />
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={selectAllFiltered}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+                    className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-canvas transition-colors"
                   >
                     Chọn tất cả
                   </button>
                   <button
                     type="button"
                     onClick={clearAllProjects}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50 transition-colors"
+                    className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-canvas transition-colors"
                   >
                     Bỏ chọn hết
                   </button>
@@ -454,7 +454,7 @@ export function AddAccountForm() {
               </div>
 
               {filteredProjects.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400">
+                <div className="rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
                   Không tìm thấy dự án nào phù hợp.
                 </div>
               ) : (
@@ -466,26 +466,26 @@ export function AddAccountForm() {
                         key={project.id}
                         className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-all ${
                           checked
-                            ? "border-emerald-500 bg-emerald-50/50 shadow-2xs"
-                            : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60"
+                            ? "border-brand bg-brand-soft/50 shadow-2xs"
+                            : "border-line bg-surface hover:border-line-strong hover:bg-canvas/60"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleProject(project.id)}
-                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                          className="mt-0.5 h-4 w-4 rounded border-line-strong text-brand focus:ring-brand"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-xs font-bold text-slate-900">
+                            <span className="truncate text-xs font-bold text-ink">
                               {project.customer || project.name}
                             </span>
-                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                            <span className="shrink-0 rounded bg-subtle px-1.5 py-0.5 font-mono text-xs font-semibold text-ink-2">
                               {project.id}
                             </span>
                           </div>
-                          <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                          <p className="mt-0.5 truncate text-xs text-muted">
                             Dự án: {project.name}
                           </p>
                         </div>
@@ -501,14 +501,14 @@ export function AddAccountForm() {
         <div className="mt-8 flex flex-wrap justify-end gap-3">
           <Link
             href="/tai-khoan"
-            className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
+            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
           >
             Quay lại danh sách
           </Link>
           <button
             type="submit"
             disabled={saving}
-            className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-60 transition-colors"
           >
             {saving ? "Đang lưu..." : isEdit ? "Cập nhật tài khoản" : "Lưu tài khoản"}
           </button>
@@ -521,7 +521,7 @@ export function AddAccountForm() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
         {label}
       </span>
       {children}

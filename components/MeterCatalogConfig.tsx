@@ -192,7 +192,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
         {section === "types" ? "Cấu hình loại đồng hồ (MT)" : "Thư viện đồng hồ (MM)"}
       </h1>
 
@@ -246,12 +246,12 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           ]}
         >
           {sortedTypes.map((item) => (
-            <tr key={item.name} className={editingType === item.name ? "bg-emerald-50/50" : "hover:bg-slate-50/80"}>
+            <tr key={item.name} className={editingType === item.name ? "bg-brand-soft/50" : "hover:bg-canvas/80"}>
               <td className="px-4 py-3">
-                <span className="font-semibold text-slate-900">{item.name}</span>
+                <span className="font-semibold text-ink">{item.name}</span>
                 {item.projects?.length ? (
                   <span
-                    className="mt-0.5 block max-w-[240px] truncate text-[11px] text-slate-400"
+                    className="mt-0.5 block max-w-[240px] truncate text-xs text-muted"
                     title={item.projects.join(", ")}
                   >
                     Đang dùng: {item.projects.length} dự án
@@ -261,7 +261,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
               <td className="px-4 py-3">
                 <CodeBadge code={item.gatewayCode} />
               </td>
-              <td className="px-4 py-3 text-slate-600">{item.description}</td>
+              <td className="px-4 py-3 text-ink-2">{item.description}</td>
               <td className="px-4 py-3">
                 <RowActions
                   onEdit={() => {
@@ -376,20 +376,20 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
         >
           {models.length === 0 ? (
             <tr>
-              <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+              <td colSpan={6} className="px-4 py-10 text-center text-muted">
                 Chưa có model nào.
               </td>
             </tr>
           ) : (
             sortedModels.map((item) => (
-              <tr key={item.id} className={editingModel === item.id ? "bg-emerald-50/50" : "hover:bg-slate-50/80"}>
-                <td className="px-4 py-3 font-semibold text-slate-900">{item.meterType}</td>
-                <td className="px-4 py-3 text-slate-700">{item.brand}</td>
+              <tr key={item.id} className={editingModel === item.id ? "bg-brand-soft/50" : "hover:bg-canvas/80"}>
+                <td className="px-4 py-3 font-semibold text-ink">{item.meterType}</td>
+                <td className="px-4 py-3 text-ink-2">{item.brand}</td>
                 <td className="px-4 py-3">
-                  <span className="font-medium text-slate-900">{item.modelName}</span>
+                  <span className="font-medium text-ink">{item.modelName}</span>
                   {item.projects?.length ? (
                     <span
-                      className="mt-0.5 block max-w-[240px] truncate text-[11px] text-slate-400"
+                      className="mt-0.5 block max-w-[240px] truncate text-xs text-muted"
                       title={item.projects.join(", ")}
                     >
                       Đang dùng: {item.projects.length} dự án
@@ -402,7 +402,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                     <CodeBadge code={item.modelCode} prefix="MM" />
                   </span>
                 </td>
-                <td className="px-4 py-3 font-mono text-[11px] text-slate-600">{item.protocol || "—"}</td>
+                <td className="px-4 py-3 font-mono text-xs text-ink-2">{item.protocol || "—"}</td>
                 <td className="px-4 py-3">
                   <RowActions
                     onEdit={() => {
@@ -466,8 +466,8 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-      <h2 className="text-[15px] font-semibold text-slate-800">{title}</h2>
+    <section className="space-y-4 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
+      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -476,7 +476,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="block min-w-0">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
       {children}
     </div>
   );
@@ -499,7 +499,7 @@ function FormButtons({
         <button
           type="button"
           onClick={onCancel}
-          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+          className="h-10 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
         >
           Hủy
         </button>
@@ -508,7 +508,7 @@ function FormButtons({
         type="button"
         onClick={onSubmit}
         disabled={saving}
-        className="h-10 whitespace-nowrap rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+        className="h-10 whitespace-nowrap rounded-lg bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover disabled:opacity-60"
       >
         {saving ? "Đang lưu..." : editing ? "Lưu thay đổi" : "+ Thêm"}
       </button>
@@ -518,10 +518,10 @@ function FormButtons({
 
 function Table({ headers, children }: { headers: ReactNode[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-100">
+    <div className="overflow-x-auto rounded-xl border border-line">
       <table className="w-full min-w-[720px] text-left text-xs">
         <thead>
-          <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <tr className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
             {headers.map((header, index) => (
               <th key={index} className={`px-4 py-3 ${index === headers.length - 1 ? "text-right" : ""}`}>
                 {header}
@@ -529,7 +529,7 @@ function Table({ headers, children }: { headers: ReactNode[]; children: ReactNod
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">{children}</tbody>
+        <tbody className="divide-y divide-line">{children}</tbody>
       </table>
     </div>
   );
@@ -572,7 +572,7 @@ function SortHeader({ label, dir, onChange }: { label: string; dir: SortDir; onC
       title={title}
       aria-label={`${label}: ${title}`}
       className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors ${
-        dir === "none" ? "hover:text-slate-700" : "text-emerald-700"
+        dir === "none" ? "hover:text-ink-2" : "text-brand"
       }`}
     >
       {label}
@@ -591,9 +591,9 @@ function SortIcon({ dir }: { dir: SortDir }) {
 }
 
 function CodeBadge({ code, prefix }: { code: number | null | undefined; prefix?: string }) {
-  if (code == null) return <span className="text-[11px] text-slate-400">{prefix ? `${prefix} —` : "Chưa đặt"}</span>;
+  if (code == null) return <span className="text-xs text-muted">{prefix ? `${prefix} —` : "Chưa đặt"}</span>;
   return (
-    <span className="inline-flex rounded-md bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+    <span className="inline-flex rounded-md bg-ink px-2 py-0.5 font-mono text-xs font-bold text-white">
       {prefix ? `${prefix} ${code}` : code}
     </span>
   );
@@ -621,7 +621,7 @@ function RowActions({
         onClick={onEdit}
         disabled={editDisabled}
         title={editTitle ?? "Sửa"}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-500"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted"
       >
         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
@@ -633,7 +633,7 @@ function RowActions({
         onClick={onDelete}
         disabled={deleteDisabled}
         title={deleteTitle}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-400"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-surface disabled:hover:text-muted"
       >
         <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />

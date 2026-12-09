@@ -106,19 +106,19 @@ export function AlarmCodeConfig() {
   }
 
   const input =
-    "h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500";
+    "h-9 w-full rounded-md border border-line bg-surface px-2.5 text-sm text-ink outline-none focus:border-brand";
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Mã cảnh báo gateway</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Cảnh báo tức thời firmware gửi trong <code className="rounded bg-slate-100 px-1 font-mono text-xs">VAL</code>:{" "}
-            <code className="rounded bg-slate-100 px-1 font-mono text-xs">Alarm_T</code> (loại),{" "}
-            <code className="rounded bg-slate-100 px-1 font-mono text-xs">Alarm_C</code> (mã cảnh báo),{" "}
-            <code className="rounded bg-slate-100 px-1 font-mono text-xs">Alarm_V</code> (giá trị),{" "}
-            <code className="rounded bg-slate-100 px-1 font-mono text-xs">Alarm_D</code> (thời điểm). Khai báo mã số tương ứng
+          <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Mã cảnh báo gateway</h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted">
+            Cảnh báo tức thời firmware gửi trong <code className="rounded bg-subtle px-1 font-mono text-xs">VAL</code>:{" "}
+            <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_T</code> (loại),{" "}
+            <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_C</code> (mã cảnh báo),{" "}
+            <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_V</code> (giá trị),{" "}
+            <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_D</code> (thời điểm). Khai báo mã số tương ứng
             với tên để hệ thống hiển thị cảnh báo, giống mã MT / MM. Đổi tên thì cảnh báo đã ghi cũng hiện theo tên mới.
           </p>
         </div>
@@ -128,7 +128,7 @@ export function AlarmCodeConfig() {
             type="button"
             onClick={() => void save()}
             disabled={saving || loading || !dirty || problems.length > 0}
-            className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+            className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover disabled:opacity-50"
           >
             {saving ? "Đang lưu..." : "Lưu thay đổi"}
           </button>
@@ -138,7 +138,7 @@ export function AlarmCodeConfig() {
       {message ? (
         <p
           className={`rounded-lg border px-3 py-2 text-sm ${
-            message.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700"
+            message.ok ? "border-brand/30 bg-brand-soft text-brand" : "border-rose-200 bg-rose-50 text-rose-700"
           }`}
         >
           {message.text}
@@ -152,19 +152,19 @@ export function AlarmCodeConfig() {
         </div>
       ) : null}
 
-      {loading ? <p className="py-10 text-center text-sm text-slate-400">Đang tải bảng mã cảnh báo...</p> : (
+      {loading ? <p className="py-10 text-center text-sm text-muted">Đang tải bảng mã cảnh báo...</p> : (
         <>
-          <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5" data-alarm-types>
+          <section className="space-y-3 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5" data-alarm-types>
             <div>
-              <h2 className="text-[15px] font-semibold text-slate-800">Loại cảnh báo (Alarm_T)</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <h2 className="text-[15px] font-semibold text-ink">Loại cảnh báo (Alarm_T)</h2>
+              <p className="mt-0.5 text-xs text-muted">
                 Pickup: bắt đầu vượt ngưỡng (cảnh báo đang xảy ra). Dropout: hết vượt ngưỡng (cảnh báo được ghi nhận là đã
                 kết thúc).
               </p>
             </div>
-            <div className="overflow-x-auto rounded-xl border border-slate-100">
+            <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="bg-slate-50/60 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                <thead className="bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                   <tr>
                     <th className="w-32 px-3 py-2">Mã (Alarm_T)</th>
                     <th className="px-3 py-2">Tên hiển thị</th>
@@ -172,7 +172,7 @@ export function AlarmCodeConfig() {
                     <th className="w-12 px-3 py-2" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {types.map((row) => (
                     <tr key={row.key} data-alarm-type-row>
                       <td className="px-3 py-2">
@@ -224,23 +224,23 @@ export function AlarmCodeConfig() {
             <button
               type="button"
               onClick={() => setTypes([...types, { key: nextKey(), code: "", name: "", kind: "pickup" }])}
-              className="text-xs font-bold tracking-wide text-emerald-600 hover:underline"
+              className="text-xs font-bold tracking-wide text-brand hover:underline"
             >
               + THÊM LOẠI
             </button>
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5" data-alarm-codes>
+          <section className="space-y-3 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5" data-alarm-codes>
             <div>
-              <h2 className="text-[15px] font-semibold text-slate-800">Mã cảnh báo (Alarm_C)</h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <h2 className="text-[15px] font-semibold text-ink">Mã cảnh báo (Alarm_C)</h2>
+              <p className="mt-0.5 text-xs text-muted">
                 Tên cảnh báo theo mã (VD vượt ngưỡng dòng điện, điện áp, công suất…) và đơn vị của giá trị Alarm_V. Mã chưa khai
                 báo hiện là &quot;Cảnh báo gateway #mã&quot;.
               </p>
             </div>
-            <div className="overflow-x-auto rounded-xl border border-slate-100">
+            <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="bg-slate-50/60 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                <thead className="bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                   <tr>
                     <th className="w-32 px-3 py-2">Mã (Alarm_C)</th>
                     <th className="px-3 py-2">Tên cảnh báo</th>
@@ -249,7 +249,7 @@ export function AlarmCodeConfig() {
                     <th className="w-12 px-3 py-2" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {codes.map((row) => (
                     <tr key={row.key} data-alarm-code-row>
                       <td className="px-3 py-2">
@@ -305,7 +305,7 @@ export function AlarmCodeConfig() {
               <button
                 type="button"
                 onClick={() => setCodes([...codes, { key: nextKey(), code: "", name: "", unit: "", description: "" }])}
-                className="text-xs font-bold tracking-wide text-emerald-600 hover:underline"
+                className="text-xs font-bold tracking-wide text-brand hover:underline"
               >
                 + THÊM MÃ CẢNH BÁO
               </button>
@@ -316,7 +316,7 @@ export function AlarmCodeConfig() {
                   setTypes(rows.types);
                   setCodes(rows.codes);
                 }}
-                className="text-xs font-medium text-slate-500 hover:underline"
+                className="text-xs font-medium text-muted hover:underline"
               >
                 Khôi phục mặc định
               </button>

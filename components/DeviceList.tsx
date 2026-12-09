@@ -94,13 +94,13 @@ export function DeviceList() {
     <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8 font-sans">
       {/* Header */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
           Danh sách đồng hồ
         </h1>
         {canCreate ? (
         <Link
           href="/thiet-bi/them-moi"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors shrink-0"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
         >
           <span className="text-base leading-none font-bold">+</span>
           Thêm đồng hồ
@@ -114,16 +114,16 @@ export function DeviceList() {
           label="TỔNG ĐỒNG HỒ"
           value={String(filtered.length)}
           hint={isFiltering ? `Theo bộ lọc · trên tổng ${devices.length} đồng hồ` : undefined}
-          icon={<BoxIcon className="h-5 w-5 text-slate-700" />}
-          iconWrap="bg-slate-100"
+          icon={<BoxIcon className="h-5 w-5 text-ink-2" />}
+          iconWrap="bg-subtle"
         />
       </div>
 
       {/* Main Table / Grid Section */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 bg-slate-50/40">
+      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 bg-canvas/40">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
               <FilterIcon className="h-3.5 w-3.5" />
               Lọc theo:
             </span>
@@ -164,7 +164,7 @@ export function DeviceList() {
           </div>
 
           {/* View Toggle */}
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
+          <div className="flex items-center gap-1 rounded-lg border border-line bg-surface p-0.5">
             <ToolbarButton
               label="Dạng danh sách"
               active={view === "list"}
@@ -186,7 +186,7 @@ export function DeviceList() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                   <th className="px-5 py-3">Tên Model & Chủng loại</th>
                   <th className="px-5 py-3">Serial</th>
                   <th className="px-5 py-3">Thương hiệu</th>
@@ -194,10 +194,10 @@ export function DeviceList() {
                   <th className="px-5 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-line">
                 {rows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-12 text-center text-slate-400">
+                    <td colSpan={5} className="px-5 py-12 text-center text-muted">
                       Không tìm thấy đồng hồ nào phù hợp.
                     </td>
                   </tr>
@@ -208,40 +208,40 @@ export function DeviceList() {
                     return (
                       <tr
                         key={device.id}
-                        className="hover:bg-slate-50/80 transition-colors"
+                        className="hover:bg-canvas/80 transition-colors"
                       >
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 shrink-0 overflow-hidden items-center justify-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60">
+                            <span className="flex h-9 w-9 shrink-0 overflow-hidden items-center justify-center rounded-xl bg-subtle text-ink-2 border border-line">
                               {device.image ? (
                                 <img src={device.image} alt="" className="h-9 w-9 object-cover" />
                               ) : (
                                 <Icon className="h-4 w-4" />
                               )}
                             </span>
-                            <span className="block font-semibold text-slate-900">
+                            <span className="block font-semibold text-ink">
                               {device.name}
                             </span>
                           </div>
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="font-mono font-semibold text-slate-800">{device.sn || "—"}</span>
+                          <span className="font-mono font-semibold text-ink">{device.sn || "—"}</span>
                           {linked.length ? (
                             <span
-                              className="mt-0.5 block max-w-[220px] truncate text-[11px] text-slate-400"
+                              className="mt-0.5 block max-w-[220px] truncate text-xs text-muted"
                               title={linked.map((link) => `${link.projectName} (${link.meterName})`).join(", ")}
                             >
                               {linked.map((link) => link.projectName).join(", ")}
                             </span>
                           ) : (
-                            <span className="mt-0.5 block text-[11px] text-slate-400">Chưa gắn dự án</span>
+                            <span className="mt-0.5 block text-xs text-muted">Chưa gắn dự án</span>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 font-medium text-slate-700">
+                        <td className="px-5 py-3.5 font-medium text-ink-2">
                           {device.brand}
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 border border-slate-200/60">
+                          <span className="inline-flex rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-ink-2 border border-line">
                             {device.type}
                           </span>
                         </td>
@@ -250,7 +250,7 @@ export function DeviceList() {
                             {canEdit ? (
                             <Link
                               href={`/thiet-bi/them-moi?id=${device.id}`}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
                               title="Sửa đồng hồ"
                             >
                               <EditIcon className="h-3.5 w-3.5" />
@@ -261,7 +261,7 @@ export function DeviceList() {
                               type="button"
                               onClick={() => setDeviceToDelete(device)}
                               disabled={linked.length > 0}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white disabled:hover:text-slate-400 disabled:hover:border-slate-200"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted disabled:hover:border-line"
                               title={
                                 linked.length > 0
                                   ? "Đồng hồ đang gắn trong dự án. Gỡ khỏi điểm đo của dự án trước khi xóa."
@@ -287,10 +287,10 @@ export function DeviceList() {
               return (
                 <article
                   key={device.id}
-                  className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs hover:border-emerald-300 transition-colors"
+                  className="rounded-xl border border-line bg-surface p-4 shadow-xs hover:border-brand/40 transition-colors"
                 >
                   <div className="flex items-start gap-3">
-                    <span className="flex h-11 w-11 shrink-0 overflow-hidden items-center justify-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60">
+                    <span className="flex h-11 w-11 shrink-0 overflow-hidden items-center justify-center rounded-xl bg-subtle text-ink-2 border border-line">
                       {device.image ? (
                         <img src={device.image} alt="" className="h-11 w-11 object-cover" />
                       ) : (
@@ -298,13 +298,13 @@ export function DeviceList() {
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-slate-900 text-xs">
+                      <p className="truncate font-semibold text-ink text-xs">
                         {device.name}
                       </p>
-                      <p className="text-[11px] text-slate-400">{device.brand}</p>
-                      <p className="font-mono text-[11px] font-semibold text-slate-700">SN: {device.sn || "—"}</p>
-                      <div className="mt-2.5 border-t border-slate-100 pt-2 text-[11px]">
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
+                      <p className="text-xs text-muted">{device.brand}</p>
+                      <p className="font-mono text-xs font-semibold text-ink-2">SN: {device.sn || "—"}</p>
+                      <div className="mt-2.5 border-t border-line pt-2 text-xs">
+                        <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-ink-2">
                           {device.type}
                         </span>
                       </div>
@@ -317,7 +317,7 @@ export function DeviceList() {
         )}
 
         {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted bg-surface">
           <p>
             Hiển thị {filtered.length === 0 ? 0 : start + 1}-
             {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} đồng hồ
@@ -358,7 +358,7 @@ function StatCard({
   hint,
   icon,
   iconWrap,
-  valueClass = "text-slate-900",
+  valueClass = "text-ink",
 }: {
   label: string;
   value: string;
@@ -368,15 +368,15 @@ function StatCard({
   valueClass?: string;
 }) {
   return (
-    <article className="flex items-start justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+    <article className="flex items-start justify-between rounded-card border border-line bg-surface p-5 shadow-xs">
       <div>
-        <p className="text-[10px] font-bold tracking-wider uppercase text-slate-400">
+        <p className="text-xs font-bold tracking-wider uppercase text-muted">
           {label}
         </p>
         <p className={`mt-2 text-3xl font-bold tracking-tight ${valueClass}`}>
           {value}
         </p>
-        {hint && <p className="mt-1.5 text-xs text-slate-500">{hint}</p>}
+        {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
       </div>
       <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${iconWrap}`}>
         {icon}
@@ -399,7 +399,7 @@ function FilterSelect({
       <CustomSelect
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 appearance-none rounded-lg border border-slate-200 bg-white py-0 pr-8 pl-3 text-xs font-medium text-slate-700 outline-none hover:border-slate-300 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors"
+        className="h-9 appearance-none rounded-lg border border-line bg-surface py-0 pr-8 pl-3 text-xs font-medium text-ink-2 outline-none hover:border-line-strong focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -407,7 +407,7 @@ function FilterSelect({
           </option>
         ))}
       </CustomSelect>
-      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-slate-400 text-xs">
+      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted text-xs">
         ▾
       </span>
     </div>
@@ -431,7 +431,7 @@ function ToolbarButton({
       title={label}
       onClick={onClick}
       className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
-        active ? "bg-slate-900 text-white shadow-xs" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+        active ? "bg-brand text-white shadow-xs" : "text-muted hover:bg-subtle hover:text-ink"
       }`}
     >
       {children}
@@ -465,13 +465,13 @@ function Pagination({
         type="button"
         disabled={page === 1}
         onClick={() => onChange(page - 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-30 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas disabled:opacity-30 transition-colors"
       >
         ‹
       </button>
       {items.map((item, idx) =>
         item === "…" ? (
-          <span key={`e-${idx}`} className="px-1 text-slate-400">
+          <span key={`e-${idx}`} className="px-1 text-muted">
             …
           </span>
         ) : (
@@ -481,8 +481,8 @@ function Pagination({
             onClick={() => onChange(item)}
             className={`h-8 min-w-8 rounded-lg px-2 text-xs font-semibold transition-colors ${
               item === page
-                ? "bg-emerald-600 text-white shadow-xs"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                ? "bg-brand text-white shadow-xs"
+                : "border border-line bg-surface text-ink-2 hover:bg-canvas"
             }`}
           >
             {item}
@@ -493,7 +493,7 @@ function Pagination({
         type="button"
         disabled={page === totalPages}
         onClick={() => onChange(page + 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-30 transition-colors"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas disabled:opacity-30 transition-colors"
       >
         ›
       </button>

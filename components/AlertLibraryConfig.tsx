@@ -170,12 +170,12 @@ export function AlertLibraryConfig() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Thư viện cảnh báo</h1>
+      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Thư viện cảnh báo</h1>
 
       {message ? (
         <p
           className={`rounded-xl border px-4 py-2.5 text-sm font-medium ${
-            message.kind === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-rose-200 bg-rose-50 text-rose-700"
+            message.kind === "ok" ? "border-brand/30 bg-brand-soft text-brand" : "border-rose-200 bg-rose-50 text-rose-700"
           }`}
         >
           {message.text}
@@ -185,13 +185,13 @@ export function AlertLibraryConfig() {
       {error ? (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
       ) : types === null ? (
-        <p className="text-sm text-slate-400">Đang tải…</p>
+        <p className="text-sm text-muted">Đang tải…</p>
       ) : types.length === 0 ? (
-        <p className="text-sm text-slate-500">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Cấu hình loại đồng hồ (MT).</p>
+        <p className="text-sm text-muted">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Cấu hình loại đồng hồ (MT).</p>
       ) : (
         <>
-          <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-            <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Loại điểm đo</div>
+          <section className="rounded-card border border-line bg-canvas/70 p-3">
+            <div className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.16em] text-muted">Loại điểm đo</div>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Loại điểm đo">
               {types.map((type) => {
                 const count = templates.filter((item) => item.meterType === type).length;
@@ -205,12 +205,12 @@ export function AlertLibraryConfig() {
                     onClick={() => selectType(type)}
                     className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-bold transition-all ${
                       selected
-                        ? "border-emerald-500 bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-500/20"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
+                        ? "border-brand bg-surface text-brand shadow-sm ring-1 ring-brand/20"
+                        : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand"
                     }`}
                   >
                     {type}
-                    <span className="rounded-md bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-500">{count}</span>
+                    <span className="rounded-md bg-subtle px-1.5 text-xs font-semibold text-muted">{count}</span>
                   </button>
                 );
               })}
@@ -218,12 +218,12 @@ export function AlertLibraryConfig() {
           </section>
 
           <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside className="h-fit space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
-              <span className="block px-1 pb-1 text-xs font-bold uppercase tracking-wider text-slate-400">
+            <aside className="h-fit space-y-2 rounded-card border border-line bg-surface p-3">
+              <span className="block px-1 pb-1 text-xs font-bold uppercase tracking-wider text-muted">
                 Mẫu · {activeType}
               </span>
               {typeTemplates.length === 0 ? (
-                <p className="px-1 py-4 text-sm text-slate-400">Chưa có mẫu nào cho loại này.</p>
+                <p className="px-1 py-4 text-sm text-muted">Chưa có mẫu nào cho loại này.</p>
               ) : (
                 typeTemplates.map((item) => (
                   <button
@@ -234,12 +234,12 @@ export function AlertLibraryConfig() {
                     }}
                     className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                       draft?.id === item.id
-                        ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-800"
-                        : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                        ? "border-brand bg-brand-soft font-semibold text-brand"
+                        : "border-line text-ink-2 hover:bg-canvas"
                     }`}
                   >
                     {item.name}
-                    <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
+                    <span className="mt-0.5 block text-xs font-normal text-muted">
                       {Object.values(item.alarmsByCategory).reduce((sum, list) => sum + list.length, 0)} ngưỡng
                     </span>
                   </button>
@@ -248,17 +248,17 @@ export function AlertLibraryConfig() {
               <button
                 type="button"
                 onClick={() => guard(() => open({ id: "", name: "", meterType: activeType, alarmsByCategory: {} }))}
-                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
+                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
               >
-                <span className="text-emerald-600">+</span> Thêm mẫu
+                <span className="text-brand">+</span> Thêm mẫu
               </button>
             </aside>
 
             {draft ? (
               <div className="min-w-0 space-y-4">
-                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur sm:p-5">
+                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-white/95 p-4 shadow-sm backdrop-blur sm:p-5">
                   <label className="block w-full min-w-0 flex-1 sm:w-auto sm:min-w-[260px]">
-                    <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">TÊN MẪU CẢNH BÁO</span>
+                    <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CẢNH BÁO</span>
                     <input
                       className="input"
                       value={draft.name}
@@ -272,14 +272,14 @@ export function AlertLibraryConfig() {
                         <button
                           type="button"
                           onClick={duplicate}
-                          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                          className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas"
                         >
                           Nhân bản
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(true)}
-                          className="h-10 rounded-lg border border-rose-200 bg-white px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                          className="h-10 rounded-lg border border-rose-200 bg-surface px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
                         >
                           Xoá mẫu
                         </button>
@@ -287,7 +287,7 @@ export function AlertLibraryConfig() {
                           type="button"
                           onClick={() => void saveDraft()}
                           disabled={saving || !dirty}
-                          className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {saving ? "Đang lưu..." : "Lưu mẫu"}
                         </button>
@@ -296,19 +296,19 @@ export function AlertLibraryConfig() {
                       <button
                         type="button"
                         onClick={() => void create()}
-                        className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
+                        className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
                       >
                         Tạo mẫu
                       </button>
                     )}
                   </div>
-                  <p className="w-full text-[11px] text-slate-400">
+                  <p className="w-full text-xs text-muted">
                     {draft.id ? (
                       <>
                         {dirty ? (
                           <span className="font-semibold text-amber-700">● Có thay đổi chưa lưu — bấm Lưu mẫu. </span>
                         ) : savedAt ? (
-                          <span className="font-semibold text-emerald-700">✓ Đã lưu lúc {savedAt}. </span>
+                          <span className="font-semibold text-brand">✓ Đã lưu lúc {savedAt}. </span>
                         ) : null}
                         Dự án đã áp dụng mẫu này cần chọn lại mẫu để nhận ngưỡng mới.
                       </>
@@ -327,7 +327,7 @@ export function AlertLibraryConfig() {
                 />
               </div>
             ) : (
-              <section className="flex items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-sm text-slate-400">
+              <section className="flex items-center justify-center rounded-card border border-dashed border-line-strong bg-surface p-10 text-sm text-muted">
                 Chọn một mẫu bên trái hoặc bấm “Thêm mẫu”.
               </section>
             )}

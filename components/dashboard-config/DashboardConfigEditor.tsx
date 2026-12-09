@@ -74,7 +74,7 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
 
   if (!base || !draft) {
     return (
-      <p className="py-16 text-center text-sm text-slate-400">
+      <p className="py-16 text-center text-sm text-muted">
         {failed ? "Không tải được cấu hình trang chủ. Hệ thống sẽ tự thử lại." : "Đang tải cấu hình trang chủ..."}
       </p>
     );
@@ -114,22 +114,22 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-        <p className="text-sm text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+        <p className="text-sm text-ink-2">
           Bấm vào một khối trong bản xem trước để chỉnh.{" "}
           {saved === null ? <b className="text-amber-700">Đang dùng bố cục mặc định.</b> : dirty ? <b className="text-amber-700">Có thay đổi chưa lưu.</b> : "Đã lưu."}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={`/du-an/${encodeURIComponent(project.id)}`}
-            className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-9 items-center rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-canvas"
           >
             Mở trang chủ
           </Link>
           <button
             type="button"
             onClick={() => setResetting(true)}
-            className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="h-9 rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-canvas"
           >
             Về mặc định
           </button>
@@ -137,7 +137,7 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
             type="button"
             onClick={() => void save()}
             disabled={saving || !dirty || problems.length > 0}
-            className="h-9 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-9 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? "Đang lưu..." : "Lưu trang chủ"}
           </button>
@@ -156,9 +156,9 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 rounded-2xl border border-slate-200 bg-[#f4f6f8] p-3 sm:p-5">
+        <div className="min-w-0 rounded-card border border-line bg-canvas p-3 sm:p-5">
           {error ? <p className="mb-3 text-xs text-amber-700">Chưa tải được số liệu, hệ thống sẽ tự thử lại.</p> : null}
-          <p className="mb-3 text-xs text-slate-500">
+          <p className="mb-3 text-xs text-muted">
             Xem trước bằng số liệu thật tháng {String(period.month).padStart(2, "0")}/{period.year}
           </p>
           <div className="xl:[zoom:0.8]">
@@ -175,7 +175,7 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
                     <button
                       type="button"
                       onClick={addCard}
-                      className="min-h-[120px] rounded-2xl border-2 border-dashed border-slate-300 text-sm font-semibold text-slate-500 hover:border-emerald-400 hover:text-emerald-700"
+                      className="min-h-[120px] rounded-card border-2 border-dashed border-line-strong text-sm font-semibold text-muted hover:border-emerald-400 hover:text-brand"
                     >
                       + Thêm card
                     </button>
@@ -186,7 +186,7 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
         </div>
 
         <div ref={panelRef} className="space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-110px)] xl:overflow-y-auto">
-          <section className="scroll-mt-4 rounded-xl border border-slate-200 bg-white p-4" aria-label="Thiết lập khối đang chọn">
+          <section className="scroll-mt-4 rounded-xl border border-line bg-surface p-4" aria-label="Thiết lập khối đang chọn">
             {card ? (
               <CardPanel
                 key={card.id}
@@ -238,19 +238,19 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
                   onChange={(year) => update({ ghg: { ...draft.ghg, year } })}
                   label="Hiện tổng từ đầu năm"
                 />
-                <p className="text-[11px] leading-relaxed text-slate-400">Nguồn phát thải lấy từ Cấu hình khí nhà kính của dự án.</p>
+                <p className="text-xs leading-relaxed text-muted">Nguồn phát thải lấy từ Cấu hình khí nhà kính của dự án.</p>
               </Panel>
             ) : selected === "devices" ? (
               <ListPanel name="Trạng thái thiết bị" list={draft.devices} base={base} onChange={(devices) => update({ devices })} />
             ) : selected === "alerts" ? (
               <ListPanel name="Nhật ký cảnh báo" list={draft.alerts} base={base} onChange={(alerts) => update({ alerts })} />
             ) : (
-              <p className="py-6 text-center text-sm text-slate-400">Bấm vào một khối để chỉnh.</p>
+              <p className="py-6 text-center text-sm text-muted">Bấm vào một khối để chỉnh.</p>
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4">
-            <h2 className="mb-3 text-sm font-bold text-slate-900">Chung cho cả trang</h2>
+          <section className="rounded-xl border border-line bg-surface p-4">
+            <h2 className="mb-3 text-sm font-bold text-ink">Chung cho cả trang</h2>
             <Field
               label="Cách so với tháng trước"
               hint={
@@ -314,7 +314,7 @@ function findProblems(config: DashboardConfig, base: DashboardBase) {
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-4">
-      <h2 className="text-sm font-bold text-slate-900">{title}</h2>
+      <h2 className="text-sm font-bold text-ink">{title}</h2>
       {children}
     </div>
   );
@@ -374,7 +374,7 @@ function CardPanel({
     onChange(next);
   }
 
-  const button = "h-8 rounded-lg border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40";
+  const button = "h-8 rounded-lg border border-line px-2.5 text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-40";
   return (
     <Panel title={`Card ${index + 1}`}>
       <div className="flex flex-wrap gap-1.5">
@@ -398,7 +398,7 @@ function CardPanel({
       <TitleInput value={card.title} onChange={(title) => onChange({ ...card, title })} />
       <SourceEditor source={card.source} utility={card.utility} place="card" base={base} onChange={(source) => change({ source })} />
       {ghg ? (
-        <p className="text-[11px] leading-relaxed text-slate-400">Tính theo mọi nguồn phát thải ở Cấu hình khí nhà kính, không chia theo điểm đo.</p>
+        <p className="text-xs leading-relaxed text-muted">Tính theo mọi nguồn phát thải ở Cấu hình khí nhà kính, không chia theo điểm đo.</p>
       ) : (
         <PickEditor
           pick={card}
@@ -445,7 +445,7 @@ function CardPanel({
             onChange={(event) =>
               card.target && onChange({ ...card, target: { ...card.target, op: event.target.value as "gte" | "lte" } })
             }
-            className="h-9 w-28 shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700"
+            className="h-9 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-sm text-ink-2"
           >
             <option value="gte">Ít nhất ≥</option>
             <option value="lte">Tối đa ≤</option>

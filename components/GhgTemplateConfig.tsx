@@ -226,12 +226,12 @@ export function GhgTemplateConfig() {
         <EmissionTabs />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Công thức phát thải</h1>
+        <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Công thức phát thải</h1>
         {!formOpen ? (
           <button
             type="button"
             onClick={openNew}
-            className="h-10 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+            className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover"
           >
             + Thêm công thức
           </button>
@@ -239,8 +239,8 @@ export function GhgTemplateConfig() {
       </div>
 
       {formOpen ? (
-        <section className="space-y-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6">
-          <h2 className="text-[15px] font-semibold text-slate-800">
+        <section className="space-y-5 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-6">
+          <h2 className="text-[15px] font-semibold text-ink">
             {draft.id ? "Sửa công thức phát thải" : "Thêm công thức phát thải"}
           </h2>
           <Field label="TÊN NGUỒN PHÁT THẢI">
@@ -254,8 +254,8 @@ export function GhgTemplateConfig() {
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-[11px] font-semibold tracking-wide text-slate-500">CỘT SỐ LIỆU NHẬP</span>
-                <p className="text-[11px] text-slate-400">
+                <span className="text-xs font-semibold tracking-wide text-muted">CỘT SỐ LIỆU NHẬP</span>
+                <p className="text-xs text-muted">
                   Mỗi cột là một số liệu khách hàng nhập theo tháng (có thể nhiều dòng / tháng). Dùng trong công thức bằng
                   ký hiệu {"{A}"}, {"{B}"}… File Excel mẫu tự có các cột này.
                 </p>
@@ -268,14 +268,14 @@ export function GhgTemplateConfig() {
                     variables: [...draft.variables, { key: nextVariableKey(draft.variables), label: "", unit: "", defaultValue: "" }],
                   })
                 }
-                className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+                className="rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-emerald-100 disabled:opacity-50"
               >
                 + Thêm cột
               </button>
             </div>
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-400">
+                <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
                   <tr>
                     <th className="w-16 px-3 py-2">CỘT</th>
                     <th className="px-3 py-2">TÊN SỐ LIỆU</th>
@@ -284,11 +284,11 @@ export function GhgTemplateConfig() {
                     <th className="w-12 px-3 py-2" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-line">
                   {draft.variables.map((variable) => (
                     <tr key={variable.key}>
                       <td className="px-3 py-2">
-                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 font-mono text-sm font-bold text-white">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand font-mono text-sm font-bold text-white">
                           {variable.key}
                         </span>
                       </td>
@@ -346,11 +346,11 @@ export function GhgTemplateConfig() {
               ))}
             </CustomSelect>
             {selectedGroup ? (
-              <ul className="mt-2 space-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+              <ul className="mt-2 space-y-1 rounded-lg bg-canvas px-3 py-2 text-xs">
                 {selectedGroup.gases.map((gas) => (
                   <li key={gas.key} className="flex items-center justify-between gap-3">
-                    <span className="font-medium text-slate-700">{plainGasLabel(gas)}</span>
-                    <strong className="font-mono text-slate-800">
+                    <span className="font-medium text-ink-2">{plainGasLabel(gas)}</span>
+                    <strong className="font-mono text-ink">
                       {formatFactorValue(gas.value)} {gas.unit}
                     </strong>
                   </li>
@@ -361,7 +361,7 @@ export function GhgTemplateConfig() {
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-[11px] font-semibold tracking-wide text-slate-500">HỆ SỐ NHÂN</span>
+              <span className="text-xs font-semibold tracking-wide text-muted">HỆ SỐ NHÂN</span>
               <button
                 type="button"
                 onClick={() =>
@@ -372,7 +372,7 @@ export function GhgTemplateConfig() {
                     ],
                   })
                 }
-                className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                className="rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-emerald-100"
               >
                 + Thêm hệ số nhân
               </button>
@@ -413,32 +413,32 @@ export function GhgTemplateConfig() {
                 })}
               </div>
             ) : (
-              <p className="text-xs text-slate-400">Chưa có hệ số nhân.</p>
+              <p className="text-xs text-muted">Chưa có hệ số nhân.</p>
             )}
           </div>
 
           <Field label="CÔNG THỨC TÍNH (TẤN CO₂E)">
-            <div className="overflow-hidden rounded-xl border border-slate-200 focus-within:border-emerald-500">
+            <div className="overflow-hidden rounded-xl border border-line focus-within:border-brand">
               <textarea
                 ref={formulaRef}
                 rows={3}
                 value={draft.formula}
                 onChange={(e) => patch({ formula: e.target.value })}
-                className="w-full resize-none bg-white px-3 pt-3 pb-2 font-mono text-sm text-slate-800 outline-none"
+                className="w-full resize-none bg-surface px-3 pt-3 pb-2 font-mono text-sm text-ink outline-none"
               />
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 px-3 py-2">
-                <span className="mr-1 text-[11px] font-semibold text-slate-400">Phép tính</span>
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2">
+                <span className="mr-1 text-xs font-semibold text-muted">Phép tính</span>
                 {OPERATORS.map((op) => (
                   <button
                     key={op.label}
                     type="button"
                     onClick={() => insertToken(op.insert)}
-                    className="h-8 min-w-8 rounded-lg border border-slate-200 bg-white px-2 font-mono text-sm font-bold text-slate-700 hover:bg-slate-50"
+                    className="h-8 min-w-8 rounded-lg border border-line bg-surface px-2 font-mono text-sm font-bold text-ink-2 hover:bg-canvas"
                   >
                     {op.label}
                   </button>
                 ))}
-                <span className="mr-1 ml-3 text-[11px] font-semibold text-slate-400">Số liệu</span>
+                <span className="mr-1 ml-3 text-xs font-semibold text-muted">Số liệu</span>
                 {draft.variables.map((variable) => (
                   <TokenButton key={variable.key} onClick={() => insertToken(`{${variable.key}}`)}>
                     {variable.key}
@@ -464,7 +464,7 @@ export function GhgTemplateConfig() {
             {formulaError ? (
               <p className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">⚠ {formulaError}</p>
             ) : (
-              <p className="mt-1.5 text-xs font-medium text-emerald-700">✓ Công thức hợp lệ</p>
+              <p className="mt-1.5 text-xs font-medium text-brand">✓ Công thức hợp lệ</p>
             )}
           </Field>
 
@@ -474,14 +474,14 @@ export function GhgTemplateConfig() {
               type="button"
               onClick={() => void submit()}
               disabled={saving}
-              className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
             >
               {saving ? "Đang lưu..." : "Lưu"}
             </button>
             <button
               type="button"
               onClick={() => setFormOpen(false)}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+              className="h-10 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas"
             >
               Hủy
             </button>
@@ -489,11 +489,11 @@ export function GhgTemplateConfig() {
         </section>
       ) : null}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <tr className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
                 <th className="px-4 py-3">Nguồn phát thải</th>
                 <th className="px-4 py-3">Cột số liệu</th>
                 <th className="px-4 py-3">Hệ số phát thải</th>
@@ -501,24 +501,24 @@ export function GhgTemplateConfig() {
                 <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {templates.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-10 text-center text-slate-400">
+                  <td colSpan={5} className="px-4 py-10 text-center text-muted">
                     Chưa có công thức phát thải nào.
                   </td>
                 </tr>
               ) : (
                 templates.map((template) => (
-                  <tr key={template.id} className="hover:bg-slate-50/80">
-                    <td className="px-4 py-3 font-semibold text-slate-900">{template.name}</td>
-                    <td className="px-4 py-3 text-slate-700">
+                  <tr key={template.id} className="hover:bg-canvas/80">
+                    <td className="px-4 py-3 font-semibold text-ink">{template.name}</td>
+                    <td className="px-4 py-3 text-ink-2">
                       {template.variables.map((variable) => `${variable.key}: ${variable.unit}`).join(" · ")}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td className="px-4 py-3 text-ink-2">
                       {groupById.get(template.factorGroupId)?.name ?? (template.factorGroupId ? template.factorGroupId : "—")}
                     </td>
-                    <td className="max-w-[320px] truncate px-4 py-3 font-mono text-[11px] text-slate-600" title={template.formula}>
+                    <td className="max-w-[320px] truncate px-4 py-3 font-mono text-xs text-ink-2" title={template.formula}>
                       {template.formula}
                     </td>
                     <td className="px-4 py-3">
@@ -526,14 +526,14 @@ export function GhgTemplateConfig() {
                         <button
                           type="button"
                           onClick={() => openEdit(template)}
-                          className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                          className="h-8 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
                         >
                           Sửa
                         </button>
                         <button
                           type="button"
                           onClick={() => setToDelete(template)}
-                          className="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                          className="h-8 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50"
                         >
                           Xóa
                         </button>
@@ -565,7 +565,7 @@ export function GhgTemplateConfig() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="block min-w-0">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
       {children}
     </div>
   );
@@ -576,7 +576,7 @@ function TokenButton({ onClick, children }: { onClick: () => void; children: Rea
     <button
       type="button"
       onClick={onClick}
-      className="rounded-lg bg-emerald-50 px-2 py-1 font-mono text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+      className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100"
     >
       {children}
     </button>

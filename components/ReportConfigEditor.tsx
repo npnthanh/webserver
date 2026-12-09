@@ -114,7 +114,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
   }, [projectId]);
 
   if (!config) {
-    return <p className="py-16 text-center text-sm text-slate-400">Đang tải cấu hình báo cáo...</p>;
+    return <p className="py-16 text-center text-sm text-muted">Đang tải cấu hình báo cáo...</p>;
   }
 
   const update = (patch: Partial<ReportConfig>) => setConfig({ ...config, ...patch });
@@ -177,9 +177,9 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
     }
   }
 
-  const cardClass = "rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+  const cardClass = "rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
   const inputClass =
-    "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-emerald-500";
+    "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand";
   const electricFields = isElectricMeterType(fieldUtility);
   const declaredParams = electricFields ? [] : configuredParamsForType(devices, fieldUtility, paramSources);
   const fieldReports = REPORTS.filter((item) => reportsForMeterType(fieldUtility).includes(item.id));
@@ -192,8 +192,8 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
     <div className="space-y-5">
       {/* 0. Mẫu từ Thư viện báo cáo (chép vào dự án) */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-slate-900">Mẫu từ Thư viện báo cáo</h2>
-        <p className="mt-0.5 text-sm text-slate-500">
+        <h2 className="text-base font-bold text-ink">Mẫu từ Thư viện báo cáo</h2>
+        <p className="mt-0.5 text-sm text-muted">
           Chọn mẫu để điền sẵn loại báo cáo, tiêu đề, trường dữ liệu, header / footer và bố cục. Mẫu được chép vào dự án:
           khách hàng sửa trong dự án không ảnh hưởng mẫu, sửa mẫu trong thư viện cũng không ảnh hưởng dự án.
         </p>
@@ -202,7 +202,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
             <CustomSelect
               value={pickedTemplate}
               onChange={(event) => setPickedTemplate(event.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+              className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
             >
               <option value="">
                 {templates.length ? "-- Chọn mẫu báo cáo --" : "Thư viện báo cáo chưa có mẫu"}
@@ -220,24 +220,24 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
             type="button"
             onClick={applyTemplate}
             disabled={!pickedTemplate}
-            className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             Điền theo mẫu
           </button>
-          <span className="text-xs text-slate-500">
-            Mẫu đã chép: <strong className="text-slate-700">{config.sourceTemplateName || "Chưa chọn"}</strong>
+          <span className="text-xs text-muted">
+            Mẫu đã chép: <strong className="text-ink-2">{config.sourceTemplateName || "Chưa chọn"}</strong>
           </span>
         </div>
       </section>
 
       {/* 1. Loại báo cáo + tiêu đề */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-slate-900">Loại báo cáo khách hàng được xem</h2>
-        <p className="mt-0.5 text-sm text-slate-500">
+        <h2 className="text-base font-bold text-ink">Loại báo cáo khách hàng được xem</h2>
+        <p className="mt-0.5 text-sm text-muted">
           Loại báo cáo bỏ tích sẽ không hiện ở trang Báo cáo của khách. Đặt tiêu đề in trên báo cáo (bỏ trống = tiêu đề
           chuẩn).
         </p>
-        <div className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <div className="mt-4 divide-y divide-line rounded-lg border border-line">
           {REPORTS.map((item, index) => {
             const enabled = config.enabledReports.includes(item.id);
             return (
@@ -250,10 +250,10 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                     className="h-4 w-4 accent-emerald-600"
                   />
                   <span>
-                    <span className={`block text-sm font-semibold ${enabled ? "text-slate-800" : "text-slate-400"}`}>
+                    <span className={`block text-sm font-semibold ${enabled ? "text-ink" : "text-muted"}`}>
                       {index + 1}. {item.name}
                     </span>
-                    <span className="block font-mono text-[11px] text-slate-400">{item.formCode}</span>
+                    <span className="block font-mono text-xs text-muted">{item.formCode}</span>
                   </span>
                 </label>
                 <input
@@ -261,7 +261,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                   disabled={!enabled}
                   onChange={(event) => update({ titles: { ...config.titles, [item.id]: event.target.value } })}
                   placeholder={item.title}
-                  className={`${inputClass} font-semibold tracking-wide disabled:bg-slate-50 disabled:text-slate-400`}
+                  className={`${inputClass} font-semibold tracking-wide disabled:bg-canvas disabled:text-muted`}
                 />
               </div>
             );
@@ -271,8 +271,8 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
 
       {/* 2. Bố cục mặc định */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-slate-900">Bố cục mặc định</h2>
-        <p className="mt-0.5 text-sm text-slate-500">Khách hàng vẫn đổi được khi xuất từng báo cáo.</p>
+        <h2 className="text-base font-bold text-ink">Bố cục mặc định</h2>
+        <p className="mt-0.5 text-sm text-muted">Khách hàng vẫn đổi được khi xuất từng báo cáo.</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
           {(
             [
@@ -281,7 +281,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
               ["detail", "Bảng dữ liệu chi tiết"],
             ] as const
           ).map(([key, label]) => (
-            <label key={key} className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
+            <label key={key} className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2">
               <input
                 type="checkbox"
                 checked={config.layout[key]}
@@ -291,14 +291,14 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
               {label}
             </label>
           ))}
-          <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+          <div className="inline-flex items-center gap-2 text-sm font-medium text-ink-2">
             Định dạng xuất mặc định
             <CustomSelect
               value={config.layout.format}
               onChange={(event) =>
                 update({ layout: { ...config.layout, format: event.target.value === ".xlsx" ? ".xlsx" : ".pdf" } })
               }
-              className="h-9 min-w-[170px] rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-500"
+              className="h-9 min-w-[170px] rounded-lg border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
             >
               <option value=".pdf">.pdf (Bản in chuẩn A4)</option>
               <option value=".xlsx">.xlsx (Bảng tính Excel)</option>
@@ -309,12 +309,12 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
 
       {/* 3. Header & Footer */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-slate-900">Header & Footer</h2>
-        <p className="mt-0.5 text-sm text-slate-500">In ở đầu và cuối mọi báo cáo của dự án (bản xem trước, PDF, Excel).</p>
+        <h2 className="text-base font-bold text-ink">Header & Footer</h2>
+        <p className="mt-0.5 text-sm text-muted">In ở đầu và cuối mọi báo cáo của dự án (bản xem trước, PDF, Excel).</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {HEADER_FIELDS.map((field) => (
             <label key={field.key} className="block">
-              <span className="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{field.label}</span>
+              <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase">{field.label}</span>
               <input
                 value={config.headerFooter[field.key]}
                 onChange={(event) =>
@@ -325,12 +325,12 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
             </label>
           ))}
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">Ghi chú cuối trang</span>
+            <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase">Ghi chú cuối trang</span>
             <textarea
               value={config.headerFooter.footerNote}
               onChange={(event) => update({ headerFooter: { ...config.headerFooter, footerNote: event.target.value } })}
               rows={2}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+              className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand"
             />
           </label>
         </div>
@@ -340,8 +340,8 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
       <section className={cardClass}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Trường dữ liệu khách hàng được xem</h2>
-            <p className="mt-0.5 text-sm text-slate-500">
+            <h2 className="text-base font-bold text-ink">Trường dữ liệu khách hàng được xem</h2>
+            <p className="mt-0.5 text-sm text-muted">
               Trường bỏ tích sẽ ẩn hẳn ở trang Báo cáo của khách (cả bản xem trước và file xuất). Khách chỉ chọn trong các
               trường được tích ở đây.
             </p>
@@ -359,14 +359,14 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                 hiddenParamFields: { ...config.hiddenParamFields, [activeFieldTab]: [] },
               });
             }}
-            className="text-xs font-semibold text-slate-500 hover:underline"
+            className="text-xs font-semibold text-muted hover:underline"
           >
             Cho xem tất cả
           </button>
         </div>
         {meterTypes.length > 1 ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-slate-500">Loại điểm đo:</span>
+            <span className="text-xs font-semibold text-muted">Loại điểm đo:</span>
             {meterTypes.map((type) => (
               <button
                 key={type}
@@ -374,8 +374,8 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                 onClick={() => setFieldUtility(type)}
                 className={`h-8 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   type === fieldUtility
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    ? "border-brand bg-brand-soft text-brand"
+                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
                 }`}
               >
                 {type}
@@ -398,12 +398,12 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
               onClick={() => setFieldTab(item.id)}
               className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
                 activeFieldTab === item.id
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-emerald-50"
+                  ? "bg-brand text-white shadow-xs"
+                  : "bg-surface text-ink-2 ring-1 ring-line hover:bg-brand-soft"
               }`}
             >
               {item.name}
-              <span className={activeFieldTab === item.id ? "text-white/80" : "text-slate-400"}>
+              <span className={activeFieldTab === item.id ? "text-white/80" : "text-muted"}>
                 {allowedCount(item.id)}/{fieldsOf(item.id).length}
               </span>
             </button>
@@ -418,8 +418,8 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                 key={field.key}
                 className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
                   checked
-                    ? "border-emerald-200 bg-emerald-50/70 font-semibold text-emerald-900"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    ? "border-brand/30 bg-brand-soft/70 font-semibold text-brand-deep"
+                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
                 }`}
               >
                 <input
@@ -437,15 +437,15 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-white/95 px-1 py-3 backdrop-blur">
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-white/95 px-1 py-3 backdrop-blur">
         {notice ? (
-          <span className={`text-sm font-medium ${notice.ok ? "text-emerald-600" : "text-rose-600"}`}>{notice.text}</span>
+          <span className={`text-sm font-medium ${notice.ok ? "text-brand" : "text-rose-600"}`}>{notice.text}</span>
         ) : null}
         <button
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="inline-flex h-10 items-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+          className="inline-flex h-10 items-center rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
         >
           {saving ? "Đang lưu..." : "Lưu cấu hình báo cáo"}
         </button>

@@ -17,7 +17,7 @@ import {
 const PAGE_SIZE = 4;
 
 const GAS_META: Record<GasKey, { label: string; className: string }> = {
-  co2: { label: "CO₂", className: "bg-emerald-50 text-emerald-700 border-emerald-200/60" },
+  co2: { label: "CO₂", className: "bg-brand-soft text-brand border-brand/30" },
   ch4: { label: "CH₄", className: "bg-amber-50 text-amber-700 border-amber-200/60" },
   n2o: { label: "N₂O", className: "bg-violet-50 text-violet-700 border-violet-200/60" },
 };
@@ -66,13 +66,13 @@ export function EmissionFactors() {
       <EmissionTabs />
       {/* Header */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
           Quản lý hệ số phát thải
         </h1>
         {canCreate ? (
         <Link
           href="/he-so-phat-thai/them-moi"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors shrink-0"
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
         >
           <span className="text-base leading-none font-bold">+</span>
           Thêm hệ số
@@ -82,7 +82,7 @@ export function EmissionFactors() {
 
       {/* Search Bar */}
       <div className="relative mb-6 max-w-md">
-        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
           <SearchIcon className="h-4 w-4" />
         </span>
         <input
@@ -92,16 +92,16 @@ export function EmissionFactors() {
             setPage(1);
           }}
           placeholder="Tìm kiếm theo tên nguồn hoặc xuất xứ..."
-          className="h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all shadow-xs"
+          className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-xs text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-1 focus:ring-brand transition-all shadow-xs"
         />
       </div>
 
       {/* Main Table */}
-      <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm overflow-hidden">
+      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[920px] text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+              <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                 <th className="px-5 py-3">Nguồn / Loại nhiên liệu</th>
                 <th className="px-5 py-3">Loại khí & Giá trị</th>
                 <th className="px-5 py-3">Đơn vị đo</th>
@@ -109,7 +109,7 @@ export function EmissionFactors() {
                 <th className="px-5 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {pageRows.map((group) =>
                 group.gases.map((gas, index) => {
                   const first = index === 0;
@@ -121,19 +121,19 @@ export function EmissionFactors() {
                   const knownMeta = metaTable[normalizeGasName(savedLabel)];
                   const gasMeta = {
                     label: knownMeta?.label ?? savedLabel,
-                    className: knownMeta?.className ?? "bg-slate-50 text-slate-700 border-slate-200/60",
+                    className: knownMeta?.className ?? "bg-canvas text-ink-2 border-line",
                   };
                   return (
                     <tr
                       key={`${group.id}-${gas.key}`}
-                      className={`hover:bg-slate-50/80 transition-colors ${
-                        last ? "border-b border-slate-100" : ""
+                      className={`hover:bg-canvas/80 transition-colors ${
+                        last ? "border-b border-line" : ""
                       }`}
                     >
                       {first && (
                         <td
                           rowSpan={group.gases.length}
-                          className="max-w-[320px] px-5 py-4 align-middle font-semibold text-slate-900 border-r border-slate-100"
+                          className="max-w-[320px] px-5 py-4 align-middle font-semibold text-ink border-r border-line"
                         >
                           {group.name}
                         </td>
@@ -141,21 +141,21 @@ export function EmissionFactors() {
                       <td className="px-5 py-3">
                         <div className="inline-flex items-center gap-3">
                           <span
-                            className={`inline-flex min-w-11 justify-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${gasMeta.className}`}
+                            className={`inline-flex min-w-11 justify-center rounded-full border px-2 py-0.5 text-xs font-bold ${gasMeta.className}`}
                           >
                             {gasMeta.label}
                           </span>
-                          <span className="font-mono font-semibold text-slate-800 text-xs">
+                          <span className="font-mono font-semibold text-ink text-xs">
                             {formatFactorValue(gas.value)}
                           </span>
                         </div>
                       </td>
-                      <td className="px-5 py-3 text-slate-600 font-mono text-[11px]">{gas.unit}</td>
+                      <td className="px-5 py-3 text-ink-2 font-mono text-xs">{gas.unit}</td>
                       {first && (
                         <>
                           <td
                             rowSpan={group.gases.length}
-                            className="max-w-[280px] px-5 py-4 align-middle text-xs leading-relaxed text-slate-500 border-l border-slate-100"
+                            className="max-w-[280px] px-5 py-4 align-middle text-xs leading-relaxed text-muted border-l border-line"
                           >
                             {group.source}
                           </td>
@@ -164,7 +164,7 @@ export function EmissionFactors() {
                               {canEdit ? (
                               <Link
                                 href={`/he-so-phat-thai/them-moi?id=${group.id}`}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
                                 title={`Chỉnh sửa ${group.name}`}
                               >
                                 <EditIcon className="h-3.5 w-3.5" />
@@ -174,7 +174,7 @@ export function EmissionFactors() {
                               <button
                                 type="button"
                                 onClick={() => setGroupToDelete(group)}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors"
                                 title={`Xóa ${group.name}`}
                               >
                                 <TrashIcon className="h-3.5 w-3.5" />
@@ -190,7 +190,7 @@ export function EmissionFactors() {
               )}
               {pageRows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-xs text-slate-400">
+                  <td colSpan={5} className="px-5 py-12 text-center text-xs text-muted">
                     Không tìm thấy hệ số phát thải nào phù hợp.
                   </td>
                 </tr>
@@ -200,7 +200,7 @@ export function EmissionFactors() {
         </div>
 
         {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted bg-surface">
           <p>
             Hiển thị {filtered.length === 0 ? 0 : start + 1}-
             {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} nhóm hệ số
@@ -245,8 +245,8 @@ function PageBtn({
       onClick={onClick}
       className={`flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors disabled:opacity-30 ${
         active
-          ? "bg-emerald-600 text-white shadow-xs"
-          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          ? "bg-brand text-white shadow-xs"
+          : "border border-line bg-surface text-ink-2 hover:bg-canvas"
       }`}
     >
       {children}

@@ -132,7 +132,7 @@ export function RichEditor({
         suppressContentEditableWarning
         spellCheck={false}
         data-rich-editor="1"
-        className="rd-rich min-h-[1.6em] rounded px-1 outline-none focus:bg-emerald-50/40 focus:ring-1 focus:ring-emerald-400"
+        className="rd-rich min-h-[1.6em] rounded px-1 outline-none focus:bg-brand-soft/40 focus:ring-1 focus:ring-emerald-400"
         style={{ fontSize: `${fontSize}pt` }}
         onFocus={() => {
           document.execCommand("defaultParagraphSeparator", false, "div");
@@ -199,7 +199,7 @@ export function RichEditor({
       {menu && items.length
         ? createPortal(
             <div
-              className="fixed z-[9600] w-[230px] overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+              className="fixed z-[9600] w-[230px] overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-xl"
               style={{ left: menu.x, top: menu.y }}
               role="listbox"
             >
@@ -214,11 +214,11 @@ export function RichEditor({
                     choose(item.key);
                   }}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs ${
-                    index === menu.active ? "bg-emerald-50 text-emerald-800" : "text-slate-700 hover:bg-slate-50"
+                    index === menu.active ? "bg-brand-soft text-brand" : "text-ink-2 hover:bg-canvas"
                   }`}
                 >
                   <span className="font-medium">{item.label}</span>
-                  <span className="text-[10px] text-slate-400">{item.group}</span>
+                  <span className="text-xs text-muted">{item.group}</span>
                 </button>
               ))}
             </div>,

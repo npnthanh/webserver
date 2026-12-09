@@ -250,15 +250,15 @@ export function ReportDesigner<Id extends string>({
   }
 
   const tool =
-    "flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-30";
+    "flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-sm text-ink-2 hover:bg-subtle disabled:opacity-30";
   const select =
-    "h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500";
+    "h-9 rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-brand";
 
   return createPortal(
-    <div className="fixed inset-0 z-[9000] flex flex-col bg-slate-100 text-slate-800" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[9000] flex flex-col bg-subtle text-ink" role="dialog" aria-modal="true" aria-label={title}>
       {/* Thanh trên cùng */}
-      <header className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-4">
-        <h2 className="mr-1 text-base font-bold text-slate-900">{title}</h2>
+      <header className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+        <h2 className="mr-1 text-base font-bold text-ink">{title}</h2>
         {onNameChange ? (
           <input
             value={name ?? ""}
@@ -269,10 +269,10 @@ export function ReportDesigner<Id extends string>({
             placeholder="Tên mẫu báo cáo"
             aria-label="Tên mẫu báo cáo"
             maxLength={150}
-            className="h-9 w-56 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-emerald-500"
+            className="h-9 w-56 rounded-lg border border-line px-3 text-sm outline-none focus:border-brand"
           />
         ) : name ? (
-          <span className="text-sm text-slate-500">{name}</span>
+          <span className="text-sm text-muted">{name}</span>
         ) : null}
         <select
           value={reportId}
@@ -336,7 +336,7 @@ export function ReportDesigner<Id extends string>({
                   },
                 })
               }
-              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
             >
               Áp cho mọi báo cáo
             </button>
@@ -357,14 +357,14 @@ export function ReportDesigner<Id extends string>({
                 },
               })
             }
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-40"
           >
             ↺ Đặt lại
           </button>
           <button
             type="button"
             onClick={() => printReportHtml(renderReportHtml(design, report.data))}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
           >
             In thử
           </button>
@@ -372,23 +372,23 @@ export function ReportDesigner<Id extends string>({
             type="button"
             onClick={() => void save()}
             disabled={saving || !dirty}
-            className="h-9 rounded-lg bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="h-9 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
           >
             {saving ? "Đang lưu..." : "Lưu mẫu"}
           </button>
-          <button type="button" onClick={close} aria-label="Đóng" className="flex h-9 w-9 items-center justify-center rounded-lg text-xl text-slate-500 hover:bg-slate-100">
+          <button type="button" onClick={close} aria-label="Đóng" className="flex h-9 w-9 items-center justify-center rounded-lg text-xl text-muted hover:bg-subtle">
             ×
           </button>
         </div>
       </header>
 
-      <div className="flex gap-1 border-b border-slate-200 bg-white px-3 py-1.5 lg:hidden">
+      <div className="flex gap-1 border-b border-line bg-surface px-3 py-1.5 lg:hidden">
         {(["design", "preview"] as const).map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => setPane(item)}
-            className={`h-8 flex-1 rounded-md text-xs font-semibold ${pane === item ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}
+            className={`h-8 flex-1 rounded-md text-xs font-semibold ${pane === item ? "bg-brand text-white" : "bg-subtle text-ink-2"}`}
           >
             {item === "design" ? "Thiết kế" : "Xem trước"}
           </button>
@@ -397,8 +397,8 @@ export function ReportDesigner<Id extends string>({
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Khung thiết kế */}
-        <section className={`${pane === "design" ? "flex" : "hidden"} min-h-0 flex-col border-r border-slate-200 bg-white lg:flex`}>
-          <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-2 py-1" onMouseDown={(event) => {
+        <section className={`${pane === "design" ? "flex" : "hidden"} min-h-0 flex-col border-r border-line bg-surface lg:flex`}>
+          <div className="flex flex-wrap items-center gap-0.5 border-b border-line px-2 py-1" onMouseDown={(event) => {
             // Giữ vùng chữ đang chọn khi bấm nút (ô chọn / ô nhập vẫn nhận con trỏ bình thường).
             if ((event.target as HTMLElement).closest("button")) event.preventDefault();
           }}>
@@ -410,7 +410,7 @@ export function ReportDesigner<Id extends string>({
               aria-label="Cỡ chữ"
               title="Cỡ chữ vùng đang chọn"
               onChange={(event) => format("fontSize", event.target.value)}
-              className="h-8 rounded-md border border-slate-200 bg-white px-1 text-xs outline-none"
+              className="h-8 rounded-md border border-line bg-surface px-1 text-xs outline-none"
             >
               <option value="">Cỡ chữ</option>
               {[7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 36].map((size) => (
@@ -434,21 +434,21 @@ export function ReportDesigner<Id extends string>({
             <button type="button" className={tool} onClick={() => format("justifyCenter")} title="Canh giữa">↔</button>
             <button type="button" className={tool} onClick={() => format("justifyRight")} title="Canh phải">⇥</button>
             <button type="button" className={tool} onClick={() => format("justifyFull")} title="Canh đều">☰</button>
-            <span className="ml-auto pr-1 text-[11px] text-slate-500">
+            <span className="ml-auto pr-1 text-xs text-muted">
               Gõ <b>/</b> để chèn thông tin
             </span>
           </div>
 
           <div className="flex min-h-0 flex-1">
             {/* Bảng khối / thông tin */}
-            <aside className="flex w-[132px] shrink-0 flex-col border-r border-slate-200 bg-slate-50 sm:w-[176px]">
-              <div className="grid grid-cols-2 border-b border-slate-200 text-xs font-semibold">
+            <aside className="flex w-[132px] shrink-0 flex-col border-r border-line bg-canvas sm:w-[176px]">
+              <div className="grid grid-cols-2 border-b border-line text-xs font-semibold">
                 {(["blocks", "tokens"] as const).map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setTab(item)}
-                    className={`py-2 ${tab === item ? "bg-white text-emerald-700" : "text-slate-500"}`}
+                    className={`py-2 ${tab === item ? "bg-surface text-brand" : "text-muted"}`}
                   >
                     {item === "blocks" ? "Khối" : "Thông tin"}
                   </button>
@@ -468,16 +468,16 @@ export function ReportDesigner<Id extends string>({
                         onDragEnd={() => setDropIndex(null)}
                         onClick={() => addBlock(item.type)}
                         title="Kéo vào trang, hoặc bấm để thêm"
-                        className="block w-full cursor-grab rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-left hover:border-emerald-400"
+                        className="block w-full cursor-grab rounded-lg border border-line bg-surface px-2.5 py-2 text-left hover:border-emerald-400"
                       >
-                        <span className="block text-xs font-semibold text-slate-700">{item.label}</span>
-                        <span className="block text-[10px] text-slate-400">{item.hint}</span>
+                        <span className="block text-xs font-semibold text-ink-2">{item.label}</span>
+                        <span className="block text-xs text-muted">{item.hint}</span>
                       </button>
                     ))
                   : DESIGN_TOKENS.map((item, index) => (
                       <div key={item.key}>
                         {DESIGN_TOKENS[index - 1]?.group !== item.group ? (
-                          <p className="px-1 pt-1 pb-0.5 text-[10px] font-bold tracking-wide text-slate-400 uppercase">{item.group}</p>
+                          <p className="px-1 pt-1 pb-0.5 text-xs font-bold tracking-wide text-muted uppercase">{item.group}</p>
                         ) : null}
                         <button
                           type="button"
@@ -500,7 +500,7 @@ export function ReportDesigner<Id extends string>({
 
             {/* Trang thiết kế */}
             <div
-              className="min-h-0 flex-1 overflow-y-auto bg-slate-100 p-3"
+              className="min-h-0 flex-1 overflow-y-auto bg-subtle p-3"
               onClick={(event) => {
                 if (event.target === event.currentTarget) setSelected(null);
               }}
@@ -511,14 +511,14 @@ export function ReportDesigner<Id extends string>({
               }}
               onDrop={(event) => dropAt(event, dropIndex ?? design.blocks.length)}
             >
-              <div className="mb-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span>
                   {custom ? "Bản thiết kế riêng" : "Đang dùng bố cục chuẩn — sửa bất kỳ chỗ nào để tạo bản riêng"}
                 </span>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
+              <div className="rounded-lg border border-line bg-surface p-3 shadow-sm">
                 {design.blocks.length === 0 ? (
-                  <p className="rounded-lg border-2 border-dashed border-slate-200 py-14 text-center text-sm text-slate-400">
+                  <p className="rounded-lg border-2 border-dashed border-line py-14 text-center text-sm text-muted">
                     Kéo khối từ bên trái thả vào đây
                   </p>
                 ) : null}
@@ -568,9 +568,9 @@ export function ReportDesigner<Id extends string>({
 
         {/* Xem trước */}
         <section className={`${pane === "preview" ? "flex" : "hidden"} min-h-0 flex-col bg-sky-50/70 lg:flex`}>
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/70 px-3 py-1.5 text-xs">
-            <span className="font-semibold text-slate-800">Xem trước mẫu in</span>
-            <span className="hidden text-[11px] text-slate-400 xl:inline">{previewNote}</span>
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-white/70 px-3 py-1.5 text-xs">
+            <span className="font-semibold text-ink">Xem trước mẫu in</span>
+            <span className="hidden text-xs text-muted xl:inline">{previewNote}</span>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <select
                 value={design.paper}
@@ -584,19 +584,19 @@ export function ReportDesigner<Id extends string>({
                   </option>
                 ))}
               </select>
-              <div className="inline-flex overflow-hidden rounded-lg border border-slate-200">
+              <div className="inline-flex overflow-hidden rounded-lg border border-line">
                 {(["portrait", "landscape"] as const).map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => patchDesign({ orientation: item })}
-                    className={`h-8 px-2.5 text-xs font-medium ${design.orientation === item ? "bg-emerald-600 text-white" : "bg-white text-slate-600"}`}
+                    className={`h-8 px-2.5 text-xs font-medium ${design.orientation === item ? "bg-brand text-white" : "bg-surface text-ink-2"}`}
                   >
                     {item === "portrait" ? "Khổ dọc" : "Khổ ngang"}
                   </button>
                 ))}
               </div>
-              <label className="inline-flex items-center gap-1 text-slate-500">
+              <label className="inline-flex items-center gap-1 text-muted">
                 Lề
                 <input
                   type="number"
@@ -604,11 +604,11 @@ export function ReportDesigner<Id extends string>({
                   max={40}
                   value={design.margin}
                   onChange={(event) => patchDesign({ margin: Math.min(40, Math.max(3, Number(event.target.value) || 3)) }, "margin")}
-                  className="h-8 w-14 rounded-md border border-slate-200 bg-white px-1.5 outline-none"
+                  className="h-8 w-14 rounded-md border border-line bg-surface px-1.5 outline-none"
                 />
                 mm
               </label>
-              <label className="inline-flex items-center gap-1 text-slate-500">
+              <label className="inline-flex items-center gap-1 text-muted">
                 Chữ
                 <input
                   type="number"
@@ -616,11 +616,11 @@ export function ReportDesigner<Id extends string>({
                   max={20}
                   value={design.fontSize}
                   onChange={(event) => patchDesign({ fontSize: Math.min(20, Math.max(6, Number(event.target.value) || 6)) }, "font")}
-                  className="h-8 w-14 rounded-md border border-slate-200 bg-white px-1.5 outline-none"
+                  className="h-8 w-14 rounded-md border border-line bg-surface px-1.5 outline-none"
                 />
                 pt
               </label>
-              <label className="inline-flex items-center gap-1 text-slate-500">
+              <label className="inline-flex items-center gap-1 text-muted">
                 <input
                   type="checkbox"
                   checked={design.pageNumbers}
@@ -634,7 +634,7 @@ export function ReportDesigner<Id extends string>({
           <div className="min-h-0 flex-1 overflow-auto p-4">
             <ReportPaper html={html} design={design} zoom={zoom} />
           </div>
-          <div className="flex items-center justify-end gap-1 border-t border-slate-200 bg-white/70 px-3 py-1.5 text-xs">
+          <div className="flex items-center justify-end gap-1 border-t border-line bg-white/70 px-3 py-1.5 text-xs">
             <button type="button" className={tool} onClick={() => setZoom((value) => Math.max(20, value - 10))} aria-label="Thu nhỏ">−</button>
             <span className="w-12 text-center font-medium">{zoom}%</span>
             <button type="button" className={tool} onClick={() => setZoom((value) => Math.min(200, value + 10))} aria-label="Phóng to">+</button>
@@ -679,13 +679,13 @@ function ToolColor({ label, title, value, onPick }: { label: string; title: stri
         title={title}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-sm font-bold hover:bg-slate-100"
+        className="flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-sm font-bold hover:bg-subtle"
         style={{ color: last }}
       >
         {label}
       </button>
       {open ? (
-        <span className="absolute top-9 left-0 z-10 grid w-[132px] grid-cols-4 gap-1.5 rounded-lg border border-slate-200 bg-white p-2 shadow-lg">
+        <span className="absolute top-9 left-0 z-10 grid w-[132px] grid-cols-4 gap-1.5 rounded-lg border border-line bg-surface p-2 shadow-lg">
           {SWATCHES.map((swatch) => (
             <button
               key={swatch}
@@ -696,7 +696,7 @@ function ToolColor({ label, title, value, onPick }: { label: string; title: stri
                 setOpen(false);
                 onPick(swatch);
               }}
-              className="h-6 w-6 rounded border border-slate-200"
+              className="h-6 w-6 rounded border border-line"
               style={{ background: swatch }}
             />
           ))}
@@ -736,14 +736,14 @@ function BlockFrame({
   children: ReactNode;
 }) {
   const label = BLOCK_TYPES.find((item) => item.type === block.type)?.label ?? "";
-  const button = "flex h-6 w-6 items-center justify-center rounded text-xs text-slate-500 hover:bg-slate-200 disabled:opacity-30";
+  const button = "flex h-6 w-6 items-center justify-center rounded text-xs text-muted hover:bg-slate-200 disabled:opacity-30";
   return (
     <div
       data-block={block.type}
       onMouseDown={onSelect}
       onDragOver={onDragOver}
       onDrop={onDrop}
-      className={`rounded-lg border px-2 pb-2 ${selected ? "border-emerald-500 ring-1 ring-emerald-500/30" : "border-slate-200 hover:border-slate-300"}`}
+      className={`rounded-lg border px-2 pb-2 ${selected ? "border-brand ring-1 ring-brand/30" : "border-line hover:border-line-strong"}`}
     >
       <div className="flex items-center gap-1 py-0.5">
         <span
@@ -754,7 +754,7 @@ function BlockFrame({
           }}
           onDragEnd={onDragEnd}
           title="Kéo để di chuyển khối"
-          className="flex cursor-grab items-center gap-1 rounded px-1 text-[10px] font-semibold text-slate-400 hover:bg-slate-100"
+          className="flex cursor-grab items-center gap-1 rounded px-1 text-xs font-semibold text-muted hover:bg-subtle"
         >
           ⠿ {label}
         </span>
@@ -781,7 +781,7 @@ function BlockBody({
   onChange: (next: DesignBlock, key?: string) => void;
 }) {
   const placeholder = (text: string) => (
-    <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-center text-xs text-slate-500">{text}</div>
+    <div className="rounded-md border border-dashed border-line-strong bg-canvas px-3 py-2.5 text-center text-xs text-muted">{text}</div>
   );
   switch (block.type) {
     case "text":
@@ -799,7 +799,7 @@ function BlockBody({
       return (
         <div className="grid gap-1" style={{ gridTemplateColumns: block.cells.map((cell) => `${cell.width}fr`).join(" "), background: block.bg }}>
           {block.cells.map((cell, index) => (
-            <div key={index} className="min-w-0 rounded border border-dotted border-slate-300">
+            <div key={index} className="min-w-0 rounded border border-dotted border-line-strong">
               <RichEditor
                 label={`Cột ${index + 1}`}
                 value={cell.text}
@@ -825,14 +825,14 @@ function BlockBody({
                 `text:${block.id}:${index}:${next.title ? "t" : "n"}`,
               );
             return (
-              <div key={index} className="min-w-0 rounded border border-dotted border-slate-300 pb-1">
+              <div key={index} className="min-w-0 rounded border border-dotted border-line-strong pb-1">
                 <RichEditor label={`Ô ký ${index + 1}`} value={item.title} fontSize={fontSize} onChange={(title) => patch({ title })} />
                 <input
                   value={item.note}
                   maxLength={200}
                   onChange={(event) => patch({ note: event.target.value })}
                   aria-label={`Ghi chú ô ký ${index + 1}`}
-                  className="w-full bg-transparent px-1 text-center text-[11px] text-slate-500 outline-none focus:bg-emerald-50/40"
+                  className="w-full bg-transparent px-1 text-center text-xs text-muted outline-none focus:bg-brand-soft/40"
                 />
               </div>
             );

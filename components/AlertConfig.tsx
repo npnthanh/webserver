@@ -885,8 +885,8 @@ export function AlertConfig({
   return (
     <div className="space-y-5">
       {isLibrary ? null : (
-      <section className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3">
-        <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+      <section className="rounded-card border border-line bg-canvas/70 p-3">
+        <div className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.16em] text-muted">
           Loại năng lượng của dự án
         </div>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Loại năng lượng">
@@ -902,13 +902,13 @@ export function AlertConfig({
                 onClick={() => selectUtility(utility)}
                 className={`inline-flex h-12 min-w-[132px] items-center gap-2.5 rounded-xl border px-3.5 text-sm font-bold transition-all ${
                   selected
-                    ? "border-emerald-500 bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-500/20"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
+                    ? "border-brand bg-surface text-brand shadow-sm ring-1 ring-brand/20"
+                    : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand"
                 }`}
               >
                 <span
                   className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                    selected ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500"
+                    selected ? "bg-brand text-white" : "bg-subtle text-muted"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -924,15 +924,15 @@ export function AlertConfig({
       {isLibrary ? null : (
         <section
           data-alert-savebar
-          className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-5"
+          className="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-5"
         >
           <p className="min-w-0 flex-1 text-xs">
             {dirty ? (
               <span className="font-semibold text-amber-700">● Có thay đổi chưa lưu. Bấm Lưu cấu hình để ghi lại và đẩy ngưỡng xuống Gateway.</span>
             ) : savedAt ? (
-              <span className="font-semibold text-emerald-700">✓ Đã lưu lúc {savedAt}.</span>
+              <span className="font-semibold text-brand">✓ Đã lưu lúc {savedAt}.</span>
             ) : (
-              <span className="text-slate-500">Sửa ngưỡng hoặc chọn mẫu, sau đó bấm Lưu cấu hình.</span>
+              <span className="text-muted">Sửa ngưỡng hoặc chọn mẫu, sau đó bấm Lưu cấu hình.</span>
             )}
           </p>
           <div className="flex w-full gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
@@ -941,7 +941,7 @@ export function AlertConfig({
                 type="button"
                 onClick={() => setConfirmDiscard(true)}
                 disabled={saving}
-                className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50"
               >
                 Huỷ thay đổi
               </button>
@@ -950,7 +950,7 @@ export function AlertConfig({
               type="button"
               onClick={() => void saveConfig()}
               disabled={saving || !dirty}
-              className="h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "Đang lưu..." : "Lưu cấu hình"}
             </button>
@@ -959,21 +959,21 @@ export function AlertConfig({
       )}
 
       <>
-          <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6">
+          <section className="rounded-xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6">
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3 px-1 sm:px-0">
               <div>
-                <h2 className="text-lg font-semibold tracking-tight text-slate-900">
+                <h2 className="text-lg font-semibold tracking-tight text-ink">
                   {isLibrary ? `Thư viện cảnh báo · ${activeUtility}` : "Cấu hình cảnh báo tức thời đồng hồ"}
                 </h2>
                 {isLibrary ? null : (<>
-                <p className="mt-1 max-w-3xl text-sm text-slate-500">
+                <p className="mt-1 max-w-3xl text-sm text-muted">
                   Trang này chỉ phục vụ cấu hình những cảnh báo tức thời từ dữ liệu Gateway bắn về (tham số{" "}
-                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">VAL</code> và{" "}
-                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">Alarm_C</code> /{" "}
-                  <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs text-slate-700">Alarm_V</code>
+                  <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink-2">VAL</code> và{" "}
+                  <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink-2">Alarm_C</code> /{" "}
+                  <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink-2">Alarm_V</code>
                   ). Các cấu hình cảnh báo vận hành khác đặt ở trang người dùng (<strong>Cấu hình → Cảnh báo</strong>).
                 </p>
-                <p className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-emerald-600">
+                <p className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-brand">
                   <LiveIcon className="h-4 w-4" />
                   Cấu hình gateway trực tuyến ·{" "}
                   {projectMeterIds && projectMeterIds.length === 0
@@ -989,7 +989,7 @@ export function AlertConfig({
               </div>
               {isLibrary ? null : (
                 <div className="w-full sm:w-72">
-                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted">
                     Mẫu cảnh báo áp dụng ({activeUtility})
                   </span>
                   <CustomSelect
@@ -998,7 +998,7 @@ export function AlertConfig({
                       const picked = templates.find((item) => item.id === e.target.value);
                       if (picked) setPendingTemplate(picked);
                     }}
-                    className="h-9 w-full rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 outline-none focus:border-emerald-500"
+                    className="h-9 w-full rounded-lg border border-brand/30 bg-brand-soft px-3 text-xs font-semibold text-brand outline-none focus:border-brand"
                   >
                     <option value="">
                       {templates.some((item) => item.meterType === activeUtility)
@@ -1018,10 +1018,10 @@ export function AlertConfig({
             </div>
 
             {!isLibrary && utilityParameters.length > 0 ? (
-              <div className="@container mb-5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+              <div className="@container mb-5 rounded-xl border border-line bg-canvas/70 p-3 sm:p-4">
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-2">
                       {isLibrary ? `Tham số đo (${activeUtility})` : `Giá trị tức thời Gateway bắn về (${activeUtility})`}
                     </h3>
                   </div>
@@ -1029,7 +1029,7 @@ export function AlertConfig({
                     <button
                       type="button"
                       onClick={() => setShowAllLiveParams((v) => !v)}
-                      className="text-xs font-semibold text-emerald-700 hover:underline"
+                      className="text-xs font-semibold text-brand hover:underline"
                     >
                       {showAllLiveParams
                         ? "Thu gọn"
@@ -1052,16 +1052,16 @@ export function AlertConfig({
                         onClick={() => addAlarmForParameter(param)}
                         className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
                           configured
-                            ? "border-emerald-300 bg-emerald-50/70 text-emerald-900"
-                            : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/30"
+                            ? "border-brand/40 bg-brand-soft/70 text-brand-deep"
+                            : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:bg-brand-soft/30"
                         }`}
                         title={`Bấm để thêm cấu hình ngưỡng cho ${param.key} (${param.name})`}
                       >
                         <div className="min-w-0">
-                          <span className="block font-mono text-xs font-bold text-slate-900">
+                          <span className="block font-mono text-xs font-bold text-ink">
                             {param.key}
                           </span>
-                          <span className="block truncate text-[11px] text-slate-500">
+                          <span className="block truncate text-xs text-muted">
                             {param.name}
                           </span>
                         </div>
@@ -1070,13 +1070,13 @@ export function AlertConfig({
                           {isLibrary ? null : (
                             <span
                               className={`block font-mono text-xs font-bold ${
-                                rawVal != null ? "text-emerald-700" : "text-slate-400"
+                                rawVal != null ? "text-brand" : "text-muted"
                               }`}
                             >
                               {rawVal != null ? rawVal : "Null"}
                             </span>
                           )}
-                          <span className="block text-[10px] font-semibold text-slate-400">
+                          <span className="block text-xs font-semibold text-muted">
                             {param.unit || "—"}
                           </span>
                         </div>
@@ -1093,7 +1093,7 @@ export function AlertConfig({
             ) : null}
 
             {syncNotice ? (
-              <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+              <div className="mb-4 rounded-xl border border-brand/30 bg-brand-soft px-4 py-2.5 text-xs font-semibold text-brand">
                 {syncNotice}
               </div>
             ) : null}
@@ -1122,12 +1122,12 @@ export function AlertConfig({
                 return (
                   <article
                     key={alarm.id}
-                    className="rounded-xl border border-slate-200 bg-white px-3 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:px-5 sm:py-4"
+                    className="rounded-xl border border-line bg-surface px-3 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.03)] sm:px-5 sm:py-4"
                   >
                     {/* [&>*]:min-w-0: chữ dài trong ô chọn tham số không được đẩy lưới rộng quá màn hình */}
                     <div className="grid grid-cols-6 gap-x-2 gap-y-3 sm:gap-3 @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_110px_110px_84px_40px] @4xl:items-start [&>*]:min-w-0">
                       <div className="col-span-6 @4xl:col-span-1">
-                        <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
                           THAM SỐ GATEWAY BẮN VỀ
                         </span>
                         <CustomSelect
@@ -1161,7 +1161,7 @@ export function AlertConfig({
                               current: live != null ? String(live.value) : "",
                             });
                           }}
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                          className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink outline-none focus:border-brand"
                         >
                           <option value="">-- Chọn tham số từ Gateway --</option>
                           {utilityParameters.map((p) => {
@@ -1185,22 +1185,22 @@ export function AlertConfig({
                       </div>
 
                       <label className="col-span-6 block @4xl:col-span-1">
-                        <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
                           TÊN CẢNH BÁO
                         </span>
                         <input
                           value={alarm.name}
                           onChange={(e) => updateAlarm(categoryId, alarm.id, { name: e.target.value })}
                           placeholder="Nhập tên cảnh báo"
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                          className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-medium outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/15"
                         />
-                        <span className="mt-1 block truncate text-xs text-slate-400">
+                        <span className="mt-1 block truncate text-xs text-muted">
                           {alarm.description}
                         </span>
                       </label>
 
                       <label className="col-span-2 block @4xl:col-span-1">
-                        <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
                           NGƯỠNG MIN
                         </span>
                         <input
@@ -1214,12 +1214,12 @@ export function AlertConfig({
                           }
                           inputMode="decimal"
                           placeholder="Bỏ trống"
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                          className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none placeholder:text-xs placeholder:font-normal placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/15"
                         />
                       </label>
 
                       <label className="col-span-2 block @4xl:col-span-1">
-                        <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
                           NGƯỠNG MAX
                         </span>
                         <input
@@ -1234,19 +1234,19 @@ export function AlertConfig({
                           placeholder={
                             !isLibrary && liveParam != null ? `VD: ${liveParam.value}` : "Nhập ngưỡng"
                           }
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-emerald-700 outline-none placeholder:text-xs placeholder:font-normal placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15"
+                          className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-brand outline-none placeholder:text-xs placeholder:font-normal placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/15"
                         />
                       </label>
 
                       <label className="col-span-2 block @4xl:col-span-1">
-                        <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">
                           ĐƠN VỊ
                         </span>
                         <input
                           value={alarm.unit || paramMeta?.unit || ""}
                           onChange={(e) => updateAlarm(categoryId, alarm.id, { unit: e.target.value })}
                           placeholder={defaultUnitForCategory(categoryId) || "%"}
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-2 text-center text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 focus:bg-white"
+                          className="h-10 w-full rounded-xl border border-line bg-canvas px-2 text-center text-sm font-bold text-ink-2 outline-none focus:border-brand focus:bg-surface"
                         />
                       </label>
 
@@ -1255,7 +1255,7 @@ export function AlertConfig({
                           type="button"
                           onClick={() => removeAlarm(categoryId, alarm.id)}
                           title="Xóa cảnh báo này"
-                          className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                          className="flex h-10 w-10 items-center justify-center rounded-xl border border-line text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                         >
                           <TrashIcon className="h-4 w-4" />
                         </button>
@@ -1263,13 +1263,13 @@ export function AlertConfig({
                     </div>
 
                     <div
-                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs ${
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs ${
                         isLibrary ? "@4xl:hidden" : ""
                       }`}
                     >
                       {isLibrary ? <span /> : (
                       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
-                        <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 font-medium text-emerald-700">
+                        <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 font-medium text-brand">
                           <CurrentIcon className="h-3.5 w-3.5 shrink-0" />
                           <span className="hidden sm:inline">Giá trị gateway bắn về hiện tại</span>
                           <span className="sm:hidden">Hiện tại</span>
@@ -1277,7 +1277,7 @@ export function AlertConfig({
                           <strong className="whitespace-nowrap font-mono text-sm">{currentDisplay}</strong>
                         </span>
                         {liveParam ? (
-                          <span className="text-slate-400">
+                          <span className="text-muted">
                             Gateway {liveParam.gatewayId} · {liveParam.meterModel ?? "PM2230"} #
                             {liveParam.meterId}
                           </span>
@@ -1290,7 +1290,7 @@ export function AlertConfig({
                           onClick={() => removeAlarm(categoryId, alarm.id)}
                           title="Xóa cảnh báo này"
                           aria-label="Xóa cảnh báo này"
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 @4xl:hidden"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 @4xl:hidden"
                         >
                           <TrashIcon className="h-4 w-4" />
                         </button>
@@ -1301,7 +1301,7 @@ export function AlertConfig({
               })}
 
               {alarms.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-400">
+                <p className="rounded-xl border border-dashed border-line bg-canvas px-4 py-8 text-center text-sm text-muted">
                   {isLibrary
                     ? `Mẫu chưa có dòng cảnh báo nào cho ${activeUtility}. Bấm "Thêm dòng" để thêm.`
                     : `Chưa có cảnh báo tức thời nào cho ${activeUtility}. Bấm vào một tham số bên trên hoặc nút bên dưới để thêm ngưỡng cảnh báo.`}
@@ -1319,9 +1319,9 @@ export function AlertConfig({
                     }))
                   : addAlarmForParameter()
               }
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-[#f8fafc] py-3.5 text-sm font-semibold text-slate-600 transition-colors hover:border-emerald-500 hover:bg-emerald-50/30 hover:text-emerald-700"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-canvas py-3.5 text-sm font-semibold text-ink-2 transition-colors hover:border-brand hover:bg-brand-soft/30 hover:text-brand"
             >
-              <span className="text-base leading-none text-emerald-600">+</span>
+              <span className="text-base leading-none text-brand">+</span>
               {isLibrary ? (
                 <span>Thêm dòng</span>
               ) : (
@@ -1334,19 +1334,19 @@ export function AlertConfig({
           </section>
 
           {isLibrary ? null : (
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            <h2 className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">
+          <section className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
               Ngưỡng Min / Max đang kích hoạt trên Gateway Server cho đồng hồ của dự án ({thresholdGroups.length})
             </h2>
             {gatewayThresholds.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-400">
+              <p className="mt-3 text-sm text-muted">
                 Chưa có ngưỡng Min/Max nào cho đồng hồ của dự án này.
               </p>
             ) : (
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[600px] text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    <tr className="border-b border-line text-xs font-semibold uppercase tracking-wider text-muted">
                       <th className="px-2 py-2">Đồng hồ</th>
                       <th className="px-2 py-2">Tham số (VAL)</th>
                       <th className="px-2 py-2">Tên thông số</th>
@@ -1355,7 +1355,7 @@ export function AlertConfig({
                       <th className="px-2 py-2">Giá trị hiện tại</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-line">
                     {thresholdGroups.map((item) => {
                       const meta = METER_PARAMETERS.find((p) => p.key === item.parameterName);
                       const liveValues = item.meterIds
@@ -1372,22 +1372,22 @@ export function AlertConfig({
                             };
                       return (
                         <tr key={item.key}>
-                          <td className="px-2 py-2 font-mono text-slate-600" title={item.meterIds.map((id) => `#${id}`).join(", ")}>
+                          <td className="px-2 py-2 font-mono text-ink-2" title={item.meterIds.map((id) => `#${id}`).join(", ")}>
                             {item.meterIds.length <= 3
                               ? item.meterIds.map((id) => `#${id}`).join(", ")
                               : `${item.meterIds.length} đồng hồ`}
                           </td>
-                          <td className="px-2 py-2 font-mono font-bold text-slate-800">
+                          <td className="px-2 py-2 font-mono font-bold text-ink">
                             {item.parameterName}
                           </td>
-                          <td className="px-2 py-2 text-slate-600">{meta?.name ?? "—"}</td>
+                          <td className="px-2 py-2 text-ink-2">{meta?.name ?? "—"}</td>
                           <td className="px-2 py-2 font-mono">
                             {item.minValue != null ? `${item.minValue} ${meta?.unit ?? ""}` : "—"}
                           </td>
-                          <td className="px-2 py-2 font-mono font-semibold text-emerald-700">
+                          <td className="px-2 py-2 font-mono font-semibold text-brand">
                             {item.maxValue != null ? `${item.maxValue} ${meta?.unit ?? ""}` : "—"}
                           </td>
-                          <td className="px-2 py-2 font-mono text-slate-700">
+                          <td className="px-2 py-2 font-mono text-ink-2">
                             {live != null ? `${live.value} ${meta?.unit ?? ""}` : "Null"}
                           </td>
                         </tr>

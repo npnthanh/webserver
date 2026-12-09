@@ -237,13 +237,13 @@ export function AddCustomDeviceForm() {
       <div className="flex items-start gap-3">
         <Link
           href="/thiet-bi"
-          className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-white hover:text-emerald-600 transition-colors"
+          className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl text-muted hover:bg-surface hover:text-brand transition-colors"
           aria-label="Quay lại danh sách thiết bị"
         >
           <BackIcon className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
             {isEdit ? (locked ? "Thông tin đồng hồ" : "Cập nhật đồng hồ") : "Thêm đồng hồ"}
           </h1>
         </div>
@@ -275,16 +275,16 @@ export function AddCustomDeviceForm() {
 
       {/* Khoá toàn bộ ô nhập / nút bên trong khi đồng hồ đang gắn vào dự án. */}
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70">
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <section className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide text-slate-700 uppercase">
-            <InfoIcon className="h-4 w-4 text-emerald-600" />
+          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide text-ink-2 uppercase">
+            <InfoIcon className="h-4 w-4 text-brand" />
             Thông số chung
           </h2>
           <button
             type="button"
             onClick={addExtraField}
-            className="text-xs font-bold tracking-wide text-emerald-600 hover:text-emerald-700 hover:underline"
+            className="text-xs font-bold tracking-wide text-brand hover:text-brand hover:underline"
           >
             + THÊM TRƯỜNG THÔNG TIN
           </button>
@@ -294,14 +294,14 @@ export function AddCustomDeviceForm() {
           {catalog.length === 0 ? (
             <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               Chưa có model đồng hồ nào.{" "}
-              <Link href="/cau-hinh/loai-dong-ho" className="font-semibold text-emerald-700 hover:underline">
+              <Link href="/cau-hinh/loai-dong-ho" className="font-semibold text-brand hover:underline">
                 Mở Thư viện đồng hồ (MM)
               </Link>{" "}
               để thêm loại, thương hiệu và model trước.
             </div>
           ) : null}
           {legacyLabel && !selectedModel ? (
-            <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            <div className="sm:col-span-2 rounded-xl border border-line bg-canvas px-4 py-3 text-xs text-ink-2">
               Đồng hồ này đang lưu theo kiểu cũ: <span className="font-semibold">{legacyLabel}</span>. Hãy chọn lại
               loại, thương hiệu và model từ danh mục cấu hình.
             </div>
@@ -373,7 +373,7 @@ export function AddCustomDeviceForm() {
               ))}
             </CustomSelect>
             {selectedModel ? (
-              <p className="mt-1.5 text-[11px] text-slate-400">
+              <p className="mt-1.5 text-xs text-muted">
                 Protocol Version: {selectedModel.protocol || "—"}
                 {selectedModel.modelCode != null ? ` · Mã model (MM): ${selectedModel.modelCode}` : ""}
               </p>
@@ -420,7 +420,7 @@ export function AddCustomDeviceForm() {
               </Field>
               <button
                 type="button"
-                className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
                 onClick={() =>
                   setExtraFields((current) => current.filter((item) => item.id !== field.id))
                 }
@@ -436,16 +436,16 @@ export function AddCustomDeviceForm() {
       </fieldset>
 
       {/* Không khoá khi đồng hồ đang gắn dự án: chỉ là mô tả / đơn vị hiển thị, không ảnh hưởng dữ liệu đã đo. */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <section className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide text-slate-700 uppercase">
-            <DocIcon className="h-4 w-4 text-emerald-600" />
+          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide text-ink-2 uppercase">
+            <DocIcon className="h-4 w-4 text-brand" />
             Hàm nhận dữ liệu từ gateway
           </h2>
           <button
             type="button"
             onClick={addRow}
-            className="text-xs font-bold tracking-wide text-emerald-600 hover:text-emerald-700 hover:underline"
+            className="text-xs font-bold tracking-wide text-brand hover:text-brand hover:underline"
           >
             + THÊM DÒNG
           </button>
@@ -454,7 +454,7 @@ export function AddCustomDeviceForm() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-100 text-[11px] font-semibold tracking-wide text-slate-400">
+              <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
                 {/* Dữ liệu lưu giữ nguyên: cột "Tên" ở trường address (VD: EPaed), "Mô tả" ở trường name. */}
                 <th className="px-2 py-2">TÊN</th>
                 <th className="px-2 py-2">MÔ TẢ</th>
@@ -469,7 +469,7 @@ export function AddCustomDeviceForm() {
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr key={row.id} className="border-b border-slate-50 last:border-0">
+                <tr key={row.id} className="border-b border-subtle last:border-0">
                   <td className="px-2 py-2">
                     <input
                       value={row.address}
@@ -528,7 +528,7 @@ export function AddCustomDeviceForm() {
                   <td className="px-2 py-2 text-right">
                     <button
                       type="button"
-                      className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                      className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
                       onClick={() =>
                         setRows((current) => current.filter((item) => item.id !== row.id))
                       }
@@ -544,8 +544,8 @@ export function AddCustomDeviceForm() {
         </div>
       </section>
 
-      <div className="sticky bottom-0 -mx-6 mt-1 flex items-center justify-between gap-3 border-t border-slate-200 bg-[#f3f5f8]/95 px-6 py-4 backdrop-blur lg:-mx-8 lg:px-8">
-        <p className="flex items-center gap-2 text-xs text-slate-500">
+      <div className="sticky bottom-0 -mx-6 mt-1 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-6 py-4 backdrop-blur lg:-mx-8 lg:px-8">
+        <p className="flex items-center gap-2 text-xs text-muted">
           <ClockIcon className="h-4 w-4" />
           Chỉnh sửa lần cuối: {lastEdited}
         </p>
@@ -553,13 +553,13 @@ export function AddCustomDeviceForm() {
           {error ? <p className="text-sm font-medium text-red-500">{error}</p> : null}
           <Link
             href="/thiet-bi"
-            className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
+            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
           >
             Hủy bỏ
           </Link>
           <button
             type="submit"
-            className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             {locked ? "Lưu hàm nhận dữ liệu" : isEdit ? "Cập nhật đồng hồ" : "Lưu đồng hồ"}
           </button>
@@ -606,7 +606,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
         {label}
       </span>
       {children}

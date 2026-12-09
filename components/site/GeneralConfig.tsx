@@ -107,7 +107,7 @@ export function GeneralConfig() {
     return loadError ? (
       <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{loadError}</p>
     ) : (
-      <p className="py-10 text-sm text-slate-400">Đang tải cấu hình chung...</p>
+      <p className="py-10 text-sm text-muted">Đang tải cấu hình chung...</p>
     );
   }
 
@@ -164,8 +164,8 @@ export function GeneralConfig() {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-        <p className="text-sm text-slate-600">
+      <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-xs">
+        <p className="text-sm text-ink-2">
           {problems.length ? (
             <span className="font-medium text-rose-600">{problems[0]}</span>
           ) : dirty ? (
@@ -182,7 +182,7 @@ export function GeneralConfig() {
               setDraft(settingsOf(saved));
               setChanges({});
             }}
-            className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            className="h-9 rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-canvas disabled:opacity-40"
           >
             Hoàn tác
           </button>
@@ -190,7 +190,7 @@ export function GeneralConfig() {
             type="button"
             disabled={!dirty || saving || problems.length > 0}
             onClick={() => void save()}
-            className="h-9 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="h-9 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
           >
             {saving ? "Đang lưu..." : "Lưu cấu hình"}
           </button>
@@ -209,7 +209,7 @@ export function GeneralConfig() {
       <Section title="Logo và favicon">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <ImageField id="logo" label="Logo" hint="PNG / SVG nền trong suốt. Tối đa 1 MB." src={src("logo")} onChange={change}>
-            <BoltIcon className="h-8 w-8 text-emerald-600" />
+            <BoltIcon className="h-8 w-8 text-brand" />
           </ImageField>
           <ImageField
             id="logoDark"
@@ -233,12 +233,12 @@ export function GeneralConfig() {
             className="mt-0.5 h-4 w-4 accent-emerald-600"
           />
           <span>
-            <span className="block text-sm font-medium text-slate-800">Hiện tên website cạnh logo</span>
-            <span className="block text-xs text-slate-400">Bỏ tích nếu logo đã có sẵn chữ: logo hiện to, không kèm tên.</span>
+            <span className="block text-sm font-medium text-ink">Hiện tên website cạnh logo</span>
+            <span className="block text-xs text-muted">Bỏ tích nếu logo đã có sẵn chữ: logo hiện to, không kèm tên.</span>
           </span>
         </label>
 
-        <p className="mt-5 mb-2 text-xs font-semibold text-slate-500">Xem trước</p>
+        <p className="mt-5 mb-2 text-xs font-semibold text-muted">Xem trước</p>
         <div className="grid gap-3 sm:grid-cols-3" data-preview>
           <PreviewBox label="Menu quản trị">
             <SidebarBrand site={preview} logoSrc={src("logo")} subtitle={preview.tagline} />
@@ -247,9 +247,9 @@ export function GeneralConfig() {
             <LoginBrand site={preview} logoSrc={src("logo")} darkSrc={src("logoDark")} />
           </PreviewBox>
           <PreviewBox label="Tab trình duyệt">
-            <div className="flex min-w-0 items-center gap-2 rounded-t-lg bg-slate-100 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2 rounded-t-lg bg-subtle px-3 py-2">
               <img src={favicon} alt="" className="h-4 w-4 shrink-0 object-contain" />
-              <span className="truncate text-xs text-slate-700">{preview.title || preview.name}</span>
+              <span className="truncate text-xs text-ink-2">{preview.title || preview.name}</span>
             </div>
           </PreviewBox>
         </div>
@@ -304,8 +304,8 @@ export function GeneralConfig() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-      <h2 className="mb-4 text-[15px] font-semibold text-slate-800">{title}</h2>
+    <section className="rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
+      <h2 className="mb-4 text-[15px] font-semibold text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -328,7 +328,7 @@ function TextField({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-xs font-semibold text-slate-600">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold text-ink-2">{label}</span>
       <input
         className="input"
         value={value}
@@ -337,7 +337,7 @@ function TextField({
         aria-label={label}
         onChange={(event) => onChange(event.target.value)}
       />
-      {hint ? <span className="mt-1 block text-[11px] leading-relaxed text-slate-400">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-xs leading-relaxed text-muted">{hint}</span> : null}
     </label>
   );
 }
@@ -390,12 +390,12 @@ function ImageField({
         void pick(event.dataTransfer.files[0]);
       }}
     >
-      <span className="mb-1.5 block text-xs font-semibold text-slate-600">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold text-ink-2">{label}</span>
       <div
         data-asset={id}
-        className={`flex items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 p-2 ${
+        className={`flex items-center justify-center overflow-hidden rounded-xl border border-dashed border-line-strong p-2 ${
           tall ? "h-44" : "h-24"
-        } ${dark ? "bg-[#0b1120]" : "bg-slate-50"}`}
+        } ${dark ? "bg-brand-deep" : "bg-canvas"}`}
       >
         {src ? <img src={src} alt={label} className={`max-h-full max-w-full object-contain ${tall ? "rounded-lg" : ""}`} /> : children}
       </div>
@@ -410,7 +410,7 @@ function ImageField({
         />
         <label
           htmlFor={inputId}
-          className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
         >
           {busy ? "Đang đọc..." : src ? "Đổi ảnh" : "Tải ảnh lên"}
         </label>
@@ -420,7 +420,7 @@ function ImageField({
           </button>
         ) : null}
       </div>
-      {error ? <p className="mt-1 text-xs font-medium text-rose-600">{error}</p> : <p className="mt-1 text-[11px] text-slate-400">{hint}</p>}
+      {error ? <p className="mt-1 text-xs font-medium text-rose-600">{error}</p> : <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );
 }
@@ -430,12 +430,12 @@ function PreviewBox({ label, dark = false, children }: { label: string; dark?: b
     <div className="min-w-0">
       <div
         className={`flex h-20 items-center overflow-hidden rounded-xl border px-4 ${
-          dark ? "border-slate-800 bg-[#0b1120]" : "border-slate-200 bg-white"
+          dark ? "border-brand-deep bg-brand-deep" : "border-line bg-surface"
         }`}
       >
         <div className="w-full min-w-0">{children}</div>
       </div>
-      <p className="mt-1 text-[11px] text-slate-400">{label}</p>
+      <p className="mt-1 text-xs text-muted">{label}</p>
     </div>
   );
 }

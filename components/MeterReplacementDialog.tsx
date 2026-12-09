@@ -119,13 +119,13 @@ export function MeterReplacementDialog({
 
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4">
-      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" onClick={() => !busy && onClose()} />
-      <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h3 className="text-base font-bold text-slate-900">Thay đồng hồ</h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Điểm đo <span className="font-semibold text-slate-700">{point.name}</span> · đồng hồ đang gắn{" "}
-            <span className="font-mono font-semibold text-slate-700">{point.sn}</span>
+      <div className="fixed inset-0 bg-ink/50 backdrop-blur-xs" onClick={() => !busy && onClose()} />
+      <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-card border border-line bg-surface shadow-2xl">
+        <div className="border-b border-line px-5 py-4">
+          <h3 className="text-base font-bold text-ink">Thay đồng hồ</h3>
+          <p className="mt-0.5 text-xs text-muted">
+            Điểm đo <span className="font-semibold text-ink-2">{point.name}</span> · đồng hồ đang gắn{" "}
+            <span className="font-mono font-semibold text-ink-2">{point.sn}</span>
           </p>
         </div>
 
@@ -149,7 +149,7 @@ export function MeterReplacementDialog({
           ) : null}
 
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">THỜI ĐIỂM THAY</span>
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">THỜI ĐIỂM THAY</span>
             <input
               type="datetime-local"
               value={replacedAt}
@@ -160,7 +160,7 @@ export function MeterReplacementDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">
+              <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
                 CHỈ SỐ CHỐT ĐỒNG HỒ CŨ (kWh)
               </span>
               <input
@@ -170,14 +170,14 @@ export function MeterReplacementDialog({
                 placeholder="Bỏ trống = lần đọc cuối"
                 className="input"
               />
-              <span className="mt-1 block text-[11px] text-slate-400">
+              <span className="mt-1 block text-xs text-muted">
                 {latestKwh != null
                   ? `Lần đọc gần nhất: ${kwh(latestKwh)}${latestLabel ? ` lúc ${latestLabel}` : ""}`
                   : "Số trên mặt đồng hồ cũ lúc tháo."}
               </span>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">
+              <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
                 CHỈ SỐ BAN ĐẦU ĐỒNG HỒ MỚI (kWh)
               </span>
               <input
@@ -186,12 +186,12 @@ export function MeterReplacementDialog({
                 onChange={(event) => setInitialIndex(event.target.value)}
                 className="input"
               />
-              <span className="mt-1 block text-[11px] text-slate-400">Đồng hồ mới thường bắt đầu từ 0.</span>
+              <span className="mt-1 block text-xs text-muted">Đồng hồ mới thường bắt đầu từ 0.</span>
             </label>
           </div>
 
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">ĐỒNG HỒ MỚI</span>
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">ĐỒNG HỒ MỚI</span>
             <CustomSelect
               value={newDeviceId}
               onChange={(event) => setNewDeviceId(event.target.value)}
@@ -207,12 +207,12 @@ export function MeterReplacementDialog({
                 </option>
               ))}
             </CustomSelect>
-            <span className="mt-1 block text-[11px] text-slate-400">
+            <span className="mt-1 block text-xs text-muted">
               Chọn đồng hồ khác nếu đồng hồ mới có số serial khác (khai báo ở trang Thiết bị trước).
             </span>
           </label>
 
-          <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+          <div className="rounded-xl bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink-2">
             Điện năng kỳ có thay đồng hồ = (chỉ số chốt cũ{finalIndex.trim() ? ` ${finalIndex.trim()}` : ""} − chỉ số
             đầu kỳ) + (chỉ số cuối kỳ của {newSerialLabel || "đồng hồ mới"} − {initialIndex.trim() || "0"}). Các
             biểu đồ, chi phí, khí nhà kính và báo cáo đều tính theo cách này.
@@ -220,16 +220,16 @@ export function MeterReplacementDialog({
 
           {history.length ? (
             <div>
-              <p className="mb-2 text-[11px] font-semibold tracking-wide text-slate-500">LỊCH SỬ THAY ĐỒNG HỒ</p>
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              <p className="mb-2 text-xs font-semibold tracking-wide text-muted">LỊCH SỬ THAY ĐỒNG HỒ</p>
+              <ul className="divide-y divide-line rounded-xl border border-line">
                 {history.map((item) => (
                   <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-xs">
-                    <span className="font-semibold text-slate-800">{formatCivilDateTime(item.at)}</span>
-                    <span className="text-slate-600">
+                    <span className="font-semibold text-ink">{formatCivilDateTime(item.at)}</span>
+                    <span className="text-ink-2">
                       {item.oldSerial !== item.newSerial ? `SN ${item.oldSerial} ` : ""}chốt {kwh(item.finalIndex)} →{" "}
                       {item.oldSerial !== item.newSerial ? `SN ${item.newSerial} ` : ""}bắt đầu {kwh(item.initialIndex)}
                     </span>
-                    <span className="text-slate-400">· {item.recordedBy}</span>
+                    <span className="text-muted">· {item.recordedBy}</span>
                     {item.canUndo ? (
                       confirmUndoId === item.id ? (
                         <span className="ml-auto inline-flex gap-2">
@@ -244,7 +244,7 @@ export function MeterReplacementDialog({
                           <button
                             type="button"
                             onClick={() => setConfirmUndoId(null)}
-                            className="font-semibold text-slate-500 hover:underline"
+                            className="font-semibold text-muted hover:underline"
                           >
                             Không
                           </button>
@@ -254,7 +254,7 @@ export function MeterReplacementDialog({
                           type="button"
                           disabled={busy}
                           onClick={() => setConfirmUndoId(item.id)}
-                          className="ml-auto font-semibold text-slate-500 hover:text-rose-600 hover:underline disabled:opacity-50"
+                          className="ml-auto font-semibold text-muted hover:text-rose-600 hover:underline disabled:opacity-50"
                         >
                           Hoàn tác
                         </button>
@@ -271,12 +271,12 @@ export function MeterReplacementDialog({
           ) : null}
         </div>
 
-        <div className="flex justify-end gap-2.5 border-t border-slate-100 px-5 py-3.5">
+        <div className="flex justify-end gap-2.5 border-t border-line px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 shadow-xs hover:bg-canvas disabled:opacity-50"
           >
             Hủy bỏ
           </button>
@@ -284,7 +284,7 @@ export function MeterReplacementDialog({
             type="button"
             onClick={submit}
             disabled={busy}
-            className="inline-flex h-10 items-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+            className="inline-flex h-10 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
           >
             {busy ? "Đang lưu..." : "Lưu biên bản"}
           </button>

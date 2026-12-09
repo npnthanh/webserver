@@ -118,7 +118,7 @@ export function NotificationConfig() {
   function testRow(channel: ChannelKey) {
     const state = testState[channel];
     return (
-      <div className="mt-4 border-t border-slate-100 pt-4">
+      <div className="mt-4 border-t border-line pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <input
             className="input max-w-xs"
@@ -130,26 +130,26 @@ export function NotificationConfig() {
             type="button"
             onClick={() => void test(channel)}
             disabled={state?.busy || !testTarget[channel].trim()}
-            className="h-10 rounded-lg border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="h-10 rounded-lg border border-line bg-surface px-4 text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50"
           >
             {state?.busy ? "Đang gửi..." : "Gửi thử"}
           </button>
         </div>
         {state?.text ? (
-          <p className={`mt-2 text-xs font-medium ${state.ok ? "text-emerald-700" : "text-rose-600"}`}>{state.text}</p>
+          <p className={`mt-2 text-xs font-medium ${state.ok ? "text-brand" : "text-rose-600"}`}>{state.text}</p>
         ) : null}
       </div>
     );
   }
 
   if (loading) {
-    return <div className="py-10 text-sm text-slate-500">Đang tải cấu hình thông báo...</div>;
+    return <div className="py-10 text-sm text-muted">Đang tải cấu hình thông báo...</div>;
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted">
           {dirty ? <span className="font-medium text-amber-700">Có thay đổi chưa lưu.</span> : "Tài khoản gửi cảnh báo qua Email, Telegram, Zalo, SMS."}
         </p>
         {canEdit ? (
@@ -157,18 +157,18 @@ export function NotificationConfig() {
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+          className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover disabled:opacity-60"
         >
           {saving ? "Đang lưu..." : "Lưu cấu hình"}
         </button>
         ) : (
-          <span className="text-xs font-medium text-slate-400">Chỉ xem</span>
+          <span className="text-xs font-medium text-muted">Chỉ xem</span>
         )}
       </div>
       {message ? (
         <p
           className={`rounded-lg px-3 py-2 text-xs font-medium ${
-            message.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+            message.type === "ok" ? "bg-brand-soft text-brand" : "bg-rose-50 text-rose-700"
           }`}
         >
           {message.text}
@@ -208,7 +208,7 @@ export function NotificationConfig() {
           <Field label="Người gửi (From)">
             <input className="input" value={settings.email.from} onChange={(e) => update("email", { from: e.target.value })} placeholder="VD: EMS Cảnh báo <canhbao@congty.vn>" />
           </Field>
-          <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink-2">
             <input
               type="checkbox"
               className="h-4 w-4 accent-emerald-600"
@@ -240,20 +240,20 @@ export function NotificationConfig() {
           <button
             type="button"
             onClick={() => void fetchTelegramChats()}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
           >
             Lấy Chat ID của người đã nhắn bot
           </button>
           {telegramError ? <p className="mt-2 text-xs font-medium text-rose-600">{telegramError}</p> : null}
           {telegramChats ? (
             telegramChats.length === 0 ? (
-              <p className="mt-2 text-xs text-slate-500">Chưa có ai nhắn bot. Người nhận cần mở bot và gửi /start trước.</p>
+              <p className="mt-2 text-xs text-muted">Chưa có ai nhắn bot. Người nhận cần mở bot và gửi /start trước.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-100 text-xs">
+              <ul className="mt-2 divide-y divide-line rounded-lg border border-line text-xs">
                 {telegramChats.map((chat) => (
                   <li key={chat.chatId} className="flex items-center justify-between gap-3 px-3 py-2">
-                    <span className="text-slate-700">{chat.name}</span>
-                    <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-slate-800">{chat.chatId}</code>
+                    <span className="text-ink-2">{chat.name}</span>
+                    <code className="rounded bg-subtle px-2 py-0.5 font-mono text-ink">{chat.chatId}</code>
                   </li>
                 ))}
               </ul>
@@ -325,7 +325,7 @@ export function NotificationConfig() {
           <Field label="Loại tin (SmsType)">
             <input className="input" value={settings.sms.smsType} onChange={(e) => update("sms", { smsType: e.target.value })} placeholder="2 = CSKH brandname" />
           </Field>
-          <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm text-ink-2 sm:col-span-2">
             <input
               type="checkbox"
               className="h-4 w-4 accent-emerald-600"
@@ -353,19 +353,19 @@ function ChannelCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+    <section className="rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-slate-800">{title}</h2>
+        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
         <button
           type="button"
           role="switch"
           aria-checked={enabled}
           onClick={() => onToggle(!enabled)}
           className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold transition-colors ${
-            enabled ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-500"
+            enabled ? "bg-brand text-white" : "bg-subtle text-muted"
           }`}
         >
-          <span className={`h-2 w-2 rounded-full ${enabled ? "bg-white" : "bg-slate-400"}`} />
+          <span className={`h-2 w-2 rounded-full ${enabled ? "bg-surface" : "bg-slate-400"}`} />
           {enabled ? "Đang bật" : "Đang tắt"}
         </button>
       </div>
@@ -377,7 +377,7 @@ function ChannelCard({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
       {children}
     </label>
   );

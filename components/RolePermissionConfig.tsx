@@ -177,7 +177,7 @@ export function RolePermissionConfig() {
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-[640px] p-6 lg:p-8">
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        <div className="rounded-card border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
           Chỉ Admin được cấu hình phân quyền.
         </div>
       </div>
@@ -189,7 +189,7 @@ export function RolePermissionConfig() {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted">
         Tạo vai trò và tích quyền Xem / Thêm / Sửa / Xoá cho từng chức năng. Admin luôn có toàn quyền nên không hiện ở đây.
         Vai trò khác Admin chỉ thấy các dự án được giao.
       </p>
@@ -197,7 +197,7 @@ export function RolePermissionConfig() {
       {notice ? (
         <p
           className={`rounded-lg px-3 py-2 text-xs font-medium ${
-            notice.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+            notice.ok ? "bg-brand-soft text-brand" : "bg-rose-50 text-rose-700"
           }`}
         >
           {notice.text}
@@ -206,10 +206,10 @@ export function RolePermissionConfig() {
 
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* Danh sách vai trò */}
-        <aside className="self-start rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
-          <p className="px-1 pb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Vai trò</p>
+        <aside className="self-start rounded-card border border-line bg-surface p-3 shadow-xs">
+          <p className="px-1 pb-2 text-xs font-bold tracking-wider text-muted uppercase">Vai trò</p>
           {loading ? (
-            <p className="px-1 py-4 text-sm text-slate-400">Đang tải...</p>
+            <p className="px-1 py-4 text-sm text-muted">Đang tải...</p>
           ) : (
             <div className="space-y-1.5">
               {roles.map((role) => (
@@ -221,23 +221,23 @@ export function RolePermissionConfig() {
                   }}
                   className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                     draft?.id === role.id
-                      ? "border-emerald-500 bg-emerald-50 font-semibold text-emerald-800"
-                      : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                      ? "border-brand bg-brand-soft font-semibold text-brand"
+                      : "border-line text-ink-2 hover:bg-canvas"
                   }`}
                 >
                   {role.name}
-                  <span className="mt-0.5 block text-[11px] font-normal text-slate-400">
+                  <span className="mt-0.5 block text-xs font-normal text-muted">
                     {role.permissions.length}/{totalPermissions} quyền · {role.accountCount} tài khoản
                   </span>
                 </button>
               ))}
-              {roles.length === 0 ? <p className="px-1 py-2 text-sm text-slate-400">Chưa có vai trò nào.</p> : null}
+              {roles.length === 0 ? <p className="px-1 py-2 text-sm text-muted">Chưa có vai trò nào.</p> : null}
               <button
                 type="button"
                 onClick={() => guard(() => open({ ...EMPTY_DRAFT }))}
-                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 py-2.5 text-sm font-semibold text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
+                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
               >
-                <span className="text-emerald-600">+</span> Thêm vai trò
+                <span className="text-brand">+</span> Thêm vai trò
               </button>
             </div>
           )}
@@ -246,10 +246,10 @@ export function RolePermissionConfig() {
         {draft ? (
           <div className="min-w-0 space-y-4">
             {/* Tên + mô tả + thao tác */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <section className="rounded-card border border-line bg-surface p-4 shadow-xs sm:p-5">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                  <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">
                     Tên vai trò
                   </span>
                   <input
@@ -257,11 +257,11 @@ export function RolePermissionConfig() {
                     onChange={(e) => patch({ name: e.target.value })}
                     placeholder="VD: Kỹ thuật viên, Kế toán"
                     maxLength={120}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-10 w-full rounded-xl border border-line px-3 text-sm text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                  <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">
                     Mô tả
                   </span>
                   <input
@@ -269,12 +269,12 @@ export function RolePermissionConfig() {
                     onChange={(e) => patch({ description: e.target.value })}
                     placeholder="VD: Chỉ xem dự án và đồng hồ"
                     maxLength={255}
-                    className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                    className="h-10 w-full rounded-xl border border-line px-3 text-sm text-ink outline-none focus:border-brand"
                   />
                 </label>
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted">
                   {dirty ? (
                     <span className="font-medium text-amber-700">● Có thay đổi chưa lưu — bấm Lưu vai trò.</span>
                   ) : current ? (
@@ -294,7 +294,7 @@ export function RolePermissionConfig() {
                           ? "Đổi vai trò các tài khoản đang dùng trước khi xoá"
                           : "Xoá vai trò"
                       }
-                      className="h-10 rounded-xl border border-rose-200 bg-white px-4 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="h-10 rounded-xl border border-rose-200 bg-surface px-4 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Xoá vai trò
                     </button>
@@ -303,7 +303,7 @@ export function RolePermissionConfig() {
                     type="button"
                     onClick={() => void save()}
                     disabled={saving || (!dirty && Boolean(draft.id))}
-                    className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                   >
                     {saving ? "Đang lưu..." : "Lưu vai trò"}
                   </button>
@@ -312,10 +312,10 @@ export function RolePermissionConfig() {
             </section>
 
             {/* Ma trận phân quyền */}
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+            <section className="overflow-hidden rounded-card border border-line bg-surface shadow-xs">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="bg-slate-50 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                  <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted uppercase">
                     <tr>
                       <th className="px-4 py-3">Chức năng</th>
                       {PERMISSION_ACTIONS.map((action) => {
@@ -343,15 +343,15 @@ export function RolePermissionConfig() {
                       <th className="w-24 px-2 py-3 text-center">Tất cả</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-line">
                     {PERMISSION_MODULES.map((module) => {
                       const actions = module.actions as readonly PermissionAction[];
                       const all = actions.every((action) => draft.permissions.includes(permissionOf(module.id, action)));
                       return (
-                        <tr key={module.id} className="hover:bg-slate-50/60">
+                        <tr key={module.id} className="hover:bg-canvas/60">
                           <td className="px-4 py-3">
-                            <p className="font-semibold text-slate-800">{module.label}</p>
-                            <p className="mt-0.5 text-xs text-slate-400">{module.description}</p>
+                            <p className="font-semibold text-ink">{module.label}</p>
+                            <p className="mt-0.5 text-xs text-muted">{module.description}</p>
                           </td>
                           {PERMISSION_ACTIONS.map((action) =>
                             actions.includes(action.id) ? (
@@ -385,13 +385,13 @@ export function RolePermissionConfig() {
                   </tbody>
                 </table>
               </div>
-              <p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+              <p className="border-t border-line px-4 py-3 text-xs text-muted">
                 Tích Thêm / Sửa / Xoá thì tự có quyền Xem của chức năng đó; bỏ Xem thì bỏ hết quyền của chức năng.
               </p>
             </section>
           </div>
         ) : (
-          <section className="flex items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-sm text-slate-400">
+          <section className="flex items-center justify-center rounded-card border border-dashed border-line-strong bg-surface p-10 text-sm text-muted">
             {loading ? "Đang tải..." : "Chọn một vai trò bên trái hoặc bấm “Thêm vai trò”."}
           </section>
         )}

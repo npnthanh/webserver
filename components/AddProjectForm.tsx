@@ -253,7 +253,7 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
   return (
     <div className="mx-auto max-w-[980px] p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
           {initialProject ? "Sửa thông tin dự án" : "Tạo dự án mới"}
         </h1>
       </div>
@@ -265,9 +265,9 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
           handleSubmit();
         }}
       >
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
+        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
           <div className="mb-6">
-            <h2 className="text-[15px] font-semibold text-slate-800">Thông tin khách hàng</h2>
+            <h2 className="text-[15px] font-semibold text-ink">Thông tin khách hàng</h2>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -306,13 +306,13 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                     </option>
                   ))}
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
               </div>
               {managersError ? <p className="mt-1.5 text-xs text-red-500">{managersError}</p> : null}
               {managerState && managerState.accounts.length === 0 && canAssignManagers ? (
-                <p className="mt-1.5 text-xs text-slate-500">
+                <p className="mt-1.5 text-xs text-muted">
                   Chưa có tài khoản Manage nào.{" "}
-                  <Link href="/tai-khoan/them-moi" className="font-semibold text-emerald-700 hover:underline">
+                  <Link href="/tai-khoan/them-moi" className="font-semibold text-brand hover:underline">
                     Thêm tài khoản
                   </Link>
                 </p>
@@ -344,7 +344,7 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                 value={selectedManager ? selectedManager.email : legacyContact.email}
                 readOnly
                 placeholder="Tự lấy theo người quản lý"
-                className="input bg-slate-50 text-slate-600"
+                className="input bg-canvas text-ink-2"
               />
             </Field>
             <Field label="SỐ ĐIỆN THOẠI">
@@ -352,7 +352,7 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                 value={selectedManager ? selectedManager.phone : legacyContact.phone}
                 readOnly
                 placeholder="Tự lấy theo người quản lý"
-                className="input bg-slate-50 text-slate-600"
+                className="input bg-canvas text-ink-2"
               />
             </Field>
             <Field label="TRẠNG THÁI">
@@ -366,9 +366,9 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                   <option value="maintenance">Bảo trì</option>
                   <option value="paused">Tạm dừng</option>
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
               </div>
-              <span className="mt-1 block text-[11px] text-slate-500">
+              <span className="mt-1 block text-xs text-muted">
                 {status === "paused"
                   ? "Tạm dừng: vẫn ghi số liệu, nhưng không phát sinh cảnh báo mới và không gửi thông báo."
                   : status === "maintenance"
@@ -391,19 +391,19 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
 
           <div className="mt-4">
             <Field label="LOGO CÔNG TY">
-              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-line-strong bg-canvas/70 p-4">
                 <div
                   className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl text-lg font-bold text-white shadow-xs"
                   style={{ backgroundColor: initialProject?.accent ?? "#059669" }}
                 >
                   {logoUrl ? (
-                    <img src={logoUrl} alt={`Logo ${name || "công ty"}`} className="h-full w-full object-contain bg-white" />
+                    <img src={logoUrl} alt={`Logo ${name || "công ty"}`} className="h-full w-full object-contain bg-surface" />
                   ) : (
                     projectInitials(name)
                   )}
                 </div>
                 <div className="min-w-[220px] flex-1">
-                  <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                  <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas">
                     Chọn logo công ty
                     <input
                       type="file"
@@ -415,7 +415,7 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                       }}
                     />
                   </label>
-                  <p className="mt-1.5 text-xs text-slate-400">PNG, JPG hoặc SVG · tối đa 2 MB</p>
+                  <p className="mt-1.5 text-xs text-muted">PNG, JPG hoặc SVG · tối đa 2 MB</p>
                   {logoUrl ? (
                     <button
                       type="button"
@@ -431,10 +431,10 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
+        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-slate-800">Loại điểm đo</h2>
+              <h2 className="text-[15px] font-semibold text-ink">Loại điểm đo</h2>
             </div>
           </div>
 
@@ -446,8 +446,8 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                   key={item.name}
                   className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors ${
                     active
-                      ? "border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-500/20"
-                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                      ? "border-brand bg-brand-soft/70 ring-1 ring-brand/20"
+                      : "border-line bg-surface hover:border-line-strong hover:bg-canvas"
                   }`}
                 >
                   <button
@@ -457,23 +457,23 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                   >
                     <span
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                        active ? "bg-emerald-600 text-white shadow-xs" : "bg-slate-100 text-slate-500"
+                        active ? "bg-brand text-white shadow-xs" : "bg-subtle text-muted"
                       }`}
                     >
                       <MeterTypeIcon type={item.icon} className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-800">{item.name}</span>
+                        <span className="text-sm font-semibold text-ink">{item.name}</span>
                         <span
                           className={`flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
-                            active ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white"
+                            active ? "border-brand bg-brand text-white" : "border-line-strong bg-surface"
                           }`}
                         >
                           {active ? <CheckIcon className="h-3 w-3" /> : null}
                         </span>
                       </span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{item.description}</span>
+                      <span className="mt-0.5 block text-xs text-muted">{item.description}</span>
                     </span>
                   </button>
                 </div>
@@ -482,17 +482,17 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
+        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-slate-800">Người nhận thông báo cảnh báo</h2>
+              <h2 className="text-[15px] font-semibold text-ink">Người nhận thông báo cảnh báo</h2>
             </div>
             <button
               type="button"
               onClick={() => setRecipients((current) => [...current, nextRecipient()])}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors shadow-xs"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:border-line-strong hover:bg-canvas transition-colors shadow-xs"
             >
-              <span className="text-lg leading-none text-emerald-600">+</span>
+              <span className="text-lg leading-none text-brand">+</span>
               Thêm người nhận
             </button>
           </div>
@@ -501,7 +501,7 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
             {recipients.map((item, index) => (
               <div
                 key={item.id}
-                className="grid gap-3 rounded-xl border border-slate-100 bg-[#f8fafc] p-4 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                className="grid gap-3 rounded-xl border border-line bg-canvas p-4 sm:grid-cols-[1fr_1fr_1fr_auto]"
               >
                 <Field label={index === 0 ? "HỌ TÊN" : undefined}>
                   <input
@@ -537,14 +537,14 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                         current.length === 1 ? [nextRecipient()] : current.filter((row) => row.id !== item.id),
                       )
                     }
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                     aria-label="Xóa người nhận"
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
-                  <span className="text-[11px] font-semibold tracking-wide text-slate-500">KÊNH NHẬN</span>
+                  <span className="text-xs font-semibold tracking-wide text-muted">KÊNH NHẬN</span>
                   {ALERT_CHANNELS.map((channel) => {
                     const checked = (item.channels ?? []).includes(channel);
                     return (
@@ -561,13 +561,13 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
                         }
                         className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                           checked
-                            ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                            : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                            ? "border-brand bg-brand-soft text-brand"
+                            : "border-line bg-surface text-muted hover:bg-canvas"
                         }`}
                       >
                         <span
                           className={`flex h-3.5 w-3.5 items-center justify-center rounded border ${
-                            checked ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white"
+                            checked ? "border-brand bg-brand text-white" : "border-line-strong bg-surface"
                           }`}
                         >
                           {checked ? <CheckIcon className="h-2.5 w-2.5" /> : null}
@@ -611,13 +611,13 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
         <div className="flex flex-wrap justify-end gap-3">
           <Link
             href={initialProject ? `/sua-du-an/${encodeURIComponent(initialProject.id)}` : "/"}
-            className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
+            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
           >
             Hủy
           </Link>
           <button
             type="submit"
-            className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             {initialProject ? "Lưu thay đổi" : "Tạo dự án"}
           </button>
@@ -647,7 +647,7 @@ function Field({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <label className="block">
       {label ? (
-        <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">{label}</span>
+        <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
       ) : null}
       {children}
     </label>

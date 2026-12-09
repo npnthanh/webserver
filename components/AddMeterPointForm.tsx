@@ -235,14 +235,14 @@ export function AddMeterPointForm({
   return (
     <div className="mx-auto max-w-[980px] p-6 lg:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-ink">
           {initialMeter ? "Chỉnh sửa điểm đo" : "Thêm mới điểm đo"}
         </h1>
       </div>
 
       <div>
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <h2 className="text-[15px] font-semibold text-slate-800">Thông số cơ bản</h2>
+        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <h2 className="text-[15px] font-semibold text-ink">Thông số cơ bản</h2>
 
           <form
             className="mt-4 space-y-4"
@@ -270,14 +270,14 @@ export function AddMeterPointForm({
                         }
                         className={`h-10 rounded-xl border text-sm font-semibold transition-all ${
                           active
-                            ? "border-emerald-600 bg-emerald-50/80 text-emerald-700 ring-1 ring-emerald-500/20"
+                            ? "border-brand bg-brand-soft/80 text-brand ring-1 ring-brand/20"
                             : isOutsideProject
                               ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                              : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white"
+                              : "border-line bg-canvas text-ink-2 hover:bg-surface"
                         }`}
                       >
                         <span>{type.name}</span>
-                        {isOutsideProject ? <span className="ml-1 text-[10px]">(cũ)</span> : null}
+                        {isOutsideProject ? <span className="ml-1 text-xs">(cũ)</span> : null}
                       </button>
                     );
                   })}
@@ -290,7 +290,7 @@ export function AddMeterPointForm({
                   </p>
                   <Link
                     href={cancelHref}
-                    className="mt-2 inline-flex text-xs font-semibold text-emerald-700 hover:underline"
+                    className="mt-2 inline-flex text-xs font-semibold text-brand hover:underline"
                   >
                     Mở cấu hình dự án
                   </Link>
@@ -337,20 +337,20 @@ export function AddMeterPointForm({
                       </option>
                     ))}
                   </CustomSelect>
-                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 </div>
                 <Link
                   href="/thiet-bi/them-moi"
                   target="_blank"
-                  className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:border-slate-300 hover:bg-slate-50"
+                  className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink-2 shadow-xs transition-colors hover:border-line-strong hover:bg-canvas"
                   title="Khai báo đồng hồ mới ở trang Thiết bị (mở tab mới)"
                 >
-                  <span className="text-lg leading-none text-emerald-600">+</span>
+                  <span className="text-lg leading-none text-brand">+</span>
                   Thêm đồng hồ
                 </Link>
               </div>
               {!deviceOptions.length ? (
-                <p className="mt-1.5 text-xs text-slate-500">Chưa có đồng hồ loại {energy || "này"} ở trang Thiết bị.</p>
+                <p className="mt-1.5 text-xs text-muted">Chưa có đồng hồ loại {energy || "này"} ở trang Thiết bị.</p>
               ) : null}
             </Field>
 
@@ -368,7 +368,7 @@ export function AddMeterPointForm({
                     </option>
                   ))}
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
               </div>
             </Field>
 
@@ -377,13 +377,13 @@ export function AddMeterPointForm({
             <div className="flex justify-end gap-3 pt-4">
               <Link
                 href={cancelHref}
-                className="inline-flex h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
+                className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
               >
                 Hủy
               </Link>
               <button
                 type="submit"
-                className="h-10 rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+                className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
               >
                 {initialMeter ? "Lưu thay đổi" : "Thêm điểm đo"}
               </button>
@@ -427,7 +427,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-semibold tracking-wide text-slate-500">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
       {children}
     </label>
   );

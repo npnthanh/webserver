@@ -7,11 +7,11 @@ import type { ReportFieldDef } from "@/lib/report-config";
 import { toast } from "@/lib/toast";
 
 const inputClass =
-  "h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-emerald-500";
+  "h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand";
 
 function Setting({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
       {label}
       {children}
     </label>
@@ -63,14 +63,14 @@ function ColorInput({
         type="color"
         value={value ?? fallback}
         onChange={(event) => onChange(event.target.value)}
-        className="h-7 w-8 cursor-pointer rounded border border-slate-200 bg-white p-0.5"
+        className="h-7 w-8 cursor-pointer rounded border border-line bg-surface p-0.5"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange(undefined)}
           title="Bỏ màu"
-          className="text-slate-400 hover:text-rose-600"
+          className="text-muted hover:text-rose-600"
         >
           ×
         </button>
@@ -133,8 +133,8 @@ function TableColumns({
     onChange(next);
   };
   return (
-    <div className="w-full rounded-lg border border-slate-200 bg-slate-50/60 p-2">
-      <label className="inline-flex cursor-pointer items-center gap-2 text-[11px] font-semibold text-slate-600">
+    <div className="w-full rounded-lg border border-line bg-canvas/60 p-2">
+      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
         <input
           type="checkbox"
           checked={custom}
@@ -172,11 +172,11 @@ function TableColumns({
                     move(dragged, index);
                     setDragged(null);
                   }}
-                  className={`flex items-center gap-1.5 rounded-md border bg-white px-1.5 py-1 ${
-                    dragged === index ? "border-emerald-400 opacity-60" : "border-slate-200"
+                  className={`flex items-center gap-1.5 rounded-md border bg-surface px-1.5 py-1 ${
+                    dragged === index ? "border-emerald-400 opacity-60" : "border-line"
                   }`}
                 >
-                  <span className="cursor-grab text-slate-400" title="Kéo để đổi thứ tự cột">
+                  <span className="cursor-grab text-muted" title="Kéo để đổi thứ tự cột">
                     ⠿
                   </span>
                   <input
@@ -197,10 +197,10 @@ function TableColumns({
                     <option value="center">Giữa</option>
                     <option value="right">Phải</option>
                   </select>
-                  <button type="button" onClick={() => move(index, index - 1)} disabled={index === 0} title="Lên" className="px-0.5 text-slate-500 disabled:opacity-30">
+                  <button type="button" onClick={() => move(index, index - 1)} disabled={index === 0} title="Lên" className="px-0.5 text-muted disabled:opacity-30">
                     ↑
                   </button>
-                  <button type="button" onClick={() => move(index, index + 1)} disabled={index === columns.length - 1} title="Xuống" className="px-0.5 text-slate-500 disabled:opacity-30">
+                  <button type="button" onClick={() => move(index, index + 1)} disabled={index === columns.length - 1} title="Xuống" className="px-0.5 text-muted disabled:opacity-30">
                     ↓
                   </button>
                   <DeleteButton
@@ -220,7 +220,7 @@ function TableColumns({
                   key={field.key}
                   type="button"
                   onClick={() => onChange([...columns, { key: field.key }])}
-                  className="rounded-md border border-dashed border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-600 hover:border-emerald-500 hover:text-emerald-700"
+                  className="rounded-md border border-dashed border-line-strong bg-surface px-2 py-0.5 text-xs text-ink-2 hover:border-brand hover:text-brand"
                 >
                   + {field.label}
                 </button>
@@ -229,7 +229,7 @@ function TableColumns({
           ) : null}
         </>
       ) : (
-        <p className="mt-1 text-[11px] text-slate-400">Đang dùng các trường dữ liệu đã tích của báo cáo.</p>
+        <p className="mt-1 text-xs text-muted">Đang dùng các trường dữ liệu đã tích của báo cáo.</p>
       )}
     </div>
   );
@@ -246,7 +246,7 @@ export function BlockSettings({
   onChange: (next: DesignBlock) => void;
 }) {
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-emerald-200 bg-white p-2">
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-brand/30 bg-surface p-2">
       {block.type === "text" ? (
         <>
           <Setting label="Viền">
@@ -381,7 +381,7 @@ export function BlockSettings({
       ) : null}
       {block.type === "image" ? (
         <>
-          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-brand/40 bg-brand-soft px-2.5 text-xs font-semibold text-brand hover:bg-emerald-100">
             {block.src ? "Đổi ảnh" : "Tải ảnh lên"}
             <input
               type="file"
