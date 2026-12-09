@@ -56,16 +56,16 @@ export function ClientShell({
   }, [project]);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-[#f8fafc] font-sans">
-      <header className="flex min-h-[52px] sm:min-h-[56px] shrink-0 items-center justify-between gap-2 sm:gap-3 border-b border-slate-200/80 bg-white px-3 sm:px-6">
-        <div className="flex items-center gap-2.5 sm:gap-6 min-w-0">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-canvas font-sans">
+      <header className="flex min-h-14 sm:min-h-16 shrink-0 items-center justify-between gap-2 sm:gap-4 border-b border-line bg-surface px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-2.5 sm:gap-5 min-w-0">
           <Link
             href={base}
             title={resolved.customer}
             aria-label={resolved.customer}
             className="flex items-center gap-2 min-w-0 shrink-0"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-emerald-600 text-[10px] font-bold text-white shadow-xs">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-brand text-[13px] font-bold text-white">
               {resolved.logoUrl ? (
                 <img
                   src={resolved.logoUrl}
@@ -76,14 +76,14 @@ export function ClientShell({
                 resolved.initials
               )}
             </div>
-            <span className="truncate text-xs font-bold text-slate-800 max-w-[130px] sm:hidden">
+            <span className="truncate text-sm font-semibold text-ink max-w-[130px] sm:hidden">
               {resolved.customer}
             </span>
           </Link>
 
           {/* Desktop/Tablet Nav */}
           <nav
-            className="hidden sm:flex min-h-[56px] items-stretch gap-1 overflow-x-auto"
+            className="hidden sm:flex items-center gap-1 overflow-x-auto py-2"
             aria-label="Điều hướng dự án"
           >
             {navItems.map((item) => {
@@ -99,13 +99,13 @@ export function ClientShell({
                   key={item.href || "home"}
                   href={href}
                   title={item.label}
-                  className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-control px-3 py-2 text-sm whitespace-nowrap transition-colors ${
                     active
-                      ? "border-emerald-600 text-emerald-800 font-semibold"
-                      : "border-transparent text-slate-500 hover:text-slate-900"
+                      ? "bg-brand-soft text-brand font-semibold"
+                      : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? "text-emerald-600" : "text-slate-400"}`} />
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-muted"}`} />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -118,7 +118,7 @@ export function ClientShell({
             <Link
               href="/"
               title="Quay lại danh sách dự án"
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-200 px-2 text-[11px] font-medium text-slate-600 transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+              className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line-strong bg-surface px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:border-brand/30 hover:bg-brand-soft hover:text-brand"
             >
               <ArrowLeftIcon className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden lg:inline">Quay lại danh sách dự án</span>
@@ -126,17 +126,17 @@ export function ClientShell({
             </Link>
           ) : null}
 
-          <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+          <div className="h-8 w-px bg-line hidden sm:block" />
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-700 font-semibold text-white text-[11px]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-ink font-semibold text-white text-xs">
               {(session?.displayName ?? session?.username ?? resolved.customer).slice(0, 2).toUpperCase()}
             </div>
             <div className="hidden text-left leading-tight md:block">
-              <p className="text-xs font-semibold text-slate-800 truncate max-w-[140px]">
+              <p className="text-sm font-semibold text-ink truncate max-w-[150px]">
                 {session?.displayName ?? session?.username ?? resolved.customer}
               </p>
-              <p className="text-[10px] tracking-wide text-slate-400 uppercase">
+              <p className="text-xs text-muted">
                 {session?.portal === "admin"
                   ? "Quản trị viên"
                   : session?.role === "Admin" || session?.userId === `cus-${project.id}`
@@ -151,7 +151,7 @@ export function ClientShell({
                 logout();
                 if (portal === "admin") router.replace("/");
               }}
-              className="inline-flex h-7 items-center rounded-lg border border-slate-200 px-2 text-[11px] font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors ml-0.5"
+              className="inline-flex h-9 items-center rounded-control border border-line-strong bg-surface px-2.5 text-[13px] font-medium text-ink-2 hover:bg-danger-soft hover:text-danger hover:border-danger/30 transition-colors ml-0.5"
             >
               Đăng xuất
             </button>
@@ -161,21 +161,21 @@ export function ClientShell({
 
       {/* Điện thoại: một nút ghi tên trang hiện tại, bấm mở lưới chọn đủ 8 trang
           (thanh tab trượt ngang cũ chỉ hiện được ~3/8 mục nên đã bỏ). */}
-      <div className="relative z-40 shrink-0 border-b border-slate-200/80 bg-white px-3 py-1.5 sm:hidden">
+      <div className="relative z-40 shrink-0 border-b border-line bg-surface px-3 py-2 sm:hidden">
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
           aria-label="Chọn trang"
-          className={`flex h-9 w-full items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors ${
+          className={`flex h-10 w-full items-center gap-2 rounded-control border px-3 text-sm font-semibold transition-colors ${
             mobileMenuOpen
-              ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-              : "border-slate-200 bg-slate-50 text-slate-800"
+              ? "border-brand bg-brand-soft text-brand"
+              : "border-line bg-canvas text-ink"
           }`}
         >
-          <CurrentIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+          <CurrentIcon className="h-4 w-4 shrink-0 text-brand" />
           <span className="min-w-0 flex-1 truncate text-left">{currentItem.label}</span>
-          <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500">
+          <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted">
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="3" width="7" height="7" rx="1.5" />
@@ -189,17 +189,17 @@ export function ClientShell({
         {mobileMenuOpen ? (
           <>
             <div
-              className="fixed inset-0 z-40 bg-slate-900/35"
+              className="fixed inset-0 z-40 bg-ink/35"
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden
             />
-            <div className="absolute inset-x-0 top-full z-50 border-b border-slate-200 bg-white p-3 shadow-xl">
+            <div className="absolute inset-x-0 top-full z-50 border-b border-line bg-surface p-3 shadow-pop">
               <div className="mb-2 flex items-center justify-between px-1">
-                <span className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">Chuyển trang</span>
+                <span className="text-xs font-semibold text-muted">Chuyển trang</span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-md px-2 py-0.5 text-xs font-semibold text-slate-500 hover:bg-slate-100"
+                  className="rounded-md px-2 py-1 text-xs font-semibold text-muted hover:bg-subtle"
                 >
                   Đóng ✕
                 </button>
@@ -214,13 +214,13 @@ export function ClientShell({
                       key={item.href || "home"}
                       href={href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors ${
+                      className={`flex items-center gap-2.5 rounded-control border px-3 py-2.5 text-sm font-semibold transition-colors ${
                         active
-                          ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
-                          : "border-slate-200/80 bg-slate-50/70 text-slate-700 hover:bg-slate-100"
+                          ? "border-brand/30 bg-brand-soft text-brand"
+                          : "border-line bg-canvas text-ink-2 hover:bg-subtle"
                       }`}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-emerald-600"}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-muted"}`} />
                       <span className="truncate">{item.label}</span>
                     </Link>
                   );
@@ -234,20 +234,20 @@ export function ClientShell({
       {resolved.status === "paused" ? (
         <div
           data-project-paused
-          className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800 sm:px-6"
+          className="shrink-0 border-b border-[#F7D9AE] bg-warning-soft px-3 py-2 text-[13px] font-medium text-warning sm:px-6 lg:px-8"
         >
           Dự án đang tạm dừng: hệ thống vẫn ghi số liệu nhưng không phát sinh cảnh báo mới và không gửi thông báo.
         </div>
       ) : null}
       <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
 
-      <footer className="hidden sm:flex h-9 shrink-0 items-center justify-between gap-4 border-t border-slate-200/80 bg-white px-4 text-[11px] text-slate-400 sm:px-6">
+      <footer className="hidden sm:flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-4 text-xs text-muted sm:px-6 lg:px-8">
         <p className="truncate">
           © {vietnamNow().year} {resolved.customer} • {site.name}
           {site.tagline ? ` – ${site.tagline}` : ""}
         </p>
         <p className="hidden shrink-0 items-center gap-1.5 sm:flex">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <span className="h-2 w-2 rounded-full bg-band-normal" />
           Dữ liệu thời gian thực
         </p>
       </footer>

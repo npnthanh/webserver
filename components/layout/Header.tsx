@@ -9,14 +9,14 @@ export function Header() {
   const { toggleMobile, collapsed, toggleCollapsed } = useSidebar();
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-2.5 sm:gap-6 border-b border-slate-200/80 bg-white px-3 sm:px-6 font-sans">
+    <header className="flex h-16 shrink-0 items-center justify-between gap-2.5 sm:gap-6 border-b border-line bg-surface px-3 sm:px-6 lg:px-8 font-sans">
       {/* Left Area: Hamburger (Mobile) / Collapse Toggle (Desktop) + Search Bar */}
       <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         {/* Mobile Hamburger Toggle */}
         <button
           type="button"
           onClick={toggleMobile}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors lg:hidden"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-line text-ink-2 hover:bg-subtle hover:text-ink transition-colors lg:hidden"
           aria-label="Mở menu"
           title="Mở menu điều hướng"
         >
@@ -27,24 +27,24 @@ export function Header() {
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="hidden lg:flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+          className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink transition-colors"
           aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
           title={collapsed ? "Mở rộng thanh bên (Alt+B)" : "Thu gọn thanh bên để mở rộng không gian"}
         >
-          {collapsed ? <PanelOpenIcon className="h-4 w-4" /> : <PanelCloseIcon className="h-4 w-4" />}
+          {collapsed ? <PanelOpenIcon className="h-[18px] w-[18px]" /> : <PanelCloseIcon className="h-[18px] w-[18px]" />}
         </button>
 
         {/* Search Bar with Shortcut */}
-        <div className="relative flex min-w-0 max-w-xs sm:max-w-md flex-1 items-center">
-          <span className="pointer-events-none absolute left-3 text-slate-400">
+        <div className="relative flex min-w-0 max-w-xs sm:max-w-[420px] flex-1 items-center">
+          <span className="pointer-events-none absolute left-3 text-muted">
             <SearchIcon className="h-4 w-4" />
           </span>
           <input
             type="search"
             placeholder="Tìm kiếm dự án, mã PRJ..."
-            className="h-9 w-full rounded-xl border border-slate-200/90 bg-slate-50/70 pl-9 pr-3 sm:pr-12 text-xs text-slate-800 outline-none placeholder:text-slate-400 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 transition-all"
+            className="h-10 w-full rounded-[10px] border border-line bg-canvas pl-9 pr-3 sm:pr-14 text-base sm:text-sm text-ink outline-none placeholder:text-muted focus:bg-surface focus:border-brand focus:ring-3 focus:ring-brand/15 transition-all"
           />
-          <span className="pointer-events-none absolute right-2.5 hidden sm:inline-block rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+          <span className="pointer-events-none absolute right-2.5 hidden sm:inline-block rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs text-muted">
             ⌘K
           </span>
         </div>
@@ -55,16 +55,16 @@ export function Header() {
         {/* Thông báo: dự án khởi tạo / yêu cầu xoá cần Admin khác duyệt / dự án đã xoá */}
         {session?.portal === "admin" ? <NotificationBell /> : null}
 
-        <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+        <div className="h-8 w-px bg-line hidden sm:block" />
 
         {/* User Badge */}
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 font-semibold text-white text-xs shadow-xs">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft font-bold text-brand text-[13px]">
             {session?.username ? session.username.slice(0, 2).toUpperCase() : "AD"}
           </div>
           <div className="hidden text-left leading-tight md:block">
-            <p className="text-xs font-semibold text-slate-800 truncate max-w-[130px]">{session?.username ?? "Quản trị viên"}</p>
-            <p className="text-[10px] tracking-wide text-slate-400 uppercase">{session?.role ?? "Vận hành hệ thống"}</p>
+            <p className="text-sm font-semibold text-ink truncate max-w-[150px]">{session?.username ?? "Quản trị viên"}</p>
+            <p className="text-xs text-muted">{session?.role ?? "Vận hành hệ thống"}</p>
           </div>
         </div>
       </div>

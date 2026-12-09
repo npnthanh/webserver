@@ -10,7 +10,7 @@ import {
   login,
   type AuthPortal,
 } from "@/lib/auth";
-import { LoginBrand, useSite } from "@/components/site/SiteProvider";
+import { LoginBrand, SidebarBrand, useSite } from "@/components/site/SiteProvider";
 import { loadPublicProject } from "@/lib/projects";
 import { assetUrl, copyrightText } from "@/lib/site-settings";
 import { vietnamNow } from "@/lib/vietnam-time";
@@ -81,9 +81,9 @@ export function LoginForm({
   return (
     // h-dvh: đúng chiều cao vùng nhìn thấy trên điện thoại (100vh tính cả thanh địa chỉ nên sinh cuộn thừa).
     // Chỉ khung ngoài được cuộn, và chỉ khi nội dung thật sự cao hơn màn hình (VD điện thoại xoay ngang).
-    <div className="relative flex h-dvh w-full overflow-x-hidden overflow-y-auto bg-[#0b1120] font-sans text-slate-100 selection:bg-emerald-500 selection:text-white lg:overflow-hidden">
-      {/* Cột trái (laptop / desktop): ảnh nền tối + thương hiệu, tối giản */}
-      <div className="relative hidden h-full flex-col justify-between overflow-hidden p-10 lg:flex lg:w-7/12 xl:w-3/5 xl:p-14">
+    <div className="relative flex h-dvh w-full overflow-x-hidden overflow-y-auto bg-canvas font-sans text-ink selection:bg-brand selection:text-white lg:overflow-hidden">
+      {/* Cột trái (laptop / desktop): ảnh nền phủ xanh đậm + thương hiệu */}
+      <div className="relative hidden h-full flex-col justify-between overflow-hidden bg-brand-deep p-10 text-white lg:flex lg:w-1/2 xl:w-[55%] xl:p-14">
         <div className="absolute inset-0 z-0">
           {background ? (
             <img src={background} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
@@ -97,47 +97,43 @@ export function LoginForm({
               className="object-cover object-center"
             />
           )}
-          {/* Phủ tối đậm để ảnh chỉ còn là nền, không tranh chú ý với nội dung */}
-          <div className="absolute inset-0 bg-[#070b14]/85" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#0b1120]" />
+          {/* Phủ xanh đậm để ảnh chỉ còn là nền, không tranh chú ý với nội dung */}
+          <div className="absolute inset-0 bg-brand-deep/90" />
+          <div className="absolute inset-0 bg-gradient-to-t from-brand-deep via-transparent to-transparent" />
         </div>
 
         <LoginBrand site={site} />
 
         <div className="relative z-10 max-w-lg">
-          <h2 className="text-3xl font-bold leading-tight tracking-tight text-white xl:text-4xl">
+          <h2 className="text-3xl font-bold leading-[1.15] tracking-tight text-white xl:text-[40px]">
             {site.loginTitle}
             {site.loginTitle && site.loginHighlight ? <br /> : null}
-            <span className="text-emerald-400">{site.loginHighlight}</span>
+            <span className="text-[#5FD4A0]">{site.loginHighlight}</span>
           </h2>
-          <p className="mt-4 text-sm leading-relaxed text-slate-400 xl:text-base">
+          <p className="mt-4 text-[15px] leading-relaxed text-[#B9D6CA] xl:text-base">
             {site.loginText}
           </p>
         </div>
 
-        <p className="relative z-10 text-xs text-slate-500">{copyrightText(site, vietnamNow().year)}</p>
+        <p className="relative z-10 text-xs text-[#B9D6CA]/80">{copyrightText(site, vietnamNow().year)}</p>
       </div>
 
       {/* Cột phải: form đăng nhập */}
-      <div className="relative flex min-h-full flex-1 flex-col justify-center px-6 py-10 sm:px-10 lg:px-12 xl:px-16">
-        {/* Đốm sáng nền: bọc trong lớp overflow-hidden để không bao giờ làm tràn màn hình */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-          <div className="absolute -top-32 right-0 h-72 w-72 rounded-full bg-emerald-500/10 blur-[110px]" />
-          <div className="absolute -bottom-32 left-0 h-72 w-72 rounded-full bg-cyan-500/10 blur-[110px]" />
-        </div>
-
-        <div className="relative mx-auto w-full max-w-sm">
+      <div className="relative flex min-h-full flex-1 flex-col justify-center px-4 py-10 sm:px-10 lg:px-12 xl:px-16">
+        <div className="relative mx-auto w-full max-w-[420px]">
           {/* Logo trên điện thoại / máy tính bảng (cột trái bị ẩn) */}
-          <div className="mb-8 lg:hidden">
-            <LoginBrand site={site} />
+          <div className="mb-6 flex justify-center lg:hidden">
+            <SidebarBrand site={site} subtitle={site.tagline} />
           </div>
+
+          <div className="rounded-[18px] border border-line bg-surface px-6 py-8 shadow-pop sm:px-9 sm:pt-9">
 
           {/* Heading */}
           <div className="mb-6">
-            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight text-ink">
               Đăng nhập hệ thống
             </h1>
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-1.5 text-sm text-muted">
               {project
                 ? `Giám sát dữ liệu vận hành dự án: ${project.name}`
                 : "Đăng nhập để tiếp tục vào hệ thống."}
@@ -146,12 +142,12 @@ export function LoginForm({
 
           {/* Project Context Badge if applicable */}
           {project && (
-            <div className="mb-5 flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
+            <div className="mb-5 flex items-center justify-between gap-2 rounded-control border border-[#D4EBE0] bg-[#F2F9F6] px-3.5 py-2.5 text-[13px] text-brand">
               <div className="flex items-center gap-2">
-                <BuildingIcon className="h-4 w-4 text-emerald-400 shrink-0" />
+                <BuildingIcon className="h-4 w-4 text-brand shrink-0" />
                 <span className="font-medium truncate">{project.name}</span>
               </div>
-              <span className="shrink-0 rounded bg-emerald-900/60 px-2 py-0.5 font-mono text-[10px] text-emerald-200">
+              <span className="shrink-0 rounded-md bg-brand-soft px-2 py-0.5 font-mono text-xs text-brand">
                 {project.id}
               </span>
             </div>
@@ -161,11 +157,11 @@ export function LoginForm({
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Identifier Input */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+              <label className="mb-1.5 block text-[13px] font-medium text-ink-2">
                 Tài khoản hoặc Email
               </label>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-muted">
                   <UserIcon className="h-4 w-4" />
                 </div>
                 <input
@@ -176,7 +172,7 @@ export function LoginForm({
                     setError("");
                   }}
                   placeholder="Nhập tên đăng nhập hoặc email..."
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 py-3 pl-10 pr-4 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 transition-all"
+                  className="h-[46px] w-full rounded-[10px] border border-line-strong bg-surface pl-10 pr-4 text-base sm:text-[15px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 transition-all"
                   autoComplete="username"
                   required
                 />
@@ -186,7 +182,7 @@ export function LoginForm({
             {/* Password Input */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                <label className="block text-[13px] font-medium text-ink-2">
                   Mật khẩu
                 </label>
                 <a
@@ -195,13 +191,13 @@ export function LoginForm({
                     e.preventDefault();
                     alert("Vui lòng liên hệ quản trị viên IT hoặc Hotline hỗ trợ 1900-xxxx để đặt lại mật khẩu.");
                   }}
-                  className="text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
+                  className="text-[13px] font-medium text-brand hover:text-brand-hover transition-colors"
                 >
                   Quên mật khẩu?
                 </a>
               </div>
               <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-muted">
                   <LockIcon className="h-4 w-4" />
                 </div>
                 <input
@@ -212,14 +208,14 @@ export function LoginForm({
                     setError("");
                   }}
                   placeholder="Nhập mật khẩu truy cập"
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 py-3 pl-10 pr-11 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 transition-all"
+                  className="h-[46px] w-full rounded-[10px] border border-line-strong bg-surface pl-10 pr-12 text-base sm:text-[15px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 transition-all"
                   autoComplete="current-password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-200 transition-colors"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-muted hover:text-ink transition-colors"
                   tabIndex={-1}
                 >
                   {showPassword ? (
@@ -238,15 +234,15 @@ export function LoginForm({
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-emerald-500/20 focus:ring-offset-0"
+                  className="h-4 w-4 rounded accent-brand"
                 />
-                <span className="text-xs text-slate-300">Ghi nhớ phiên đăng nhập này</span>
+                <span className="text-sm text-ink-2">Ghi nhớ phiên đăng nhập này</span>
               </label>
             </div>
 
             {waiting > 0 ? (
-              <div role="alert" className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-                <AlertCircleIcon className="h-4 w-4 shrink-0 text-amber-400" />
+              <div role="alert" className="flex items-center gap-2.5 rounded-control border border-[#F7D9AE] bg-warning-soft p-3 text-[13px] text-warning">
+                <AlertCircleIcon className="h-4 w-4 shrink-0 text-warning" />
                 <span>
                   Đăng nhập sai quá nhiều lần. Thử lại sau{" "}
                   <b className="tabular-nums">
@@ -258,8 +254,8 @@ export function LoginForm({
 
             {/* Error Message Alert */}
             {error && (
-              <div className="flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 animate-fadeIn">
-                <AlertCircleIcon className="h-4 w-4 shrink-0 text-rose-400" />
+              <div className="flex items-center gap-2.5 rounded-control border border-[#F5C2BD] bg-danger-soft p-3 text-[13px] text-danger">
+                <AlertCircleIcon className="h-4 w-4 shrink-0 text-danger" />
                 <span>{error}</span>
               </div>
             )}
@@ -268,9 +264,9 @@ export function LoginForm({
             <button
               type="submit"
               disabled={submitting || waiting > 0}
-              className="group relative flex h-12 w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 p-px font-medium text-white shadow-lg shadow-emerald-950/50 hover:shadow-emerald-900/80 active:scale-[0.99] disabled:opacity-60 transition-all duration-200 mt-2 cursor-pointer"
+              className="group mt-1 flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-brand px-6 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(11,122,85,.3)] transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span className="flex h-full w-full items-center justify-center rounded-[11px] bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 px-6 text-sm font-semibold transition-all group-hover:bg-opacity-90">
+              <span className="flex items-center justify-center">
                 {submitting ? (
                   <span className="flex items-center gap-2">
                     <SpinnerIcon className="h-4 w-4 animate-spin text-white" />
@@ -285,17 +281,18 @@ export function LoginForm({
               </span>
             </button>
           </form>
+          </div>
 
           {site.hotline || site.email ? (
-            <p className="mt-6 flex flex-wrap justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-400">
+            <p className="mt-6 flex flex-wrap justify-center gap-x-3 gap-y-1 text-center text-[13px] text-muted">
               <span>Cần hỗ trợ?</span>
               {site.hotline ? (
-                <a href={`tel:${site.hotline.replace(/[^\d+]/g, "")}`} className="font-semibold text-emerald-400 hover:underline">
+                <a href={`tel:${site.hotline.replace(/[^\d+]/g, "")}`} className="font-semibold text-brand hover:underline">
                   {site.hotline}
                 </a>
               ) : null}
               {site.email ? (
-                <a href={`mailto:${site.email}`} className="font-semibold text-emerald-400 hover:underline">
+                <a href={`mailto:${site.email}`} className="font-semibold text-brand hover:underline">
                   {site.email}
                 </a>
               ) : null}

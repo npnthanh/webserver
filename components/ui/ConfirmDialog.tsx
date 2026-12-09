@@ -45,16 +45,16 @@ export function ConfirmDialog({
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity animate-fadeIn"
+        className="fixed inset-0 bg-ink/45 backdrop-blur-xs transition-opacity animate-fadeIn"
         onClick={onCancel}
       />
 
       {/* Modal Card */}
-      <div className="relative w-full max-w-md transform overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl transition-all animate-scaleUp">
+      <div className="relative w-full max-w-md transform overflow-hidden rounded-card border border-line bg-surface p-6 shadow-2xl transition-all animate-scaleUp">
         <div className="flex items-start gap-4">
           <div
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-              danger ? "bg-rose-50 text-rose-600 border border-rose-100" : "bg-amber-50 text-amber-600 border border-amber-100"
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+              danger ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning"
             }`}
           >
             {danger ? (
@@ -91,10 +91,10 @@ export function ConfirmDialog({
           </div>
 
           <div className="flex-1 min-w-0">
-            <h3 className="text-base font-bold text-slate-900 leading-6">
+            <h3 className="text-base font-bold text-ink leading-6">
               {title}
             </h3>
-            <div className="mt-2 text-xs sm:text-sm leading-relaxed text-slate-500">
+            <div className="mt-2 text-xs sm:text-sm leading-relaxed text-muted">
               {description}
             </div>
           </div>
@@ -105,7 +105,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex h-9 sm:h-10 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs sm:text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-50 hover:text-slate-900 transition-colors"
+            className="inline-flex h-10 items-center justify-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-subtle hover:text-ink transition-colors"
           >
             {cancelText}
           </button>
@@ -113,10 +113,10 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={confirmDisabled}
-            className={`inline-flex h-9 sm:h-10 items-center justify-center rounded-xl px-4 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`inline-flex h-10 items-center justify-center rounded-control px-4 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               danger
-                ? "bg-rose-600 hover:bg-rose-700 shadow-rose-600/20"
-                : "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20"
+                ? "bg-[#D92D20] hover:bg-danger"
+                : "bg-brand hover:bg-brand-hover"
             }`}
           >
             {confirmText}

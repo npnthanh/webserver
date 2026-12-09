@@ -104,14 +104,14 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => void toggle()}
-        className="relative flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+        className="relative flex h-10 w-10 items-center justify-center rounded-[10px] border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink transition-colors"
         aria-label={unread > 0 ? `Thông báo (${unread} mới)` : "Thông báo"}
         aria-expanded={open}
         title="Thông báo dự án"
       >
-        <BellIcon className="h-4 w-4" />
+        <BellIcon className="h-[18px] w-[18px]" />
         {unread > 0 ? (
-          <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
+          <span className="absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface bg-[#D92D20] px-1 text-[10px] font-bold leading-none text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         ) : null}
@@ -119,43 +119,43 @@ export function NotificationBell() {
 
       {/* Điện thoại: trải ngang màn hình ngay dưới header (nút chuông không nằm sát mép phải nên canh theo nút sẽ tràn ra ngoài). Từ sm trở lên: thả xuống dưới nút chuông như cũ. */}
       {open ? (
-        <div className="fixed inset-x-3 top-[68px] z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[380px]">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-            <p className="text-sm font-semibold text-slate-800">Thông báo dự án</p>
-            <span className="text-[11px] text-slate-400">{items.length ? `${items.length} gần nhất` : ""}</span>
+        <div className="fixed inset-x-3 top-[72px] z-50 overflow-hidden rounded-card border border-line bg-surface shadow-pop sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-[380px]">
+          <div className="flex items-center justify-between border-b border-line px-4 py-3">
+            <p className="text-sm font-semibold text-ink">Thông báo dự án</p>
+            <span className="text-xs text-muted">{items.length ? `${items.length} gần nhất` : ""}</span>
           </div>
           {error ? (
             <p className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-700">{error}</p>
           ) : null}
-          <ul className="max-h-[min(420px,calc(100dvh-160px))] divide-y divide-slate-100 overflow-y-auto">
+          <ul className="max-h-[min(420px,calc(100dvh-160px))] divide-y divide-line overflow-y-auto">
             {items.length === 0 ? (
-              <li className="px-4 py-10 text-center text-xs text-slate-400">Chưa có thông báo nào.</li>
+              <li className="px-4 py-10 text-center text-xs text-muted">Chưa có thông báo nào.</li>
             ) : (
               items.map((item) => {
                 const meta = TYPE_META[item.type] ?? TYPE_META.project_created;
                 const highlight = freshIds.has(item.id) || item.request?.canDecide;
                 return (
-                  <li key={item.id} className={`flex gap-3 px-4 py-3 ${highlight ? "bg-emerald-50/50" : ""}`}>
+                  <li key={item.id} className={`flex gap-3 px-4 py-3 ${highlight ? "bg-brand-soft/60" : ""}`}>
                     <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${meta.dot}`} />
                     <div className="min-w-0 flex-1">
                       {item.type === "login_attack" ? (
-                        <p className="text-xs leading-relaxed text-slate-700">
+                        <p className="text-xs leading-relaxed text-ink-2">
                           <span className="font-semibold text-rose-700">{meta.verb}</span> {item.detail}.{" "}
                           <Link
                             href="/tai-khoan"
-                            className="font-semibold text-emerald-700 hover:underline"
+                            className="font-semibold text-brand hover:underline"
                             onClick={() => setOpen(false)}
                           >
                             Xem bảo vệ đăng nhập
                           </Link>
                         </p>
                       ) : item.type === "meter_reset_suspected" ? (
-                        <p className="text-xs leading-relaxed text-slate-700">
-                          <span className="font-semibold text-slate-900">Hệ thống</span> {meta.verb}{" "}
+                        <p className="text-xs leading-relaxed text-ink-2">
+                          <span className="font-semibold text-ink">Hệ thống</span> {meta.verb}{" "}
                           {item.detail ? <span>{item.detail}</span> : null} · dự án{" "}
                           <Link
                             href={`/chinh-sua-du-an/${encodeURIComponent(item.projectId)}`}
-                            className="font-semibold text-emerald-700 hover:underline"
+                            className="font-semibold text-brand hover:underline"
                             onClick={() => setOpen(false)}
                           >
                             {item.projectName}
@@ -163,14 +163,14 @@ export function NotificationBell() {
                           <span className="text-slate-500">. Vào Điểm đo để nhập biên bản thay đồng hồ.</span>
                         </p>
                       ) : (
-                      <p className="text-xs leading-relaxed text-slate-700">
-                        <span className="font-semibold text-slate-900">{item.actorName}</span> {meta.verb}{" "}
+                      <p className="text-xs leading-relaxed text-ink-2">
+                        <span className="font-semibold text-ink">{item.actorName}</span> {meta.verb}{" "}
                         {item.type === "project_deleted" ? (
-                          <span className="font-semibold text-slate-900">{item.projectName}</span>
+                          <span className="font-semibold text-ink">{item.projectName}</span>
                         ) : (
                           <Link
                             href={`/du-an/${encodeURIComponent(item.projectId)}`}
-                            className="font-semibold text-emerald-700 hover:underline"
+                            className="font-semibold text-brand hover:underline"
                             onClick={() => setOpen(false)}
                           >
                             {item.projectName}
@@ -181,7 +181,7 @@ export function NotificationBell() {
                         ) : null}
                       </p>
                       )}
-                      <p className="mt-0.5 text-[11px] text-slate-400">
+                      <p className="mt-0.5 text-xs text-muted">
                         {formatStoredVietnam(item.createdAt) ?? item.createdAt}
                       </p>
 
@@ -240,14 +240,14 @@ function RequestActions({
         : request.status === "rejected"
           ? `Đã bị từ chối bởi ${request.decidedByName ?? "Admin"}`
           : "Người gửi đã huỷ yêu cầu";
-    return <p className="mt-1.5 text-[11px] font-medium text-slate-500">{label}</p>;
+    return <p className="mt-1.5 text-xs font-medium text-slate-500">{label}</p>;
   }
 
   if (request.canDecide) {
     if (confirming) {
       return (
         <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2">
-          <p className="text-[11px] font-medium text-rose-700">
+          <p className="text-xs font-medium text-rose-700">
             Xoá vĩnh viễn dự án &quot;{item.projectName}&quot;? Không thể hoàn tác.
           </p>
           <div className="mt-2 flex gap-2">
@@ -255,7 +255,7 @@ function RequestActions({
               type="button"
               disabled={busy}
               onClick={() => onDecide("approve")}
-              className="rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
             >
               {busy ? "Đang xoá…" : "Xác nhận xoá"}
             </button>
@@ -263,7 +263,7 @@ function RequestActions({
               type="button"
               disabled={busy}
               onClick={onCancelConfirm}
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
               Quay lại
             </button>
@@ -277,7 +277,7 @@ function RequestActions({
           type="button"
           disabled={busy}
           onClick={onAskConfirm}
-          className="rounded-md bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+          className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
         >
           Duyệt xoá
         </button>
@@ -285,7 +285,7 @@ function RequestActions({
           type="button"
           disabled={busy}
           onClick={() => onDecide("reject")}
-          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
         >
           Từ chối
         </button>
@@ -295,13 +295,13 @@ function RequestActions({
 
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-2">
-      <span className="text-[11px] font-medium text-amber-700">Đang chờ Admin khác duyệt</span>
+      <span className="text-xs font-medium text-amber-700">Đang chờ Admin khác duyệt</span>
       {request.canCancel ? (
         <button
           type="button"
           disabled={busy}
           onClick={() => onDecide("cancel")}
-          className="text-[11px] font-semibold text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline disabled:opacity-60"
+          className="text-xs font-semibold text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline disabled:opacity-60"
         >
           Huỷ yêu cầu
         </button>

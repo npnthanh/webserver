@@ -14,16 +14,16 @@ export function Footer() {
     { label: site.email, href: site.email ? `mailto:${site.email}` : "" },
   ].filter((item) => item.label && item.href);
   return (
-    <footer className="flex flex-col sm:flex-row shrink-0 items-center justify-between gap-2 py-3 sm:py-0 sm:min-h-12 border-t border-slate-200/80 bg-white px-4 sm:px-6 text-xs text-slate-400 text-center sm:text-left">
+    <footer className="flex flex-col sm:flex-row shrink-0 items-center justify-between gap-2 py-3 sm:py-0 sm:min-h-12 border-t border-line bg-surface px-4 sm:px-6 lg:px-8 text-xs text-muted text-center sm:text-left">
       <p>{copyrightText(site, vietnamNow().year)}</p>
       {links.length ? (
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-[11px] sm:text-xs">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs">
           {links.map((item) => (
             <a
               key={item.label}
               href={item.href}
               {...(/^https?:/i.test(item.href) ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              className="hover:text-slate-600 transition-colors"
+              className="hover:text-brand transition-colors"
             >
               {item.label}
             </a>

@@ -67,17 +67,17 @@ export function Toaster() {
         <div
           key={item.id}
           role={item.kind === "error" ? "alert" : "status"}
-          className={`toast-in pointer-events-auto flex items-start gap-3 rounded-xl border bg-white px-4 py-3 shadow-lg ${
+          className={`toast-in pointer-events-auto flex items-start gap-3 rounded-xl border bg-surface px-4 py-3 shadow-pop ${
             item.kind === "success"
-              ? "border-emerald-200"
+              ? "border-[#B7E0CC]"
               : item.kind === "error"
-                ? "border-rose-200"
-                : "border-slate-200"
+                ? "border-[#F5C2BD]"
+                : "border-line"
           }`}
         >
           <span
             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
-              item.kind === "success" ? "bg-emerald-500" : item.kind === "error" ? "bg-rose-500" : "bg-slate-500"
+              item.kind === "success" ? "bg-band-normal" : item.kind === "error" ? "bg-[#D92D20]" : "bg-muted"
             }`}
             aria-hidden
           >
@@ -86,19 +86,19 @@ export function Toaster() {
           <div className="min-w-0 flex-1">
             <p
               className={`text-sm font-semibold ${
-                item.kind === "success" ? "text-emerald-800" : item.kind === "error" ? "text-rose-700" : "text-slate-800"
+                item.kind === "success" ? "text-brand" : item.kind === "error" ? "text-danger" : "text-ink"
               }`}
             >
               {item.title}
-              {item.count > 1 ? <span className="ml-1 text-xs font-medium text-slate-400">×{item.count}</span> : null}
+              {item.count > 1 ? <span className="ml-1 text-xs font-medium text-muted">×{item.count}</span> : null}
             </p>
-            {item.message ? <p className="mt-0.5 text-xs leading-relaxed break-words text-slate-600">{item.message}</p> : null}
+            {item.message ? <p className="mt-0.5 text-xs leading-relaxed break-words text-ink-2">{item.message}</p> : null}
           </div>
           <button
             type="button"
             onClick={() => close(item.id)}
             aria-label="Đóng thông báo"
-            className="-mt-0.5 -mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="-mt-0.5 -mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-ink"
           >
             ×
           </button>

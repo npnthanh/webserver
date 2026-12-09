@@ -16,7 +16,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   if (isAuthView) {
     return (
       <AuthGuard>
-        <div className="flex h-dvh w-full flex-col overflow-hidden bg-[#0b1120]">{children}</div>
+        <div className="flex h-dvh w-full flex-col overflow-hidden bg-canvas">{children}</div>
       </AuthGuard>
     );
   }
@@ -24,7 +24,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   if (isClientView) {
     return (
       <AuthGuard>
-        <div className="flex h-full min-h-0 flex-1 flex-col bg-[#e8edf3]">{children}</div>
+        <div className="flex h-full min-h-0 flex-1 flex-col bg-canvas">{children}</div>
       </AuthGuard>
     );
   }
@@ -36,7 +36,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <Header />
-            <main className="flex-1 overflow-y-auto overflow-x-hidden bg-[#f3f5f8]">{children}</main>
+            <main className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas">{children}</main>
             <Footer />
           </div>
         </div>

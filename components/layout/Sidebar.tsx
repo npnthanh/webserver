@@ -160,7 +160,7 @@ export function Sidebar() {
       {/* Mobile Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs transition-opacity lg:hidden"
+          className="fixed inset-0 z-40 bg-ink/50 backdrop-blur-xs transition-opacity lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -168,7 +168,7 @@ export function Sidebar() {
 
       {/* Mobile Drawer */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col border-r border-slate-200/80 bg-white font-sans shadow-2xl transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col border-r border-line bg-surface font-sans shadow-2xl transition-transform duration-300 ease-in-out lg:hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
         }`}
       >
@@ -187,7 +187,7 @@ export function Sidebar() {
 
       {/* Desktop / Laptop Static Sidebar */}
       <aside
-        className={`hidden lg:flex h-full shrink-0 flex-col border-r border-slate-200/80 bg-white font-sans transition-[width] duration-200 ease-in-out ${
+        className={`hidden lg:flex h-full shrink-0 flex-col border-r border-line bg-surface font-sans transition-[width] duration-200 ease-in-out ${
           collapsed ? "w-[72px]" : "w-[260px]"
         }`}
       >
@@ -238,8 +238,8 @@ function SidebarBody({
       {/* Brand Header */}
       <div
         // Cao đúng bằng thanh header (h-16) và cùng màu đường kẻ để hai đường ngang thẳng hàng.
-        className={`flex h-16 shrink-0 items-center border-b border-slate-200/80 ${
-          collapsed ? "justify-center px-2" : "justify-between px-5 sm:px-6"
+        className={`flex h-16 shrink-0 items-center border-b border-line ${
+          collapsed ? "justify-center px-2" : "justify-between px-5"
         }`}
       >
         <Link href="/" onClick={onLinkClick} aria-label={`${site.name} – về trang chủ`} className="min-w-0 rounded-lg transition-opacity hover:opacity-80">
@@ -257,7 +257,7 @@ function SidebarBody({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink transition-colors"
             aria-label="Đóng menu"
           >
             <CloseIcon className="h-5 w-5" />
@@ -266,25 +266,25 @@ function SidebarBody({
       </div>
 
       {/* Navigation */}
-      <div className={`flex-1 overflow-y-auto ${collapsed ? "px-2 py-4 space-y-4" : "px-3.5 py-4 space-y-6"}`}>
+      <div className={`flex-1 overflow-y-auto ${collapsed ? "px-2 py-4 space-y-4" : "px-3.5 py-5 space-y-5"}`}>
         {config ? (
           <div>
             {!collapsed && project && (
-              <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">
+              <div className="mb-4 rounded-xl border border-[#D4EBE0] bg-[#F2F9F6] p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">Dự án hiện tại</span>
-                  <span className="font-mono text-[10px] text-emerald-600">{project.id}</span>
+                  <span className="text-xs font-semibold text-brand">Dự án hiện tại</span>
+                  <span className="font-mono text-xs text-muted">{project.id}</span>
                 </div>
-                <p className="mt-1 truncate text-xs font-semibold text-slate-900">{project.name}</p>
+                <p className="mt-1 truncate text-sm font-semibold text-ink">{project.name}</p>
               </div>
             )}
 
             {!collapsed && (
-              <p className="px-2.5 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <p className="px-2.5 mb-1.5 text-xs font-semibold text-muted">
               {config.module === "project-info" ? "Quản lý dự án" : "Module cấu hình"}
               </p>
             )}
-            <nav className="flex flex-col gap-1">
+            <nav className="flex flex-col gap-0.5">
               {configItems.map((item) => {
                 const href = projectConfigPath(config.projectId, item.module);
                 const active = config.module === item.module;
@@ -295,17 +295,17 @@ function SidebarBody({
                     href={href}
                     onClick={onLinkClick}
                     title={collapsed ? item.label : undefined}
-                    className={`flex items-center rounded-lg text-xs font-medium transition-all ${
+                    className={`flex items-center rounded-control text-sm transition-colors ${
                       collapsed
                         ? "h-10 w-10 mx-auto justify-center"
-                        : "gap-3 px-3 py-2"
+                        : "gap-2.5 px-2.5 py-2"
                     } ${
                       active
-                        ? "bg-emerald-600 text-white font-semibold shadow-sm shadow-emerald-700/20"
-                        : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+                        ? "bg-brand-soft text-brand font-semibold"
+                        : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
                     }`}
                   >
-                    <Icon className={`h-4 w-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
+                    <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? "text-brand" : "text-muted"}`} />
                     {!collapsed && <span>{item.label}</span>}
                   </Link>
                 );
@@ -322,11 +322,11 @@ function SidebarBody({
             return (
             <div key={group.group}>
               {!collapsed && (
-                <p className="px-2.5 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <p className="px-2.5 mb-1.5 text-xs font-semibold text-muted">
                   {group.group}
                 </p>
               )}
-              <nav className="flex flex-col gap-1">
+              <nav className="flex flex-col gap-0.5">
                 {items.map((item) => {
                   const active =
                     item.href === "/"
@@ -340,20 +340,20 @@ function SidebarBody({
                       href={item.staffHref && !isAdminRole(session) ? item.staffHref : item.href}
                       onClick={onLinkClick}
                       title={collapsed ? item.label : undefined}
-                      className={`flex items-center rounded-lg text-xs font-medium transition-all ${
+                      className={`flex items-center rounded-control text-sm transition-colors ${
                         collapsed
                           ? "h-10 w-10 mx-auto justify-center"
-                          : "gap-3 px-3 py-2.5"
+                          : "gap-2.5 px-2.5 py-2"
                       } ${
                         active
-                          ? "bg-slate-900 text-white font-semibold shadow-sm"
-                          : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+                          ? "bg-brand-soft text-brand font-semibold"
+                          : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
                       }`}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-emerald-400" : "text-slate-400"}`} />
-                      {!collapsed && <span>{item.label}</span>}
+                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? "text-brand" : "text-muted"}`} />
+                      {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
                       {!collapsed && item.badge ? (
-                        <span className={`ml-auto text-[11px] font-medium tabular-nums ${active ? "text-slate-300" : "text-slate-400"}`}>
+                        <span className={`ml-auto text-xs font-semibold tabular-nums ${active ? "text-brand" : "text-muted"}`}>
                           {item.badge}
                         </span>
                       ) : null}
@@ -368,37 +368,37 @@ function SidebarBody({
       </div>
 
       {/* Footer Navigation & User Card */}
-      <div className={`border-t border-slate-100 ${collapsed ? "p-2 space-y-2" : "p-3.5 space-y-2"}`}>
+      <div className={`border-t border-line ${collapsed ? "p-2 space-y-2" : "p-3.5 space-y-2"}`}>
         {config ? (
           <Link
             href="/"
             onClick={onLinkClick}
             title={collapsed ? "Về danh sách dự án" : undefined}
-            className={`flex items-center rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors ${
+            className={`flex items-center rounded-control text-sm font-medium text-ink-2 hover:bg-subtle hover:text-ink transition-colors ${
               collapsed ? "h-9 w-9 mx-auto justify-center" : "gap-2.5 px-3 py-2"
             }`}
           >
-            <ChartIcon className="h-4 w-4 text-slate-400 shrink-0" />
+            <ChartIcon className="h-[18px] w-[18px] text-muted shrink-0" />
             {!collapsed && <span>Về danh sách dự án</span>}
           </Link>
         ) : null}
 
         {/* User Card with One-Click Logout */}
         <div
-          className={`flex items-center rounded-xl bg-slate-50 border border-slate-200/60 ${
+          className={`flex items-center rounded-xl bg-canvas border border-line ${
             collapsed ? "justify-center p-1.5" : "justify-between p-2.5"
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-700 text-xs uppercase">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft font-bold text-brand text-xs uppercase">
               {session?.username ? session.username.slice(0, 2) : "AD"}
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-slate-800 leading-tight">
+                <p className="truncate text-[13px] font-semibold text-ink leading-tight">
                   {session?.username ?? "Quản trị viên"}
                 </p>
-                <p className="truncate text-[10px] text-slate-400 uppercase tracking-wider">
+                <p className="truncate text-xs text-muted">
                   {session?.role ?? "Hệ thống EMS"}
                 </p>
               </div>
@@ -408,7 +408,7 @@ function SidebarBody({
             <button
               type="button"
               onClick={onLogout}
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-control text-muted hover:bg-danger-soft hover:text-danger transition-colors"
               title="Đăng xuất"
             >
               <LogoutIcon className="h-4 w-4" />

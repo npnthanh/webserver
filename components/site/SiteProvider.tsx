@@ -47,7 +47,7 @@ export function SidebarBrand({
         />
       ) : (
         <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm shadow-emerald-700/20"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand text-white"
           title={site.name}
         >
           <BoltIcon className="h-5 w-5" />
@@ -55,8 +55,8 @@ export function SidebarBrand({
       )}
       {!collapsed && !wide ? (
         <div className="min-w-0">
-          <span className="block truncate text-base leading-tight font-bold tracking-tight text-slate-900">{site.name}</span>
-          {subtitle ? <p className="mt-0.5 truncate text-[11px] font-medium tracking-wide text-slate-400">{subtitle}</p> : null}
+          <span className="block truncate text-[15px] leading-tight font-bold tracking-tight text-ink">{site.name}</span>
+          {subtitle ? <p className="mt-0.5 truncate text-xs text-muted">{subtitle}</p> : null}
         </div>
       ) : null}
     </div>
@@ -87,16 +87,14 @@ export function LoginBrand({
           }`}
         />
       ) : (
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-500 to-cyan-400 p-0.5">
-          <div className="flex h-full w-full items-center justify-center rounded-[10px] bg-[#090d16]">
-            <BoltIcon className="h-5 w-5 text-emerald-400" />
-          </div>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-band-normal text-white">
+          <BoltIcon className="h-[22px] w-[22px]" />
         </div>
       )}
       {wide ? null : (
         <div className="min-w-0">
           <p className="truncate text-lg leading-tight font-bold tracking-tight text-white">{site.name}</p>
-          {site.tagline ? <p className="truncate text-xs text-slate-400">{site.tagline}</p> : null}
+          {site.tagline ? <p className="truncate text-xs text-[#B9D6CA]">{site.tagline}</p> : null}
         </div>
       )}
     </div>

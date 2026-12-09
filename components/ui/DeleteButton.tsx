@@ -17,7 +17,7 @@ export function DeleteButton({
   title?: string;
   size?: "md" | "sm";
 }) {
-  const box = size === "sm" ? "h-7 w-7 rounded-md" : "h-9 w-9 rounded-lg";
+  const box = size === "sm" ? "h-7 w-7 rounded-md" : "h-9 w-9 rounded-control";
   const icon = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
   return (
     <button
@@ -27,7 +27,7 @@ export function DeleteButton({
       disabled={disabled}
       onClick={onClick}
       data-delete-button
-      className={`inline-flex shrink-0 items-center justify-center border border-slate-200 bg-white text-slate-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-500 ${box}`}
+      className={`inline-flex shrink-0 items-center justify-center border border-line-strong bg-surface text-muted transition-colors hover:border-[#F5C2BD] hover:bg-danger-soft hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line-strong disabled:hover:bg-surface disabled:hover:text-muted ${box}`}
     >
       <svg viewBox="0 0 24 24" className={icon} fill="none" aria-hidden>
         <path

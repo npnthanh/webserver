@@ -199,18 +199,18 @@ export function CustomSelect({
           isFullWidth ? "w-full" : ""
         } ${
           isInlineBorderless
-            ? "rounded-md px-1.5 py-0.5 hover:bg-slate-100/80"
+            ? "rounded-md px-1.5 py-0.5 hover:bg-subtle"
             : ""
         } ${
           open && !isInlineBorderless
-            ? "border-emerald-500 ring-2 ring-emerald-500/15"
+            ? "border-brand ring-3 ring-brand/15"
             : ""
         } ${className}`}
       >
         <span className="truncate">{selectedOption ? selectedOption.label : ""}</span>
         {!hasExternalChevron ? (
           <svg
-            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ${
+            className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-150 ${
               open ? "rotate-180 text-emerald-600" : ""
             }`}
             viewBox="0 0 20 20"
@@ -239,21 +239,21 @@ export function CustomSelect({
                 maxWidth: coords.maxWidth,
                 transform: coords.placeAbove ? "translateY(-100%)" : undefined,
               }}
-              className="z-[9999] max-h-64 overflow-y-auto rounded-xl border border-slate-200/90 bg-white p-1 font-sans shadow-[0_12px_32px_-6px_rgba(15,23,42,0.16),0_2px_6px_rgba(15,23,42,0.06)] ring-1 ring-slate-900/5"
+              className="z-[9999] max-h-64 overflow-y-auto rounded-xl border border-line bg-surface p-1 font-sans shadow-pop"
             >
               {searchable ? (
-                <div className="sticky top-0 z-10 -mx-1 -mt-1 mb-1 border-b border-slate-100 bg-white p-1.5">
+                <div className="sticky top-0 z-10 -mx-1 -mt-1 mb-1 border-b border-line bg-surface p-1.5">
                   <input
                     autoFocus
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder={searchPlaceholder}
-                    className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-[12.5px] outline-none placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white"
+                    className="h-9 w-full rounded-control border border-line bg-canvas px-2.5 text-[13px] outline-none placeholder:text-muted focus:border-brand focus:bg-surface"
                   />
                 </div>
               ) : null}
               {searchable && search.trim() && visibleOptions.every((opt) => opt.value === "") ? (
-                <p className="px-2.5 py-2 text-[12.5px] text-slate-400">Không tìm thấy kết quả</p>
+                <p className="px-2.5 py-2 text-[13px] text-muted">Không tìm thấy kết quả</p>
               ) : null}
               {visibleOptions.map((opt, idx) => {
                 const active = opt.value === currentValue;
@@ -268,18 +268,18 @@ export function CustomSelect({
                       if (opt.disabled) return;
                       selectValue(opt.value);
                     }}
-                    className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
+                    className={`flex w-full items-center justify-between gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors ${
                       opt.disabled
                         ? "cursor-not-allowed text-slate-300"
                         : active
-                          ? "bg-emerald-50 font-semibold text-emerald-700"
-                          : "font-medium text-slate-700 hover:bg-slate-100/90 hover:text-slate-900"
+                          ? "bg-brand-soft font-semibold text-brand"
+                          : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
                     }`}
                   >
                     <span className="truncate">{opt.label}</span>
                     {active ? (
                       <svg
-                        className="h-3.5 w-3.5 shrink-0 text-emerald-600"
+                        className="h-3.5 w-3.5 shrink-0 text-brand"
                         viewBox="0 0 20 20"
                         fill="none"
                         stroke="currentColor"

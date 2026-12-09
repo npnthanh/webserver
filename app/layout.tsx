@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const site = await getSiteInfo();
   return (
     <html lang="vi" className={`${inter.variable} h-full antialiased`}>
-      <body className={`${inter.className} h-full overflow-hidden text-slate-800`}>
+      <body className={`${inter.className} h-full overflow-hidden text-ink`}>
         <SiteProvider site={site}>
           <AppFrame>{children}</AppFrame>
           <Toaster />
