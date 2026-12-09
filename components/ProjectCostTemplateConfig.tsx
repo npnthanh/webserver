@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/DatePicker";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -227,11 +228,11 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
         </p>
         <label className="mt-4 inline-flex flex-wrap items-center gap-2 text-sm text-ink-2">
           <span className="font-semibold">Ngày bắt đầu áp dụng (Điện)</span>
-          <input
-            type="date"
+          <DatePicker
             value={applyDate}
-            onChange={(e) => setApplyDate(e.target.value)}
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
+            onChange={setApplyDate}
+            ariaLabel="Ngày bắt đầu áp dụng (Điện)"
+            triggerClassName="inline-flex h-9 min-w-[150px] items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none hover:border-line-strong focus:border-brand"
           />
           <span className="text-xs text-muted">Dữ liệu trước ngày này vẫn tính theo biểu giá cũ.</span>
         </label>

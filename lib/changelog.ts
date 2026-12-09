@@ -21,6 +21,17 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.1",
+    date: "2026-12-10",
+    changes: [
+      improve(
+        "Ô chọn ngày dùng lịch riêng cùng kiểu với ô chọn tháng/năm (đúng màu giao diện, kể cả giao diện tối); bấm lần nữa vào ô để đóng lịch.",
+      ),
+      improve("Ô chọn năm và ô chọn tháng ở trang chủ đổi sang dạng lưới giống ô chọn tháng ở các trang biểu đồ."),
+      improve("Trang chủ dự án: bỏ nút \"Cấu hình\" và dòng giờ cập nhật ở đầu trang."),
+    ],
+  },
+  {
     version: "2.4.0",
     date: "2026-12-10",
     changes: [

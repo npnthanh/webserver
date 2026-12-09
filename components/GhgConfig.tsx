@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/DatePicker";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
@@ -979,12 +980,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="NGÀY BẮT ĐẦU ÁP DỤNG">
-                <input
-                  type="date"
-                  value={appliedAt}
-                  onChange={(e) => setAppliedAt(e.target.value)}
-                  className="input"
-                />
+                <DatePicker value={appliedAt} onChange={setAppliedAt} ariaLabel="Ngày bắt đầu áp dụng" />
               </Field>
             </div>
 

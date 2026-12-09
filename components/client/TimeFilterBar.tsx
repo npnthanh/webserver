@@ -1,7 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CustomSelect } from "@/components/ui/CustomSelect";
+import { useMemo, useState } from "react";
+import {
+  CalendarSmallIcon,
+  DatePicker,
+  PICKER_PANEL_CLASS,
+  StepButton,
+  WEEKDAY_LABELS,
+  calendarCells,
+  shiftMonthKey,
+  usePopover,
+} from "@/components/ui/DatePicker";
 import {
   civilDatePart,
   civilTimePart,
@@ -331,14 +340,14 @@ export function TimeFilterBar({
           ‹
         </button>
         {value.mode === "day" && (
-          <div className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-medium text-ink-2 shadow-xs whitespace-nowrap">
-            <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
-            <VietnamDateInput
-              value={value.date}
-              onChange={(date) => onChange(withCivilDate(value, date))}
-              className="min-w-[5.25rem] border-0 bg-transparent text-xs font-semibold text-ink outline-none"
-            />
-          </div>
+          <DatePicker
+            value={civilDatePart(value.date)}
+            onChange={(date) => onChange(withCivilDate(value, date))}
+            ariaLabel="Chọn ngày"
+            align="center"
+            icon={<CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />}
+            triggerClassName={FIELD_TRIGGER_CLASS}
+          />
         )}
 
         {value.mode === "month" && (
@@ -349,22 +358,7 @@ export function TimeFilterBar({
         )}
 
         {value.mode === "year" && (
-          <div className="relative min-w-[104px]">
-            <CustomSelect
-              value={value.year}
-              onChange={(e) => onChange({ ...value, year: Number(e.target.value) })}
-              className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-line bg-surface pr-8 pl-3 text-xs font-semibold whitespace-nowrap text-ink shadow-xs outline-none transition-colors hover:border-line-strong focus:border-brand"
-            >
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  Năm {y}
-                </option>
-              ))}
-            </CustomSelect>
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted">
-              ▾
-            </span>
-          </div>
+          <YearField years={years} year={value.year} onChange={(year) => onChange({ ...value, year })} />
         )}
 
         {value.mode === "custom_date" && (
@@ -395,8 +389,6 @@ export function TimeFilterBar({
   );
 }
 
-const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-
 function civilDayMs(day: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   return match ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : Number.NaN;
@@ -404,24 +396,6 @@ function civilDayMs(day: string) {
 
 function msToCivilDay(ms: number) {
   return new Date(ms).toISOString().slice(0, 10);
-}
-
-/** Các ô ngày của lịch tháng `month` (YYYY-MM), tuần bắt đầu từ Thứ Hai; null = ô trống. */
-function calendarCells(month: string) {
-  const [year, monthIndex] = month.split("-").map(Number);
-  const firstMs = Date.UTC(year, monthIndex - 1, 1);
-  const daysInMonth = new Date(Date.UTC(year, monthIndex, 0)).getUTCDate();
-  const lead = (new Date(firstMs).getUTCDay() + 6) % 7;
-  const cells: (string | null)[] = Array.from({ length: lead }, () => null);
-  for (let day = 1; day <= daysInMonth; day++) cells.push(msToCivilDay(firstMs + (day - 1) * 86_400_000));
-  while (cells.length % 7) cells.push(null);
-  return cells;
-}
-
-function shiftMonthKey(month: string, step: number) {
-  const [year, monthIndex] = month.split("-").map(Number);
-  const date = new Date(Date.UTC(year, monthIndex - 1 + step, 1));
-  return date.toISOString().slice(0, 7);
 }
 
 /** Khoảng nhanh theo ngày hôm nay (giờ Việt Nam). */
@@ -460,9 +434,8 @@ export function DateSelectionControl({
   compact?: boolean;
 }) {
   const textClass = compact ? "text-xs" : "text-xs";
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, rootRef } = usePopover();
   const [today] = useState(() => vietnamNow().date);
-  const rootRef = useRef<HTMLDivElement>(null);
 
   const startLocal = toCivilDateTime(startDate, civilTimePart(startDate, "00:00"));
   const endLocal = toCivilDateTime(endDate, civilTimePart(endDate, "23:59"));
@@ -475,21 +448,6 @@ export function DateSelectionControl({
   const [viewMonth, setViewMonth] = useState(civilDatePart(startLocal).slice(0, 7));
   const [hoverDay, setHoverDay] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   function openPicker() {
     setFromDay(civilDatePart(startLocal));
@@ -555,7 +513,7 @@ export function DateSelectionControl({
       </button>
 
       {open ? (
-        <div className="absolute top-full left-1/2 z-50 mt-1.5 w-[min(340px,calc(100vw-24px))] -translate-x-1/2 rounded-xl border border-line bg-surface p-3 text-xs text-ink-2 shadow-xl">
+        <div className={`absolute top-full left-1/2 z-50 mt-1.5 w-[min(340px,calc(100vw-24px))] -translate-x-1/2 ${PICKER_PANEL_CLASS}`}>
           <div className="mb-2.5 flex flex-wrap gap-1">
             {quickRanges(today).map((range) => {
               const active = fromDay === range.from && (toDay ?? fromDay) === range.to;
@@ -691,29 +649,56 @@ function TimePicker({
   );
 }
 
+/** Nút mở bộ chọn ngày/tháng/năm trên thanh lọc thời gian (dùng chung để đồng bộ). */
+const FIELD_TRIGGER_CLASS =
+  "inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink shadow-xs transition-colors hover:border-line-strong";
+
+function YearField({ years, year, onChange }: { years: number[]; year: number; onChange: (year: number) => void }) {
+  const { open, setOpen, rootRef } = usePopover();
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        aria-expanded={open}
+        aria-label="Chọn năm"
+        className={FIELD_TRIGGER_CLASS}
+      >
+        <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
+        <span>Năm {year}</span>
+      </button>
+      {open ? (
+        <div className={`absolute top-full left-1/2 z-50 mt-1.5 w-[232px] -translate-x-1/2 ${PICKER_PANEL_CLASS}`}>
+          <div className="grid grid-cols-3 gap-1">
+            {years.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => {
+                  onChange(item);
+                  setOpen(false);
+                }}
+                className={`h-8 rounded-lg text-xs font-semibold ${
+                  item === year ? "bg-brand text-white" : "text-ink-2 hover:bg-subtle"
+                }`}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 const MONTH_LABELS = ["Th1", "Th2", "Th3", "Th4", "Th5", "Th6", "Th7", "Th8", "Th9", "Th10", "Th11", "Th12"];
 
 function MonthField({ month, onChange }: { month: string; onChange: (month: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const { open, setOpen, rootRef } = usePopover();
   const year = Number(month.slice(0, 4)) || vietnamNow().year;
   const monthIndex = Number(month.slice(5, 7)) || vietnamNow().month;
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
 
   const choose = (nextYear: number, nextMonth: number) => {
     onChange(`${nextYear}-${String(nextMonth).padStart(2, "0")}`);
@@ -726,13 +711,13 @@ function MonthField({ month, onChange }: { month: string; onChange: (month: stri
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
         aria-label="Chọn tháng"
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink shadow-xs transition-colors hover:border-line-strong"
+        className={FIELD_TRIGGER_CLASS}
       >
         <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
         <span>Tháng {String(monthIndex).padStart(2, "0")}/{year}</span>
       </button>
       {open ? (
-        <div className="absolute left-1/2 z-40 mt-1 w-[232px] -translate-x-1/2 rounded-xl border border-line bg-surface p-3 shadow-lg sm:left-auto sm:right-0 sm:translate-x-0">
+        <div className={`absolute top-full left-1/2 z-50 mt-1.5 w-[232px] -translate-x-1/2 ${PICKER_PANEL_CLASS}`}>
           <div className="mb-2 flex items-center justify-between">
             <StepButton label="Năm trước" onClick={() => choose(year - 1, monthIndex)} />
             <span className="text-sm font-semibold text-ink">{year}</span>
@@ -764,77 +749,6 @@ function MonthField({ month, onChange }: { month: string; onChange: (month: stri
   );
 }
 
-function StepButton({ label, onClick }: { label: string; onClick: () => void }) {
-  const previous = label.includes("trước");
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-subtle hover:text-ink"
-    >
-      {previous ? "‹" : "›"}
-    </button>
-  );
-}
-
-function VietnamDateInput({
-  value,
-  onChange,
-  min,
-  max,
-  className,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  min?: string;
-  max?: string;
-  className?: string;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const day = civilDatePart(value);
-  return (
-    <label
-      className="relative inline-flex cursor-pointer items-center"
-      onClick={(event) => {
-        event.preventDefault();
-        const input = inputRef.current;
-        if (!input) return;
-        try {
-          input.showPicker();
-        } catch {
-          input.focus();
-        }
-      }}
-    >
-      <span className={className}>{formatCivilDate(day) || "Chọn ngày"}</span>
-      <input
-        ref={inputRef}
-        type="date"
-        value={day}
-        min={min ? civilDatePart(min) : undefined}
-        max={max ? civilDatePart(max) : undefined}
-        aria-label="Chọn ngày"
-        onChange={(event) => {
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) return;
-          onChange(event.target.value);
-        }}
-        className="absolute inset-0 cursor-pointer opacity-0"
-      />
-    </label>
-  );
-}
-
 const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
 
-function CalendarSmallIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-    </svg>
-  );
-}

@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/DatePicker";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
@@ -331,13 +332,7 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
               ) : null}
             </Field>
             <Field label="NGÀY BẮT ĐẦU">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="input"
-                required
-              />
+              <DatePicker value={startDate} onChange={setStartDate} required ariaLabel="Ngày bắt đầu" />
             </Field>
             <Field label="EMAIL">
               <input

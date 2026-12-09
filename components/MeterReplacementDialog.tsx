@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DatePicker } from "@/components/ui/DatePicker";
+
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { formatAppNumber } from "@/lib/number-format";
 import {
@@ -21,6 +23,9 @@ export type ReplacementDeviceOption = {
 };
 
 /** Giá trị mặc định ô thời điểm thay: lúc nghi thay (nếu có) hoặc bây giờ, giờ Việt Nam. */
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
+
 function defaultReplacedAt(suspect: MeterResetSuspect | null) {
   if (suspect) return suspect.at.replace(" ", "T").slice(0, 16);
   return vietnamNow().stamp.slice(0, 16);
@@ -148,15 +153,42 @@ export function MeterReplacementDialog({
             </div>
           ) : null}
 
-          <label className="block">
+          <div className="block">
             <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">THỜI ĐIỂM THAY</span>
-            <input
-              type="datetime-local"
-              value={replacedAt}
-              onChange={(event) => setReplacedAt(event.target.value)}
-              className="input"
-            />
-          </label>
+            <div className="flex items-center gap-2">
+              <DatePicker
+                value={replacedAt.slice(0, 10)}
+                onChange={(day) => setReplacedAt(`${day}T${replacedAt.slice(11, 16) || "00:00"}`)}
+                ariaLabel="Ngày thay đồng hồ"
+                className="min-w-0 flex-1"
+              />
+              <CustomSelect
+                value={replacedAt.slice(11, 13) || "00"}
+                onChange={(event) => setReplacedAt(`${replacedAt.slice(0, 10)}T${event.target.value}:${replacedAt.slice(14, 16) || "00"}`)}
+                aria-label="Giờ thay"
+                className="input w-[72px] text-center font-mono"
+              >
+                {HOURS.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </CustomSelect>
+              <span className="font-mono font-bold text-muted">:</span>
+              <CustomSelect
+                value={replacedAt.slice(14, 16) || "00"}
+                onChange={(event) => setReplacedAt(`${replacedAt.slice(0, 10)}T${replacedAt.slice(11, 13) || "00"}:${event.target.value}`)}
+                aria-label="Phút thay"
+                className="input w-[72px] text-center font-mono"
+              >
+                {MINUTES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </CustomSelect>
+            </div>
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">

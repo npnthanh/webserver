@@ -1,19 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "@/components/auth/useAuth";
 import { DashboardView } from "@/components/client/dashboard/DashboardView";
 import { MonthPicker } from "@/components/client/dashboard/MonthPicker";
 import { useDashboardBase, useDashboardContext } from "@/components/client/dashboard/useDashboardData";
-import { hasPermission } from "@/lib/permissions";
 import type { Project } from "@/lib/projects";
 import { vietnamFromStored, vietnamNow } from "@/lib/vietnam-time";
 
 /** Trang chủ dự án: bố cục và dữ liệu theo cấu hình quản trị viên đặt ở Sửa dự án → Cấu hình trang chủ. */
 export function ClientDashboard({ project }: { project: Project }) {
-  const { session } = useAuth();
-  const canConfigure = session?.portal === "admin" && hasPermission(session, "projects.update");
   const { base, failed, tick } = useDashboardBase(project);
   const [period, setPeriod] = useState(() => {
     const now = vietnamNow();
@@ -37,26 +32,12 @@ export function ClientDashboard({ project }: { project: Project }) {
     return () => window.clearTimeout(timer);
   }, [base, last]);
 
-  const today = vietnamNow().date;
   return (
     <div className="min-h-full bg-canvas">
       <div className="mx-auto flex max-w-[1320px] flex-col gap-4 px-3 py-4 sm:px-6 sm:py-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-[30px]">{project.customer}</h1>
           <div className="flex flex-wrap items-center gap-2.5">
-            {last ? (
-              <span className="text-[13px] text-muted">
-                Cập nhật {last.date === today ? last.label.slice(11, 16) : last.label.slice(0, 16)}
-              </span>
-            ) : null}
-            {canConfigure ? (
-              <Link
-                href={`/chinh-sua-du-an/${encodeURIComponent(project.id)}/trang-chu`}
-                className="inline-flex h-10 items-center rounded-[10px] border border-line bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-canvas"
-              >
-                Cấu hình
-              </Link>
-            ) : null}
             <MonthPicker month={period.month} year={period.year} onChange={(month, year) => setPeriod({ month, year })} />
           </div>
         </div>

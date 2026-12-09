@@ -1,5 +1,6 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/DatePicker";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -3385,25 +3386,18 @@ function formatIsoDate(value: string) {
 }
 
 /**
- * Ô chọn ngày hiển thị trực tiếp (trước đây input bị ẩn trong nhãn nên bấm không mở được lịch).
- * Bấm vào ô là mở lịch chọn ngày (showPicker khi trình duyệt hỗ trợ).
+ * Ô chọn ngày bắt đầu áp dụng (bộ chọn ngày dùng chung, bấm lần nữa để đóng).
  */
 function DateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-col items-end gap-1">
-      <input
-        type="date"
+      <DatePicker
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onClick={(e) => {
-          try {
-            e.currentTarget.showPicker?.();
-          } catch {
-            // Trình duyệt không hỗ trợ showPicker: vẫn nhập được bằng bàn phím.
-          }
-        }}
-        className="h-10 cursor-pointer rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
-        aria-label="Ngày bắt đầu áp dụng"
+        onChange={onChange}
+        clearable
+        align="right"
+        ariaLabel="Ngày bắt đầu áp dụng"
+        triggerClassName="inline-flex h-10 min-w-[150px] cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none hover:border-line-strong focus:border-brand"
       />
       {!value ? <span className="text-xs text-muted">Bỏ trống = áp dụng từ hôm nay</span> : null}
     </div>

@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CustomSelect } from "@/components/ui/CustomSelect";
+import {
+  CalendarSmallIcon,
+  PICKER_PANEL_CLASS,
+  StepButton,
+  usePopover,
+} from "@/components/ui/DatePicker";
 import { vietnamNow } from "@/lib/vietnam-time";
 
-const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
+const MONTH_LABELS = ["Th1", "Th2", "Th3", "Th4", "Th5", "Th6", "Th7", "Th8", "Th9", "Th10", "Th11", "Th12"];
 
+/** Ô chọn tháng của trang chủ — cùng kiểu với bộ chọn tháng ở các trang biểu đồ. */
 export function MonthPicker({
   month,
   year,
@@ -15,28 +20,9 @@ export function MonthPicker({
   year: number;
   onChange: (month: number, year: number) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const thisYear = Math.max(vietnamNow().year, year);
-  const years = Array.from({ length: thisYear - Math.min(2024, year) + 1 }, (_, index) => thisYear - index);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Element;
-      // Danh sách năm của CustomSelect nằm ngoài khung này (portal).
-      if (!rootRef.current?.contains(target) && !target.closest?.('[role="listbox"]')) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  const { open, setOpen, rootRef } = usePopover();
+  const maxYear = Math.max(vietnamNow().year, year);
+  const minYear = Math.min(2024, year);
 
   return (
     <div ref={rootRef} className="relative">
@@ -44,44 +30,35 @@ export function MonthPicker({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-label="Chọn tháng"
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-canvas"
+        className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-semibold whitespace-nowrap text-ink shadow-xs transition-colors hover:border-line-strong"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" aria-hidden>
-          <rect x="3" y="4" width="18" height="18" rx="2" />
-          <path d="M16 2v4M8 2v4M3 10h18" />
-        </svg>
+        <CalendarSmallIcon className="h-4 w-4 shrink-0 text-brand" />
         Tháng {String(month).padStart(2, "0")}/{year}
       </button>
       {open ? (
-        <div className="absolute top-11 right-0 z-30 w-[220px] rounded-xl border border-line bg-surface p-3 shadow-md">
-          <CustomSelect
-            value={year}
-            onChange={(event) => onChange(month, Number(event.target.value))}
-            className="mb-2 h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm text-ink-2"
-            aria-label="Năm"
-          >
-            {years.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </CustomSelect>
-          <div className="grid grid-cols-3 gap-1.5">
-            {MONTHS.map((value) => (
+        <div className={`absolute top-full right-0 z-50 mt-1.5 w-[232px] ${PICKER_PANEL_CLASS}`}>
+          <div className="mb-2 flex items-center justify-between">
+            <StepButton label="Năm trước" onClick={() => onChange(month, Math.max(minYear, year - 1))} />
+            <span className="text-sm font-semibold text-ink">{year}</span>
+            <StepButton label="Năm sau" onClick={() => onChange(month, Math.min(maxYear, year + 1))} />
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {MONTH_LABELS.map((label, index) => (
               <button
-                key={value}
+                key={label}
                 type="button"
-                aria-pressed={value === month}
+                aria-pressed={index + 1 === month}
                 onClick={() => {
-                  onChange(value, year);
+                  onChange(index + 1, year);
                   setOpen(false);
                 }}
-                className={`h-9 rounded-lg text-xs font-medium ${
-                  value === month ? "bg-brand text-white" : "bg-canvas text-ink-2 hover:bg-subtle"
+                className={`h-8 rounded-lg text-xs font-semibold ${
+                  index + 1 === month ? "bg-brand text-white" : "text-ink-2 hover:bg-subtle"
                 }`}
               >
-                {String(value).padStart(2, "0")}
+                {label}
               </button>
             ))}
           </div>
