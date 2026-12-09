@@ -97,7 +97,9 @@ export function LoginForm({
         ) : (
           <Image src="/images/login-hero.jpg" alt="" fill priority sizes="100vw" className="object-cover object-center" />
         )}
-        <div className="absolute inset-0 bg-black/55" />
+        {/* Phủ xanh đậm (tông thương hiệu) để ảnh chỉ còn là nền */}
+        <div className="absolute inset-0 bg-brand-deep/85" />
+        <div className="absolute inset-0 bg-gradient-to-t from-brand-deep via-transparent to-brand-deep/40" />
       </div>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:py-12">
@@ -241,7 +243,7 @@ export function LoginForm({
 
       {/* Thanh hỗ trợ dưới đáy */}
       <footer className="relative z-10 flex justify-center px-4 pb-6">
-        <div className="flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-full bg-black/70 px-5 py-2.5 text-center text-[13px] text-white/90 backdrop-blur-sm">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-full bg-black/40 px-5 py-2.5 text-center text-[13px] text-white/90 backdrop-blur-sm">
           {site.hotline ? (
             <a href={`tel:${site.hotline.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1.5 font-semibold text-white hover:underline">
               <PhoneIcon className="h-4 w-4" />
