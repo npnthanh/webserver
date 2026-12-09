@@ -118,6 +118,8 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
   const [reloadTick, setReloadTick] = useState(0);
   const [pointToDelete, setPointToDelete] = useState<MeterPoint | null>(null);
   const [deleteError, setDeleteError] = useState("");
+  /** Đã tick "Tôi hiểu" trong hộp xoá điểm đo có số liệu. */
+  const [deleteAck, setDeleteAck] = useState(false);
   const [devices, setDevices] = useState<CatalogDevice[]>([]);
   const [latestSamples, setLatestSamples] = useState<ProjectGatewaySample[]>([]);
   const [replacements, setReplacements] = useState<MeterReplacementState>({ replacements: [], suspects: [] });
@@ -209,6 +211,15 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
       setDeleteError(error instanceof Error ? error.message : "Không xóa được điểm đo.");
     }
   }
+
+  /** Điểm đo sắp xoá đang / đã từng gắn đồng hồ (có số liệu sẽ mất khỏi dự án khi xoá). */
+  const deleteTarget = pointToDelete ? rawMeters.find((item) => item.id === pointToDelete.id) : undefined;
+  const deleteSerial = deleteTarget
+    ? (devices.find((device) => device.id === deleteTarget.deviceId)?.sn ?? deleteTarget.serialNumber ?? "").trim()
+    : "";
+  const deleteHasData = Boolean(
+    pointToDelete && (pointToDelete.hasMeter || deleteSerial || (deleteTarget?.serialHistory?.length ?? 0) > 0),
+  );
 
   const flatPoints = useMemo(
     () => (meterDataReady ? flatten(allPoints) : []),
@@ -401,6 +412,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                         onToggle={() => toggleExpand(point.id)}
                         onDelete={(target) => {
                           setDeleteError("");
+                          setDeleteAck(false);
                           setPointToDelete(target);
                         }}
                         suspectByPoint={suspectByPoint}
@@ -470,19 +482,63 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
       <ConfirmDialog
         open={Boolean(pointToDelete)}
         title="Xác nhận xóa điểm đo"
+        confirmDisabled={deleteHasData && !deleteAck}
         description={
-          deleteError ||
-          `Xóa điểm đo "${pointToDelete?.name}" khỏi dự án?${
-            pointToDelete?.children?.length ? " Các điểm đo con sẽ chuyển lên cấp trên." : ""
-          } Dữ liệu đo đã ghi nhận của đồng hồ không bị xóa.`
+          deleteError || (
+            <div className="space-y-2.5" data-delete-point-warning={deleteHasData ? "data" : "empty"}>
+              <p>
+                Xóa điểm đo <strong className="text-slate-800">&quot;{pointToDelete?.name}&quot;</strong> khỏi dự án?
+                {pointToDelete?.children?.length ? " Các điểm đo con sẽ chuyển lên cấp trên." : ""}
+              </p>
+              {deleteHasData ? (
+                <>
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">
+                    <p className="font-semibold">Dự án sẽ mất toàn bộ số liệu của điểm đo này</p>
+                    <p className="mt-1">
+                      Điện năng, chi phí, biểu đồ, báo cáo và cảnh báo của điểm đo
+                      {deleteSerial ? (
+                        <>
+                          {" "}
+                          (đồng hồ <span className="font-mono font-semibold">{deleteSerial}</span>)
+                        </>
+                      ) : null}{" "}
+                      không còn được tính cho dự án, <strong>kể cả các tháng trước</strong>. Tổng điện năng / tiền điện
+                      các tháng đã qua của dự án sẽ giảm tương ứng.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-900">
+                    <p className="font-semibold">Muốn chuyển đồng hồ sang dự án khác mà vẫn giữ số liệu cũ?</p>
+                    <p className="mt-1">
+                      Đừng xóa điểm đo. Vào trang dự án → <strong>Cấu hình → Cụm điểm đo</strong>, bấm{" "}
+                      <strong>Gỡ đồng hồ</strong> ở điểm đo này rồi lưu: số liệu đã đo vẫn ở lại dự án này, dự án mới chỉ
+                      tính từ lúc gắn.
+                    </p>
+                  </div>
+                  <label className="flex cursor-pointer items-start gap-2 text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={deleteAck}
+                      onChange={(e) => setDeleteAck(e.target.checked)}
+                      aria-label="Tôi hiểu dự án sẽ mất số liệu của điểm đo này"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600"
+                    />
+                    <span>Tôi hiểu dự án sẽ mất số liệu của điểm đo này và vẫn muốn xóa.</span>
+                  </label>
+                </>
+              ) : (
+                <p>Điểm đo chưa gắn đồng hồ nào nên không có số liệu bị ảnh hưởng.</p>
+              )}
+            </div>
+          )
         }
         confirmText="Xác nhận xóa"
         onConfirm={() => {
-          if (pointToDelete) void deletePoint(pointToDelete);
+          if (pointToDelete && (!deleteHasData || deleteAck)) void deletePoint(pointToDelete);
         }}
         onCancel={() => {
           setPointToDelete(null);
           setDeleteError("");
+          setDeleteAck(false);
         }}
       />
     </div>

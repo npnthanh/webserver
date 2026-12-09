@@ -9,6 +9,8 @@ export interface ConfirmDialogProps {
   confirmText?: string;
   cancelText?: string;
   danger?: boolean;
+  /** Khoá nút xác nhận (VD chờ người dùng tick "Tôi hiểu"). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -20,6 +22,7 @@ export function ConfirmDialog({
   confirmText = "Xác nhận xóa",
   cancelText = "Hủy bỏ",
   danger = true,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -109,7 +112,8 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            className={`inline-flex h-9 sm:h-10 items-center justify-center rounded-xl px-4 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all ${
+            disabled={confirmDisabled}
+            className={`inline-flex h-9 sm:h-10 items-center justify-center rounded-xl px-4 text-xs sm:text-sm font-semibold text-white shadow-sm transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
               danger
                 ? "bg-rose-600 hover:bg-rose-700 shadow-rose-600/20"
                 : "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20"

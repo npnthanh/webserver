@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.4",
+    date: "2026-12-09",
+    changes: [
+      improve("Xóa điểm đo đang hoặc đã từng gắn đồng hồ: hộp xác nhận cảnh báo rõ dự án sẽ mất toàn bộ số liệu của điểm đo (kể cả các tháng trước), hướng dẫn dùng \"Gỡ đồng hồ\" nếu muốn chuyển đồng hồ sang dự án khác mà vẫn giữ số liệu, và phải tick \"Tôi hiểu\" mới xóa được."),
+    ],
+  },
+  {
     version: "1.21.3",
     date: "2026-12-09",
     changes: [
