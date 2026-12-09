@@ -10,7 +10,7 @@ import {
   login,
   type AuthPortal,
 } from "@/lib/auth";
-import { LoginBrand, SidebarBrand, useSite } from "@/components/site/SiteProvider";
+import { BoltIcon, useSite } from "@/components/site/SiteProvider";
 import { loadPublicProject } from "@/lib/projects";
 import { assetUrl, copyrightText } from "@/lib/site-settings";
 import { vietnamNow } from "@/lib/vietnam-time";
@@ -78,166 +78,125 @@ export function LoginForm({
     else window.location.reload();
   }
 
+  const logo = assetUrl(site, "logo");
+  const wideLogo = Boolean(logo) && !site.showName;
+  const slogan = [site.loginTitle, site.loginHighlight].filter(Boolean).join(" ");
+  const fieldWrap =
+    "flex items-center gap-3 border-b-2 border-line pb-2.5 transition-colors focus-within:border-brand";
+  const fieldInput =
+    "min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted/80 sm:text-[17px]";
+
   return (
     // h-dvh: đúng chiều cao vùng nhìn thấy trên điện thoại (100vh tính cả thanh địa chỉ nên sinh cuộn thừa).
-    // Chỉ khung ngoài được cuộn, và chỉ khi nội dung thật sự cao hơn màn hình (VD điện thoại xoay ngang).
-    <div className="relative flex h-dvh w-full overflow-x-hidden overflow-y-auto bg-canvas font-sans text-ink selection:bg-brand selection:text-white lg:overflow-hidden">
-      {/* Cột trái (laptop / desktop): ảnh nền phủ xanh đậm + thương hiệu */}
-      <div className="relative hidden h-full flex-col justify-between overflow-hidden bg-brand-deep p-10 text-white lg:flex lg:w-1/2 xl:w-[55%] xl:p-14">
-        <div className="absolute inset-0 z-0">
-          {background ? (
-            <img src={background} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
-          ) : (
-            <Image
-              src="/images/login-hero.jpg"
-              alt="Nhà máy công nghiệp"
-              fill
-              priority
-              sizes="60vw"
-              className="object-cover object-center"
-            />
-          )}
-          {/* Phủ xanh đậm để ảnh chỉ còn là nền, không tranh chú ý với nội dung */}
-          <div className="absolute inset-0 bg-brand-deep/90" />
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-deep via-transparent to-transparent" />
-        </div>
-
-        <LoginBrand site={site} />
-
-        <div className="relative z-10 max-w-lg">
-          <h2 className="text-3xl font-bold leading-[1.15] tracking-tight text-white xl:text-[40px]">
-            {site.loginTitle}
-            {site.loginTitle && site.loginHighlight ? <br /> : null}
-            <span className="text-[#5FD4A0]">{site.loginHighlight}</span>
-          </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-[#B9D6CA] xl:text-base">
-            {site.loginText}
-          </p>
-        </div>
-
-        <p className="relative z-10 text-xs text-[#B9D6CA]/80">{copyrightText(site, vietnamNow().year)}</p>
+    // Khung ngoài chỉ cuộn khi nội dung thật sự cao hơn màn hình (VD điện thoại xoay ngang).
+    <div className="relative flex h-dvh w-full flex-col overflow-x-hidden overflow-y-auto bg-brand-deep font-sans text-ink selection:bg-brand selection:text-white">
+      {/* Ảnh nền toàn màn hình, phủ tối để thẻ đăng nhập nổi bật */}
+      <div className="fixed inset-0 z-0" aria-hidden>
+        {background ? (
+          <img src={background} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+        ) : (
+          <Image src="/images/login-hero.jpg" alt="" fill priority sizes="100vw" className="object-cover object-center" />
+        )}
+        <div className="absolute inset-0 bg-black/55" />
       </div>
 
-      {/* Cột phải: form đăng nhập */}
-      <div className="relative flex min-h-full flex-1 flex-col justify-center px-4 py-10 sm:px-10 lg:px-12 xl:px-16">
-        <div className="relative mx-auto w-full max-w-[420px]">
-          {/* Logo trên điện thoại / máy tính bảng (cột trái bị ẩn) */}
-          <div className="mb-6 flex justify-center lg:hidden">
-            <SidebarBrand site={site} subtitle={site.tagline} />
-          </div>
-
-          <div className="rounded-[18px] border border-line bg-surface px-6 py-8 shadow-pop sm:px-9 sm:pt-9">
-
-          {/* Heading */}
-          <div className="mb-6">
-            <h1 className="text-2xl font-bold tracking-tight text-ink">
-              Đăng nhập hệ thống
-            </h1>
-            <p className="mt-1.5 text-sm text-muted">
-              {project
-                ? `Giám sát dữ liệu vận hành dự án: ${project.name}`
-                : "Đăng nhập để tiếp tục vào hệ thống."}
-            </p>
-          </div>
-
-          {/* Project Context Badge if applicable */}
-          {project && (
-            <div className="mb-5 flex items-center justify-between gap-2 rounded-control border border-brand/20 bg-brand-soft/60 px-3.5 py-2.5 text-[13px] text-brand">
-              <div className="flex items-center gap-2">
-                <BuildingIcon className="h-4 w-4 text-brand shrink-0" />
-                <span className="font-medium truncate">{project.name}</span>
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:py-12">
+        <div className="w-full max-w-[460px] rounded-[20px] bg-surface px-6 pt-9 pb-8 shadow-[0_24px_60px_rgba(0,0,0,.35)] sm:px-9">
+          {/* Logo + tên */}
+          <div className="flex flex-col items-center text-center">
+            {logo ? (
+              <img
+                src={logo}
+                alt={site.name}
+                className={wideLogo ? "h-14 max-w-[260px] object-contain" : "h-14 w-14 rounded-xl object-contain"}
+              />
+            ) : (
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand text-white">
+                <BoltIcon className="h-7 w-7" />
               </div>
-              <span className="shrink-0 rounded-md bg-brand-soft px-2 py-0.5 font-mono text-xs text-brand">
-                {project.id}
-              </span>
+            )}
+            {wideLogo ? null : <p className="mt-3 text-2xl font-bold tracking-tight text-ink">{site.name}</p>}
+            {slogan ? (
+              <p className="mt-4 rounded-full bg-brand-soft px-4 py-1.5 text-sm font-medium text-brand">{slogan}</p>
+            ) : null}
+            {site.loginText ? <p className="mt-3 max-w-[360px] text-[13px] leading-relaxed text-muted">{site.loginText}</p> : null}
+          </div>
+
+          {/* Đăng nhập vào trang của một dự án */}
+          {project && (
+            <div className="mt-5 flex items-center justify-between gap-2 rounded-control border border-brand/20 bg-brand-soft/60 px-3.5 py-2.5 text-[13px] text-brand">
+              <div className="flex min-w-0 items-center gap-2">
+                <BuildingIcon className="h-4 w-4 shrink-0 text-brand" />
+                <span className="truncate font-medium">{project.name}</span>
+              </div>
+              <span className="shrink-0 rounded-md bg-brand-soft px-2 py-0.5 font-mono text-xs text-brand">{project.id}</span>
             </div>
           )}
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Identifier Input */}
-            <div>
-              <label className="mb-1.5 block text-[13px] font-medium text-ink-2">
-                Tài khoản hoặc Email
-              </label>
-              <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-muted">
-                  <UserIcon className="h-4 w-4" />
-                </div>
-                <input
-                  type="text"
-                  value={identifier}
-                  onChange={(e) => {
-                    setIdentifier(e.target.value);
-                    setError("");
-                  }}
-                  placeholder="Nhập tên đăng nhập hoặc email..."
-                  className="h-[46px] w-full rounded-[10px] border border-line-strong bg-surface pl-10 pr-4 text-base sm:text-[15px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 transition-all"
-                  autoComplete="username"
-                  required
-                />
-              </div>
-            </div>
+          <form onSubmit={handleSubmit} className="mt-7 space-y-6" aria-label="Đăng nhập hệ thống">
+            <label className={fieldWrap}>
+              <UserIcon className="h-5 w-5 shrink-0 text-muted" />
+              <span className="sr-only">Tài khoản hoặc Email</span>
+              <input
+                type="text"
+                value={identifier}
+                onChange={(e) => {
+                  setIdentifier(e.target.value);
+                  setError("");
+                }}
+                placeholder="Tài khoản hoặc email"
+                className={fieldInput}
+                autoComplete="username"
+                required
+              />
+            </label>
 
-            {/* Password Input */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-[13px] font-medium text-ink-2">
-                  Mật khẩu
-                </label>
-                <a
-                  href="#support"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    alert("Vui lòng liên hệ quản trị viên IT hoặc Hotline hỗ trợ 1900-xxxx để đặt lại mật khẩu.");
-                  }}
-                  className="text-[13px] font-medium text-brand hover:text-brand-hover transition-colors"
-                >
-                  Quên mật khẩu?
-                </a>
-              </div>
-              <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-muted">
-                  <LockIcon className="h-4 w-4" />
-                </div>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setError("");
-                  }}
-                  placeholder="Nhập mật khẩu truy cập"
-                  className="h-[46px] w-full rounded-[10px] border border-line-strong bg-surface pl-10 pr-12 text-base sm:text-[15px] text-ink placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 transition-all"
-                  autoComplete="current-password"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-muted hover:text-ink transition-colors"
-                  tabIndex={-1}
-                >
-                  {showPassword ? (
-                    <EyeOffIcon className="h-4 w-4" />
-                  ) : (
-                    <EyeIcon className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </div>
+            <label className={fieldWrap}>
+              <LockIcon className="h-5 w-5 shrink-0 text-muted" />
+              <span className="sr-only">Mật khẩu</span>
+              <input
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError("");
+                }}
+                placeholder="Mật khẩu"
+                className={fieldInput}
+                autoComplete="current-password"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                className="shrink-0 rounded-md p-1 text-muted transition-colors hover:text-ink"
+                tabIndex={-1}
+              >
+                {showPassword ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
+              </button>
+            </label>
 
-            {/* Remember Me Checkbox */}
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="flex cursor-pointer items-center gap-2 select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 rounded accent-brand"
                 />
-                <span className="text-sm text-ink-2">Ghi nhớ phiên đăng nhập này</span>
+                <span className="text-sm text-ink-2">Ghi nhớ đăng nhập</span>
               </label>
+              <a
+                href="#support"
+                onClick={(e) => {
+                  e.preventDefault();
+                  alert("Vui lòng liên hệ quản trị viên IT hoặc Hotline hỗ trợ 1900-xxxx để đặt lại mật khẩu.");
+                }}
+                className="text-sm font-medium text-brand transition-colors hover:text-brand-hover"
+              >
+                Quên mật khẩu?
+              </a>
             </div>
 
             {waiting > 0 ? (
@@ -252,7 +211,6 @@ export function LoginForm({
               </div>
             ) : null}
 
-            {/* Error Message Alert */}
             {error && (
               <div className="flex items-center gap-2.5 rounded-control border border-danger/30 bg-danger-soft p-3 text-[13px] text-danger">
                 <AlertCircleIcon className="h-4 w-4 shrink-0 text-danger" />
@@ -260,47 +218,53 @@ export function LoginForm({
               </div>
             )}
 
-            {/* Submit Button */}
             <button
               type="submit"
               disabled={submitting || waiting > 0}
-              className="group mt-1 flex h-12 w-full cursor-pointer items-center justify-center rounded-[10px] bg-brand px-6 text-[15px] font-semibold text-white shadow-[0_1px_2px_rgba(11,122,85,.3)] transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              className="group flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-6 text-base font-semibold text-white shadow-[0_6px_16px_rgba(11,122,85,.35)] transition-colors hover:bg-brand-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span className="flex items-center justify-center">
-                {submitting ? (
-                  <span className="flex items-center gap-2">
-                    <SpinnerIcon className="h-4 w-4 animate-spin text-white" />
-                    Đang xác thực bảo mật...
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    Đăng nhập hệ thống
-                    <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </span>
-                )}
-              </span>
+              {submitting ? (
+                <>
+                  <SpinnerIcon className="h-5 w-5 animate-spin text-white" />
+                  Đang xác thực bảo mật...
+                </>
+              ) : (
+                <>
+                  Đăng nhập hệ thống
+                  <ArrowRightIcon className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+                </>
+              )}
             </button>
           </form>
-          </div>
-
-          {site.hotline || site.email ? (
-            <p className="mt-6 flex flex-wrap justify-center gap-x-3 gap-y-1 text-center text-[13px] text-muted">
-              <span>Cần hỗ trợ?</span>
-              {site.hotline ? (
-                <a href={`tel:${site.hotline.replace(/[^\d+]/g, "")}`} className="font-semibold text-brand hover:underline">
-                  {site.hotline}
-                </a>
-              ) : null}
-              {site.email ? (
-                <a href={`mailto:${site.email}`} className="font-semibold text-brand hover:underline">
-                  {site.email}
-                </a>
-              ) : null}
-            </p>
-          ) : null}
         </div>
-      </div>
+      </main>
+
+      {/* Thanh hỗ trợ dưới đáy */}
+      <footer className="relative z-10 flex justify-center px-4 pb-6">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-full bg-black/70 px-5 py-2.5 text-center text-[13px] text-white/90 backdrop-blur-sm">
+          {site.hotline ? (
+            <a href={`tel:${site.hotline.replace(/[^\d+]/g, "")}`} className="flex items-center gap-1.5 font-semibold text-white hover:underline">
+              <PhoneIcon className="h-4 w-4" />
+              Hỗ trợ {site.hotline}
+            </a>
+          ) : null}
+          {site.email ? (
+            <a href={`mailto:${site.email}`} className="font-semibold text-white hover:underline">
+              {site.email}
+            </a>
+          ) : null}
+          <span className="text-white/70">{copyrightText(site, vietnamNow().year)}</span>
+        </div>
+      </footer>
     </div>
+  );
+}
+
+function PhoneIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1Z" />
+    </svg>
   );
 }
 
