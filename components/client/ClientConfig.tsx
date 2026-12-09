@@ -458,7 +458,11 @@ export function ClientConfig() {
       return;
     }
     setApplyDate(savedCost.applyDate ?? "");
-    {
+    // Mốc "biểu giá cũ" chỉ có nghĩa khi dự án đã từng lưu biểu giá điện; chưa từng lưu thì biểu giá đầu tiên
+    // áp cho toàn bộ số liệu (không tự chèn biểu giá EVN mặc định cho các ngày trước ngày áp dụng).
+    if (!savedCost.electricity && !savedCost.slots?.length && !savedCost.tariffHistory?.length) {
+      setSavedTariffBaseline(null);
+    } else {
       const baseTariff = resolveTouPrices(savedCost.electricity?.voltageLevel, savedCost.electricity?.prices);
       const baseUnknown = parseTariffPrice(savedCost.electricity?.prices?.none);
       setSavedTariffBaseline({
@@ -658,16 +662,11 @@ export function ClientConfig() {
         const effectiveDate = applyDate || vietnamNow().date.slice(0, 10);
         let nextHistory = [...tariffHistory];
         const hasEarlier = nextHistory.some((item) => (item.applyDate || "0000-01-01") < effectiveDate);
-        if (!hasEarlier) {
-          // Chưa có mốc nào trước ngày áp dụng: thêm mốc "biểu giá cũ" (không ngày) = cấu hình đang lưu trước lần
-          // sửa này, hoặc biểu giá EVN mặc định nếu dự án chưa từng lưu — đúng với cách hệ thống đã tính trước đây.
-          nextHistory.push(
-            savedTariffBaseline ?? {
-              applyDate: "",
-              voltageLevel: DEFAULT_VOLTAGE_LEVEL,
-              prices: tariffInputs(DEFAULT_VOLTAGE_LEVEL),
-            },
-          );
+        if (!hasEarlier && savedTariffBaseline) {
+          // Chưa có mốc nào trước ngày áp dụng: thêm mốc "biểu giá cũ" (không ngày) = biểu giá đã lưu trước lần sửa
+          // này, để các ngày trước mốc vẫn tính như cũ. Dự án chưa từng lưu biểu giá điện thì không thêm: biểu giá
+          // đầu tiên áp cho toàn bộ số liệu.
+          nextHistory.push(savedTariffBaseline);
         }
         const entry: TariffHistoryEntry = {
           applyDate: effectiveDate,

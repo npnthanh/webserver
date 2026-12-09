@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.5",
+    date: "2026-12-09",
+    changes: [
+      fix(
+        "Dự án chưa từng có biểu giá điện: biểu giá đầu tiên được áp dụng (từ mẫu hoặc tự nhập) nay tính cho toàn bộ số liệu, không còn tự chèn biểu giá khung giờ EVN mặc định cho các ngày trước ngày áp dụng (trước đây dự án tính theo bậc thang vẫn hiện thêm các khung Bình thường/Thấp điểm/Cao điểm).",
+      ),
+    ],
+  },
+  {
     version: "1.21.4",
     date: "2026-12-09",
     changes: [

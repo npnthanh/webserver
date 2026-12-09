@@ -86,7 +86,10 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
       const base = resolveTouPrices(costConfig.electricity?.voltageLevel, costConfig.electricity?.prices);
       const baseUnknown = parseTariffPrice(costConfig.electricity?.prices?.none);
       let history = [...(costConfig.tariffHistory ?? [])];
-      if (!history.some((item) => (item.applyDate || "0000-01-01") < effectiveDate)) {
+      // Mốc "biểu giá cũ" chỉ thêm khi dự án đã từng có biểu giá điện; dự án mới chưa có biểu giá thì mẫu đầu tiên
+      // áp cho toàn bộ số liệu (không chèn biểu giá EVN mặc định cho các ngày trước ngày áp dụng).
+      const hadTariff = Boolean(costConfig.electricity) || Boolean(costConfig.slots?.length) || history.length > 0;
+      if (hadTariff && !history.some((item) => (item.applyDate || "0000-01-01") < effectiveDate)) {
         history.push({
           applyDate: "",
           voltageLevel: costConfig.electricity ? base.levelId : DEFAULT_VOLTAGE_LEVEL,
