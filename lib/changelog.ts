@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.3",
+    date: "2026-12-09",
+    changes: [
+      fix("Đồng hồ gỡ khỏi một dự án rồi gắn sang dự án khác: dự án mới chỉ nhận số liệu, giá trị tức thời và cảnh báo từ lúc gắn; số liệu trước đó vẫn thuộc dự án cũ. Mốc gắn / gỡ tính tròn theo khung 15 phút (VD gắn lúc 10:46 thì tính từ 11:00) để hai dự án không chồng lấn. Đồng hồ lắp mới chưa từng gắn ở đâu vẫn giữ số liệu gửi về trước khi khai báo."),
+      fix("Cảnh báo mất kết nối / vượt ngưỡng không còn đánh giá trên số liệu trước lúc gắn đồng hồ. Điểm đo đang gắn đồng hồ đã gỡ từ dự án khác được tự đặt lại mốc và dọn cảnh báo cũ."),
+      fix("Dự án chưa có đồng hồ nào không còn hiện cảnh báo gateway của các dự án khác trong Nhật ký cảnh báo."),
+    ],
+  },
+  {
     version: "1.21.2",
     date: "2026-12-09",
     changes: [

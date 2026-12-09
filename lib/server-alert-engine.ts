@@ -2,7 +2,7 @@ import "server-only";
 import type { ResultSetHeader } from "mysql2";
 import { normalizeAlertConfig, ruleThresholdsForPoint } from "@/lib/alert-config";
 import { alertCategory } from "@/lib/alert-events";
-import { getProjectGatewayLatest } from "@/lib/gateway-store";
+import { currentAttachTimes, getProjectGatewayLatest } from "@/lib/gateway-store";
 import { METER_PARAMETERS, readMeterValue } from "@/lib/meter-parameters";
 import { emsDb, jsonField, queryRows } from "@/lib/server-db";
 import { notifyAlertEvent } from "@/lib/server-notifier";
@@ -249,9 +249,12 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
         }
       }
 
-      // 2. Đánh giá cảnh báo Mất kết nối (quá timeout cài đặt) & Kết nối trở lại cho từng node
+      // 2. Đánh giá cảnh báo Mất kết nối (quá timeout cài đặt) & Kết nối trở lại cho từng node.
+      // Chỉ xét bản tin từ lúc đồng hồ được gắn vào điểm đo (trước đó đồng hồ thuộc nơi khác, VD dự án cũ).
+      const attachFrom = await currentAttachTimes(pid).catch(() => new Map<string, string>());
       for (const meter of meterRows) {
         const pointId = asString(meter.id);
+        const attachedAt = attachFrom.get(pointId) ?? "2000-01-01 00:00:00";
         const pointName = asString(meter.name) || pointId;
         const rawSerial = asString(meter.serialNumber).replace(/^SN:\s*/i, "").trim();
         if (!rawSerial) continue;
@@ -272,12 +275,13 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
                  FROM gateway_samples
                 WHERE meter_id = ?
                   AND received_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ${GAP_SCAN_DAYS} DAY)
+                  AND received_at >= ?
              ) seq
             WHERE prev_at IS NOT NULL
               AND TIMESTAMPDIFF(SECOND, prev_at, received_at) > ?
             ORDER BY received_at DESC
             LIMIT ${GAP_SCAN_LIMIT}`,
-          [timeoutSeconds, rawSerial, timeoutSeconds],
+          [timeoutSeconds, rawSerial, attachedAt, timeoutSeconds],
         ).catch(() => null);
 
         const validGapKeys = new Set<string>();
@@ -355,6 +359,8 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
 
         const latestRow = latestRows[0];
         if (!latestRow) continue;
+        // Chưa có bản tin nào kể từ lúc gắn: chưa đánh giá mất kết nối theo bản tin của nơi gắn trước.
+        if (asString(latestRow.lastAt) < attachedAt) continue;
         const idleSec = asNumber(latestRow.idleSec);
         const stampKey = asString(latestRow.stampKey);
         const offlineAt = asString(latestRow.offlineAt);

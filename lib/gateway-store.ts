@@ -505,6 +505,55 @@ async function createSchema() {
       console.error("[gateway] chuyển ngưỡng cảnh báo về từng dự án thất bại", error);
     }
   }
+
+  // Một lần: điểm đo đang gắn một đồng hồ mà đồng hồ đó trước đây đã gắn ở điểm đo khác và đã được gỡ ra
+  // (có mốc gỡ trong meter_point_history) thì chỉ nhận dữ liệu từ mốc gỡ đó; xoá cảnh báo cũ trước mốc.
+  const attachFix = await queryRows<RowDataPacket>(
+    "SELECT version FROM schema_migrations WHERE version = '2026-12-09-meter-attach' LIMIT 1",
+  ).catch(() => null);
+  if (attachFix && attachFix.length === 0) {
+    try {
+      const points = await queryRows<RowDataPacket>(
+        `SELECT mp.project_id AS projectId, mp.id, d.category,
+                COALESCE(NULLIF(TRIM(mp.serial_number), ''), d.serial_number) AS serial
+           FROM meter_points mp
+           LEFT JOIN devices d ON d.id = mp.device_id`,
+      );
+      for (const point of points) {
+        const serial = String(point.serial ?? "").trim().replace(/^SN:\s*/i, "");
+        if (!serial) continue;
+        const own = await queryRows<RowDataPacket>(
+          "SELECT 1 AS ok FROM meter_point_history WHERE project_id = ? AND meter_point_id = ? LIMIT 1",
+          [point.projectId, point.id],
+        );
+        if (own.length) continue;
+        const [prior] = await queryRows<RowDataPacket>(
+          `SELECT DATE_FORMAT(MAX(valid_to), '%Y-%m-%d %H:%i:%s') AS leftAt
+             FROM meter_point_history
+            WHERE serial_number = ? AND valid_to IS NOT NULL
+              AND NOT (project_id = ? AND meter_point_id = ?)`,
+          [serial, point.projectId, point.id],
+        );
+        const leftAt = prior?.leftAt ? String(prior.leftAt) : "";
+        if (!leftAt) continue;
+        await emsDb.execute(
+          `INSERT INTO meter_point_history (project_id, meter_point_id, category, serial_number, valid_from, valid_to)
+           VALUES (?, ?, ?, ?, ?, NULL)`,
+          [point.projectId, point.id, String(point.category ?? "").trim() || "PM2230", serial, leftAt],
+        );
+        await emsDb
+          .execute("DELETE FROM alert_events WHERE project_id = ? AND meter_point_id = ? AND occurred_at < ?", [
+            point.projectId,
+            point.id,
+            leftAt,
+          ])
+          .catch(() => undefined);
+      }
+      await emsDb.query("INSERT IGNORE INTO schema_migrations (version) VALUES ('2026-12-09-meter-attach')");
+    } catch (error) {
+      console.error("[gateway] đặt mốc gắn đồng hồ cho điểm đo thất bại", error);
+    }
+  }
 }
 
 /** Ngưỡng Min / Max số trong cấu hình cảnh báo tức thời của dự án (project_settings.alertConfig). */
@@ -1524,11 +1573,23 @@ export async function getProjectGatewayAlertView(projectId: string) {
   await ensureGatewaySchema();
   const meterIds = await projectMeterIds(projectId).catch(() => [] as string[]);
   if (!meterIds.length) return { meterIds, gateways: [], alarms: [], thresholds: [] };
+  // Mốc gắn đồng hồ: dữ liệu / cảnh báo trước mốc là của nơi đồng hồ gắn trước đó (VD dự án cũ).
+  const attachByMeter = new Map<string, string>();
+  const attach = await currentAttachTimes(projectId);
+  for (const seg of await loadProjectMeterSegments(projectId).catch(() => [] as MeterHistorySegment[])) {
+    const from = attach.get(seg.pointId);
+    if (!seg.validTo && from) attachByMeter.set(seg.meterId, from);
+  }
+  const afterAttach = (meterId: unknown, at: unknown) => {
+    const from = attachByMeter.get(String(meterId));
+    return !from || String(at ?? "") >= from;
+  };
   const marks = meterIds.map(() => "?").join(", ");
   const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
   const [latestRows, alarmRows, thresholdRows] = await Promise.all([
     queryRows<RowDataPacket>(
-      `SELECT gateway_id, meter_model, meter_id, received_at, values_json
+      `SELECT gateway_id, meter_model, meter_id, received_at, values_json,
+              DATE_FORMAT(received_at, '%Y-%m-%d %H:%i:%s') AS receivedKey
          FROM gateway_meter_latest
         WHERE meter_id IN (${marks})
         ORDER BY received_at DESC`,
@@ -1550,6 +1611,7 @@ export async function getProjectGatewayAlertView(projectId: string) {
   const seen = new Set<string>();
   const gateways = latestRows
     .filter((row) => {
+      if (!afterAttach(row.meter_id, row.receivedKey)) return false;
       const id = String(row.meter_id);
       if (seen.has(id)) return false;
       seen.add(id);
@@ -1565,7 +1627,10 @@ export async function getProjectGatewayAlertView(projectId: string) {
   return {
     meterIds,
     gateways,
-    alarms: withAlarmNames(alarmRows.map(mapAlarm), await getAlarmCodeConfig()),
+    alarms: withAlarmNames(
+      alarmRows.filter((row) => afterAttach(row.meter_id, toUtcKey(row.created_at))).map(mapAlarm),
+      await getAlarmCodeConfig(),
+    ),
     thresholds: thresholdRows.map(mapThreshold),
   };
 }
@@ -2373,6 +2438,8 @@ export async function getProjectGatewayLatest(projectId: string): Promise<Projec
     return [];
   }
 
+  // Bản tin trước lúc gắn đồng hồ vào điểm đo (VD còn thuộc dự án cũ) không phải của điểm đo này.
+  const attachFrom = await currentAttachTimes(id);
   const pairs = new Map<string, { model: number; meterId: string; pointIds: string[] }>();
   for (const point of points) {
     const model = modelCodeForCategory(point.category ?? "");
@@ -2388,7 +2455,7 @@ export async function getProjectGatewayLatest(projectId: string): Promise<Projec
   await Promise.all(
     [...pairs.values()].map(async (pair) => {
       let rows = await queryRows<RowDataPacket>(
-        `SELECT received_at, values_json
+        `SELECT received_at, DATE_FORMAT(received_at, '%Y-%m-%d %H:%i:%s') AS receivedKey, values_json
            FROM gateway_meter_latest
           WHERE meter_id = ?
           ORDER BY received_at DESC
@@ -2397,7 +2464,7 @@ export async function getProjectGatewayLatest(projectId: string): Promise<Projec
       ).catch(() => []);
       if (!rows.length) {
         rows = await queryRows<RowDataPacket>(
-          `SELECT received_at, values_json
+          `SELECT received_at, DATE_FORMAT(received_at, '%Y-%m-%d %H:%i:%s') AS receivedKey, values_json
              FROM gateway_samples
             WHERE meter_id = ?
             ORDER BY received_at DESC, id DESC
@@ -2409,7 +2476,10 @@ export async function getProjectGatewayLatest(projectId: string): Promise<Projec
       if (!row) return;
       const values = numericValues(row.values_json);
       const at = receivedAtText(row.received_at);
+      const receivedKey = String(row.receivedKey ?? "");
       for (const meterPointId of pair.pointIds) {
+        const from = attachFrom.get(meterPointId);
+        if (from && receivedKey && receivedKey < from) continue;
         samples.push({ meterPointId, at, values });
       }
     }),
@@ -2458,6 +2528,18 @@ function vietnamMonthBounds(year: number, month: number) {
 /** Các đoạn đồng hồ (serial + khoảng hiệu lực) của từng điểm đo trong dự án. */
 export function getProjectMeterSegments(projectId: string) {
   return loadProjectMeterSegments(projectId);
+}
+
+/**
+ * Thời điểm (UTC "YYYY-MM-DD HH:MM:SS") đồng hồ hiện tại được gắn vào từng điểm đo. Dữ liệu trước mốc này
+ * không thuộc điểm đo. Điểm đo không có mốc (gắn từ trước khi hệ thống ghi lịch sử) thì không có trong map.
+ */
+export async function currentAttachTimes(projectId: string) {
+  const result = new Map<string, string>();
+  for (const seg of await loadProjectMeterSegments(projectId).catch(() => [] as MeterHistorySegment[])) {
+    if (!seg.validTo && seg.validFrom) result.set(seg.pointId, seg.validFrom);
+  }
+  return result;
 }
 
 /**
@@ -3034,6 +3116,12 @@ function numericValues(raw: unknown) {
     if (Number.isFinite(number)) values[key] = number;
   }
   return values;
+}
+
+/** created_at của gateway_alarms (ISO UTC dạng chuỗi) → "YYYY-MM-DD HH:MM:SS" để so với mốc gắn đồng hồ. */
+function toUtcKey(value: unknown) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 19).replace("T", " ");
+  return String(value ?? "").replace("T", " ").replace(/Z$/, "").slice(0, 19);
 }
 
 function receivedAtText(value: unknown) {

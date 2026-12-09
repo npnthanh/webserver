@@ -4,7 +4,7 @@ import { getAlarmCodeConfig, saveAlarmCodeConfig } from "@/lib/server-alarm-code
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { NextRequest } from "next/server";
 import { normalizeAccountRole } from "@/lib/accounts";
-import { getProjectsListTelemetry } from "@/lib/gateway-store";
+import { getProjectMeterSegments, getProjectsListTelemetry } from "@/lib/gateway-store";
 import { PROTOCOL_VERSION } from "@/lib/gateway-protocol";
 import {
   canAccessAdminProject,
@@ -885,25 +885,63 @@ async function getResource(resource: string, request: NextRequest) {
 
     // Bổ sung các bản ghi cảnh báo thực tế từ bảng gateway_alarms của các đồng hồ thuộc dự án
     try {
-      const gwRows = await queryRows<Row>(
-        `SELECT ga.id, ga.source, ga.gateway_id AS gatewayId, ga.meter_model AS meterModel,
+      const alarmColumns = `ga.id, ga.source, ga.gateway_id AS gatewayId, ga.meter_model AS meterModel,
                 ga.meter_id AS meterId, ga.occurred_at AS occurredAt, ga.created_at AS createdAt,
                 ga.alarm_code AS alarmCode, ga.alarm_name AS alarmName, ga.alarm_value AS alarmValue,
                 ga.alarm_type AS alarmType,
                 ga.parameter_name AS parameterName, ga.parameter_value AS parameterValue,
-                ga.min_value AS \`minValue\`, ga.max_value AS \`maxValue\`,
-                mp.id AS meterPointId, mp.project_id AS projectId, mp.code AS pointCode,
-                mp.name AS pointName, mp.utility
-           FROM gateway_alarms ga
-           LEFT JOIN devices d ON d.serial_number = ga.meter_id
-           LEFT JOIN meter_points mp
-             ON (mp.serial_number = ga.meter_id OR (d.id IS NOT NULL AND mp.device_id = d.id))
-            ${projectId ? "AND mp.project_id = ?" : ""}
-          ${projectId ? "WHERE mp.project_id = ? OR NOT EXISTS (SELECT 1 FROM meter_points WHERE project_id = ? AND (serial_number IS NOT NULL OR device_id IS NOT NULL))" : ""}
-          ORDER BY ga.id DESC
-          LIMIT 200`,
-        projectId ? [projectId, projectId, projectId] : [],
-      );
+                ga.min_value AS \`minValue\`, ga.max_value AS \`maxValue\``;
+      let gwRows: Row[] = [];
+      if (projectId) {
+        // Chỉ cảnh báo của đồng hồ thuộc dự án, trong đúng khoảng thời gian đồng hồ gắn vào điểm đo
+        // (đồng hồ chuyển từ dự án cũ sang thì cảnh báo trước lúc gắn vẫn thuộc dự án cũ).
+        const segments = await getProjectMeterSegments(projectId);
+        const meterIds = [...new Set(segments.map((seg) => seg.meterId))];
+        if (meterIds.length) {
+          const [alarmRows, pointRows] = await Promise.all([
+            queryRows<Row>(
+              `SELECT ${alarmColumns} FROM gateway_alarms ga
+                WHERE ga.meter_id IN (${meterIds.map(() => "?").join(", ")})
+                ORDER BY ga.id DESC
+                LIMIT 400`,
+              meterIds,
+            ),
+            queryRows<Row>("SELECT id, code, name, utility FROM meter_points WHERE project_id = ?", [projectId]),
+          ]);
+          for (const row of alarmRows) {
+            const at = asString(row.createdAt).replace("T", " ").replace(/Z$/, "").slice(0, 19);
+            const seg = segments.find(
+              (item) =>
+                item.meterId === asString(row.meterId) &&
+                (!item.validFrom || at >= item.validFrom) &&
+                (!item.validTo || at < item.validTo),
+            );
+            if (!seg) continue;
+            const point = pointRows.find((item) => asString(item.id) === seg.pointId);
+            gwRows.push({
+              ...row,
+              meterPointId: seg.pointId,
+              projectId,
+              pointCode: point?.code ?? null,
+              pointName: point?.name ?? null,
+              utility: point?.utility ?? null,
+            });
+            if (gwRows.length >= 200) break;
+          }
+        }
+      } else {
+        gwRows = await queryRows<Row>(
+          `SELECT ${alarmColumns},
+                  mp.id AS meterPointId, mp.project_id AS projectId, mp.code AS pointCode,
+                  mp.name AS pointName, mp.utility
+             FROM gateway_alarms ga
+             LEFT JOIN devices d ON d.serial_number = ga.meter_id
+             LEFT JOIN meter_points mp
+               ON (mp.serial_number = ga.meter_id OR (d.id IS NOT NULL AND mp.device_id = d.id))
+            ORDER BY ga.id DESC
+            LIMIT 200`,
+        );
+      }
 
       const alarmConfig = await getAlarmCodeConfig();
       for (const gw of gwRows) {
@@ -1564,6 +1602,9 @@ async function saveResource(resource: string, body: Row) {
     const deviceById = new Map(allDevices.map((d) => [String(d.id), d]));
     const oldByPoint = new Map(existingPoints.map((p) => [String(p.id), p]));
 
+    // Mốc gắn / gỡ đồng hồ làm tròn LÊN đầu khung 15 phút kế tiếp (giờ UTC, trùng khung 15 phút giờ Việt Nam):
+    // bảng tổng hợp 15 phút chia đúng tại mốc, dự án cũ nhận dữ liệu tới mốc, dự án mới tính từ mốc (không chồng lấn).
+    const cutAt = new Date(Math.ceil(Date.now() / 900_000) * 900_000).toISOString().slice(0, 19).replace("T", " ");
     await transaction(async (connection) => {
       for (const meter of meters) {
         const pointId = asString(meter.id);
@@ -1578,7 +1619,7 @@ async function saveResource(resource: string, body: Row) {
           // Gỡ đồng hồ khỏi điểm đo: giữ dữ liệu cũ (tới thời điểm gỡ), dữ liệu mới không tính cho điểm đo này nữa.
           const [closed] = await connection.execute(
             `UPDATE meter_point_history
-                SET valid_to = UTC_TIMESTAMP()
+                SET valid_to = '${cutAt}'
               WHERE project_id = ? AND meter_point_id = ? AND serial_number = ? AND valid_to IS NULL`,
             [projectId, pointId, oldSerial],
           );
@@ -1590,8 +1631,36 @@ async function saveResource(resource: string, body: Row) {
             );
             await connection.execute(
               `INSERT INTO meter_point_history (project_id, meter_point_id, category, serial_number, valid_from, valid_to)
-               VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())`,
+               VALUES (?, ?, ?, ?, ?, '${cutAt}')`,
               [projectId, pointId, oldCat, oldSerial, asString(lastRow?.lastTo) || "2020-01-01 00:00:00"],
+            );
+          }
+        }
+        if (!oldSerial && newSerial) {
+          // Gắn đồng hồ vào điểm đo (điểm đo mới hoặc trước đó chưa có đồng hồ).
+          // - Đồng hồ từng gắn ở điểm đo khác / dự án khác (có lịch sử): dữ liệu chỉ tính TỪ BÂY GIỜ, dữ liệu
+          //   trước đó thuộc nơi gắn cũ.
+          // - Đồng hồ chưa từng gắn ở đâu (lắp mới, gateway chạy trước khi khai báo dự án): giữ cả dữ liệu trước đó.
+          const [usedBefore] = await connection.query<RowDataPacket[]>(
+            "SELECT 1 AS ok FROM meter_point_history WHERE serial_number = ? LIMIT 1",
+            [newSerial],
+          );
+          await connection.execute(
+            `UPDATE meter_point_history SET valid_to = '${cutAt}'
+              WHERE project_id = ? AND meter_point_id = ? AND valid_to IS NULL`,
+            [projectId, pointId],
+          );
+          if (usedBefore.length) {
+            await connection.execute(
+              `INSERT INTO meter_point_history (project_id, meter_point_id, category, serial_number, valid_from, valid_to)
+               VALUES (?, ?, ?, ?, '${cutAt}', NULL)`,
+              [projectId, pointId, newCat, newSerial],
+            );
+          } else {
+            await connection.execute(
+              `INSERT INTO meter_point_history (project_id, meter_point_id, category, serial_number, valid_from, valid_to)
+               VALUES (?, ?, ?, ?, '2020-01-01 00:00:00', NULL)`,
+              [projectId, pointId, newCat, newSerial],
             );
           }
         }
@@ -1599,7 +1668,7 @@ async function saveResource(resource: string, body: Row) {
           // Đóng hiệu lực của đồng hồ cũ tại thời điểm thay thế
           const [updated] = await connection.execute(
             `UPDATE meter_point_history
-                SET valid_to = UTC_TIMESTAMP()
+                SET valid_to = '${cutAt}'
               WHERE project_id = ? AND meter_point_id = ? AND serial_number = ? AND valid_to IS NULL`,
             [projectId, pointId, oldSerial],
           );
@@ -1607,15 +1676,35 @@ async function saveResource(resource: string, body: Row) {
           if (affected === 0) {
             await connection.execute(
               `INSERT INTO meter_point_history (project_id, meter_point_id, category, serial_number, valid_from, valid_to)
-               VALUES (?, ?, ?, ?, '2020-01-01 00:00:00', UTC_TIMESTAMP())`,
+               VALUES (?, ?, ?, ?, '2020-01-01 00:00:00', '${cutAt}')`,
               [projectId, pointId, oldCat, oldSerial],
             );
           }
           // Mở hiệu lực cho đồng hồ mới
           await connection.execute(
             `INSERT INTO meter_point_history (project_id, meter_point_id, category, serial_number, valid_from, valid_to)
-             VALUES (?, ?, ?, ?, UTC_TIMESTAMP(), NULL)`,
+             VALUES (?, ?, ?, ?, '${cutAt}', NULL)`,
             [projectId, pointId, newCat, newSerial],
+          );
+        }
+      }
+
+      // Điểm đo bị xoá hẳn khi đang gắn đồng hồ: ghi mốc gỡ (để biết đồng hồ rời dự án lúc nào).
+      const keptIds = new Set(meters.map((meter) => asString(meter.id)));
+      for (const prev of existingPoints) {
+        const pointId = asString(prev.id);
+        const serial = asString(prev.serialNumber).trim().replace(/^SN:\s*/i, "");
+        if (keptIds.has(pointId) || !serial) continue;
+        const [closed] = await connection.execute(
+          `UPDATE meter_point_history SET valid_to = '${cutAt}'
+            WHERE project_id = ? AND meter_point_id = ? AND valid_to IS NULL`,
+          [projectId, pointId],
+        );
+        if (((closed as { affectedRows?: number }).affectedRows ?? 0) === 0) {
+          await connection.execute(
+            `INSERT INTO meter_point_history (project_id, meter_point_id, category, serial_number, valid_from, valid_to)
+             VALUES (?, ?, ?, ?, '2020-01-01 00:00:00', '${cutAt}')`,
+            [projectId, pointId, asString(prev.category).trim() || "PM2230", serial],
           );
         }
       }
