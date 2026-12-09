@@ -21,6 +21,21 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.0",
+    date: "2026-12-10",
+    changes: [
+      add(
+        "Mọi danh sách dữ liệu đều có phân trang và ô chọn số dòng mỗi trang (10/20/50/100); lựa chọn được ghi nhớ riêng cho từng danh sách.",
+      ),
+      add(
+        "Vùng bản tin lỗi ở trang Gateway lật trang ngay trên máy chủ, xem được tới 10.000 bản tin mới nhất thay vì chỉ vài dòng gần nhất.",
+      ),
+      improve(
+        "Áp dụng cho: dự án, đồng hồ, tài khoản, hệ số phát thải, điểm đo, loại điểm đo, model đồng hồ, danh sách bị chặn đăng nhập, nguồn phát thải, cảnh báo, tài khoản khách hàng và bảng số liệu biểu đồ.",
+      ),
+    ],
+  },
+  {
     version: "2.3.3",
     date: "2026-12-10",
     changes: [

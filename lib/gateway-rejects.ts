@@ -188,25 +188,39 @@ export type RejectSummary = {
   count: number;
   oldestAt: string | null;
   byDisposition: Record<string, number>;
+  /** Trang bản tin lỗi đang xem (mới nhất trước). */
   latest: RejectView[];
+  /** Số bản tin được phép xem qua phân trang (tối đa REJECT_VIEW_LIMIT bản mới nhất). */
+  viewable: number;
+  page: number;
+  size: number;
 };
 
-export async function getRejectSummary(limit = 50): Promise<RejectSummary> {
+/** Chỉ cho lật trang trong chừng này bản tin lỗi mới nhất (bảng có thể rất lớn). */
+export const REJECT_VIEW_LIMIT = 10_000;
+
+export async function getRejectSummary(options: { page?: number; size?: number } = {}): Promise<RejectSummary> {
+  const size = Math.max(1, Math.min(100, Math.trunc(options.size ?? 20) || 20));
   await ensureSchema();
   const capBytes = (await getRejectCapMb()) * 1024 * 1024;
-  const [[stat], groups, latest] = await Promise.all([
+  const [[stat], groups] = await Promise.all([
     queryRows<RowDataPacket>(
       `SELECT COALESCE(SUM(row_bytes), 0) AS total, COUNT(*) AS n,
               DATE_FORMAT(MIN(received_at), '%Y-%m-%dT%H:%i:%s.%fZ') AS oldest
          FROM gateway_rejects`,
     ),
     queryRows<RowDataPacket>("SELECT disposition, COUNT(*) AS n FROM gateway_rejects GROUP BY disposition"),
-    queryRows<RowDataPacket>(
-      `SELECT id, DATE_FORMAT(received_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS at, disposition, reason, gateway_id,
-              meter_id, source_ip, raw_length, raw_text
-         FROM gateway_rejects ORDER BY id DESC LIMIT ${Math.max(1, Math.min(200, Math.trunc(limit)))}`,
-    ),
   ]);
+  const viewable = Math.min(Number(stat?.n ?? 0), REJECT_VIEW_LIMIT);
+  // Kẹp trang theo số bản tin thực có để không trả về trang rỗng.
+  const maxPage = Math.max(1, Math.ceil(viewable / size));
+  const page = Math.max(1, Math.min(maxPage, Math.trunc(options.page ?? 1) || 1));
+  const offset = (page - 1) * size;
+  const latest = await queryRows<RowDataPacket>(
+    `SELECT id, DATE_FORMAT(received_at, '%Y-%m-%dT%H:%i:%s.%fZ') AS at, disposition, reason, gateway_id,
+            meter_id, source_ip, raw_length, raw_text
+       FROM gateway_rejects ORDER BY id DESC LIMIT ${size} OFFSET ${offset}`,
+  );
   const iso = (value: unknown) => (value ? String(value).replace(/(\.\d{3})\d*Z$/, "$1Z") : null);
   return {
     usedBytes: Number(stat?.total ?? 0),
@@ -214,6 +228,9 @@ export async function getRejectSummary(limit = 50): Promise<RejectSummary> {
     count: Number(stat?.n ?? 0),
     oldestAt: iso(stat?.oldest),
     byDisposition: Object.fromEntries(groups.map((row) => [String(row.disposition), Number(row.n)])),
+    viewable,
+    page,
+    size,
     latest: latest.map((row) => ({
       id: Number(row.id),
       receivedAt: iso(row.at) ?? "",

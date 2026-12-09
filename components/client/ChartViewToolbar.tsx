@@ -1,5 +1,6 @@
 "use client";
 
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { exportToExcel, type ExcelCellValue } from "@/lib/excel-export";
 import { chartTimeLabel, type ChartSample } from "@/lib/gateway-series";
 import { formatAppNumber } from "@/lib/number-format";
@@ -113,6 +114,7 @@ export function ChartDataTable({
   rowCountLabel?: string;
   emptyMessage?: string;
 }) {
+  const paging = usePagination(rows, "chart-table", 50);
   const handleExport = () => {
     exportToExcel({
       filename,
@@ -165,8 +167,8 @@ export function ChartDataTable({
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((row, rowIdx) => (
-                <tr key={`${row.label}-${rowIdx}`} className="text-ink-2 hover:bg-canvas/70">
+              {paging.rows.map((row, rowIdx) => (
+                <tr key={`${row.label}-${paging.start + rowIdx}`} className="text-ink-2 hover:bg-canvas/70">
                   <td className="px-3 py-2 font-medium whitespace-nowrap text-ink-2">
                     {row.label}
                   </td>
@@ -186,6 +188,16 @@ export function ChartDataTable({
           </table>
         </div>
       )}
+      {rows.length > 0 ? (
+        <Pagination
+          page={paging.page}
+          total={paging.total}
+          size={paging.size}
+          onPage={paging.setPage}
+          onSize={paging.setSize}
+          className="mt-2.5"
+        />
+      ) : null}
     </div>
   );
 }

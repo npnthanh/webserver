@@ -1,5 +1,6 @@
 "use client";
 
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -14,7 +15,6 @@ import {
   type DeviceKind,
 } from "@/lib/devices";
 
-const PAGE_SIZE = 10;
 
 export function DeviceList() {
   // Nút Thêm / Sửa / Xoá theo Cấu hình phân quyền (server cũng chặn).
@@ -27,7 +27,6 @@ export function DeviceList() {
   /** "all" | "none" (chưa gắn dự án nào) | mã dự án */
   const [project, setProject] = useState("all");
   const [view, setView] = useState<"list" | "grid">("list");
-  const [page, setPage] = useState(1);
   const [devices, setDevices] = useState<CatalogDevice[]>([]);
   const [deviceToDelete, setDeviceToDelete] = useState<CatalogDevice | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -75,10 +74,8 @@ export function DeviceList() {
   }, [brand, devices, type, project]);
   const isFiltering = brand !== "all" || type !== "all" || project !== "all";
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const rows = filtered.slice(start, start + PAGE_SIZE);
+  const paging = usePagination(filtered, "devices", 20);
+  const { rows, setPage } = paging;
 
   async function removeDevice(id: string) {
     setDeleteError("");
@@ -317,17 +314,15 @@ export function DeviceList() {
         )}
 
         {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted bg-surface">
-          <p>
-            Hiển thị {filtered.length === 0 ? 0 : start + 1}-
-            {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} đồng hồ
-          </p>
-          <Pagination
-            page={currentPage}
-            totalPages={totalPages}
-            onChange={setPage}
+        <Pagination
+            page={paging.page}
+            total={paging.total}
+            size={paging.size}
+            onPage={paging.setPage}
+            onSize={paging.setSize}
+            unit="đồng hồ"
+            className="border-t border-line bg-surface px-5 py-3.5"
           />
-        </div>
       </section>
 
       <ConfirmDialog
@@ -439,67 +434,6 @@ function ToolbarButton({
   );
 }
 
-function Pagination({
-  page,
-  totalPages,
-  onChange,
-}: {
-  page: number;
-  totalPages: number;
-  onChange: (page: number) => void;
-}) {
-  const items: Array<number | "…"> = [];
-  if (totalPages <= 5) {
-    for (let i = 1; i <= totalPages; i++) items.push(i);
-  } else if (page <= 3) {
-    items.push(1, 2, 3, "…", totalPages);
-  } else if (page >= totalPages - 2) {
-    items.push(1, "…", totalPages - 2, totalPages - 1, totalPages);
-  } else {
-    items.push(1, "…", page, "…", totalPages);
-  }
-
-  return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        disabled={page === 1}
-        onClick={() => onChange(page - 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas disabled:opacity-30 transition-colors"
-      >
-        ‹
-      </button>
-      {items.map((item, idx) =>
-        item === "…" ? (
-          <span key={`e-${idx}`} className="px-1 text-muted">
-            …
-          </span>
-        ) : (
-          <button
-            key={item}
-            type="button"
-            onClick={() => onChange(item)}
-            className={`h-8 min-w-8 rounded-lg px-2 text-xs font-semibold transition-colors ${
-              item === page
-                ? "bg-brand text-white shadow-xs"
-                : "border border-line bg-surface text-ink-2 hover:bg-canvas"
-            }`}
-          >
-            {item}
-          </button>
-        ),
-      )}
-      <button
-        type="button"
-        disabled={page === totalPages}
-        onClick={() => onChange(page + 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas disabled:opacity-30 transition-colors"
-      >
-        ›
-      </button>
-    </div>
-  );
-}
 
 function getKindIcon(kind?: string) {
   switch (kind) {

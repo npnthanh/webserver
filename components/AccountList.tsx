@@ -1,5 +1,6 @@
 "use client";
 
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/useAuth";
@@ -16,7 +17,6 @@ import { canManageAccountRole, hasPermission, isAdminRole } from "@/lib/permissi
 import { hydrateProjects, loadProjects, type Project } from "@/lib/projects";
 import { hydrateRoles, roleDisplayName, type RoleDefinition } from "@/lib/roles";
 
-const PAGE_SIZE = 6;
 
 const ROLE_STYLE: Record<"Admin" | "other", string> = {
   Admin: "bg-ink text-surface shadow-xs",
@@ -32,7 +32,6 @@ export function AccountList() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
   const [deleteError, setDeleteError] = useState("");
 
@@ -79,11 +78,8 @@ export function AccountList() {
     );
   }, [accounts, query, roles]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const pageRows = filtered.slice(start, start + PAGE_SIZE);
-  const pageNumbers = visiblePages(currentPage, totalPages);
+  const paging = usePagination(filtered, "accounts", 20);
+  const { rows: pageRows, setPage } = paging;
 
   return (
     <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8 font-sans">
@@ -246,34 +242,15 @@ export function AccountList() {
         </div>
 
         {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted bg-surface">
-          <p>
-            Hiển thị {filtered.length === 0 ? 0 : start + 1}-
-            {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} tài khoản
-          </p>
-          <div className="flex items-center gap-1">
-            <PageBtn disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-              ‹
-            </PageBtn>
-            {pageNumbers.map((p, idx) =>
-              p === "ellipsis" ? (
-                <span key={`e-${idx}`} className="px-1 text-muted">
-                  …
-                </span>
-              ) : (
-                <PageBtn key={p} active={p === currentPage} onClick={() => setPage(p)}>
-                  {p}
-                </PageBtn>
-              ),
-            )}
-            <PageBtn
-              disabled={currentPage === totalPages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              ›
-            </PageBtn>
-          </div>
-        </div>
+        <Pagination
+            page={paging.page}
+            total={paging.total}
+            size={paging.size}
+            onPage={paging.setPage}
+            onSize={paging.setSize}
+            unit="tài khoản"
+            className="border-t border-line bg-surface px-5 py-3.5"
+          />
       </section>
 
       {isAdminRole(session) ? <LoginGuardPanel /> : null}
@@ -300,44 +277,7 @@ export function AccountList() {
   );
 }
 
-function visiblePages(current: number, total: number): Array<number | "ellipsis"> {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const items: Array<number | "ellipsis"> = [1];
-  if (current > 3) items.push("ellipsis");
-  for (let n = Math.max(2, current - 1); n <= Math.min(total - 1, current + 1); n += 1) {
-    items.push(n);
-  }
-  if (current < total - 2) items.push("ellipsis");
-  items.push(total);
-  return items;
-}
 
-function PageBtn({
-  children,
-  onClick,
-  active = false,
-  disabled = false,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  active?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors disabled:opacity-30 ${
-        active
-          ? "bg-brand text-white shadow-xs"
-          : "border border-line bg-surface text-ink-2 hover:bg-canvas"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 function SearchIcon({ className }: { className?: string }) {
   return (

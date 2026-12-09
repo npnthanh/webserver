@@ -47,7 +47,12 @@ export async function GET(request: NextRequest) {
     const mac = await getMacSettings();
     // Vùng bản tin lỗi: chỉ trang Gateway xin (rejects=1), người có quyền xem nhật ký gateway.
     const rejects =
-      access.packets && request.nextUrl.searchParams.get("rejects") === "1" ? await getRejectSummary() : undefined;
+      access.packets && request.nextUrl.searchParams.get("rejects") === "1"
+        ? await getRejectSummary({
+            page: Number(request.nextUrl.searchParams.get("rejectsPage")) || 1,
+            size: Number(request.nextUrl.searchParams.get("rejectsSize")) || 20,
+          })
+        : undefined;
     return Response.json({
       rejects,
       ...data,

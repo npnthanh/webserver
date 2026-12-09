@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { dbFetch } from "@/lib/db-client";
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 
 type Source = "xff-1" | "xff-2" | "xff-3" | "x-real-ip" | "peer";
 type State = {
@@ -34,6 +35,8 @@ function waitLabel(seconds: number) {
 }
 
 /** Quản trị người dùng → Bảo vệ đăng nhập (chỉ Admin): ai đang bị chặn, gỡ chặn, bật giới hạn theo IP. */
+const EMPTY_BLOCKED: State["blocked"] = [];
+
 export function LoginGuardPanel() {
   const [state, setState] = useState<State | null>(null);
   /** Kết quả thử giả mạo: nguồn trả lại đúng IP giả là không tin được. */
@@ -61,6 +64,9 @@ export function LoginGuardPanel() {
     };
   }, [refresh]);
 
+  const blocked = state?.blocked ?? EMPTY_BLOCKED;
+  const paging = usePagination(blocked, "login-blocked", 10);
+
   async function send(body: Record<string, unknown>, headers?: Record<string, string>) {
     setBusy(true);
     try {
@@ -84,7 +90,7 @@ export function LoginGuardPanel() {
   }
 
   if (!state) return null;
-  const { settings, sources, blocked } = state;
+  const { settings, sources } = state;
   const available = (Object.keys(SOURCE_LABELS) as Source[]).filter((key) => sources[key] || (forged && forged[key]));
   const unsafe = (key: Source) => forged !== null && forged[key] === PROBE;
   const chosen = source ?? settings.source;
@@ -185,7 +191,7 @@ export function LoginGuardPanel() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {blocked.map((item, index) => (
+              {paging.rows.map((item, index) => (
                 <tr key={`${item.kind}-${item.accountKey ?? item.ip}-${index}`}>
                   <td className="px-3 py-2 text-ink-2">
                     {item.kind === "ip" ? (
@@ -227,6 +233,15 @@ export function LoginGuardPanel() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={paging.page}
+            total={paging.total}
+            size={paging.size}
+            onPage={paging.setPage}
+            onSize={paging.setSize}
+            unit="mục bị chặn"
+            className="border-t border-line px-3 py-2.5"
+          />
         </div>
       )}
     </section>

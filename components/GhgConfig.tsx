@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import {
   formatFactorValue,
   hydrateFactorGroups,
@@ -284,6 +285,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       tableFilter === "all" ? sources : sources.filter((item) => item.scope === tableFilter),
     [sources, tableFilter],
   );
+  const sourcePaging = usePagination(visibleSources, "ghg-sources", 20);
 
   function applyGroup(group: FactorGroup) {
     setFactorGroupId(group.id);
@@ -1101,7 +1103,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               </tr>
             </thead>
             <tbody>
-              {visibleSources.map((source) => {
+              {sourcePaging.rows.map((source) => {
                 const MethodIcon = methodIcons[source.method];
                 const sourceGroup = groups.find((group) => group.id === groupIdFromFactor(source.factorId));
                 return (
@@ -1169,6 +1171,17 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             </tbody>
           </table>
         </div>
+        {visibleSources.length > 0 ? (
+          <Pagination
+            page={sourcePaging.page}
+            total={sourcePaging.total}
+            size={sourcePaging.size}
+            onPage={sourcePaging.setPage}
+            onSize={sourcePaging.setSize}
+            unit="nguồn phát thải"
+            className="border-t border-line px-5 py-3"
+          />
+        ) : null}
       </section>
       )}
     </div>

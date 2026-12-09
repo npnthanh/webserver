@@ -1,5 +1,6 @@
 "use client";
 
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { EmissionTabs } from "@/components/EmissionTabs";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/useAuth";
@@ -14,7 +15,6 @@ import {
   type GasKey,
 } from "@/lib/emission-factors";
 
-const PAGE_SIZE = 4;
 
 const GAS_META: Record<GasKey, { label: string; className: string }> = {
   co2: { label: "CO₂", className: "bg-brand-soft text-brand border-brand/30" },
@@ -39,7 +39,6 @@ export function EmissionFactors() {
   const canDelete = hasPermission(session, "emissionFactors.delete");
   const [groups, setGroups] = useState<FactorGroup[]>([]);
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
   const [groupToDelete, setGroupToDelete] = useState<FactorGroup | null>(null);
 
   useEffect(() => {
@@ -56,10 +55,8 @@ export function EmissionFactors() {
     );
   }, [groups, query]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const pageRows = filtered.slice(start, start + PAGE_SIZE);
+  const paging = usePagination(filtered, "emission-factors", 10);
+  const { rows: pageRows, setPage } = paging;
 
   return (
     <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8 font-sans">
@@ -200,59 +197,20 @@ export function EmissionFactors() {
         </div>
 
         {/* Pagination */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3.5 text-xs text-muted bg-surface">
-          <p>
-            Hiển thị {filtered.length === 0 ? 0 : start + 1}-
-            {Math.min(start + PAGE_SIZE, filtered.length)} trên tổng số {filtered.length} nhóm hệ số
-          </p>
-          <div className="flex items-center gap-1">
-            <PageBtn disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-              ‹
-            </PageBtn>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-              <PageBtn key={n} active={n === currentPage} onClick={() => setPage(n)}>
-                {n}
-              </PageBtn>
-            ))}
-            <PageBtn
-              disabled={currentPage === totalPages}
-              onClick={() => setPage(currentPage + 1)}
-            >
-              ›
-            </PageBtn>
-          </div>
-        </div>
+        <Pagination
+            page={paging.page}
+            total={paging.total}
+            size={paging.size}
+            onPage={paging.setPage}
+            onSize={paging.setSize}
+            unit="nhóm hệ số"
+            className="border-t border-line bg-surface px-5 py-3.5"
+          />
       </section>
     </div>
   );
 }
 
-function PageBtn({
-  children,
-  onClick,
-  active = false,
-  disabled = false,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  active?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-semibold transition-colors disabled:opacity-30 ${
-        active
-          ? "bg-brand text-white shadow-xs"
-          : "border border-line bg-surface text-ink-2 hover:bg-canvas"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 function SearchIcon({ className }: { className?: string }) {
   return (

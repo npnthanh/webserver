@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Pagination, usePageSize } from "@/components/ui/Pagination";
 import {
   DISPOSITION_LABEL,
   INTERNET_LABEL,
@@ -67,7 +68,13 @@ type RejectSummary = {
   oldestAt: string | null;
   byDisposition: Record<string, number>;
   latest: RejectView[];
+  viewable: number;
+  page: number;
+  size: number;
 };
+
+/** Khớp REJECT_VIEW_LIMIT ở lib/gateway-rejects.ts. */
+const REJECT_VIEW_LIMIT = 10_000;
 
 type GatewayConsoleData = {
   serverTime: string;
@@ -92,6 +99,10 @@ function isGatewayOnline(device: GatewayDeviceView) {
 
 export function GatewayConsole() {
   const [state, setState] = useState<LoadState>({ data: null, error: "", loading: true });
+  // Trang / số dòng của vùng bản tin lỗi (lật trang phía server).
+  const [rejectPage, setRejectPage] = useState(1);
+  const [rejectSize, setRejectSize] = usePageSize("gateway-rejects", 20);
+  const rejectPaging = useRef({ page: 1, size: rejectSize });
   const [selectedId, setSelectedId] = useState("");
   const [picked, setPicked] = useState(false);
   const [draftId, setDraftId] = useState("");
@@ -108,7 +119,10 @@ export function GatewayConsole() {
   async function load(options?: { silent?: boolean }) {
     if (!options?.silent) setState((current) => ({ ...current, loading: true, error: "" }));
     try {
-      const response = await fetch(`/api/gateway/console?rejects=1`, { cache: "no-store" });
+      const { page, size } = rejectPaging.current;
+      const response = await fetch(`/api/gateway/console?rejects=1&rejectsPage=${page}&rejectsSize=${size}`, {
+        cache: "no-store",
+      });
       const payload = (await response.json()) as GatewayConsoleData & { error?: string };
       if (!response.ok) throw new Error(payload.error || "Không thể tải dữ liệu gateway.");
       setState({ data: payload, error: "", loading: false });
@@ -123,8 +137,15 @@ export function GatewayConsole() {
     }
   }
 
+  // Lần tải đầu và mỗi khi đổi trang / số dòng của vùng bản tin lỗi.
   useEffect(() => {
-    void load();
+    const first = rejectPaging.current.page === rejectPage && rejectPaging.current.size === rejectSize && !state.data;
+    rejectPaging.current = { page: rejectPage, size: rejectSize };
+    void load({ silent: !first });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rejectPage, rejectSize]);
+
+  useEffect(() => {
     // Tự làm mới trạng thái trực tuyến/ngoại tuyến (gateway gửi mặc định 30 giây/lần).
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void load({ silent: true });
@@ -452,7 +473,17 @@ export function GatewayConsole() {
           </section>
 
           {data.mac ? <MacPanel info={data.mac} onSaved={() => void load({ silent: true })} /> : null}
-          {data.rejects ? <RejectPanel info={data.rejects} onChanged={() => void load({ silent: true })} /> : null}
+          {data.rejects ? (
+            <RejectPanel
+              info={data.rejects}
+              onChanged={() => void load({ silent: true })}
+              onPage={setRejectPage}
+              onSize={(size) => {
+                setRejectSize(size);
+                setRejectPage(1);
+              }}
+            />
+          ) : null}
         </>
       )}
     </div>
@@ -468,7 +499,17 @@ function formatMb(bytes: number) {
  * Vùng bản tin lỗi: bản tin bị bỏ qua (sai CRC / MAC, sai định dạng, trùng, đồng hồ chưa khai báo…) lưu riêng,
  * giới hạn dung lượng, đầy thì xoá dần bản cũ nhất.
  */
-function RejectPanel({ info, onChanged }: { info: RejectSummary; onChanged: () => void }) {
+function RejectPanel({
+  info,
+  onChanged,
+  onPage,
+  onSize,
+}: {
+  info: RejectSummary;
+  onChanged: () => void;
+  onPage: (page: number) => void;
+  onSize: (size: number) => void;
+}) {
   const capMb = Math.round(info.capBytes / 1024 / 1024);
   const [cap, setCap] = useState(String(capMb));
   const [saving, setSaving] = useState(false);
@@ -570,7 +611,16 @@ function RejectPanel({ info, onChanged }: { info: RejectSummary; onChanged: () =
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-muted">Hiện {info.latest.length} bản tin lỗi mới nhất.</p>
+          <Pagination
+            page={info.page}
+            total={info.viewable}
+            size={info.size}
+            onPage={onPage}
+            onSize={onSize}
+            unit="bản tin lỗi"
+            note={info.count > REJECT_VIEW_LIMIT ? `chỉ xem được ${REJECT_VIEW_LIMIT.toLocaleString("vi-VN")} bản mới nhất` : undefined}
+            className="mt-3 border-t border-line pt-3"
+          />
         </div>
       ) : (
         <Empty text="Chưa có bản tin lỗi nào." />

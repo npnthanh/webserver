@@ -1,5 +1,6 @@
 "use client";
 
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import Link from "next/link";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -58,7 +59,6 @@ type MeterPoint = {
   children?: MeterPoint[];
 };
 
-const PAGE_SIZE = 10;
 
 function flatten(points: MeterPoint[]): MeterPoint[] {
   return points.flatMap((p) => [p, ...(p.children ?? [])]);
@@ -108,7 +108,6 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
   const energies = useMemo<MeterType[]>(() => resolveMeterTypes(project), [project]);
   const [query, setQuery] = useState("");
   const [deviceType, setDeviceType] = useState("all");
-  const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [basePoints, setBasePoints] = useState<MeterPoint[]>([]);
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
@@ -263,10 +262,8 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
     return next;
   }, [activeType, allPoints, energies, meterDataReady, query]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRoots.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const start = (currentPage - 1) * PAGE_SIZE;
-  const pageRows = filteredRoots.slice(start, start + PAGE_SIZE);
+  const paging = usePagination(filteredRoots, "project-meters", 20);
+  const { rows: pageRows, setPage } = paging;
 
   const suspectByPoint = useMemo(() => {
     const map = new Map<string, MeterResetSuspect>();
@@ -426,39 +423,15 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-muted">
-              <p>
-                Đang hiển thị {filteredRoots.length === 0 ? 0 : start + 1}-
-                {Math.min(start + PAGE_SIZE, filteredRoots.length)} trên tổng số{" "}
-                {filteredRoots.length} điểm đo
-              </p>
-              <div className="flex items-center gap-1">
-                <PageBtn disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
-                  ‹
-                </PageBtn>
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter((n) => n <= 3 || n === totalPages)
-                  .map((n, idx, arr) => {
-                    const prev = arr[idx - 1];
-                    return (
-                      <span key={n} className="contents">
-                        {prev && n - prev > 1 && (
-                          <span className="px-1 text-muted">…</span>
-                        )}
-                        <PageBtn active={n === currentPage} onClick={() => setPage(n)}>
-                          {n}
-                        </PageBtn>
-                      </span>
-                    );
-                  })}
-                <PageBtn
-                  disabled={currentPage === totalPages}
-                  onClick={() => setPage(currentPage + 1)}
-                >
-                  ›
-                </PageBtn>
-              </div>
-            </div>
+            <Pagination
+            page={paging.page}
+            total={paging.total}
+            size={paging.size}
+            onPage={paging.setPage}
+            onSize={paging.setSize}
+            unit="điểm đo"
+            className="px-5 py-4"
+          />
           </section>
 
       {replacing ? (
@@ -703,30 +676,6 @@ function StatCard({
   );
 }
 
-function PageBtn({
-  children,
-  onClick,
-  active = false,
-  disabled = false,
-}: {
-  children: ReactNode;
-  onClick: () => void;
-  active?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-sm font-semibold disabled:opacity-40 transition-colors ${
-        active ? "bg-brand text-white shadow-xs" : "text-ink-2 hover:bg-subtle"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 const kindIcons: Record<DeviceKind, (props: { className?: string }) => ReactNode> = {
   meter: RadioIcon,

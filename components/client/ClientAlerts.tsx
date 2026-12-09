@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import type { Project } from "@/lib/projects";
 import {
   alertCategory,
@@ -357,6 +358,7 @@ export function ClientAlerts({ project }: { project: Project }) {
     (v) => v !== "all",
   ).length;
 
+  const alertPaging = usePagination(filteredAlerts, "client-alerts", 20);
   const monthLabel =
     selectedMonth === "all"
       ? "Tất cả các tháng"
@@ -651,7 +653,7 @@ export function ClientAlerts({ project }: { project: Project }) {
               </p>
             </div>
           ) : (
-            filteredAlerts.map((item) => (
+            alertPaging.rows.map((item) => (
               <article
                 key={item.id}
                 className="rounded-xl border border-line bg-surface p-3.5 shadow-xs space-y-2"
@@ -757,7 +759,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                     </td>
                   </tr>
                 ) : (
-                  filteredAlerts.map((item) => (
+                  alertPaging.rows.map((item) => (
                     <tr key={item.id} className="transition-colors hover:bg-canvas/80">
                       {/* Thời điểm phát sinh */}
                       <td className="px-4 py-3.5 font-mono text-xs font-semibold whitespace-nowrap text-ink">
@@ -852,6 +854,17 @@ export function ClientAlerts({ project }: { project: Project }) {
             </table>
           </div>
         </div>
+        {filteredAlerts.length > 0 ? (
+          <Pagination
+            page={alertPaging.page}
+            total={alertPaging.total}
+            size={alertPaging.size}
+            onPage={alertPaging.setPage}
+            onSize={alertPaging.setSize}
+            unit="cảnh báo"
+            className="mt-3 rounded-card border border-line bg-surface px-4 py-3"
+          />
+        ) : null}
       </div>
     </div>
   );

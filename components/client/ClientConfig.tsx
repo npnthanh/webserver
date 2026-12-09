@@ -4,6 +4,7 @@ import { DeleteButton } from "@/components/ui/DeleteButton";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import {
   buildMeterDepthMap,
@@ -3028,6 +3029,7 @@ function AccountsPanel({
       }),
     ];
   }, [accounts, projectId]);
+  const accountPaging = usePagination(displayAccounts, "client-accounts", 10);
 
   const isEditingPrimary = editingId === `cus-${projectId}`;
 
@@ -3244,7 +3246,7 @@ function AccountsPanel({
             </tr>
           </thead>
           <tbody>
-            {displayAccounts.map((row) => {
+            {accountPaging.rows.map((row) => {
               const isPrimaryAdmin = row.id === `cus-${projectId}`;
               const roleLabel = normalizeCustomerRole(row.role, isPrimaryAdmin);
               return (
@@ -3312,6 +3314,15 @@ function AccountsPanel({
           </tbody>
         </table>
       </div>
+      <Pagination
+        page={accountPaging.page}
+        total={accountPaging.total}
+        size={accountPaging.size}
+        onPage={accountPaging.setPage}
+        onSize={accountPaging.setSize}
+        unit="tài khoản"
+        className="mt-3 border-t border-line pt-3"
+      />
     </div>
   );
 }

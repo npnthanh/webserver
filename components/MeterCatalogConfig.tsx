@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Pagination, usePagination } from "@/components/ui/Pagination";
 import {
   hydrateMeterModels,
   loadGatewayProtocolVersions,
@@ -88,6 +89,8 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
     () => sortByCodes(models, modelSort, (item) => [typeCodeByName.get(item.meterType) ?? null, item.modelCode]),
     [models, modelSort, typeCodeByName],
   );
+  const typePaging = usePagination(sortedTypes, "meter-types", 20);
+  const modelPaging = usePagination(sortedModels, "meter-models", 20);
 
   const brandOptions = useMemo(
     () => Array.from(new Set(models.map((item) => item.brand))).sort((a, b) => a.localeCompare(b, "vi")),
@@ -245,7 +248,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             "",
           ]}
         >
-          {sortedTypes.map((item) => (
+          {typePaging.rows.map((item) => (
             <tr key={item.name} className={editingType === item.name ? "bg-brand-soft/50" : "hover:bg-canvas/80"}>
               <td className="px-4 py-3">
                 <span className="font-semibold text-ink">{item.name}</span>
@@ -291,6 +294,15 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             </tr>
           ))}
         </Table>
+        <Pagination
+          page={typePaging.page}
+          total={typePaging.total}
+          size={typePaging.size}
+          onPage={typePaging.setPage}
+          onSize={typePaging.setSize}
+          unit="loại điểm đo"
+          className="mt-3"
+        />
       </Section>
       ) : null}
 
@@ -381,7 +393,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
               </td>
             </tr>
           ) : (
-            sortedModels.map((item) => (
+            modelPaging.rows.map((item) => (
               <tr key={item.id} className={editingModel === item.id ? "bg-brand-soft/50" : "hover:bg-canvas/80"}>
                 <td className="px-4 py-3 font-semibold text-ink">{item.meterType}</td>
                 <td className="px-4 py-3 text-ink-2">{item.brand}</td>
@@ -440,6 +452,15 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             ))
           )}
         </Table>
+        <Pagination
+          page={modelPaging.page}
+          total={modelPaging.total}
+          size={modelPaging.size}
+          onPage={modelPaging.setPage}
+          onSize={modelPaging.setSize}
+          unit="model"
+          className="mt-3"
+        />
       </Section>
       ) : null}
 
