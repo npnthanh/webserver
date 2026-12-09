@@ -289,11 +289,22 @@ export async function authorizeGatewayConsole(headers: Headers): Promise<{ respo
   return { secrets: hasPermission(session, "gateway.update"), packets: hasPermission(session, "gateway.view") };
 }
 
+/** Xem giá trị tức thời / cảnh báo / ngưỡng gateway của RIÊNG một dự án (trang Cảnh báo của dự án). */
+export async function authorizeProjectGatewayRead(projectId: string): Promise<Response | null> {
+  const session = await loadServerSession({ cached: true });
+  if (!session) return unauthorized();
+  return canReadProject(session, projectId) ? null : denied();
+}
+
 export async function authorizeGatewayWrite(body: Row): Promise<Response | null> {
   const session = await loadServerSession();
   if (!session) return unauthorized();
-  if (hasPermission(session, "gateway.update")) return null;
   const action = text(body.action);
+  // Ngưỡng theo dự án: chỉ ghi cho đồng hồ của dự án, người được sửa dự án đó.
+  if (action === "project-threshold" || action === "project-clear-threshold") {
+    return canWriteProject(session, text(body.projectId)) ? null : denied();
+  }
+  if (hasPermission(session, "gateway.update")) return null;
   if (action === "threshold" || action === "delete-threshold" || action === "clear-threshold") {
     // Trang cảnh báo trong Sửa dự án đồng bộ ngưỡng xuống gateway.
     if (hasPermission(session, "projects.update")) return null;

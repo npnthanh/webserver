@@ -474,6 +474,83 @@ async function createSchema() {
       "INSERT IGNORE INTO schema_migrations (version) VALUES ('2026-11-27-meter-latest-mismatch')",
     ).catch(() => undefined);
   }
+
+  // Một lần: ngưỡng do trang Cảnh báo của dự án lưu trước đây là ngưỡng "mọi đồng hồ" (gateway / model / serial
+  // để trống) nên ngưỡng của dự án này kiểm cả đồng hồ dự án khác. Chép thành ngưỡng riêng cho từng đồng hồ của
+  // đúng dự án (theo cấu hình cảnh báo đã lưu), rồi xoá ngưỡng chung.
+  const scoped = await queryRows<RowDataPacket>(
+    "SELECT version FROM schema_migrations WHERE version = '2026-12-09-project-thresholds' LIMIT 1",
+  ).catch(() => null);
+  if (scoped && scoped.length === 0) {
+    try {
+      const projects = await queryRows<RowDataPacket>("SELECT project_id, payload FROM project_settings");
+      for (const row of projects) {
+        const payload = jsonField<Record<string, unknown>>(row.payload, {});
+        const rules = projectThresholdRules(payload.alertConfig);
+        if (!rules.length) continue;
+        const meterIds = await projectMeterIds(String(row.project_id));
+        for (const meterId of meterIds) {
+          for (const rule of rules) {
+            await emsDb.execute(
+              `INSERT IGNORE INTO gateway_thresholds (gateway_id, meter_model, meter_id, parameter_name, min_value, max_value)
+               VALUES ('', '', ?, ?, ?, ?)`,
+              [meterId, rule.parameterName, rule.minValue, rule.maxValue],
+            );
+          }
+        }
+      }
+      await emsDb.query("DELETE FROM gateway_thresholds WHERE gateway_id = '' AND meter_model = '' AND meter_id = ''");
+      await emsDb.query("INSERT IGNORE INTO schema_migrations (version) VALUES ('2026-12-09-project-thresholds')");
+    } catch (error) {
+      console.error("[gateway] chuyển ngưỡng cảnh báo về từng dự án thất bại", error);
+    }
+  }
+}
+
+/** Ngưỡng Min / Max số trong cấu hình cảnh báo tức thời của dự án (project_settings.alertConfig). */
+function projectThresholdRules(alertConfig: unknown) {
+  const config = alertConfig && typeof alertConfig === "object" ? (alertConfig as Record<string, unknown>) : {};
+  const byCategory =
+    config.alarmsByCategory && typeof config.alarmsByCategory === "object"
+      ? (config.alarmsByCategory as Record<string, unknown>)
+      : {};
+  const toNumber = (value: unknown) => {
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    if (typeof value !== "string" || !value.trim()) return null;
+    const n = Number(value.trim().replace(",", "."));
+    return Number.isFinite(n) ? n : null;
+  };
+  const rules = new Map<string, { parameterName: string; minValue: number | null; maxValue: number | null }>();
+  for (const list of Object.values(byCategory)) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      const alarm = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+      const key = typeof alarm.parameterKey === "string" ? alarm.parameterKey.trim() : "";
+      if (!key || key.startsWith("IDAlarm:") || rules.has(key)) continue;
+      const minValue = toNumber(alarm.minValue);
+      const maxValue = toNumber(alarm.threshold);
+      if (minValue == null && maxValue == null) continue;
+      rules.set(key, { parameterName: key, minValue, maxValue });
+    }
+  }
+  return [...rules.values()];
+}
+
+/** Serial (meter_id gateway gửi) của các điểm đo thuộc dự án: serial điểm đo, không có thì serial thiết bị. */
+async function projectMeterIds(projectId: string) {
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT mp.serial_number AS pointSerial, d.serial_number AS deviceSerial
+       FROM meter_points mp
+       LEFT JOIN devices d ON d.id = mp.device_id
+      WHERE mp.project_id = ?`,
+    [projectId],
+  );
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const id = serialToMeterId(String(row.pointSerial || row.deviceSerial || ""));
+    if (id) ids.add(id);
+  }
+  return [...ids];
 }
 
 /** Sai toàn vẹn (CRC / chữ ký): nội dung không tin được. */
@@ -1439,6 +1516,92 @@ export async function clearMeterThreshold(meterId: string, parameterName: string
   await emsDb.execute(
     "DELETE FROM gateway_thresholds WHERE gateway_id = '' AND meter_model = '' AND meter_id = ? AND parameter_name = ?",
     [meterId, parameterName],
+  );
+}
+
+/** Giá trị tức thời, cảnh báo gateway và ngưỡng Min / Max của RIÊNG các đồng hồ thuộc một dự án. */
+export async function getProjectGatewayAlertView(projectId: string) {
+  await ensureGatewaySchema();
+  const meterIds = await projectMeterIds(projectId).catch(() => [] as string[]);
+  if (!meterIds.length) return { meterIds, gateways: [], alarms: [], thresholds: [] };
+  const marks = meterIds.map(() => "?").join(", ");
+  const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+  const [latestRows, alarmRows, thresholdRows] = await Promise.all([
+    queryRows<RowDataPacket>(
+      `SELECT gateway_id, meter_model, meter_id, received_at, values_json
+         FROM gateway_meter_latest
+        WHERE meter_id IN (${marks})
+        ORDER BY received_at DESC`,
+      meterIds,
+    ).catch(() => [] as RowDataPacket[]),
+    queryRows<RowDataPacket>(
+      `SELECT * FROM gateway_alarms
+        WHERE meter_id IN (${marks}) AND created_at >= ?
+        ORDER BY id DESC LIMIT 200`,
+      [...meterIds, since],
+    ).catch(() => [] as RowDataPacket[]),
+    queryRows<RowDataPacket>(
+      `SELECT * FROM gateway_thresholds
+        WHERE gateway_id = '' AND meter_model = '' AND meter_id IN (${marks})
+        ORDER BY parameter_name, meter_id`,
+      meterIds,
+    ).catch(() => [] as RowDataPacket[]),
+  ]);
+  const seen = new Set<string>();
+  const gateways = latestRows
+    .filter((row) => {
+      const id = String(row.meter_id);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
+    .map((row) => ({
+      gatewayId: String(row.gateway_id),
+      meterModel: String(row.meter_model),
+      meterId: String(row.meter_id),
+      lastSeenAt: receivedAtText(row.received_at),
+      lastValues: numericValues(row.values_json),
+    }));
+  return {
+    meterIds,
+    gateways,
+    alarms: withAlarmNames(alarmRows.map(mapAlarm), await getAlarmCodeConfig()),
+    thresholds: thresholdRows.map(mapThreshold),
+  };
+}
+
+/** Ghi ngưỡng Min / Max của một tham số cho mọi đồng hồ thuộc dự án (không đụng đồng hồ dự án khác). */
+export async function saveProjectThreshold(input: {
+  projectId: string;
+  parameterName: string;
+  minValue: number | null;
+  maxValue: number | null;
+}) {
+  await ensureGatewaySchema();
+  const meterIds = await projectMeterIds(input.projectId);
+  for (const meterId of meterIds) {
+    await saveGatewayThreshold({
+      gatewayId: "",
+      meterModel: "",
+      meterId,
+      parameterName: input.parameterName,
+      minValue: input.minValue,
+      maxValue: input.maxValue,
+    });
+  }
+  return meterIds.length;
+}
+
+/** Gỡ ngưỡng một tham số khỏi mọi đồng hồ thuộc dự án. */
+export async function clearProjectThreshold(projectId: string, parameterName: string) {
+  await ensureGatewaySchema();
+  const meterIds = await projectMeterIds(projectId);
+  if (!meterIds.length) return;
+  await emsDb.execute(
+    `DELETE FROM gateway_thresholds
+      WHERE gateway_id = '' AND meter_model = '' AND parameter_name = ?
+        AND meter_id IN (${meterIds.map(() => "?").join(", ")})`,
+    [parameterName, ...meterIds],
   );
 }
 

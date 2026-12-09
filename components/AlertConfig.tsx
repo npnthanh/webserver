@@ -394,6 +394,8 @@ export function AlertConfig({
     };
   }, []);
   const [gatewayThresholds, setGatewayThresholds] = useState<GatewayThresholdRow[]>([]);
+  /** Serial các đồng hồ thuộc dự án (null = chưa tải). */
+  const [projectMeterIds, setProjectMeterIds] = useState<string[] | null>(null);
   const [syncNotice, setSyncNotice] = useState("");
   const [settingsReady, setSettingsReady] = useState(false);
   const [showAllLiveParams, setShowAllLiveParams] = useState(false);
@@ -432,15 +434,20 @@ export function AlertConfig({
   async function loadGatewayLive() {
     const from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     try {
-      const response = await fetch(`/api/gateway/console?from=${encodeURIComponent(from)}`, {
-        cache: "no-store",
-      });
+      // Trang của dự án: chỉ lấy đồng hồ / cảnh báo / ngưỡng thuộc dự án này.
+      const url =
+        !isLibrary && projectId
+          ? `/api/gateway/console?projectId=${encodeURIComponent(projectId)}`
+          : `/api/gateway/console?from=${encodeURIComponent(from)}`;
+      const response = await fetch(url, { cache: "no-store" });
       if (!response.ok) return;
       const data = (await response.json()) as {
+        meterIds?: string[];
         gateways?: GatewayDeviceSnapshot[];
         alarms?: LiveGatewayAlarm[];
         thresholds?: GatewayThresholdRow[];
       };
+      if (Array.isArray(data.meterIds)) setProjectMeterIds(data.meterIds);
       setGateways(data.gateways ?? []);
       setLiveAlarms(data.alarms ?? []);
       setGatewayThresholds(data.thresholds ?? []);
@@ -451,7 +458,8 @@ export function AlertConfig({
 
   useEffect(() => {
     void loadGatewayLive();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, isLibrary]);
 
   useEffect(() => {
     let active = true;
@@ -618,13 +626,11 @@ export function AlertConfig({
         .flat()
         .filter((alarm) => alarm.parameterKey && nowKeys.has(alarm.parameterKey))
         .map((alarm) => syncThresholdToGateway(alarm, true)),
-      ...gatewayThresholds
-        .filter((item) => removedKeys.includes(item.parameterName))
-        .map((item) =>
+      ...removedKeys.map((parameterName) =>
           fetch("/api/gateway/console", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "delete-threshold", id: item.id }),
+            body: JSON.stringify({ action: "project-clear-threshold", projectId, parameterName }),
           })
             .then((response) => response.ok)
             .catch(() => false),
@@ -713,6 +719,28 @@ export function AlertConfig({
     return map;
   }, [gateways]);
 
+  /** Ngưỡng theo tham số: gộp các đồng hồ cùng tham số và cùng Min / Max thành một dòng. */
+  const thresholdGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { key: string; parameterName: string; minValue: number | null; maxValue: number | null; meterIds: string[] }
+    >();
+    for (const item of gatewayThresholds) {
+      const key = `${item.parameterName}|${item.minValue ?? ""}|${item.maxValue ?? ""}`;
+      const group = groups.get(key);
+      if (group) group.meterIds.push(item.meterId);
+      else
+        groups.set(key, {
+          key,
+          parameterName: item.parameterName,
+          minValue: item.minValue,
+          maxValue: item.maxValue,
+          meterIds: [item.meterId],
+        });
+    }
+    return [...groups.values()];
+  }, [gatewayThresholds]);
+
   function updateAlarm(categoryId: string, alarmKey: string, patch: Partial<Alarm>) {
     // Đổi tham số sang nhóm khác thì chuyển dòng sang nhóm lưu trữ tương ứng.
     const nextCategory =
@@ -756,11 +784,10 @@ export function AlertConfig({
       const response = await fetch("/api/gateway/console", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        // Ghi cho từng đồng hồ của dự án (không phải ngưỡng chung cho mọi đồng hồ của hệ thống).
         body: JSON.stringify({
-          action: "threshold",
-          gatewayId: "",
-          meterModel: "",
-          meterId: "",
+          action: "project-threshold",
+          projectId,
           parameterName: alarm.parameterKey,
           minValue: minVal != null && Number.isFinite(minVal) ? minVal : null,
           maxValue: maxVal != null && Number.isFinite(maxVal) ? maxVal : null,
@@ -946,9 +973,14 @@ export function AlertConfig({
                 <p className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-emerald-600">
                   <LiveIcon className="h-4 w-4" />
                   Cấu hình gateway trực tuyến ·{" "}
-                  {gateways.length > 0
-                    ? `${gateways.length} gateway đang kết nối (Đồng hồ ${gateways[0]?.meterModel ?? "PM2230"} #${gateways[0]?.meterId ?? "—"})`
-                    : "Đang chờ bản tin từ gateway"}
+                  {projectMeterIds && projectMeterIds.length === 0
+                    ? "Dự án chưa có điểm đo nào khai báo serial đồng hồ"
+                    : gateways.length > 0
+                      ? `${gateways.length}/${projectMeterIds?.length ?? gateways.length} đồng hồ của dự án có dữ liệu (#${gateways
+                          .slice(0, 3)
+                          .map((gw) => gw.meterId)
+                          .join(", #")}${gateways.length > 3 ? ", …" : ""})`
+                      : "Đang chờ bản tin từ đồng hồ của dự án"}
                 </p>
                 </>)}
               </div>
@@ -1301,17 +1333,18 @@ export function AlertConfig({
           {isLibrary ? null : (
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
             <h2 className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">
-              Ngưỡng Min / Max đang kích hoạt trên Gateway Server ({gatewayThresholds.length})
+              Ngưỡng Min / Max đang kích hoạt trên Gateway Server cho đồng hồ của dự án ({thresholdGroups.length})
             </h2>
             {gatewayThresholds.length === 0 ? (
               <p className="mt-3 text-sm text-slate-400">
-                Chưa có ngưỡng Min/Max nào được lưu trên Gateway Server.
+                Chưa có ngưỡng Min/Max nào cho đồng hồ của dự án này.
               </p>
             ) : (
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full min-w-[600px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <th className="px-2 py-2">Đồng hồ</th>
                       <th className="px-2 py-2">Tham số (VAL)</th>
                       <th className="px-2 py-2">Tên thông số</th>
                       <th className="px-2 py-2">Ngưỡng Min</th>
@@ -1320,11 +1353,27 @@ export function AlertConfig({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {gatewayThresholds.map((item) => {
+                    {thresholdGroups.map((item) => {
                       const meta = METER_PARAMETERS.find((p) => p.key === item.parameterName);
-                      const live = latestValuesMap.get(item.parameterName);
+                      const liveValues = item.meterIds
+                        .map((meterId) => gateways.find((gw) => gw.meterId === meterId)?.lastValues?.[item.parameterName])
+                        .filter((raw): raw is number => typeof raw === "number" && Number.isFinite(raw));
+                      const live =
+                        liveValues.length === 0
+                          ? undefined
+                          : {
+                              value:
+                                liveValues.length === 1
+                                  ? String(liveValues[0])
+                                  : `${Math.min(...liveValues)} – ${Math.max(...liveValues)}`,
+                            };
                       return (
-                        <tr key={item.id}>
+                        <tr key={item.key}>
+                          <td className="px-2 py-2 font-mono text-slate-600" title={item.meterIds.map((id) => `#${id}`).join(", ")}>
+                            {item.meterIds.length <= 3
+                              ? item.meterIds.map((id) => `#${id}`).join(", ")
+                              : `${item.meterIds.length} đồng hồ`}
+                          </td>
                           <td className="px-2 py-2 font-mono font-bold text-slate-800">
                             {item.parameterName}
                           </td>

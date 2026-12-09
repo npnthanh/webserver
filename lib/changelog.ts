@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.2",
+    date: "2026-12-09",
+    changes: [
+      fix("Trang Cấu hình cảnh báo của dự án chỉ hiện giá trị tức thời, cảnh báo và ngưỡng Min / Max của các đồng hồ thuộc dự án đó (trước đây hiện của mọi gateway, kể cả ở dự án mới chưa có đồng hồ)."),
+      fix("Ngưỡng cảnh báo tức thời đặt ở một dự án chỉ áp dụng cho đồng hồ của dự án đó, không còn kiểm cả đồng hồ của dự án khác. Ngưỡng đã lưu trước đây được tự chuyển về đúng từng dự án."),
+      improve("Bảng ngưỡng đang kích hoạt gộp các đồng hồ cùng tham số, cùng ngưỡng thành một dòng."),
+    ],
+  },
+  {
     version: "1.21.1",
     date: "2026-12-07",
     changes: [

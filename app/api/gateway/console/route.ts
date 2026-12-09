@@ -1,15 +1,18 @@
 import { NextRequest } from "next/server";
 import {
   clearMeterThreshold,
+  clearProjectThreshold,
   deleteGatewayThreshold,
   getGatewayConsole,
+  getProjectGatewayAlertView,
+  saveProjectThreshold,
   saveGatewayConfig,
   saveGatewayThreshold,
 } from "@/lib/gateway-store";
 import { getMacSettings, saveMacSettings, type MacMode } from "@/lib/gateway-mac";
 import { clearRejects, getRejectSummary, saveRejectCapMb } from "@/lib/gateway-rejects";
 
-import { authorizeGatewayConsole, authorizeGatewayWrite } from "@/lib/server-access";
+import { authorizeGatewayConsole, authorizeGatewayWrite, authorizeProjectGatewayRead } from "@/lib/server-access";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,6 +30,13 @@ function isoParam(value: string | null) {
 
 export async function GET(request: NextRequest) {
   try {
+    // Trang Cảnh báo của một dự án: chỉ đồng hồ thuộc dự án đó (không lộ gateway / ngưỡng của dự án khác).
+    const projectId = request.nextUrl.searchParams.get("projectId")?.trim();
+    if (projectId) {
+      const blocked = await authorizeProjectGatewayRead(projectId);
+      if (blocked) return blocked;
+      return Response.json(await getProjectGatewayAlertView(projectId));
+    }
     const access = await authorizeGatewayConsole(request.headers);
     if ("response" in access) return access.response;
     const data = await getGatewayConsole({
@@ -123,6 +133,26 @@ export async function POST(request: NextRequest) {
         minValue,
         maxValue,
       });
+      return Response.json({ ok: true });
+    }
+
+    if (action === "project-threshold") {
+      const projectId = text(body.projectId);
+      const parameterName = text(body.parameterName);
+      const minValue = optionalNumber(body.minValue);
+      const maxValue = optionalNumber(body.maxValue);
+      if (!projectId || !parameterName) return badRequest("Thiếu dự án hoặc tham số.");
+      if (minValue == null && maxValue == null) return badRequest("Cần nhập Min hoặc Max.");
+      if (minValue != null && maxValue != null && minValue > maxValue) return badRequest("Min không được lớn hơn Max.");
+      const meters = await saveProjectThreshold({ projectId, parameterName, minValue, maxValue });
+      return Response.json({ ok: true, meters });
+    }
+
+    if (action === "project-clear-threshold") {
+      const projectId = text(body.projectId);
+      const parameterName = text(body.parameterName);
+      if (!projectId || !parameterName) return badRequest("Thiếu dự án hoặc tham số.");
+      await clearProjectThreshold(projectId, parameterName);
       return Response.json({ ok: true });
     }
 
