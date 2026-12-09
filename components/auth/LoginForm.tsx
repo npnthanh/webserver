@@ -98,8 +98,9 @@ export function LoginForm({
           <Image src="/images/login-hero.jpg" alt="" fill priority sizes="100vw" className="object-cover object-center" />
         )}
         {/* Phủ xanh đậm (tông thương hiệu) để ảnh chỉ còn là nền */}
-        <div className="absolute inset-0 bg-brand-deep/85" />
-        <div className="absolute inset-0 bg-gradient-to-t from-brand-deep via-transparent to-brand-deep/40" />
+        {/* Phủ xanh nhẹ để ảnh nền vẫn tươi; tối dần ở mép trên/dưới, sáng nhẹ quanh thẻ đăng nhập. */}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,30,22,0.55)_0%,rgba(8,60,44,0.35)_45%,rgba(4,26,19,0.8)_100%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_50%_45%,rgba(22,153,106,0.28)_0%,transparent_70%)]" />
       </div>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-8 sm:py-12">
