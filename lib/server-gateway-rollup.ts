@@ -456,3 +456,85 @@ export function vietnamParts(wall: string) {
 export function rawRetentionCutoffWall() {
   return msToWall(Date.now() - RAW_RETENTION_DAYS * 86_400_000);
 }
+
+/**
+ * Dọn mẫu thô bị lưu hai lần cho CÙNG một bản tin (cùng đồng hồ, cùng giờ đo sampled_unix) nhưng khác mốc giờ:
+ * trước đây mẫu đồng bộ từ server upstream lấy giờ upstream nhận bản tin, trong khi mẫu gửi thẳng lấy giờ đo của
+ * gateway, nên đồ thị có giá trị lặp lệch vài giây và chỉ số lùi. Giữ bản có mốc gần giờ đo nhất, xoá bản còn lại,
+ * rồi tính lại bảng 15 phút của đoạn đó. Chạy một lượt cho dữ liệu cũ (theo con trỏ), sau đó chỉ quét 2 giờ gần nhất.
+ */
+const STATE_DEDUPE_CURSOR = "dedupe_cursor";
+const DEDUPE_BACKFILL_DAYS = 30;
+const DEDUPE_STEP_MS = 3 * 3600_000;
+const DEDUPE_RECENT_MS = 2 * 3600_000;
+
+async function dedupeWindow(startWall: string, endWall: string) {
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT id, meter_id, sampled_unix, received_at
+       FROM gateway_samples
+      WHERE received_at >= ? AND received_at < ? AND sampled_unix > 1000000000`,
+    [startWall, msToWall(wallToMs(endWall) + 10 * 60_000)],
+  );
+  const groups = new Map<string, Array<{ id: number; meterId: string; unix: number; wall: string }>>();
+  for (const row of rows) {
+    const wall = wallTime(row.received_at);
+    if (!wall) continue;
+    const item = { id: Number(row.id), meterId: String(row.meter_id), unix: Number(row.sampled_unix), wall };
+    // Chỉ xét bản ghi lưu gần giờ đo (≤ 15 phút): gateway lệch / đứng đồng hồ (nhiều bản tin cùng TIM) không bị xoá nhầm.
+    if (Math.abs(wallToMs(wall) - item.unix * 1000) > 15 * 60_000) continue;
+    const key = `${item.meterId}:${item.unix}`;
+    const list = groups.get(key);
+    if (list) list.push(item);
+    else groups.set(key, [item]);
+  }
+  const deleteIds: number[] = [];
+  const touched = new Map<string, { min: string; max: string }>();
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const distance = (item: (typeof list)[number]) => Math.abs(wallToMs(item.wall) - item.unix * 1000);
+    const keep = list.reduce((best, item) =>
+      distance(item) < distance(best) || (distance(item) === distance(best) && item.id < best.id) ? item : best,
+    );
+    for (const item of list) {
+      if (item.id === keep.id) continue;
+      deleteIds.push(item.id);
+      const range = touched.get(item.meterId) ?? { min: item.wall, max: item.wall };
+      for (const wall of [item.wall, keep.wall]) {
+        if (wall < range.min) range.min = wall;
+        if (wall > range.max) range.max = wall;
+      }
+      touched.set(item.meterId, range);
+    }
+  }
+  for (let i = 0; i < deleteIds.length; i += 500) {
+    const chunk = deleteIds.slice(i, i + 500);
+    await emsDb.execute(`DELETE FROM gateway_samples WHERE id IN (${chunk.map(() => "?").join(",")})`, chunk);
+  }
+  for (const [meterId, range] of touched) {
+    await recomputeRange(meterId, range.min, msToWall(wallToMs(range.max) + ROLLUP_SECONDS * 1000));
+  }
+  return deleteIds.length;
+}
+
+export async function dedupeSampleCopies(budgetMs = 10_000) {
+  await ensureRollupSchema();
+  const started = Date.now();
+  const recentStart = started - DEDUPE_RECENT_MS;
+  let deleted = await dedupeWindow(msToWall(recentStart), msToWall(started + 60_000));
+  let cursor = await readState(STATE_DEDUPE_CURSOR);
+  if (cursor === "done") return deleted;
+  if (!cursor) cursor = msToWall(started - DEDUPE_BACKFILL_DAYS * 86_400_000);
+  while (Date.now() - started < budgetMs) {
+    const startMs = wallToMs(cursor);
+    if (!Number.isFinite(startMs) || startMs >= recentStart) {
+      await writeState(STATE_DEDUPE_CURSOR, "done");
+      break;
+    }
+    const endMs = Math.min(startMs + DEDUPE_STEP_MS, recentStart);
+    deleted += await dedupeWindow(cursor, msToWall(endMs));
+    cursor = msToWall(endMs);
+    await writeState(STATE_DEDUPE_CURSOR, cursor);
+  }
+  if (deleted > 0) console.log(`[rollup] đã dọn ${deleted} mẫu lưu trùng (cùng giờ đo, khác mốc giờ)`);
+  return deleted;
+}

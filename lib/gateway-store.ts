@@ -415,37 +415,46 @@ async function createSchema() {
   await emsDb.query(
     "ALTER TABLE gateway_samples DROP INDEX uq_gateway_sample",
   ).catch(() => undefined);
-  await emsDb.query(
-    `INSERT IGNORE INTO gateway_samples (
-       gateway_id, meter_type, meter_model, meter_id, packet_number, received_at,
-       sampled_unix, is_replay, error_code, crc_ok, values_json
-     )
-     SELECT CAST(gateway_id AS UNSIGNED),
-            1,
-            0,
-            CAST(meter_id AS UNSIGNED),
-            CAST(packet_number AS UNSIGNED),
-            STR_TO_DATE(SUBSTRING(REPLACE(REPLACE(received_at, 'T', ' '), 'Z', ''), 1, 23), '%Y-%m-%d %H:%i:%s.%f'),
-            CASE WHEN reading_time_raw REGEXP '^[0-9]+$' AND CAST(reading_time_raw AS UNSIGNED) > 0
-                 THEN CAST(reading_time_raw AS UNSIGNED)
-                 ELSE NULL END,
-            is_replay,
-            error_code,
-            1,
-            values_json
-       FROM gateway_packets
-      WHERE disposition = 'accepted'
-        AND gateway_id REGEXP '^[0-9]+$'
-        AND meter_id REGEXP '^[0-9]+$'
-        AND packet_number REGEXP '^[0-9]+$'`,
-  ).catch(() => undefined);
-  await emsDb.query(
-    `DELETE FROM gateway_samples
-      WHERE meter_id = 250384934
-        AND received_at < '2026-11-19 00:00:00'
-        AND JSON_EXTRACT(values_json, '$.EPaed') IS NOT NULL
-        AND CAST(JSON_UNQUOTE(JSON_EXTRACT(values_json, '$.EPaed')) AS DECIMAL(18,6)) < 500`,
-  ).catch(() => undefined);
+  // Chuyển dữ liệu cũ (gateway_packets → gateway_samples) và dọn số liệu thử cũ: CHỈ chạy một lần.
+  // Trước đây chạy lại mỗi lần tiến trình khởi động (Passenger khởi động lại thường xuyên) và chép mọi bản tin
+  // trong nhật ký với giờ server NHẬN, trong khi mẫu gửi thẳng lưu theo giờ đo của gateway → mỗi bản tin thành
+  // hai mẫu lệch vài giây (đồ thị lặp giá trị, chỉ số lùi). Phần bản sao đã lưu được dedupeSampleCopies dọn.
+  const legacyCopy = await queryRows<RowDataPacket>(
+    "SELECT version FROM schema_migrations WHERE version = '2026-10-04-gateway-samples' LIMIT 1",
+  ).catch(() => null);
+  if (legacyCopy && legacyCopy.length === 0) {
+    await emsDb.query(
+      `INSERT IGNORE INTO gateway_samples (
+         gateway_id, meter_type, meter_model, meter_id, packet_number, received_at,
+         sampled_unix, is_replay, error_code, crc_ok, values_json
+       )
+       SELECT CAST(gateway_id AS UNSIGNED),
+              1,
+              0,
+              CAST(meter_id AS UNSIGNED),
+              CAST(packet_number AS UNSIGNED),
+              STR_TO_DATE(SUBSTRING(REPLACE(REPLACE(received_at, 'T', ' '), 'Z', ''), 1, 23), '%Y-%m-%d %H:%i:%s.%f'),
+              CASE WHEN reading_time_raw REGEXP '^[0-9]+$' AND CAST(reading_time_raw AS UNSIGNED) > 0
+                   THEN CAST(reading_time_raw AS UNSIGNED)
+                   ELSE NULL END,
+              is_replay,
+              error_code,
+              1,
+              values_json
+         FROM gateway_packets
+        WHERE disposition = 'accepted'
+          AND gateway_id REGEXP '^[0-9]+$'
+          AND meter_id REGEXP '^[0-9]+$'
+          AND packet_number REGEXP '^[0-9]+$'`,
+    ).catch(() => undefined);
+    await emsDb.query(
+      `DELETE FROM gateway_samples
+        WHERE meter_id = 250384934
+          AND received_at < '2026-11-19 00:00:00'
+          AND JSON_EXTRACT(values_json, '$.EPaed') IS NOT NULL
+          AND CAST(JSON_UNQUOTE(JSON_EXTRACT(values_json, '$.EPaed')) AS DECIMAL(18,6)) < 500`,
+    ).catch(() => undefined);
+  }
   await emsDb.query(
     "INSERT IGNORE INTO schema_migrations (version) VALUES ('2026-09-23-gateway-server-1')",
   ).catch(() => undefined);
@@ -1210,21 +1219,11 @@ async function syncFromUpstreamGateway() {
       const macSettings = await getMacSettings();
       const macOk = (rawText: unknown) =>
         macSettings.mode === "off" || (typeof rawText === "string" && rawText !== "" && checkMac(rawText, macSettings).ok);
-      const samplePlaceholders: string[] = [];
-      const sampleParams: Array<string | number | null> = [];
+      const upstreamRows: UpstreamSampleRow[] = [];
       for (const pkt of recentPackets) {
         if (!pkt?.gatewayId || !pkt?.meterId || !pkt?.values) continue;
         if (isDirectGateway(pkt.gatewayId)) continue;
-        const receivedAt = pkt.receivedAt || new Date().toISOString();
-        const sampledUnix =
-          pkt.readingTime && /^\d+$/.test(String(pkt.readingTime))
-            ? Number(pkt.readingTime)
-            : null;
-        const sampleIso =
-          pkt.isReplay && sampledUnix && sampledUnix > 1_000_000_000
-            ? new Date(sampledUnix * 1000).toISOString()
-            : receivedAt;
-        const receivedSql = sampleIso.slice(0, 23).replace("T", " ").replace("Z", "");
+        const { sampledUnix, receivedSql } = upstreamSampleTime(pkt);
         const valuesJson = JSON.stringify(pkt.values);
         const modelCode = modelCodeForCategory(pkt.meterModel ?? "PM2230") ?? 0;
         const meterIdNum = Number(pkt.meterId);
@@ -1237,32 +1236,20 @@ async function syncFromUpstreamGateway() {
           macOk(pkt.rawText);
 
         if (canStoreSample && Number.isSafeInteger(meterIdNum) && packetNum > 0) {
-          samplePlaceholders.push("(?, 1, ?, ?, ?, ?, ?, ?, ?, 1, ?)");
-          sampleParams.push(
-            gatewayIdNum,
-            modelCode,
-            meterIdNum,
-            packetNum,
+          upstreamRows.push({
+            gatewayId: gatewayIdNum,
+            meterModel: modelCode,
+            meterId: meterIdNum,
+            packetNumber: packetNum,
             receivedSql,
             sampledUnix,
-            pkt.isReplay ? 1 : 0,
-            pkt.error ?? 0,
+            isReplay: pkt.isReplay ? 1 : 0,
+            error: pkt.error ?? 0,
             valuesJson,
-          );
+          });
         }
       }
-      if (samplePlaceholders.length > 0) {
-        await emsDb
-          .execute(
-            `INSERT IGNORE INTO gateway_samples (
-              gateway_id, meter_type, meter_model, meter_id, packet_number, received_at,
-              sampled_unix, is_replay, error_code, crc_ok, values_json
-            ) VALUES ${samplePlaceholders.join(",")}`,
-            sampleParams,
-          )
-          .catch(() => undefined);
-        queryCache.clear();
-      }
+      if ((await insertUpstreamSamples(upstreamRows)) > 0) queryCache.clear();
 
       for (const pkt of recentPackets.slice(-25)) {
         if (!pkt?.gatewayId || !pkt?.meterId || !pkt?.values) continue;
@@ -1686,6 +1673,105 @@ function compactSample(packet: NormalizedPacket) {
   };
 }
 
+/**
+ * Mốc thời gian lưu cho mẫu lấy từ server upstream: giống đường gửi trực tiếp (giờ đo TIM của gateway khi hợp lệ,
+ * không thì giờ nhận). Trước đây mẫu upstream lấy giờ server upstream NHẬN bản tin (trễ vài giây, có lúc dồn cục),
+ * nên cùng một bản tin vừa gửi thẳng vừa đồng bộ từ upstream bị lưu thành hai mẫu lệch giờ: đồ thị có giá trị
+ * lặp cách nhau 6–9 giây và có chỗ chỉ số lùi (bản sao trễ nằm sau bản tin mới hơn).
+ */
+function upstreamSampleTime(pkt: { receivedAt?: string; readingTime?: string }) {
+  const raw = pkt.readingTime && /^\d+$/.test(String(pkt.readingTime)) ? Number(pkt.readingTime) : null;
+  const sampledUnix = raw != null && raw > 0 ? (raw > 1e12 ? Math.trunc(raw / 1000) : raw) : null;
+  const timMs = sampledUnix != null && sampledUnix > 1_000_000_000 ? sampledUnix * 1000 : null;
+  const useTim = timMs != null && Math.abs(timMs - Date.now()) < 60 * 24 * 3600 * 1000;
+  const iso = useTim ? new Date(timMs).toISOString() : pkt.receivedAt || new Date().toISOString();
+  return { sampledUnix, receivedSql: iso.slice(0, 23).replace("T", " ").replace("Z", "") };
+}
+
+/**
+ * Bỏ các mẫu upstream mà đồng hồ đã có mẫu cùng giờ đo (sampled_unix) — VD bản tin đã nhận thẳng từ gateway.
+ * Mỗi phần tử: [meterId, sampledUnix, receivedSql]. Trả về tập khoá "meterId:sampledUnix" đã có.
+ */
+async function existingReadings(items: Array<[number, number | null, string]>) {
+  const known = new Set<string>();
+  const byMeter = new Map<number, { units: number[]; min: string; max: string }>();
+  for (const [meterId, unix, wall] of items) {
+    if (unix == null) continue;
+    const entry = byMeter.get(meterId) ?? { units: [], min: wall, max: wall };
+    entry.units.push(unix);
+    if (wall < entry.min) entry.min = wall;
+    if (wall > entry.max) entry.max = wall;
+    byMeter.set(meterId, entry);
+  }
+  for (const [meterId, entry] of byMeter) {
+    const pad = 24 * 3600_000;
+    const from = new Date(Date.parse(`${entry.min.replace(" ", "T")}Z`) - pad).toISOString().slice(0, 19).replace("T", " ");
+    const to = new Date(Date.parse(`${entry.max.replace(" ", "T")}Z`) + pad).toISOString().slice(0, 19).replace("T", " ");
+    const units = [...new Set(entry.units)];
+    for (let i = 0; i < units.length; i += 500) {
+      const chunk = units.slice(i, i + 500);
+      const rows = await queryRows<RowDataPacket>(
+        `SELECT sampled_unix FROM gateway_samples
+          WHERE meter_id = ? AND received_at >= ? AND received_at < ?
+            AND sampled_unix IN (${chunk.map(() => "?").join(",")})`,
+        [meterId, from, to, ...chunk],
+      ).catch(() => [] as RowDataPacket[]);
+      for (const row of rows) known.add(`${meterId}:${Number(row.sampled_unix)}`);
+    }
+  }
+  return known;
+}
+
+type UpstreamSampleRow = {
+  gatewayId: number;
+  meterModel: number;
+  meterId: number;
+  packetNumber: number;
+  receivedSql: string;
+  sampledUnix: number | null;
+  isReplay: number;
+  error: number;
+  valuesJson: string;
+};
+
+/** Lưu mẫu lấy từ upstream, bỏ bản tin đồng hồ đã có cùng giờ đo (kể cả trùng nhau trong cùng lượt). */
+async function insertUpstreamSamples(rows: UpstreamSampleRow[]) {
+  if (rows.length === 0) return 0;
+  const known = await existingReadings(rows.map((row) => [row.meterId, row.sampledUnix, row.receivedSql]));
+  const fresh: UpstreamSampleRow[] = [];
+  for (const row of rows) {
+    if (row.sampledUnix != null) {
+      const key = `${row.meterId}:${row.sampledUnix}`;
+      if (known.has(key)) continue;
+      known.add(key);
+    }
+    fresh.push(row);
+  }
+  for (let k = 0; k < fresh.length; k += 250) {
+    const chunk = fresh.slice(k, k + 250);
+    await emsDb
+      .execute(
+        `INSERT IGNORE INTO gateway_samples (
+          gateway_id, meter_type, meter_model, meter_id, packet_number, received_at,
+          sampled_unix, is_replay, error_code, crc_ok, values_json
+        ) VALUES ${chunk.map(() => "(?, 1, ?, ?, ?, ?, ?, ?, ?, 1, ?)").join(",")}`,
+        chunk.flatMap((row) => [
+          row.gatewayId,
+          row.meterModel,
+          row.meterId,
+          row.packetNumber,
+          row.receivedSql,
+          row.sampledUnix,
+          row.isReplay,
+          row.error,
+          row.valuesJson,
+        ]),
+      )
+      .catch(() => undefined);
+  }
+  return fresh.length;
+}
+
 async function readingExists(packet: NormalizedPacket) {
   const rows = await queryRows<RowDataPacket>(
     `SELECT 1 AS ok FROM gateway_reading_keys
@@ -1701,10 +1787,12 @@ async function readingTimeTaken(packet: NormalizedPacket) {
   if (!sample || !packet.timeSynced) return false;
   const unix = Math.trunc(packet.readingDate.getTime() / 1000);
   if (!Number.isFinite(unix) || unix <= 0) return false;
+  // Giới hạn ±1 ngày quanh giờ đo: dùng được chỉ mục (meter_id, received_at), không quét hết mẫu của đồng hồ.
+  const wall = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
   const rows = await queryRows<RowDataPacket>(
     `SELECT 1 AS ok FROM gateway_samples
-      WHERE meter_id = ? AND meter_model = ? AND sampled_unix = ? LIMIT 1`,
-    [sample.meterId, sample.meterModel, unix],
+      WHERE meter_id = ? AND received_at >= ? AND received_at < ? AND meter_model = ? AND sampled_unix = ? LIMIT 1`,
+    [sample.meterId, wall(unix * 1000 - 86_400_000), wall(unix * 1000 + 86_400_000), sample.meterModel, unix],
   );
   return rows.length > 0;
 }
@@ -2159,8 +2247,7 @@ async function syncUpstreamDayIfNeeded(day: string) {
           }),
         );
 
-        const placeholders: string[] = [];
-        const params: Array<string | number | null> = [];
+        const dayRows: UpstreamSampleRow[] = [];
         for (const { bucket, packets } of results) {
           if (!packets) continue;
           if (packets.length > 0) {
@@ -2172,16 +2259,7 @@ async function syncUpstreamDayIfNeeded(day: string) {
           for (const pkt of packets) {
             if (!pkt?.gatewayId || !pkt?.meterId || !pkt?.values) continue;
             if (isDirectGateway(pkt.gatewayId)) continue;
-            const receivedAt = pkt.receivedAt || new Date().toISOString();
-            const sampledUnix =
-              pkt.readingTime && /^\d+$/.test(String(pkt.readingTime))
-                ? Number(pkt.readingTime)
-                : null;
-            const sampleIso =
-              pkt.isReplay && sampledUnix && sampledUnix > 1_000_000_000
-                ? new Date(sampledUnix * 1000).toISOString()
-                : receivedAt;
-            const receivedSql = sampleIso.slice(0, 23).replace("T", " ").replace("Z", "");
+            const { sampledUnix, receivedSql } = upstreamSampleTime(pkt);
             const modelCode = modelCodeForCategory(pkt.meterModel ?? "PM2230") ?? 0;
             const meterIdNum = Number(pkt.meterId);
             const gatewayIdNum = Number(pkt.gatewayId) || 1;
@@ -2191,34 +2269,22 @@ async function syncUpstreamDayIfNeeded(day: string) {
               (pkt.disposition === "replay" && (pkt.error ?? 0) === 0 && sampledUnix != null && sampledUnix > 0);
             if (!canStoreSample || !Number.isSafeInteger(meterIdNum) || packetNum <= 0) continue;
 
-            placeholders.push("(?, 1, ?, ?, ?, ?, ?, ?, ?, 1, ?)");
-            params.push(
-              gatewayIdNum,
-              modelCode,
-              meterIdNum,
-              packetNum,
+            dayRows.push({
+              gatewayId: gatewayIdNum,
+              meterModel: modelCode,
+              meterId: meterIdNum,
+              packetNumber: packetNum,
               receivedSql,
               sampledUnix,
-              pkt.isReplay ? 1 : 0,
-              pkt.error ?? 0,
-              JSON.stringify(pkt.values),
-            );
+              isReplay: pkt.isReplay ? 1 : 0,
+              error: pkt.error ?? 0,
+              valuesJson: JSON.stringify(pkt.values),
+            });
           }
         }
 
-        const chunkRows = 250;
-        for (let k = 0; k < placeholders.length; k += chunkRows) {
-          const phChunk = placeholders.slice(k, k + chunkRows);
-          const pmChunk = params.slice(k * 9, (k + chunkRows) * 9);
-          await emsDb
-            .execute(
-              `INSERT IGNORE INTO gateway_samples (
-                gateway_id, meter_type, meter_model, meter_id, packet_number, received_at,
-                sampled_unix, is_replay, error_code, crc_ok, values_json
-              ) VALUES ${phChunk.join(",")}`,
-              pmChunk,
-            )
-            .catch(() => undefined);
+        if (dayRows.length > 0) {
+          await insertUpstreamSamples(dayRows);
           insertedAny = true;
         }
       }

@@ -1,7 +1,7 @@
 import "server-only";
 import { runUpstreamSync } from "@/lib/gateway-store";
 import { evaluateProjectAlerts } from "@/lib/server-alert-engine";
-import { processRollups, runRetention } from "@/lib/server-gateway-rollup";
+import { dedupeSampleCopies, processRollups, runRetention } from "@/lib/server-gateway-rollup";
 import { processDayStats } from "@/lib/server-gateway-stats";
 
 /**
@@ -22,6 +22,8 @@ async function tick() {
   running = true;
   try {
     await runUpstreamSync().catch((error) => console.error("[alert-scheduler] upstream sync failed", error));
+    // Dọn mẫu lưu trùng cùng giờ đo (bản sao lệch giờ từ đồng bộ upstream) trước khi tổng hợp.
+    await dedupeSampleCopies(10_000).catch((error) => console.error("[alert-scheduler] dedupe failed", error));
     // Bảng tổng hợp 15 phút (lần đầu xử lý dần dữ liệu cũ, mỗi lượt tối đa ~20 giây).
     await processRollups(20_000).catch((error) => console.error("[alert-scheduler] rollup failed", error));
     // Thống kê ngày (nhỏ nhất / lớn nhất / trung bình từng thông số) cho trang chủ dự án.

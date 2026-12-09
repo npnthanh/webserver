@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.22.2",
+    date: "2026-12-09",
+    changes: [
+      fix(
+        "Số liệu đồng hồ bị lưu hai lần lệch nhau vài giây (đồ thị và file xuất Excel có giá trị lặp, có chỗ chỉ số lùi gây chênh lệch âm): mỗi bản tin nay chỉ lưu một lần theo giờ đo của gateway. Hệ thống tự dọn các bản lưu trùng trong 30 ngày gần nhất và tính lại số liệu tổng hợp 15 phút tương ứng.",
+      ),
+    ],
+  },
+  {
     version: "1.22.1",
     date: "2026-12-09",
     changes: [
