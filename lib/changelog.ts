@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.21.6",
+    date: "2026-12-09",
+    changes: [
+      fix(
+        "Thư viện cảnh báo: mẫu đã xoá hết dòng cảnh báo nay giữ đúng trạng thái trống khi mở lại, không còn tự hiện lại một dòng trống (dự án áp mẫu này sẽ không có cảnh báo cho loại điểm đo đó).",
+      ),
+    ],
+  },
+  {
     version: "1.21.5",
     date: "2026-12-09",
     changes: [

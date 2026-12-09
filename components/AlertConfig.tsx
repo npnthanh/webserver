@@ -516,9 +516,12 @@ export function AlertConfig({
           }
           if (isLibrary) {
             const ids = (defaults[restoredUtility] ?? categoriesForUtility(restoredUtility)).map((item) => item.id as string);
-            const hasRows = ids.some((id) => (next[id] ?? []).length > 0);
+            // Chỉ mẫu MỚI (chưa có nhóm nào của loại này) mới thêm sẵn 1 dòng trống. Mẫu đã lưu với danh sách rỗng
+            // = người dùng đã xoá hết cảnh báo: giữ rỗng, không chèn lại dòng trống.
+            const savedAlarms = saved.alarmsByCategory;
+            const isNewTemplate = !ids.some((id) => Array.isArray(savedAlarms[id]));
             const firstId = ids[0];
-            if (!hasRows && firstId) next[firstId] = [blankAlarm(firstId)];
+            if (isNewTemplate && firstId) next[firstId] = [blankAlarm(firstId)];
           }
           setAlarmsByCategory(next);
           restoredAlarms = next;
