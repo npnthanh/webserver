@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "1.22.1",
+    date: "2026-12-09",
+    changes: [
+      improve(
+        "Biểu giá bậc thang: cột \"Từ\" và nhãn bậc ghi theo cách của EVN, bậc sau bắt đầu bằng mức cuối bậc trước + 1 (VD bậc 1: 0–100, bậc 2: 101–200, bậc cuối: từ 701 trở lên). Cách tính tiền không đổi.",
+      ),
+    ],
+  },
+  {
     version: "1.22.0",
     date: "2026-12-09",
     changes: [

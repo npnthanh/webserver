@@ -83,14 +83,23 @@ function formatAmount(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, "");
 }
 
-/** Nhãn bậc: "Bậc 1 (0–100 kWh)", bậc cuối "Bậc 4 (trên 200 kWh)". */
+/**
+ * Số bắt đầu HIỂN THỊ của bậc, theo cách ghi của EVN: bậc 1 từ 0, bậc sau = mức cuối bậc trước + 1
+ * (bậc 1 đến 100 thì bậc 2 "từ 101"). Chỉ để hiển thị; cách tính không đổi (kWh thứ 101 trở đi thuộc bậc 2).
+ * Mức lẻ (VD 100,5) thì giữ nguyên số.
+ */
+function displayStart(from: number) {
+  return from > 0 && Number.isInteger(from) ? from + 1 : from;
+}
+
+/** Nhãn bậc: "Bậc 1 (0–100 kWh)", "Bậc 2 (101–200 kWh)", bậc cuối "Bậc 4 (từ 201 kWh trở lên)". */
 export function tierLabel(tiers: PriceTier[], index: number, unit = "kWh") {
   const bound = tierBounds(tiers)[index];
   if (!bound) return `Bậc ${index + 1}`;
   const range = Number.isFinite(bound.upper)
-    ? `${formatAmount(bound.from)}–${formatAmount(bound.upper)}`
-    : `trên ${formatAmount(bound.from)}`;
-  return `Bậc ${index + 1} (${range}${unit ? ` ${unit}` : ""})`;
+    ? `${formatAmount(displayStart(bound.from))}–${formatAmount(bound.upper)}${unit ? ` ${unit}` : ""}`
+    : `từ ${formatAmount(displayStart(bound.from))}${unit ? ` ${unit}` : ""} trở lên`;
+  return `Bậc ${index + 1} (${range})`;
 }
 
 export function tierBandId(index: number) {
@@ -150,7 +159,7 @@ export function tierIssues(tiers: PriceTier[]) {
 
 /** Mức "từ" của từng bậc (để hiển thị trong bảng). */
 export function tierStarts(tiers: PriceTier[]) {
-  return tierBounds(tiers).map((bound) => formatAmount(bound.from));
+  return tierBounds(tiers).map((bound) => formatAmount(displayStart(bound.from)));
 }
 
 /** Khoá tháng (giờ Việt Nam) để đếm sản lượng bậc thang. */
