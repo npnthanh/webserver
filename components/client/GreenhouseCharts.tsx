@@ -741,7 +741,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               <span>Tổng hợp toàn nhà máy</span>
             </span>
             <span
-              className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs whitespace-nowrap ${
+              className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 tabular-nums text-xs whitespace-nowrap ${
                 selection.kind === "all"
                   ? "bg-white/20 text-white"
                   : "bg-surface text-ink-2"
@@ -784,7 +784,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       <span className="truncate text-xs font-bold text-ink">
                         {sc.label}
                       </span>
-                      <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs font-semibold text-muted ring-1 ring-line">
+                      <span className="rounded bg-surface px-1.5 py-0.5 tabular-nums text-xs font-semibold text-muted ring-1 ring-line">
                         {formatNumber(scTotal)} t
                       </span>
                     </button>
@@ -821,7 +821,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                               }`}
                             >
                               <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                              <span className="shrink-0 font-mono text-xs text-muted">
+                              <span className="shrink-0 tabular-nums text-xs text-muted">
                                 {formatNumber(item.tons)}
                               </span>
                             </button>
@@ -896,12 +896,12 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                     </div>
                     <div className="mt-3 flex items-baseline justify-between">
                       <div>
-                        <span className="font-mono text-2xl font-bold text-ink">
+                        <span className="tabular-nums text-2xl font-bold text-ink">
                           {formatNumber(sc.tons)}
                         </span>
                         <span className="ml-1.5 text-xs text-muted">tấn CO₂e</span>
                       </div>
-                      <span className="font-mono text-sm font-semibold text-ink-2">
+                      <span className="tabular-nums text-sm font-semibold text-ink-2">
                         {formatNumber(sc.share, 1)}%
                       </span>
                     </div>
@@ -1015,10 +1015,10 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                               </button>
                             )}
                           </td>
-                          <td className="py-3 text-right font-mono text-ink">
+                          <td className="py-3 text-right tabular-nums text-ink">
                             {formatNumber(row.tons)}
                           </td>
-                          <td className="py-3 text-right font-mono font-semibold text-ink">
+                          <td className="py-3 text-right tabular-nums font-semibold text-ink">
                             {formatNumber(row.localShare, 1)}%
                           </td>
                         </tr>
@@ -1166,7 +1166,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas/70 px-5 py-2.5">
               <span className="text-xs text-muted">
                 Định dạng chuẩn: dấu cách ngăn cách hàng nghìn, dấu phẩy thập phân (VD:{" "}
-                <strong className="font-mono text-ink-2">43 215,5</strong>)
+                <strong className="tabular-nums text-ink-2">43 215,5</strong>)
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -1266,7 +1266,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                                       variable.defaultValue != null ? formatDraftNumber(variable.defaultValue) : "0"
                                     }
                                     aria-label={`Tháng ${m} - ${variable.key}`}
-                                    className="h-8 w-full rounded-lg border border-line bg-surface pr-12 pl-2.5 font-mono text-xs font-semibold text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+                                    className="h-8 w-full rounded-lg border border-line bg-surface pr-12 pl-2.5 tabular-nums text-xs font-semibold text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
                                   />
                                   <span className="pointer-events-none absolute top-1/2 right-2 max-w-[44px] -translate-y-1/2 truncate text-xs font-medium text-muted">
                                     {variable.unit}
@@ -1277,7 +1277,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                             {rowIndex === 0 ? (
                               <td
                                 rowSpan={rows.length}
-                                className="px-3 py-2 text-right align-top font-mono font-semibold text-ink"
+                                className="px-3 py-2 text-right align-top tabular-nums font-semibold text-ink"
                               >
                                 {formatNumber(monthTons)}
                               </td>
@@ -1310,12 +1310,12 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                         <tr>
                           <td className="px-3 py-2.5">Tổng năm {modalYear}</td>
                           {editingVariables.map((variable) => (
-                            <td key={variable.key} className="px-3 py-2.5 font-mono text-brand">
+                            <td key={variable.key} className="px-3 py-2.5 tabular-nums text-brand">
                               {formatNumber(sums[variable.key] ?? 0)}{" "}
                               <span className="font-sans text-xs font-medium text-muted">{variable.unit}</span>
                             </td>
                           ))}
-                          <td className="px-3 py-2.5 text-right font-mono text-brand">
+                          <td className="px-3 py-2.5 text-right tabular-nums text-brand">
                             {formatNumber(sumTons)} tấn
                           </td>
                           <td />
@@ -1420,7 +1420,7 @@ function PieChart({
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           <span
-            className={`max-w-[132px] font-mono leading-tight font-bold break-all text-ink ${
+            className={`max-w-[132px] tabular-nums leading-tight font-bold break-all text-ink ${
               centerText.length <= 7 ? "text-xl" : centerText.length <= 10 ? "text-lg" : "text-base"
             }`}
             title={`${formatNumber(total)} tấn CO₂e`}
@@ -1440,7 +1440,7 @@ function PieChart({
               style={{ backgroundColor: s.color }}
             />
             <span className="max-w-[200px] truncate">{s.label}</span>
-            <strong className="font-mono text-ink">
+            <strong className="tabular-nums text-ink">
               {formatNumber(s.share, 1)}%
             </strong>
           </span>
@@ -1466,7 +1466,7 @@ function BarChart({ data }: { data: { label: string; value: number; parts: Stack
       <div className="min-w-[680px]">
         <div className="relative flex" style={{ height: chartHeight }}>
           {/* Trục Y */}
-          <div className="flex w-16 flex-col justify-between pr-2 text-right font-mono text-xs text-muted">
+          <div className="flex w-16 flex-col justify-between pr-2 text-right tabular-nums text-xs text-muted">
             {[...ticks].reverse().map((t, i) => (
               <span key={i}>{formatNumber(t, maxVal < 1 ? 4 : 1)}</span>
             ))}
@@ -1500,7 +1500,7 @@ function BarChart({ data }: { data: { label: string; value: number; parts: Stack
                     >
                       <p className="font-semibold text-muted">{d.label}</p>
                       <p className="mt-0.5 font-bold text-ink">
-                        Tổng: <span className="font-mono">{formatNumber(d.value)}</span> tấn CO₂e
+                        Tổng: <span className="tabular-nums">{formatNumber(d.value)}</span> tấn CO₂e
                       </p>
                       {d.parts.length > 1 || (d.parts.length === 1 && d.parts[0].label) ? (
                         <div className="mt-1 space-y-0.5">
@@ -1508,7 +1508,7 @@ function BarChart({ data }: { data: { label: string; value: number; parts: Stack
                             <div key={part.id} className="flex items-center gap-1.5">
                               <span className="h-2 w-2 shrink-0 rounded-xs" style={{ backgroundColor: part.color }} />
                               <span className="max-w-[140px] truncate text-ink-2">{part.label}</span>
-                              <span className="ml-auto pl-2 font-mono font-semibold" style={{ color: part.color }}>
+                              <span className="ml-auto pl-2 tabular-nums font-semibold" style={{ color: part.color }}>
                                 {formatNumber(part.value)} t (
                                 {formatNumber(d.value > 0 ? (part.value / d.value) * 100 : 0, 1)}%)
                               </span>

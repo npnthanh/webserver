@@ -21,6 +21,11 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.7",
+    date: "2026-12-10",
+    changes: [improve("Khí nhà kính: các con số dùng cùng phông chữ với toàn trang thay cho phông chữ đơn cách, dễ đọc và đồng bộ hơn.")],
+  },
+  {
     version: "2.4.6",
     date: "2026-12-10",
     changes: [
