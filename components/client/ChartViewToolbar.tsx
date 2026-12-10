@@ -175,7 +175,7 @@ export function ChartDataTable({
                   {row.values.map((cell, cellIdx) => (
                     <td
                       key={cellIdx}
-                      className={`px-3 py-2 font-mono text-[13px] whitespace-nowrap ${
+                      className={`px-3 py-2 tabular-nums text-[13px] whitespace-nowrap ${
                         columns[cellIdx + 1]?.align === "right" ? "text-right" : ""
                       }`}
                     >

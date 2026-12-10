@@ -711,13 +711,13 @@ export function SampleTrendChart({
                         style={{ height: `${VIRTUAL_ROW_HEIGHT}px` }}
                         className="hover:bg-canvas/80"
                       >
-                        <td className="px-3.5 py-1.5 font-mono text-[13px] whitespace-nowrap text-ink-2">
+                        <td className="px-3.5 py-1.5 tabular-nums text-[13px] whitespace-nowrap text-ink-2">
                           {item.timeText}
                         </td>
                         {series.map((s) => {
                           const val = readVal(item.raw, s);
                           return (
-                            <td key={s.key} className="px-3.5 py-1.5 font-mono text-[13px] whitespace-nowrap">
+                            <td key={s.key} className="px-3.5 py-1.5 tabular-nums text-[13px] whitespace-nowrap">
                               {val == null
                                 ? "-"
                                 : formatAppNumber(val, {
@@ -1224,7 +1224,7 @@ export function SampleTrendChart({
                   <span className="h-3.5 w-0.5 bg-sky-600" />
                 </div>
                 {isZoomed ? (
-                  <span className="pointer-events-none absolute -top-5 left-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-surface shadow-2xs">
+                  <span className="pointer-events-none absolute -top-5 left-0 rounded bg-ink px-1.5 py-0.5 tabular-nums text-xs whitespace-nowrap text-surface shadow-2xs">
                     {formatHandleTime(viewStartMs, totalSpanMs)}
                   </span>
                 ) : null}
@@ -1241,7 +1241,7 @@ export function SampleTrendChart({
                   <span className="h-3.5 w-0.5 bg-sky-600" />
                 </div>
                 {isZoomed ? (
-                  <span className="pointer-events-none absolute -top-5 right-0 rounded bg-ink px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-surface shadow-2xs">
+                  <span className="pointer-events-none absolute -top-5 right-0 rounded bg-ink px-1.5 py-0.5 tabular-nums text-xs whitespace-nowrap text-surface shadow-2xs">
                     {formatHandleTime(viewEndMs, totalSpanMs)}
                   </span>
                 ) : null}
@@ -1252,11 +1252,11 @@ export function SampleTrendChart({
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
               <span>
                 Đang xem:{" "}
-                <strong className="font-mono text-ink-2">
+                <strong className="tabular-nums text-ink-2">
                   {formatVietnamTimestamp(viewStartMs)}
                 </strong>{" "}
                 →{" "}
-                <strong className="font-mono text-ink-2">
+                <strong className="tabular-nums text-ink-2">
                   {formatVietnamTimestamp(viewEndMs)}
                 </strong>{" "}
                 ({formatAppNumber(visibleSamples.length, 0)}/

@@ -624,7 +624,7 @@ function TimePicker({
   onChange: (time: string) => void;
 }) {
   const selectClass =
-    "h-8 min-w-0 flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 text-center font-mono text-xs font-bold text-ink outline-none focus:border-brand";
+    "h-8 min-w-0 flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 text-center tabular-nums text-xs font-bold text-ink outline-none focus:border-brand";
   return (
     <div>
       <span className="mb-1 block text-xs font-semibold tracking-wider text-muted uppercase">{label}</span>
@@ -636,7 +636,7 @@ function TimePicker({
             </option>
           ))}
         </select>
-        <span className="font-mono font-bold text-muted">:</span>
+        <span className="tabular-nums font-bold text-muted">:</span>
         <select value={minute} onChange={(e) => onChange(`${hour}:${e.target.value}`)} aria-label={`${label} - phút`} className={selectClass}>
           {MINUTES_60.map((m) => (
             <option key={m} value={m}>

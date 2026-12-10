@@ -659,7 +659,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                 className="rounded-xl border border-line bg-surface p-3.5 shadow-xs space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold text-ink">
+                  <span className="tabular-nums text-xs font-bold text-ink">
                     {item.timestamp}
                   </span>
                   <AlertStateBadge item={item} size="sm" />
@@ -674,13 +674,13 @@ export function ClientAlerts({ project }: { project: Project }) {
                       </span>
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
-                      <span className="rounded bg-subtle px-1 py-0.5 font-mono font-bold text-ink">
+                      <span className="rounded bg-subtle px-1 py-0.5 tabular-nums font-bold text-ink">
                         {item.parameter}
                       </span>{" "}
                       {item.paramName}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right font-mono">
+                  <div className="shrink-0 text-right tabular-nums">
                     <span
                       className={`text-sm font-bold ${alertState(item) === "exceeded" ? "text-rose-600" : "text-brand"}`}
                     >
@@ -762,7 +762,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                   alertPaging.rows.map((item) => (
                     <tr key={item.id} className="transition-colors hover:bg-canvas/80">
                       {/* Thời điểm phát sinh */}
-                      <td className="px-4 py-3.5 font-mono text-xs font-semibold whitespace-nowrap text-ink">
+                      <td className="px-4 py-3.5 tabular-nums text-xs font-semibold whitespace-nowrap text-ink">
                         {item.timestamp}
                       </td>
 
@@ -784,7 +784,7 @@ export function ClientAlerts({ project }: { project: Project }) {
 
                       {/* Thông số vượt ngưỡng */}
                       <td className="px-3 py-3.5 whitespace-nowrap">
-                        <span className="rounded bg-subtle px-1.5 py-0.5 font-mono font-bold text-ink">
+                        <span className="rounded bg-subtle px-1.5 py-0.5 tabular-nums font-bold text-ink">
                           {item.parameter}
                         </span>
                         <span className="mt-0.5 block text-xs text-muted">
@@ -794,7 +794,7 @@ export function ClientAlerts({ project }: { project: Project }) {
 
                       {/* Giá trị thực tế / Ngưỡng */}
                       <td className="px-3 py-3.5 whitespace-nowrap">
-                        <div className="flex items-baseline gap-1 font-mono">
+                        <div className="flex items-baseline gap-1 tabular-nums">
                           <span
                             className={`text-sm font-bold ${alertState(item) === "exceeded" ? "text-rose-600" : "text-brand"}`}
                           >

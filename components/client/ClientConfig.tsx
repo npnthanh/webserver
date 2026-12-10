@@ -2188,7 +2188,7 @@ function ElectricSlotEditor({
                       <span className="h-3 w-1 shrink-0 rounded-full" style={{ backgroundColor: colorOf(groupOf(slot)) }} />
                       <span className="max-w-[140px] truncate text-xs text-ink-2">{slot.name || "(chưa đặt tên)"}</span>
                     </span>
-                    <span className="block font-mono text-xs font-normal text-muted">
+                    <span className="block tabular-nums text-xs font-normal text-muted">
                       {slot.from || "--:--"}–{slot.to || "--:--"}
                     </span>
                   </th>
@@ -2314,7 +2314,7 @@ function TimeSelect({ value, onChange, end }: { value: string; onChange: (value:
   const hours = Array.from({ length: end ? 25 : 24 }, (_, i) => pad(i));
   const minutes = Array.from({ length: 60 }, (_, i) => pad(i));
   const selectClass =
-    "h-9 w-full rounded-md border border-line bg-surface px-2 font-mono text-sm text-ink outline-none focus:border-brand";
+    "h-9 w-full rounded-md border border-line bg-surface px-2 tabular-nums text-sm text-ink outline-none focus:border-brand";
   return (
     <div className="flex items-center gap-1" title={value === "24:00" ? "24:00 = hết ngày" : undefined}>
       <div className="min-w-0 flex-1">
@@ -2336,7 +2336,7 @@ function TimeSelect({ value, onChange, end }: { value: string; onChange: (value:
           ))}
         </CustomSelect>
       </div>
-      <span className="font-mono text-sm font-semibold text-muted">:</span>
+      <span className="tabular-nums text-sm font-semibold text-muted">:</span>
       <div className="min-w-0 flex-1">
         <CustomSelect
           value={minute}
@@ -2737,7 +2737,7 @@ function AlertsPanel({
                               onChange={(e) => updateRule(rule.id, { [field]: e.target.value })}
                               inputMode="decimal"
                               placeholder="Bỏ trống"
-                              className="h-8 w-24 rounded-md border border-line bg-surface px-2 font-mono text-xs font-semibold text-ink outline-none focus:border-brand"
+                              className="h-8 w-24 rounded-md border border-line bg-surface px-2 tabular-nums text-xs font-semibold text-ink outline-none focus:border-brand"
                             />
                           </label>
                         ))}
@@ -2835,7 +2835,7 @@ function AlertsPanel({
                                       </span>
                                     </label>
                                   </td>
-                                  <td className="px-3 py-2 font-mono">
+                                  <td className="px-3 py-2 tabular-nums">
                                     {liveValue !== null ? (
                                       <span className={violated ? "font-bold text-rose-600" : "text-brand"}>
                                         {liveValue} {unitDisplay}
@@ -2853,7 +2853,7 @@ function AlertsPanel({
                                         onChange={(e) => updatePoint(rule, meter.id, { [field]: e.target.value })}
                                         placeholder={rule[field].trim() ? `Mặc định ${rule[field]}` : "Không giới hạn"}
                                         inputMode="decimal"
-                                        className="h-8 w-full min-w-[120px] rounded-md border border-line bg-surface px-2 font-mono text-xs font-semibold text-ink outline-none focus:border-brand disabled:bg-canvas"
+                                        className="h-8 w-full min-w-[120px] rounded-md border border-line bg-surface px-2 tabular-nums text-xs font-semibold text-ink outline-none focus:border-brand disabled:bg-canvas"
                                       />
                                     </td>
                                   ))}

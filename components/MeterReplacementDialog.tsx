@@ -166,7 +166,7 @@ export function MeterReplacementDialog({
                 value={replacedAt.slice(11, 13) || "00"}
                 onChange={(event) => setReplacedAt(`${replacedAt.slice(0, 10)}T${event.target.value}:${replacedAt.slice(14, 16) || "00"}`)}
                 aria-label="Giờ thay"
-                className="input w-[72px] text-center font-mono"
+                className="input w-[72px] text-center tabular-nums"
               >
                 {HOURS.map((h) => (
                   <option key={h} value={h}>
@@ -179,7 +179,7 @@ export function MeterReplacementDialog({
                 value={replacedAt.slice(14, 16) || "00"}
                 onChange={(event) => setReplacedAt(`${replacedAt.slice(0, 10)}T${replacedAt.slice(11, 13) || "00"}:${event.target.value}`)}
                 aria-label="Phút thay"
-                className="input w-[72px] text-center font-mono"
+                className="input w-[72px] text-center tabular-nums"
               >
                 {MINUTES.map((m) => (
                   <option key={m} value={m}>

@@ -1533,7 +1533,7 @@ export function ClientReports({
                   <div style="flex:1;background:#f1f5f9;height:14px;border-radius:4px;overflow:hidden">
                     <div style="width:${pct}%;background:#059669;height:100%"></div>
                   </div>
-                  <div style="width:110px;text-align:right;font-family:monospace;font-weight:600;color:#0f172a">${formatAppNumber(b.value, { maxDecimals: 4 })} ${b.unit}</div>
+                  <div style="width:110px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#0f172a">${formatAppNumber(b.value, { maxDecimals: 4 })} ${b.unit}</div>
                 </div>`;
               })
               .join("")}
@@ -2000,7 +2000,7 @@ export function ClientReports({
                     onChange={(e) =>
                       setHeaderFooter((prev) => ({ ...prev, formCode: e.target.value }))
                     }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs font-mono font-semibold text-ink outline-none focus:border-brand"
+                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs tabular-nums font-semibold text-ink outline-none focus:border-brand"
                   />
                 </label>
                 <label className="block">
@@ -2209,7 +2209,7 @@ export function ClientReports({
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="w-20 sm:w-28 shrink-0 text-right font-mono text-xs sm:text-xs font-semibold text-ink">
+                        <span className="w-20 sm:w-28 shrink-0 text-right tabular-nums text-xs sm:text-xs font-semibold text-ink">
                           {formatAppNumber(bar.value, { maxDecimals: 4 })} {bar.unit}
                         </span>
                       </div>
@@ -2328,7 +2328,7 @@ function PreviewDataTable({
                 <td
                   key={col.key}
                   className={`px-3 py-2 text-ink-2 ${
-                    col.align === "right" ? "text-right font-mono" : ""
+                    col.align === "right" ? "text-right tabular-nums" : ""
                   }`}
                 >
                   {row[col.key]?.display ?? "—"}

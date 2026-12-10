@@ -923,19 +923,19 @@ export function CostCharts() {
                               <span className="block text-xs text-muted">Mất dữ liệu vắt qua nhiều khung giờ</span>
                             ) : null}
                           </td>
-                          <td className="py-1.5 text-right font-mono">{formatKwh(amount)}</td>
-                          <td className="py-1.5 text-right font-mono">
+                          <td className="py-1.5 text-right tabular-nums">{formatKwh(amount)}</td>
+                          <td className="py-1.5 text-right tabular-nums">
                             {amount > 0 ? formatTariffPrice((tou[row.id] ?? 0) / amount) : "—"}
                           </td>
-                          <td className="py-1.5 text-right font-mono">{formatVnd(tou[row.id] ?? 0)}</td>
+                          <td className="py-1.5 text-right tabular-nums">{formatVnd(tou[row.id] ?? 0)}</td>
                         </tr>
                       );
                     })}
                     <tr className="border-t border-line font-semibold text-ink">
                       <td className="py-1.5">Tổng</td>
-                      <td className="py-1.5 text-right font-mono">{formatKwh(totalAmount)}</td>
+                      <td className="py-1.5 text-right tabular-nums">{formatKwh(totalAmount)}</td>
                       <td />
-                      <td className="py-1.5 text-right font-mono" data-band-total>{formatVnd(sumValues(tou))}</td>
+                      <td className="py-1.5 text-right tabular-nums" data-band-total>{formatVnd(sumValues(tou))}</td>
                     </tr>
                   </tbody>
                 </table>

@@ -176,8 +176,8 @@ export function ChartTimeline({
 
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span>
-          Đang xem: <strong className="font-mono text-ink-2">{startLabel}</strong> →{" "}
-          <strong className="font-mono text-ink-2">{endLabel}</strong>
+          Đang xem: <strong className="tabular-nums text-ink-2">{startLabel}</strong> →{" "}
+          <strong className="tabular-nums text-ink-2">{endLabel}</strong>
         </span>
         <div className="flex items-center gap-1">
           <button

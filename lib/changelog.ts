@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.8",
+    date: "2026-12-10",
+    changes: [
+      improve(
+        "Đồng bộ phông chữ con số theo trang chủ ở các trang Biểu đồ, Chi phí, Cảnh báo, Báo cáo, Cấu hình và file PDF xuất ra; chỉ mã điểm đo, số serial và ký hiệu công thức giữ phông đơn cách.",
+      ),
+    ],
+  },
+  {
     version: "2.4.7",
     date: "2026-12-10",
     changes: [improve("Khí nhà kính: các con số dùng cùng phông chữ với toàn trang thay cho phông chữ đơn cách, dễ đọc và đồng bộ hơn.")],

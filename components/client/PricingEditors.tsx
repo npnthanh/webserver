@@ -110,7 +110,7 @@ export function TierEditor({
               return (
                 <tr key={tier.id} data-tier-row>
                   <td className="px-3 py-2 font-semibold text-ink-2">Bậc {index + 1}</td>
-                  <td className="px-3 py-2 font-mono text-muted">{starts[index]}</td>
+                  <td className="px-3 py-2 tabular-nums text-muted">{starts[index]}</td>
                   <td className="px-3 py-2">
                     {last ? (
                       <span className="text-xs text-muted">Trở lên</span>
