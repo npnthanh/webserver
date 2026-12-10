@@ -9,7 +9,12 @@ import { canAccessPath } from "@/lib/permissions";
 const TABS = [
   { href: "/cau-hinh/website", label: "Cấu hình chung" },
   { href: "/cau-hinh/website/thong-bao", label: "Cấu hình thông báo" },
-  { href: "/cau-hinh/website/phan-quyen", label: "Cấu hình phân quyền" },
+];
+
+/** Trang Quản trị người dùng: danh sách tài khoản + phân quyền vai trò (chỉ Admin). */
+const USER_ADMIN_TABS = [
+  { href: "/tai-khoan", label: "Tài khoản" },
+  { href: "/tai-khoan/phan-quyen", label: "Phân quyền" },
 ];
 
 const UnsavedContext = createContext<(dirty: boolean) => void>(() => undefined);
@@ -25,12 +30,40 @@ export function useUnsaved(dirty: boolean) {
 
 /** Khung trang Cấu hình website: mỗi tab một đường dẫn, chỉ hiện tab mà vai trò được vào. */
 export function WebsiteTabs({ children }: { children: ReactNode }) {
+  return (
+    <PageTabs title="Cấu hình website" tabs={TABS} maxWidth="max-w-[1200px]">
+      {children}
+    </PageTabs>
+  );
+}
+
+/** Khung trang Quản trị người dùng (tab Tài khoản / Phân quyền). */
+export function UserAdminTabs({ children }: { children: ReactNode }) {
+  return (
+    <PageTabs title="Quản trị người dùng" tabs={USER_ADMIN_TABS} maxWidth="max-w-[1400px]">
+      {children}
+    </PageTabs>
+  );
+}
+
+/** Khung trang có tiêu đề + các tab theo đường dẫn; hỏi lại khi rời tab còn thay đổi chưa lưu. */
+function PageTabs({
+  title,
+  tabs: allTabs,
+  maxWidth,
+  children,
+}: {
+  title: string;
+  tabs: { href: string; label: string }[];
+  maxWidth: string;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { session } = useAuth();
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
-  const tabs = TABS.filter((tab) => canAccessPath(session, tab.href));
+  const tabs = allTabs.filter((tab) => canAccessPath(session, tab.href));
 
   useEffect(() => {
     if (!dirty) return;
@@ -40,13 +73,13 @@ export function WebsiteTabs({ children }: { children: ReactNode }) {
   }, [dirty]);
 
   return (
-    <div className="mx-auto max-w-[1200px] p-4 font-sans sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Cấu hình website</h1>
+    <div className={`mx-auto ${maxWidth} p-4 font-sans sm:p-6 lg:p-8`}>
+      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">{title}</h1>
       <nav
-        aria-label="Cấu hình website"
+        aria-label={title}
         className="mt-4 mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]"
       >
-        {tabs.map((tab) => {
+        {tabs.length > 1 ? tabs.map((tab) => {
           const active = pathname === tab.href;
           return (
             <a
@@ -67,7 +100,7 @@ export function WebsiteTabs({ children }: { children: ReactNode }) {
               {tab.label}
             </a>
           );
-        })}
+        }) : null}
       </nav>
       <UnsavedContext.Provider value={setDirty}>{children}</UnsavedContext.Provider>
       <ConfirmDialog

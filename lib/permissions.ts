@@ -162,6 +162,7 @@ function extractAdminProjectId(pathname: string): string | null {
 export function isAdminOnlyPath(pathname: string) {
   const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
   if (under("/cau-hinh/phan-quyen")) return true;
+  if (under("/tai-khoan/phan-quyen")) return true;
   // Cấu hình website: chung + phân quyền chỉ Admin; riêng tab thông báo theo quyền Cấu hình thông báo.
   return under("/cau-hinh/website") && !under("/cau-hinh/website/thong-bao");
 }

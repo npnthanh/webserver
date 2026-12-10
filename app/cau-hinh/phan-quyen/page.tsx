@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Đường dẫn cũ: đã gộp vào Cấu hình website. */
+/** Đường dẫn cũ: phân quyền đã chuyển sang Quản trị người dùng. */
 export default function OldConfigPage() {
-  redirect("/cau-hinh/website/phan-quyen");
+  redirect("/tai-khoan/phan-quyen");
 }

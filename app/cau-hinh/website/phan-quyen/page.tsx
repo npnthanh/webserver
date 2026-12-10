@@ -1,7 +1,6 @@
-import { RolePermissionConfig } from "@/components/RolePermissionConfig";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Cấu hình phân quyền" };
-
-export default function RolePermissionPage() {
-  return <RolePermissionConfig />;
+/** Đường dẫn cũ: phân quyền đã chuyển sang Quản trị người dùng. */
+export default function OldRolePermissionPage() {
+  redirect("/tai-khoan/phan-quyen");
 }

@@ -2,7 +2,7 @@
 
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
@@ -82,35 +82,16 @@ export function AccountList() {
   const { rows: pageRows, setPage } = paging;
 
   return (
-    <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8 font-sans">
-      {/* Header */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-              Quản trị người dùng
-            </h1>
-          </div>
-        </div>
-        {canCreate ? (
-          <Link
-            href="/tai-khoan/them-moi"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
-          >
-            <span className="text-base leading-none font-bold">+</span>
-            Thêm tài khoản
-          </Link>
-        ) : null}
-      </div>
-
+    <div className="font-sans">
       {deleteError ? (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
           {deleteError}
         </div>
       ) : null}
 
-      {/* Search Input */}
-      <div className="relative mb-6 max-w-md">
+      {/* Tìm kiếm + Thêm tài khoản */}
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="relative w-full max-w-md">
         <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
           <SearchIcon className="h-4 w-4" />
         </span>
@@ -123,6 +104,16 @@ export function AccountList() {
           placeholder="Tìm kiếm tài khoản, email hoặc vai trò..."
           className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-xs text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-1 focus:ring-brand transition-all shadow-xs"
         />
+      </div>
+        {canCreate ? (
+          <Link
+            href="/tai-khoan/them-moi"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
+          >
+            <span className="text-base leading-none font-bold">+</span>
+            Thêm tài khoản
+          </Link>
+        ) : null}
       </div>
 
       {/* Main Table */}

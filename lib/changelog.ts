@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.5.1",
+    date: "2026-12-10",
+    changes: [
+      improve(
+        "Chuyển phần phân quyền vai trò từ Cấu hình website sang trang Quản trị người dùng (tab \"Phân quyền\", chỉ Admin); đường dẫn cũ tự chuyển sang trang mới.",
+      ),
+    ],
+  },
+  {
     version: "2.5.0",
     date: "2026-12-10",
     changes: [
