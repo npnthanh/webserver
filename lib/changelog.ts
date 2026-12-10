@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.10",
+    date: "2026-12-10",
+    changes: [
+      improve(
+        "Sửa dự án → Cấu hình cảnh báo: bỏ phần tiêu đề, mô tả và khối \"Giá trị tức thời Gateway bắn về\"; trang chỉ còn ô chọn mẫu cảnh báo và danh sách ngưỡng.",
+      ),
+    ],
+  },
+  {
     version: "2.4.9",
     date: "2026-12-10",
     changes: [

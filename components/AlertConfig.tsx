@@ -12,7 +12,6 @@ import { loadAlarmCodes } from "@/lib/alarm-codes-client";
 import {
   METER_PARAMETERS,
   parametersForChart,
-  readMeterValue,
   type MeterChartId,
   type MeterParameter,
 } from "@/lib/meter-parameters";
@@ -394,11 +393,8 @@ export function AlertConfig({
     };
   }, []);
   const [gatewayThresholds, setGatewayThresholds] = useState<GatewayThresholdRow[]>([]);
-  /** Serial các đồng hồ thuộc dự án (null = chưa tải). */
-  const [projectMeterIds, setProjectMeterIds] = useState<string[] | null>(null);
   const [syncNotice, setSyncNotice] = useState("");
   const [settingsReady, setSettingsReady] = useState(false);
-  const [showAllLiveParams, setShowAllLiveParams] = useState(false);
   /** Mẫu thư viện chờ xác nhận áp dụng (trang cảnh báo của dự án). */
   const [pendingTemplate, setPendingTemplate] = useState<AlertTemplate | null>(null);
   const [templates, setTemplates] = useState<AlertTemplate[]>([]);
@@ -447,7 +443,6 @@ export function AlertConfig({
         alarms?: LiveGatewayAlarm[];
         thresholds?: GatewayThresholdRow[];
       };
-      if (Array.isArray(data.meterIds)) setProjectMeterIds(data.meterIds);
       setGateways(data.gateways ?? []);
       setLiveAlarms(data.alarms ?? []);
       setGatewayThresholds(data.thresholds ?? []);
@@ -875,12 +870,7 @@ export function AlertConfig({
 
   function selectUtility(utility: MeterType) {
     setActiveUtility(utility);
-    setShowAllLiveParams(false);
   }
-
-  const displayedLiveParams = showAllLiveParams
-    ? utilityParameters
-    : utilityParameters.slice(0, 12);
 
   return (
     <div className="space-y-5">
@@ -960,33 +950,12 @@ export function AlertConfig({
 
       <>
           <section className="rounded-xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6">
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3 px-1 sm:px-0">
-              <div>
-                <h2 className="text-lg font-semibold tracking-tight text-ink">
-                  {isLibrary ? `Thư viện cảnh báo · ${activeUtility}` : "Cấu hình cảnh báo tức thời đồng hồ"}
-                </h2>
-                {isLibrary ? null : (<>
-                <p className="mt-1 max-w-3xl text-sm text-muted">
-                  Trang này chỉ phục vụ cấu hình những cảnh báo tức thời từ dữ liệu Gateway bắn về (tham số{" "}
-                  <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink-2">VAL</code> và{" "}
-                  <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink-2">Alarm_C</code> /{" "}
-                  <code className="rounded bg-subtle px-1 py-0.5 font-mono text-xs text-ink-2">Alarm_V</code>
-                  ). Các cấu hình cảnh báo vận hành khác đặt ở trang người dùng (<strong>Cấu hình → Cảnh báo</strong>).
-                </p>
-                <p className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-brand">
-                  <LiveIcon className="h-4 w-4" />
-                  Cấu hình gateway trực tuyến ·{" "}
-                  {projectMeterIds && projectMeterIds.length === 0
-                    ? "Dự án chưa có điểm đo nào khai báo serial đồng hồ"
-                    : gateways.length > 0
-                      ? `${gateways.length}/${projectMeterIds?.length ?? gateways.length} đồng hồ của dự án có dữ liệu (#${gateways
-                          .slice(0, 3)
-                          .map((gw) => gw.meterId)
-                          .join(", #")}${gateways.length > 3 ? ", …" : ""})`
-                      : "Đang chờ bản tin từ đồng hồ của dự án"}
-                </p>
-                </>)}
-              </div>
+            <div
+              className={`mb-5 flex flex-wrap items-start gap-3 px-1 sm:px-0 ${isLibrary ? "justify-between" : "justify-end"}`}
+            >
+              {isLibrary ? (
+                <h2 className="text-lg font-semibold tracking-tight text-ink">Thư viện cảnh báo · {activeUtility}</h2>
+              ) : null}
               {isLibrary ? null : (
                 <div className="w-full sm:w-72">
                   <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-muted">
@@ -1017,75 +986,7 @@ export function AlertConfig({
               )}
             </div>
 
-            {!isLibrary && utilityParameters.length > 0 ? (
-              <div className="@container mb-5 rounded-xl border border-line bg-canvas/70 p-3 sm:p-4">
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-ink-2">
-                      {isLibrary ? `Tham số đo (${activeUtility})` : `Giá trị tức thời Gateway bắn về (${activeUtility})`}
-                    </h3>
-                  </div>
-                  {utilityParameters.length > 12 ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowAllLiveParams((v) => !v)}
-                      className="text-xs font-semibold text-brand hover:underline"
-                    >
-                      {showAllLiveParams
-                        ? "Thu gọn"
-                        : `Xem tất cả ${utilityParameters.length} tham số`}
-                    </button>
-                  ) : null}
-                </div>
-                <div className="grid gap-2 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
-                  {displayedLiveParams.map((param) => {
-                    const live = latestValuesMap.get(param.key);
-                    const rawVal =
-                      live != null
-                        ? live.value
-                        : readMeterValue(gateways[0]?.lastValues, param.key);
-                    const configured = alarms.some((a) => a.parameterKey === param.key);
-                    return (
-                      <button
-                        key={param.key}
-                        type="button"
-                        onClick={() => addAlarmForParameter(param)}
-                        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
-                          configured
-                            ? "border-brand/40 bg-brand-soft/70 text-brand-deep"
-                            : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:bg-brand-soft/30"
-                        }`}
-                        title={`Bấm để thêm cấu hình ngưỡng cho ${param.key} (${param.name})`}
-                      >
-                        <div className="min-w-0">
-                          <span className="block font-mono text-xs font-bold text-ink">
-                            {param.key}
-                          </span>
-                          <span className="block truncate text-xs text-muted">
-                            {param.name}
-                          </span>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          {/* Thư viện là cấu hình chung cho mọi dự án: không hiện số đo của gateway cụ thể. */}
-                          {isLibrary ? null : (
-                            <span
-                              className={`block font-mono text-xs font-bold ${
-                                rawVal != null ? "text-brand" : "text-muted"
-                              }`}
-                            >
-                              {rawVal != null ? rawVal : "Null"}
-                            </span>
-                          )}
-                          <span className="block text-xs font-semibold text-muted">
-                            {param.unit || "—"}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : !electric ? (
+            {(isLibrary || utilityParameters.length === 0) && !electric ? (
               <div className="mb-5 rounded-xl border border-dashed border-amber-200 bg-amber-50/60 p-4 text-sm text-amber-900">
                 Chưa có tham số nào cho loại {activeUtility}. Khai báo ở <strong>Danh sách đồng hồ</strong> → sửa
                 đồng hồ loại {activeUtility} → <strong>Hàm nhận dữ liệu từ gateway</strong> (tên, mô tả, đơn vị).
@@ -1542,20 +1443,6 @@ function TagIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path d="M4 12V5h7l9 9-7 7-9-9Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
       <circle cx="8" cy="8" r="1.2" fill="currentColor" />
-    </svg>
-  );
-}
-
-function LiveIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="12" cy="14" r="1.6" fill="currentColor" />
-      <path
-        d="M8.5 11.2a5 5 0 0 1 7 0M6.2 8.6a8.2 8.2 0 0 1 11.6 0M4 6.2a11.5 11.5 0 0 1 16 0"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
     </svg>
   );
 }
