@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.3",
+    date: "2026-12-10",
+    changes: [
+      fix("Khí nhà kính: bảng Chi tiết phát thải giữ cùng độ rộng cột ở mọi phạm vi, tiêu đề cột không còn bị xuống dòng."),
+      fix("Quản lý tài khoản khách hàng: nút \"Thêm mới tài khoản\" bỏ dấu + thừa cạnh biểu tượng."),
+    ],
+  },
+  {
     version: "2.4.2",
     date: "2026-12-10",
     changes: [

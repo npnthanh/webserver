@@ -938,12 +938,20 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full min-w-[560px] table-fixed text-left text-xs">
+                  {/* Cố định độ rộng cột để bảng không lệch giữa các phạm vi (nút "Nhập số liệu" rộng hơn "Từ điểm đo"). */}
+                  <colgroup>
+                    <col />
+                    <col className="w-[92px]" />
+                    <col className="w-[132px]" />
+                    <col className="w-[104px]" />
+                    <col className="w-[100px]" />
+                  </colgroup>
                   <thead>
-                    <tr className="border-b border-line text-xs font-semibold text-muted uppercase">
-                      <th className="pb-2.5">Hạng mục</th>
-                      <th className="pb-2.5">Phạm vi</th>
-                      <th className="pb-2.5">Số liệu</th>
+                    <tr className="border-b border-line text-xs font-semibold whitespace-nowrap text-muted uppercase">
+                      <th className="pr-2 pb-2.5">Hạng mục</th>
+                      <th className="pr-2 pb-2.5">Phạm vi</th>
+                      <th className="pr-2 pb-2.5">Số liệu</th>
                       <th className="pb-2.5 text-right">Giá trị (Tấn)</th>
                       <th className="pb-2.5 text-right">Tỷ trọng (%)</th>
                     </tr>
@@ -965,7 +973,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                           </td>
                           <td className="py-3 pr-2">
                             <span
-                              className="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold"
+                              className="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
                               style={{
                                 backgroundColor: colors.badgeBg,
                                 color: colors.badgeText,
@@ -994,7 +1002,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                             ) : (
                               <button
                                 type="button"
-                                className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand hover:bg-emerald-100"
+                                className="inline-flex max-w-full items-center gap-1 truncate rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-brand hover:bg-emerald-100"
                                 title="Nhấn để nhập bảng số liệu 12 tháng hoặc import từ Excel"
                               >
                                 {row.activityValue != null && row.activityValue > 0 ? (

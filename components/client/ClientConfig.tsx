@@ -3106,7 +3106,7 @@ function AccountsPanel({
             className="inline-flex h-10 items-center gap-1.5 rounded-md bg-brand px-3.5 text-sm font-medium text-white hover:bg-brand-hover shadow-xs transition-colors"
           >
             <UserPlusIcon />
-            + Thêm mới tài khoản
+            Thêm mới tài khoản
           </button>
         ) : (
           <span className="rounded-md bg-subtle px-3 py-1.5 text-xs font-medium text-muted">
