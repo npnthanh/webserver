@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.5.2",
+    date: "2026-12-10",
+    changes: [
+      add("Biểu đồ → Bảng dữ liệu và file Excel có thêm cột PN (packet number) — số thứ tự bản tin do gateway đánh, đặt cạnh cột RE."),
+    ],
+  },
+  {
     version: "2.5.1",
     date: "2026-12-10",
     changes: [

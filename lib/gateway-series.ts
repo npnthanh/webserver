@@ -7,6 +7,8 @@ export type ProjectGatewaySample = {
   values: Record<string, number>;
   /** Trường RE của bản tin gốc: 1 = bản phát lại (lưu bù sau mất mạng), 0 = thời gian thực. Không có khi là số liệu gom nhóm. */
   re?: number;
+  /** Trường PN (packet number) của bản tin gốc. Không có khi là số liệu gom nhóm. */
+  pn?: number;
 };
 
 export type ChartSample = {
@@ -14,6 +16,8 @@ export type ChartSample = {
   values: Record<string, number>;
   /** Trường RE (replay) của bản tin gốc, nếu có. */
   re?: number;
+  /** Trường PN (packet number) của bản tin gốc, nếu có. */
+  pn?: number;
 };
 
 export type ChartTimeKind = "full" | "min" | "sec" | "tooltip";

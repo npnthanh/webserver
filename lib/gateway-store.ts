@@ -2434,7 +2434,7 @@ export async function getProjectGatewaySeries(
     }
     if (bucketSeconds > 0) {
       const bucketRows = await queryRows<RowDataPacket>(
-        `SELECT s.received_at, s.values_json, s.is_replay
+        `SELECT s.received_at, s.values_json, s.is_replay, s.packet_number
            FROM (
              SELECT MAX(id) AS pick_id
                FROM gateway_samples
@@ -2454,7 +2454,7 @@ export async function getProjectGatewaySeries(
 
     if (chronological.length === 0 && bucketSeconds === 0) {
       const rows = await queryRows<RowDataPacket>(
-        `SELECT received_at, values_json, is_replay
+        `SELECT received_at, values_json, is_replay, packet_number
            FROM gateway_samples
           WHERE ${clauses.join(" AND ")}
           ORDER BY received_at DESC
@@ -2472,6 +2472,9 @@ export async function getProjectGatewaySeries(
         at,
         values,
         ...(row.is_replay == null ? {} : { re: Number(row.is_replay) ? 1 : 0 }),
+        ...(row.packet_number == null || !Number.isFinite(Number(row.packet_number))
+          ? {}
+          : { pn: Number(row.packet_number) }),
       });
     }
   }
