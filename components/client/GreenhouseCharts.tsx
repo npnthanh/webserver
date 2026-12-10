@@ -736,12 +736,12 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 : "bg-canvas text-ink-2 hover:bg-subtle"
             }`}
           >
-            <span className="flex items-center gap-2">
-              <GlobeIcon className="h-4 w-4" />
+            <span className="flex min-w-0 items-center gap-2">
+              <GlobeIcon className="h-4 w-4 shrink-0" />
               <span>Tổng hợp toàn nhà máy</span>
             </span>
             <span
-              className={`rounded-md px-1.5 py-0.5 font-mono text-xs ${
+              className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs whitespace-nowrap ${
                 selection.kind === "all"
                   ? "bg-white/20 text-white"
                   : "bg-surface text-ink-2"
@@ -944,16 +944,16 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                     <col />
                     <col className="w-[92px]" />
                     <col className="w-[132px]" />
-                    <col className="w-[104px]" />
-                    <col className="w-[100px]" />
+                    <col className="w-[116px]" />
+                    <col className="w-[112px]" />
                   </colgroup>
                   <thead>
                     <tr className="border-b border-line text-xs font-semibold whitespace-nowrap text-muted uppercase">
                       <th className="pr-2 pb-2.5">Hạng mục</th>
                       <th className="pr-2 pb-2.5">Phạm vi</th>
                       <th className="pr-2 pb-2.5">Số liệu</th>
-                      <th className="pb-2.5 text-right">Giá trị (Tấn)</th>
-                      <th className="pb-2.5 text-right">Tỷ trọng (%)</th>
+                      <th className="pb-2.5 pl-2 text-right">Giá trị (Tấn)</th>
+                      <th className="pb-2.5 pl-3 text-right">Tỷ trọng (%)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -1390,6 +1390,8 @@ function PieChart({
     return acc;
   }, []);
 
+  // Số ở giữa vòng tròn: bớt số lẻ khi số lớn để không tràn ra ngoài vòng (số đầy đủ ở tooltip).
+  const centerText = formatNumber(total, Math.abs(total) >= 1000 ? 1 : Math.abs(total) >= 100 ? 2 : Math.abs(total) >= 1 ? 3 : 6);
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative flex items-center justify-center">
@@ -1417,8 +1419,13 @@ function PieChart({
           ))}
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-mono text-xl font-bold text-ink">
-            {formatNumber(total)}
+          <span
+            className={`max-w-[132px] font-mono leading-tight font-bold break-all text-ink ${
+              centerText.length <= 7 ? "text-xl" : centerText.length <= 10 ? "text-lg" : "text-base"
+            }`}
+            title={`${formatNumber(total)} tấn CO₂e`}
+          >
+            {centerText}
           </span>
           <span className="text-xs text-muted">tấn CO₂e</span>
         </div>

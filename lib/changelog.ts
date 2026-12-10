@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.6",
+    date: "2026-12-10",
+    changes: [
+      fix("Khí nhà kính: số tổng ở giữa biểu đồ tròn không còn tràn ra ngoài vòng (rút gọn số lẻ, rê chuột để xem số đầy đủ)."),
+      fix("Khí nhà kính: tiêu đề cột Giá trị và Tỷ trọng không còn dính nhau; ô tổng toàn nhà máy không bị xuống dòng."),
+    ],
+  },
+  {
     version: "2.4.5",
     date: "2026-12-10",
     changes: [improve("Báo cáo: gộp hai nút Xuất Excel và Xuất PDF thành một nút \"Xuất báo cáo\" có menu chọn định dạng.")],
