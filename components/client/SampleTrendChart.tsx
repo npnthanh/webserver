@@ -553,6 +553,9 @@ export function SampleTrendChart({
   }, [activeSeries, parsedSamples, series, timeBounds.minMs, totalSpanMs]);
 
   const tableRowsSource = tableScope === "zoom" ? visibleSamples : parsedSamples;
+  /** Có trường RE (replay) của bản tin gốc: hiện thêm cột RE để theo dõi gateway gửi bù. */
+  const hasRe = useMemo(() => parsedSamples.some((item) => typeof item.raw.re === "number"), [parsedSamples]);
+  const reText = (re: number | undefined) => (re == null ? "" : String(re));
 
   const exportTableExcel = () => {
     exportToExcel({
@@ -565,6 +568,7 @@ export function SampleTrendChart({
           header: s.unit ? `${s.label} (${s.unit})` : s.label,
           width: 18,
         })),
+        ...(hasRe ? [{ header: "RE (replay)", width: 12 }] : []),
       ],
       rows: tableRowsSource.map((item) => [
         item.timeText,
@@ -572,6 +576,7 @@ export function SampleTrendChart({
           const val = readVal(item.raw, s);
           return val == null ? "" : Number(val.toFixed(s.digits ?? 2));
         }),
+        ...(hasRe ? [item.raw.re == null ? "" : item.raw.re] : []),
       ]),
     });
   };
@@ -689,12 +694,17 @@ export function SampleTrendChart({
                       {s.tableLabel ?? s.label}
                     </th>
                   ))}
+                  {hasRe ? (
+                    <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap" title="1 = bản phát lại (gửi bù sau mất mạng), 0 = thời gian thực">
+                      RE (replay)
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line text-ink-2">
                 {totalTableRows === 0 ? (
                   <tr>
-                    <td colSpan={series.length + 1} className="py-12 text-center text-sm text-muted">
+                    <td colSpan={series.length + (hasRe ? 2 : 1)} className="py-12 text-center text-sm text-muted">
                       Chưa có mẫu dữ liệu trong khoảng thời gian đã chọn.
                     </td>
                   </tr>
@@ -702,7 +712,7 @@ export function SampleTrendChart({
                   <>
                     {topSpacerHeight > 0 ? (
                       <tr style={{ height: `${topSpacerHeight}px` }} aria-hidden>
-                        <td colSpan={series.length + 1} />
+                        <td colSpan={series.length + (hasRe ? 2 : 1)} />
                       </tr>
                     ) : null}
                     {virtualSlice.map((item, idx) => (
@@ -727,11 +737,20 @@ export function SampleTrendChart({
                             </td>
                           );
                         })}
+                        {hasRe ? (
+                          <td
+                            className={`px-3.5 py-1.5 tabular-nums text-[13px] whitespace-nowrap ${
+                              item.raw.re === 1 ? "font-semibold text-amber-700" : ""
+                            }`}
+                          >
+                            {reText(item.raw.re) || "-"}
+                          </td>
+                        ) : null}
                       </tr>
                     ))}
                     {bottomSpacerHeight > 0 ? (
                       <tr style={{ height: `${bottomSpacerHeight}px` }} aria-hidden>
-                        <td colSpan={series.length + 1} />
+                        <td colSpan={series.length + (hasRe ? 2 : 1)} />
                       </tr>
                     ) : null}
                   </>

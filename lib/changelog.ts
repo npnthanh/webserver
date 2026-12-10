@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.5.0",
+    date: "2026-12-10",
+    changes: [
+      add(
+        "Biểu đồ → Bảng dữ liệu và file Excel xuất ra có thêm cột RE (replay): 1 = bản tin gửi bù sau khi mất mạng, 0 = bản tin thời gian thực, giúp theo dõi gateway.",
+      ),
+    ],
+  },
+  {
     version: "2.4.10",
     date: "2026-12-10",
     changes: [

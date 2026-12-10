@@ -5,11 +5,15 @@ export type ProjectGatewaySample = {
   meterPointId: string;
   at: string;
   values: Record<string, number>;
+  /** Trường RE của bản tin gốc: 1 = bản phát lại (lưu bù sau mất mạng), 0 = thời gian thực. Không có khi là số liệu gom nhóm. */
+  re?: number;
 };
 
 export type ChartSample = {
   at?: string;
   values: Record<string, number>;
+  /** Trường RE (replay) của bản tin gốc, nếu có. */
+  re?: number;
 };
 
 export type ChartTimeKind = "full" | "min" | "sec" | "tooltip";
