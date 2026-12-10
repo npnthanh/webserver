@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.9",
+    date: "2026-12-10",
+    changes: [
+      fix(
+        "Cấu hình → Cụm điểm đo: căn lại bảng điểm đo — các cột thẳng hàng, tên và mã dài được cắt gọn (rê chuột để xem đủ) thay vì tràn sang cột bên cạnh.",
+      ),
+    ],
+  },
+  {
     version: "2.4.8",
     date: "2026-12-10",
     changes: [

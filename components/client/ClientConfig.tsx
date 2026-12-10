@@ -1273,14 +1273,22 @@ function MetersPanel({
       </p>
 
       <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[840px] text-left text-[13px]">
+        <table className="w-full min-w-[980px] table-fixed text-left text-[13px]">
+          {/* Cố định độ rộng cột để tên dài / mã dài không tràn sang cột bên cạnh. */}
+          <colgroup>
+            <col className="w-[22%]" />
+            <col className="w-[120px]" />
+            <col className="w-[240px]" />
+            <col />
+            <col className="w-[150px]" />
+          </colgroup>
           <thead>
-            <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
-              <th className="py-2.5 pr-2 font-semibold">TÊN ĐIỂM ĐO</th>
-              <th className="py-2.5 pr-2 font-semibold">MÃ ID</th>
-              <th className="py-2.5 pr-2 font-semibold">ĐIỂM CHA</th>
-              <th className="py-2.5 pr-2 font-semibold">THIẾT BỊ ĐÃ GÁN</th>
-              <th className="py-2.5 pr-2 font-semibold">LOẠI THIẾT BỊ</th>
+            <tr className="border-b border-line text-xs font-semibold tracking-wide whitespace-nowrap text-muted">
+              <th className="py-2.5 pr-3 font-semibold">TÊN ĐIỂM ĐO</th>
+              <th className="py-2.5 pr-3 font-semibold">MÃ ID</th>
+              <th className="py-2.5 pr-3 font-semibold">ĐIỂM CHA</th>
+              <th className="py-2.5 pr-3 font-semibold">THIẾT BỊ ĐÃ GÁN</th>
+              <th className="py-2.5 font-semibold">LOẠI THIẾT BỊ</th>
             </tr>
           </thead>
           <tbody>
@@ -1331,7 +1339,7 @@ function MetersPanel({
                           : "hover:bg-canvas/70"
                     }`}
                   >
-                    <td className="relative py-3 pr-2">
+                    <td className="relative py-3 pr-3 align-top">
                       {hint === "before" ? (
                         <span className="absolute inset-x-0 top-0 h-0.5 bg-brand" />
                       ) : null}
@@ -1339,16 +1347,16 @@ function MetersPanel({
                         <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brand" />
                       ) : null}
                       <span
-                        className="inline-flex w-full items-center gap-2"
+                        className="flex w-full min-w-0 items-center gap-2"
                         style={{ paddingLeft: depth * 22 }}
                       >
                         <span
-                          className="cursor-grab text-slate-300 hover:text-muted active:cursor-grabbing"
+                          className="shrink-0 cursor-grab text-slate-300 hover:text-muted active:cursor-grabbing"
                           title="Kéo thả để sắp xếp phân cấp"
                         >
                           <DragHandle />
                         </span>
-                        {depth > 0 ? <span className="font-bold text-slate-300">↳</span> : null}
+                        {depth > 0 ? <span className="shrink-0 font-bold text-slate-300">↳</span> : null}
                         <input
                           value={item.name}
                           onChange={(e) => renameMeter(item.id, e.target.value)}
@@ -1361,8 +1369,8 @@ function MetersPanel({
                             setEditingName(null);
                           }}
                           aria-label="Tên điểm đo"
-                          title="Bấm để sửa tên điểm đo"
-                          className="h-8 w-full min-w-[120px] rounded-md border border-transparent bg-transparent px-1.5 text-[13px] font-semibold text-ink outline-none hover:border-line focus:border-brand focus:bg-surface"
+                          title={`${item.name} — bấm để sửa tên điểm đo`}
+                          className="h-8 w-full min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 text-[13px] font-semibold text-ink outline-none hover:border-line focus:border-brand focus:bg-surface"
                         />
                         {hint === "child" ? (
                           <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-brand">
@@ -1371,16 +1379,21 @@ function MetersPanel({
                         ) : null}
                       </span>
                     </td>
-                    <td className="py-3 pr-2">
-                      <span className="inline-flex rounded-md bg-subtle px-2 py-1 font-mono text-xs font-semibold text-ink-2">
-                        {item.code}
-                      </span>
+                    <td className="py-3 pr-3 align-top">
+                      <div className="flex h-8 items-center">
+                        <span
+                          className="max-w-full truncate rounded-md bg-subtle px-2 py-1 font-mono text-xs font-semibold whitespace-nowrap text-ink-2"
+                          title={item.code}
+                        >
+                          {item.code}
+                        </span>
+                      </div>
                     </td>
-                    <td className="py-3 pr-2">
+                    <td className="py-3 pr-3 align-top">
                       <CustomSelect
                         value={item.parentId ?? ""}
                         onChange={(e) => changeParent(item.id, e.target.value || null)}
-                        className="h-8 max-w-[200px] rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-brand shadow-2xs cursor-pointer"
+                        className="h-8 w-full rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-brand shadow-2xs cursor-pointer"
                       >
                         <option value="">Không có điểm đo cha (Gốc)</option>
                         {meters
@@ -1392,11 +1405,11 @@ function MetersPanel({
                           ))}
                       </CustomSelect>
                     </td>
-                    <td className="py-3 pr-2">
+                    <td className="py-3 pr-3 align-top">
                       <div className="space-y-1.5">
                         {assigned ? (
                           <div>
-                            <span className="inline-flex items-center gap-1.5 rounded-md border border-brand/30 bg-brand-soft px-2 py-1 text-xs font-medium text-brand">
+                            <span className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border border-brand/30 bg-brand-soft px-2 py-1 text-xs font-medium text-brand">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                               {assigned.name} · {assigned.sn}
                             </span>
@@ -1406,12 +1419,12 @@ function MetersPanel({
                           </div>
                         ) : item.serialNumber ? (
                           <div>
-                            <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                            <span className="inline-flex min-h-8 items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
                               Serial: {item.serialNumber}
                             </span>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                          <span className="inline-flex min-h-8 items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
                             Chưa gán thiết bị
                           </span>
                         )}
@@ -1510,7 +1523,9 @@ function MetersPanel({
                         ) : null}
                       </div>
                     </td>
-                    <td className="py-3 pr-2 text-xs text-ink-2">{item.type}</td>
+                    <td className="py-3 align-top text-xs text-ink-2">
+                      <div className="flex min-h-8 items-center">{item.type}</div>
+                    </td>
                   </tr>
                 );
               })
