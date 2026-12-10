@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.5.3",
+    date: "2026-12-10",
+    changes: [
+      fix("Biểu đồ → Bảng dữ liệu: khi xem chồng nhiều điểm đo, mỗi điểm đo có cột PN và RE riêng (trước đây bị ẩn)."),
+      fix("File Excel xuất từ biểu đồ không còn lặp đơn vị trong tiêu đề cột (vd. \"(kWh) (kWh)\")."),
+    ],
+  },
+  {
     version: "2.5.2",
     date: "2026-12-10",
     changes: [

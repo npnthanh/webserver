@@ -553,12 +553,42 @@ export function SampleTrendChart({
   }, [activeSeries, parsedSamples, series, timeBounds.minMs, totalSpanMs]);
 
   const tableRowsSource = tableScope === "zoom" ? visibleSamples : parsedSamples;
-  /** Có trường RE (replay) của bản tin gốc: hiện thêm cột RE để theo dõi gateway gửi bù. */
-  const hasRe = useMemo(() => parsedSamples.some((item) => typeof item.raw.re === "number"), [parsedSamples]);
-  /** Có trường PN (packet number): hiện thêm cột PN để đối chiếu số thứ tự bản tin của gateway. */
-  const hasPn = useMemo(() => parsedSamples.some((item) => typeof item.raw.pn === "number"), [parsedSamples]);
-  const extraCols = (hasPn ? 1 : 0) + (hasRe ? 1 : 0);
-  const reText = (re: number | undefined) => (re == null ? "" : String(re));
+  /**
+   * Cột theo dõi gateway: PN (packet number) và RE (replay) của bản tin gốc.
+   * Xem chồng nhiều điểm đo thì mỗi điểm đo có cặp cột PN/RE riêng (lấy từ mẫu gốc của điểm đó).
+   * Chỉ hiện cột khi có ít nhất một mẫu mang giá trị (số liệu gom nhóm không có PN/RE).
+   */
+  const metaColumns = useMemo(() => {
+    type MetaColumn = { key: string; header: string; title: string; replay: boolean; get: (sample: ChartSample) => number | undefined };
+    const sources: { prefix: string; pick: (sample: ChartSample) => ChartSample | undefined }[] = overlay?.length
+      ? overlay.map((point) => ({
+          prefix: `${point.name} · `,
+          pick: (sample: ChartSample) => (sample as Partial<OverlaySample>).byPoint?.[point.id],
+        }))
+      : [{ prefix: "", pick: (sample: ChartSample) => sample }];
+    const cols: MetaColumn[] = [];
+    sources.forEach((source, index) => {
+      const pn: MetaColumn = {
+        key: `pn-${index}`,
+        header: `${source.prefix}PN (packet number)`,
+        title: "Số thứ tự bản tin do gateway đánh",
+        replay: false,
+        get: (sample) => source.pick(sample)?.pn,
+      };
+      const re: MetaColumn = {
+        key: `re-${index}`,
+        header: `${source.prefix}RE (replay)`,
+        title: "1 = bản phát lại (gửi bù sau mất mạng), 0 = thời gian thực",
+        replay: true,
+        get: (sample) => source.pick(sample)?.re,
+      };
+      for (const col of [pn, re]) {
+        if (parsedSamples.some((item) => typeof col.get(item.raw) === "number")) cols.push(col);
+      }
+    });
+    return cols;
+  }, [overlay, parsedSamples]);
+  const extraCols = metaColumns.length;
 
   const exportTableExcel = () => {
     exportToExcel({
@@ -568,11 +598,11 @@ export function SampleTrendChart({
       columns: [
         { header: "Thời gian", width: 24 },
         ...series.map((s) => ({
-          header: s.unit ? `${s.label} (${s.unit})` : s.label,
+          // Nhãn đã kèm đơn vị (vd. "... (kWh)") thì không ghép thêm lần nữa.
+          header: s.unit && !s.label.trim().endsWith(`(${s.unit})`) ? `${s.label} (${s.unit})` : s.label,
           width: 18,
         })),
-        ...(hasPn ? [{ header: "PN (packet number)", width: 18 }] : []),
-        ...(hasRe ? [{ header: "RE (replay)", width: 12 }] : []),
+        ...metaColumns.map((col) => ({ header: col.header, width: Math.max(14, col.header.length + 2) })),
       ],
       rows: tableRowsSource.map((item) => [
         item.timeText,
@@ -580,8 +610,7 @@ export function SampleTrendChart({
           const val = readVal(item.raw, s);
           return val == null ? "" : Number(val.toFixed(s.digits ?? 2));
         }),
-        ...(hasPn ? [item.raw.pn == null ? "" : item.raw.pn] : []),
-        ...(hasRe ? [item.raw.re == null ? "" : item.raw.re] : []),
+        ...metaColumns.map((col) => col.get(item.raw) ?? ""),
       ]),
     });
   };
@@ -699,16 +728,11 @@ export function SampleTrendChart({
                       {s.tableLabel ?? s.label}
                     </th>
                   ))}
-                  {hasPn ? (
-                    <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap" title="Số thứ tự bản tin do gateway đánh">
-                      PN (packet number)
+                  {metaColumns.map((col) => (
+                    <th key={col.key} className="px-3.5 py-2.5 font-semibold whitespace-nowrap" title={col.title}>
+                      {col.header}
                     </th>
-                  ) : null}
-                  {hasRe ? (
-                    <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap" title="1 = bản phát lại (gửi bù sau mất mạng), 0 = thời gian thực">
-                      RE (replay)
-                    </th>
-                  ) : null}
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line text-ink-2">
@@ -747,20 +771,19 @@ export function SampleTrendChart({
                             </td>
                           );
                         })}
-                        {hasPn ? (
-                          <td className="px-3.5 py-1.5 tabular-nums text-[13px] whitespace-nowrap">
-                            {item.raw.pn ?? "-"}
-                          </td>
-                        ) : null}
-                        {hasRe ? (
-                          <td
-                            className={`px-3.5 py-1.5 tabular-nums text-[13px] whitespace-nowrap ${
-                              item.raw.re === 1 ? "font-semibold text-amber-700" : ""
-                            }`}
-                          >
-                            {reText(item.raw.re) || "-"}
-                          </td>
-                        ) : null}
+                        {metaColumns.map((col) => {
+                          const v = col.get(item.raw);
+                          return (
+                            <td
+                              key={col.key}
+                              className={`px-3.5 py-1.5 tabular-nums text-[13px] whitespace-nowrap ${
+                                col.replay && v === 1 ? "font-semibold text-amber-700" : ""
+                              }`}
+                            >
+                              {v ?? "-"}
+                            </td>
+                          );
+                        })}
                       </tr>
                     ))}
                     {bottomSpacerHeight > 0 ? (
