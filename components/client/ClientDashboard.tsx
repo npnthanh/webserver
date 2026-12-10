@@ -34,7 +34,7 @@ export function ClientDashboard({ project }: { project: Project }) {
 
   return (
     <div className="min-h-full bg-canvas">
-      <div className="mx-auto flex max-w-[1320px] flex-col gap-4 px-3 py-4 sm:px-6 sm:py-7">
+      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-4 px-3 py-4 sm:px-6 sm:py-7 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-ink sm:text-[30px]">{project.customer}</h1>
           <div className="flex flex-wrap items-center gap-2.5">

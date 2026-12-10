@@ -21,6 +21,11 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.4",
+    date: "2026-12-10",
+    changes: [improve("Trang chủ dự án trải rộng theo màn hình, bớt khoảng trắng hai bên trên màn hình lớn.")],
+  },
+  {
     version: "2.4.3",
     date: "2026-12-10",
     changes: [
