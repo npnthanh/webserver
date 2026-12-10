@@ -21,6 +21,11 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.4.5",
+    date: "2026-12-10",
+    changes: [improve("Báo cáo: gộp hai nút Xuất Excel và Xuất PDF thành một nút \"Xuất báo cáo\" có menu chọn định dạng.")],
+  },
+  {
     version: "2.4.4",
     date: "2026-12-10",
     changes: [improve("Trang chủ dự án trải rộng theo màn hình, bớt khoảng trắng hai bên trên màn hình lớn.")],

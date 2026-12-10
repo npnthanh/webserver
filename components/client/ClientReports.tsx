@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -1766,22 +1767,14 @@ export function ClientReports({
               >
                 {showPreview ? "Đang bật Xem trước" : "Xem trước báo cáo"}
               </button>
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand bg-surface px-3.5 text-xs font-semibold text-brand hover:bg-brand-soft"
-              >
-                <DownloadIcon />
-                Xuất Excel (.xlsx)
-              </button>
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand px-3.5 text-xs font-semibold text-white shadow-xs hover:bg-brand-hover"
-              >
-                <FileIcon />
-                Xuất PDF (.pdf)
-              </button>
+              <ActionMenu
+                label="Xuất báo cáo"
+                icon={<DownloadIcon />}
+                items={[
+                  { label: "Excel (.xlsx)", hint: "Bảng tính để xử lý tiếp", icon: <DownloadIcon />, onClick: handleExportExcel },
+                  { label: "PDF (.pdf)", hint: "Bản in theo mẫu báo cáo", icon: <FileIcon />, onClick: handleExportPdf },
+                ]}
+              />
             </div>
           </div>
 
