@@ -13,6 +13,10 @@ import {
 import { formatStoredVietnam } from "@/lib/vietnam-time";
 import { toast } from "@/lib/toast";
 
+/** Khớp REJECT_MIN_MB / REJECT_MAX_MB trong lib/gateway-rejects.ts (file đó chỉ chạy phía server). */
+const CAP_MIN_MB = 100;
+const CAP_MAX_MB = 5120;
+
 type GatewayDeviceView = {
   gatewayId: string;
   protocolVersion: string | null;
@@ -566,16 +570,20 @@ function RejectPanel({
           <input
             type="number"
             min={100}
-            max={2048}
+            max={CAP_MAX_MB}
             step={50}
             value={cap}
-            onChange={(event) => setCap(event.target.value)}
+            onChange={(event) => {
+              // Chỉ nhận số, không cho nhập quá 5 GB.
+              const digits = event.target.value.replace(/\D/g, "").slice(0, 4);
+              setCap(digits && Number(digits) > CAP_MAX_MB ? String(CAP_MAX_MB) : digits);
+            }}
             className="mt-1 block h-10 w-32 rounded-xl border border-line px-3 text-xs outline-none focus:border-brand"
           />
         </label>
         <button
           type="button"
-          disabled={saving || Number(cap) === capMb}
+          disabled={saving || Number(cap) === capMb || Number(cap) < CAP_MIN_MB}
           onClick={() => void run({ action: "reject-cap", mb: Number(cap) }, "Đã lưu giới hạn vùng bản tin lỗi")}
           className="h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
         >
@@ -589,7 +597,7 @@ function RejectPanel({
         >
           Xoá toàn bộ
         </button>
-        <span className="text-xs text-muted">Từ 100 đến 2048 MB.</span>
+        <span className="text-xs text-muted">Từ {CAP_MIN_MB} đến {CAP_MAX_MB} MB (tối đa 5 GB).</span>
       </div>
 
       {info.latest.length ? (

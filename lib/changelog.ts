@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.5.5",
+    date: "2026-12-11",
+    changes: [
+      improve("Máy chủ Gateway → Vùng bản tin lỗi: giới hạn dung lượng tối đa nâng lên 5 GB (5120 MB); ô nhập chỉ nhận số và không cho nhập vượt 5 GB."),
+    ],
+  },
+  {
     version: "2.5.4",
     date: "2026-12-11",
     changes: [

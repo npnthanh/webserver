@@ -6,13 +6,13 @@ import { emsDb, queryRows } from "@/lib/server-db";
 /**
  * Vùng riêng cho bản tin gateway KHÔNG được lưu số liệu (sai CRC, sai / thiếu MAC, sai định dạng, trùng,
  * đồng hồ chưa khai báo…), tách khỏi gateway_packets (chỉ còn bản tin hợp lệ).
- * Giới hạn theo dung lượng (mặc định 512 MB, Admin đổi ở trang Gateway, 100–2048 MB): đầy thì xoá dần bản cũ nhất.
+ * Giới hạn theo dung lượng (mặc định 512 MB, Admin đổi ở trang Gateway, 100–5120 MB (5 GB)): đầy thì xoá dần bản cũ nhất.
  * Bên ngoài bắn bản tin rác chỉ làm quay vòng vùng này, không làm đầy database.
  * Ghi chú: InnoDB không trả lại dung lượng file khi xoá dòng nhưng dùng lại chỗ trống, nên file đứng quanh mức giới hạn.
  */
 
 export const REJECT_MIN_MB = 100;
-export const REJECT_MAX_MB = 2048;
+export const REJECT_MAX_MB = 5120;
 export const REJECT_DEFAULT_MB = 512;
 /** Một bản tin thật khoảng 3 KB; phần dài hơn bị cắt khi lưu vào vùng lỗi. */
 const MAX_RAW_CHARS = 4096;
