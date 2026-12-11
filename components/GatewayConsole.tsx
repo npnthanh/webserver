@@ -516,6 +516,8 @@ function RejectPanel({
 }) {
   const capMb = Math.round(info.capBytes / 1024 / 1024);
   const [cap, setCap] = useState(String(capMb));
+  /** Vừa gõ vượt mức tối đa: báo đỏ (số đã bị chặn về mức tối đa). */
+  const [capOver, setCapOver] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -574,16 +576,24 @@ function RejectPanel({
             step={50}
             value={cap}
             onChange={(event) => {
-              // Chỉ nhận số, không cho nhập quá 5 GB.
-              const digits = event.target.value.replace(/\D/g, "").slice(0, 4);
-              setCap(digits && Number(digits) > CAP_MAX_MB ? String(CAP_MAX_MB) : digits);
+              // Chỉ nhận số; vượt 5 GB thì chặn về mức tối đa và báo đỏ.
+              const digits = event.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+              const over = digits !== "" && Number(digits) > CAP_MAX_MB;
+              setCapOver(over);
+              setCap(over ? String(CAP_MAX_MB) : digits);
             }}
-            className="mt-1 block h-10 w-32 rounded-xl border border-line px-3 text-xs outline-none focus:border-brand"
+            onBlur={() => setCapOver(false)}
+            aria-invalid={capOver || (cap !== "" && Number(cap) < CAP_MIN_MB)}
+            className={`mt-1 block h-10 w-32 rounded-xl border px-3 text-xs outline-none ${
+              capOver || (cap !== "" && Number(cap) < CAP_MIN_MB)
+                ? "border-rose-400 focus:border-rose-500"
+                : "border-line focus:border-brand"
+            }`}
           />
         </label>
         <button
           type="button"
-          disabled={saving || Number(cap) === capMb || Number(cap) < CAP_MIN_MB}
+          disabled={saving || cap === "" || Number(cap) === capMb || Number(cap) < CAP_MIN_MB}
           onClick={() => void run({ action: "reject-cap", mb: Number(cap) }, "Đã lưu giới hạn vùng bản tin lỗi")}
           className="h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
         >
@@ -597,7 +607,17 @@ function RejectPanel({
         >
           Xoá toàn bộ
         </button>
-        <span className="text-xs text-muted">Từ {CAP_MIN_MB} đến {CAP_MAX_MB} MB (tối đa 5 GB).</span>
+        {capOver ? (
+          <span role="alert" className="text-xs font-semibold text-rose-600">
+            Vượt mức tối đa: chỉ được nhập tối đa {CAP_MAX_MB} MB (5 GB), đã đưa về {CAP_MAX_MB}.
+          </span>
+        ) : cap !== "" && Number(cap) < CAP_MIN_MB ? (
+          <span role="alert" className="text-xs font-semibold text-rose-600">
+            Tối thiểu {CAP_MIN_MB} MB, chưa lưu được.
+          </span>
+        ) : (
+          <span className="text-xs text-muted">Từ {CAP_MIN_MB} đến {CAP_MAX_MB} MB (tối đa 5 GB).</span>
+        )}
       </div>
 
       {info.latest.length ? (

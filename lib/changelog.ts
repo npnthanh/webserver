@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.7.1",
+    date: "2026-12-11",
+    changes: [
+      improve("Gateway → Vùng bản tin lỗi: nhập giới hạn dung lượng quá 5120 MB (5 GB) thì hiện cảnh báo đỏ và không cho nhập số lớn hơn; dưới 100 MB thì báo và không cho lưu."),
+    ],
+  },
+  {
     version: "2.7.0",
     date: "2026-12-11",
     changes: [
