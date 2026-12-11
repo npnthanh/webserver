@@ -1,7 +1,12 @@
 import "server-only";
 import { runUpstreamSync } from "@/lib/gateway-store";
 import { evaluateProjectAlerts } from "@/lib/server-alert-engine";
-import { dedupeSampleCopies, processRollups, runRetention } from "@/lib/server-gateway-rollup";
+import {
+  backfillPacketSignatures,
+  dedupeSampleCopies,
+  processRollups,
+  runRetention,
+} from "@/lib/server-gateway-rollup";
 import { processDayStats } from "@/lib/server-gateway-stats";
 
 /**
@@ -28,6 +33,8 @@ async function tick() {
     await processRollups(20_000).catch((error) => console.error("[alert-scheduler] rollup failed", error));
     // Thống kê ngày (nhỏ nhất / lớn nhất / trung bình từng thông số) cho trang chủ dự án.
     await processDayStats(10_000).catch((error) => console.error("[alert-scheduler] day stats failed", error));
+    // Lần đầu: lấy dấu CRC + MAC của bản tin cũ để chặn bắn lại dữ liệu cũ (xong thì bỏ qua).
+    await backfillPacketSignatures().catch((error) => console.error("[alert-scheduler] signature backfill failed", error));
     await evaluateProjectAlerts();
     // Dọn mẫu thô / nhật ký gói tin quá hạn lưu (tối đa mỗi giờ một lần).
     await runRetention();

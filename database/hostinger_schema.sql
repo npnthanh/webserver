@@ -412,6 +412,20 @@ INSERT INTO `gateway_meter_latest` VALUES (0,250384934,1,1,60273,'2026-11-08 10:
 UNLOCK TABLES;
 
 --
+-- Table structure for table `gateway_packet_signatures`
+--
+
+DROP TABLE IF EXISTS `gateway_packet_signatures`;
+CREATE TABLE `gateway_packet_signatures` (
+  `crc` varchar(16) NOT NULL,
+  `mac` varchar(64) NOT NULL,
+  `gateway_id` varchar(191) DEFAULT NULL,
+  `seen_at` datetime NOT NULL,
+  PRIMARY KEY (`crc`,`mac`),
+  KEY `idx_gateway_packet_signatures_seen` (`seen_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
 -- Table structure for table `gateway_reading_keys`
 --
 

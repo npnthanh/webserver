@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.6.0",
+    date: "2026-12-11",
+    changes: [
+      add("Gateway: lọc thêm bản tin gửi lặp — bản tin có cả CRC và MAC trùng một bản tin đã nhận trước đó (kể cả dữ liệu cũ) không được lưu số liệu, ghi vào Vùng bản tin lỗi với lý do \"CRC và MAC trùng\"."),
+    ],
+  },
+  {
     version: "2.5.5",
     date: "2026-12-11",
     changes: [

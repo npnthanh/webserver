@@ -389,6 +389,15 @@ CREATE TABLE IF NOT EXISTS gateway_reading_keys (
   PRIMARY KEY (meter_model, meter_id, reading_time_raw)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS gateway_packet_signatures (
+  crc VARCHAR(16) NOT NULL,
+  mac VARCHAR(64) NOT NULL,
+  gateway_id VARCHAR(191) NULL,
+  seen_at DATETIME NOT NULL,
+  PRIMARY KEY (crc, mac),
+  KEY idx_gateway_packet_signatures_seen (seen_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS gateway_packets (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   received_at VARCHAR(40) NOT NULL,

@@ -1,5 +1,6 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2";
+import { splitMac } from "@/lib/gateway-mac";
 import { walkEpaed } from "@/lib/meter-continuity";
 import { emsDb, queryRows } from "@/lib/server-db";
 
@@ -351,6 +352,67 @@ async function deleteInBatches(sql: string, params: unknown[], budgetEnd: number
 }
 
 /** Xóa mẫu thô cũ (đã được tổng hợp) và nhật ký gói tin cũ. Chạy tối đa mỗi giờ một lần. */
+const STATE_SIGNATURE_CURSOR = "signature_backfill_cursor";
+const STATE_SIGNATURE_DONE = "signature_backfill_done";
+let signatureBackfillDone = false;
+
+/**
+ * Lần đầu sau khi có bộ lọc "CRC + MAC trùng": lấy dấu CRC + MAC của các bản tin đã nhận trước đó
+ * (nhật ký gateway_packets, giữ khoảng 30 ngày) để bắn lại dữ liệu cũ cũng bị chặn. Chạy dần theo con trỏ id.
+ */
+export async function backfillPacketSignatures(budgetMs = 5_000) {
+  if (signatureBackfillDone) return;
+  await ensureRollupSchema();
+  if ((await readState(STATE_SIGNATURE_DONE)) === "1") {
+    signatureBackfillDone = true;
+    return;
+  }
+  await emsDb.query(
+    `CREATE TABLE IF NOT EXISTS gateway_packet_signatures (
+      crc VARCHAR(16) NOT NULL,
+      mac VARCHAR(64) NOT NULL,
+      gateway_id VARCHAR(191) NULL,
+      seen_at DATETIME NOT NULL,
+      PRIMARY KEY (crc, mac),
+      KEY idx_gateway_packet_signatures_seen (seen_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  );
+  const deadline = Date.now() + budgetMs;
+  let cursor = Number((await readState(STATE_SIGNATURE_CURSOR)) ?? 0) || 0;
+  while (Date.now() < deadline) {
+    const rows = await queryRows<RowDataPacket>(
+      `SELECT id, received_at, gateway_id, checksum, raw_text FROM gateway_packets WHERE id > ? ORDER BY id ASC LIMIT 1000`,
+      [cursor],
+    );
+    if (!rows.length) {
+      await writeState(STATE_SIGNATURE_DONE, "1");
+      signatureBackfillDone = true;
+      return;
+    }
+    const values: unknown[] = [];
+    let count = 0;
+    for (const row of rows) {
+      const mac = splitMac(String(row.raw_text ?? ""))?.mac.replace(/^0x/i, "").trim().toLowerCase();
+      const crc = String(row.checksum ?? "").replace(/^0x/i, "").trim().toUpperCase();
+      const seen = wallTime(row.received_at);
+      if (!mac || !crc || !seen) continue;
+      values.push(crc.slice(0, 16), mac.slice(0, 64), String(row.gateway_id ?? ""), seen.slice(0, 19));
+      count += 1;
+    }
+    if (count) {
+      await emsDb.execute(
+        `INSERT IGNORE INTO gateway_packet_signatures (crc, mac, gateway_id, seen_at) VALUES ${Array.from(
+          { length: count },
+          () => "(?, ?, ?, ?)",
+        ).join(",")}`,
+        values as never,
+      );
+    }
+    cursor = Number(rows[rows.length - 1].id);
+    await writeState(STATE_SIGNATURE_CURSOR, String(cursor));
+  }
+}
+
 export async function runRetention(budgetMs = 15_000) {
   if (Date.now() - lastRetentionAt < 3600_000) return;
   lastRetentionAt = Date.now();
@@ -371,6 +433,12 @@ export async function runRetention(budgetMs = 15_000) {
     const logCutoffIso = new Date(Date.now() - LOG_RETENTION_DAYS * 86_400_000).toISOString();
     await deleteInBatches("DELETE FROM gateway_packets WHERE received_at < ? LIMIT 5000", [logCutoffIso], budgetEnd);
     await deleteInBatches("DELETE FROM gateway_logs WHERE received_at < ? LIMIT 5000", [logCutoffIso], budgetEnd);
+    // Dấu CRC + MAC chống gửi lặp: giữ bằng thời gian giữ mẫu thô.
+    await deleteInBatches(
+      "DELETE FROM gateway_packet_signatures WHERE seen_at < ? LIMIT 5000",
+      [rawCutoff],
+      budgetEnd,
+    ).catch(() => undefined);
   } catch (error) {
     console.error("[rollup] retention failed", error);
   }

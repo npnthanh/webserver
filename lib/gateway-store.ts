@@ -9,7 +9,7 @@ import {
   readHmacFromHeaders,
   verifyGatewayHmac,
 } from "@/lib/gateway-hmac";
-import { checkMac, getMacSettings } from "@/lib/gateway-mac";
+import { checkMac, getMacSettings, splitMac } from "@/lib/gateway-mac";
 import { recordReject } from "@/lib/gateway-rejects";
 import {
   DEFAULT_TIME_UPDATE_SECONDS,
@@ -209,6 +209,14 @@ const STATEMENTS = [
     meter_id VARCHAR(191) NOT NULL,
     reading_time_raw VARCHAR(64) NOT NULL,
     PRIMARY KEY (meter_model, meter_id, reading_time_raw)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS gateway_packet_signatures (
+    crc VARCHAR(16) NOT NULL,
+    mac VARCHAR(64) NOT NULL,
+    gateway_id VARCHAR(191) NULL,
+    seen_at DATETIME NOT NULL,
+    PRIMARY KEY (crc, mac),
+    KEY idx_gateway_packet_signatures_seen (seen_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS gateway_packets (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -612,7 +620,35 @@ async function projectMeterIds(projectId: string) {
 }
 
 /** Sai toàn vẹn (CRC / chữ ký): nội dung không tin được. */
-const INTEGRITY_FAILURES = new Set(["checksum", "hmac_invalid", "mac_invalid", "mac_missing", "pn_repeat"]);
+const INTEGRITY_FAILURES = new Set([
+  "checksum",
+  "hmac_invalid",
+  "mac_invalid",
+  "mac_missing",
+  "pn_repeat",
+  "crc_mac_repeat",
+]);
+
+/**
+ * Dấu vân tay CRC + MAC của bản tin (chỉ khi bản tin có MAC): MAC ký trên toàn bộ nội dung nên cặp CRC + MAC
+ * trùng nghĩa là gửi lại đúng một bản tin đã nhận. Không có MAC thì không lọc (CRC 16 bit dễ trùng ngẫu nhiên).
+ */
+function packetSignature(rawText: string, checksum: string) {
+  const mac = splitMac(rawText)?.mac.replace(/^0x/i, "").trim().toLowerCase();
+  const crc = checksum.replace(/^0x/i, "").trim().toUpperCase();
+  if (!mac || !crc) return null;
+  return { crc: crc.slice(0, 16), mac: mac.slice(0, 64) };
+}
+
+async function signatureSeen(signature: { crc: string; mac: string }) {
+  const rows = await queryRows<RowDataPacket>(
+    "SELECT 1 AS ok FROM gateway_packet_signatures WHERE crc = ? AND mac = ? LIMIT 1",
+    [signature.crc, signature.mac],
+  ).catch(() => [] as RowDataPacket[]);
+  return rows.length > 0;
+}
+
+const CRC_MAC_REPEAT_REASON = "CRC và MAC trùng một bản tin đã nhận trước đó (gửi lặp dữ liệu cũ).";
 
 /** PN của bản tin liền trước cùng gateway (gateway_devices.packet_number, chỉ cập nhật khi bản tin qua CRC / MAC). */
 async function previousPacketNumber(gatewayId: string) {
@@ -687,6 +723,14 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
       server = 2;
       notes.push({ level: "log", reason: mac.reason });
     }
+  }
+
+  // CRC + MAC trùng một bản tin đã nhận (kể cả bản tin cũ từ lâu): gửi lặp, không lưu số liệu lần nữa.
+  const signature = disposition === "accepted" ? packetSignature(rawText, packet.checksum) : null;
+  if (signature && (await signatureSeen(signature))) {
+    disposition = "crc_mac_repeat";
+    server = 4;
+    notes.push({ level: "log", reason: CRC_MAC_REPEAT_REASON });
   }
 
   // PN (số thứ tự bản tin) phải khác bản tin liền trước của cùng gateway: trùng = gửi lặp / phát lại, coi như lỗi.
@@ -800,6 +844,21 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
   const connection = await emsDb.getConnection();
   try {
     await connection.beginTransaction();
+    // Ghi dấu CRC + MAC cùng giao dịch (lỗi giữa chừng thì gỡ theo, gateway gửi lại vẫn được nhận).
+    // Hai bản tin giống hệt tới cùng lúc: khoá chính chặn bản thứ hai.
+    if (signature) {
+      try {
+        await connection.execute(
+          "INSERT INTO gateway_packet_signatures (crc, mac, gateway_id, seen_at) VALUES (?, ?, ?, UTC_TIMESTAMP())",
+          [signature.crc, signature.mac, String(packet.gatewayId)],
+        );
+      } catch (error) {
+        if (!isDuplicate(error)) throw error;
+        disposition = "crc_mac_repeat";
+        server = 4;
+        notes.push({ level: "log", reason: CRC_MAC_REPEAT_REASON });
+      }
+    }
     const sample = compactSample(packet);
     if (disposition === "accepted" && !sample && packet.timeSynced) {
       try {
