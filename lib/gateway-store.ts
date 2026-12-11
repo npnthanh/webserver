@@ -2095,7 +2095,7 @@ function isDuplicate(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "ER_DUP_ENTRY";
 }
 
-type MeterHistorySegment = {
+export type MeterHistorySegment = {
   pointId: string;
   model: number;
   meterId: string;
@@ -2112,7 +2112,7 @@ function indexOrNull(value: unknown) {
   return Number.isFinite(number) ? number : null;
 }
 
-async function loadProjectMeterSegments(projectId: string): Promise<MeterHistorySegment[]> {
+export async function loadProjectMeterSegments(projectId: string): Promise<MeterHistorySegment[]> {
   let points: Array<{
     id: string;
     serialNumber: string | null;
@@ -2636,7 +2636,7 @@ function sqlDateTime(value: Date) {
   return value.toISOString().slice(0, 19).replace("T", " ");
 }
 
-function vietnamRangeBounds(from: string, to: string) {
+export function vietnamRangeBounds(from: string, to: string) {
   const startMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(from);
   const endMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(to);
   if (!startMatch || !endMatch) return null;

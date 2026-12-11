@@ -516,6 +516,33 @@ INSERT IGNORE INTO schema_migrations (version) VALUES ('2026-10-04-gateway-sampl
 
 -- Thông báo trang quản trị (chuông) và yêu cầu xoá dự án cần Admin khác duyệt.
 -- Thời gian lưu theo UTC. Ứng dụng cũng tự tạo các bảng này khi chạy (ensureProjectEventsSchema).
+CREATE TABLE IF NOT EXISTS data_purge_requests (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  project_id VARCHAR(64) NOT NULL,
+  project_name VARCHAR(255) NOT NULL,
+  from_day CHAR(10) NOT NULL,
+  to_day CHAR(10) NOT NULL,
+  include_alerts TINYINT(1) NOT NULL DEFAULT 0,
+  reason VARCHAR(500) NOT NULL,
+  estimate_samples BIGINT NOT NULL DEFAULT 0,
+  estimate_alerts BIGINT NOT NULL DEFAULT 0,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  requested_by VARCHAR(64) NOT NULL,
+  requested_by_name VARCHAR(100) NOT NULL,
+  decided_by VARCHAR(64) NULL,
+  decided_by_name VARCHAR(100) NULL,
+  created_at DATETIME(3) NOT NULL,
+  decided_at DATETIME(3) NULL,
+  finished_at DATETIME(3) NULL,
+  plan_json LONGTEXT NULL,
+  step INT NOT NULL DEFAULT 0,
+  deleted_rows BIGINT NOT NULL DEFAULT 0,
+  error VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  KEY idx_data_purge_status (status),
+  KEY idx_data_purge_project (project_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS project_deletion_requests (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   project_id VARCHAR(64) NOT NULL,

@@ -7,7 +7,13 @@ export type NotificationType =
   | "project_delete_rejected"
   | "project_delete_cancelled"
   | "meter_reset_suspected"
-  | "login_attack";
+  | "login_attack"
+  | "data_purge_requested"
+  | "data_purge_approved"
+  | "data_purge_rejected"
+  | "data_purge_cancelled"
+  | "data_purge_done"
+  | "data_purge_failed";
 
 export type AdminNotification = {
   id: number;

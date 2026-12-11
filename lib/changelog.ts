@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.7.0",
+    date: "2026-12-11",
+    changes: [
+      add("Cấu hình website → Xoá dữ liệu (chỉ Admin): xoá số liệu đo của một dự án theo khoảng ngày (tuỳ chọn xoá cả lịch sử cảnh báo), có ước tính số dữ liệu sẽ xoá. Cần một Admin khác xác nhận (gõ lại mã dự án) thì hệ thống mới xoá; xoá chạy nền theo lô, xem được tiến độ."),
+      add("Chuông thông báo báo các yêu cầu xoá dữ liệu: gửi, xác nhận, từ chối, huỷ, xoá xong."),
+    ],
+  },
+  {
     version: "2.6.0",
     date: "2026-12-11",
     changes: [

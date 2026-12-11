@@ -149,6 +149,21 @@ export function NotificationBell() {
                             Xem bảo vệ đăng nhập
                           </Link>
                         </p>
+                      ) : item.type.startsWith("data_purge_") ? (
+                        <p className="text-xs leading-relaxed text-ink-2">
+                          <span className="font-semibold text-ink">
+                            {item.type === "data_purge_done" || item.type === "data_purge_failed" ? "Hệ thống" : item.actorName}
+                          </span>{" "}
+                          {meta.verb} {item.detail ? <span>{item.detail}</span> : null} · dự án{" "}
+                          <span className="font-semibold text-ink">{item.projectName}</span>.{" "}
+                          <Link
+                            href="/cau-hinh/website/xoa-du-lieu"
+                            className="font-semibold text-brand hover:underline"
+                            onClick={() => setOpen(false)}
+                          >
+                            {item.request?.canDecide ? "Mở để xác nhận / từ chối" : "Xem chi tiết"}
+                          </Link>
+                        </p>
                       ) : item.type === "meter_reset_suspected" ? (
                         <p className="text-xs leading-relaxed text-ink-2">
                           <span className="font-semibold text-ink">Hệ thống</span> {meta.verb}{" "}
@@ -215,6 +230,12 @@ const TYPE_META: Record<AdminNotification["type"], { verb: string; dot: string }
   project_delete_cancelled: { verb: "đã huỷ yêu cầu xoá dự án", dot: "bg-slate-400" },
   login_attack: { verb: "Nghi dò mật khẩu:", dot: "bg-rose-500" },
   meter_reset_suspected: { verb: "nghi thay đồng hồ (chỉ số tụt, không hồi lại) ở", dot: "bg-amber-500" },
+  data_purge_requested: { verb: "yêu cầu xoá dữ liệu", dot: "bg-amber-500" },
+  data_purge_approved: { verb: "đã xác nhận xoá dữ liệu", dot: "bg-rose-500" },
+  data_purge_rejected: { verb: "đã từ chối xoá dữ liệu", dot: "bg-slate-400" },
+  data_purge_cancelled: { verb: "đã huỷ yêu cầu xoá dữ liệu", dot: "bg-slate-400" },
+  data_purge_done: { verb: "đã xoá xong dữ liệu", dot: "bg-rose-500" },
+  data_purge_failed: { verb: "gặp lỗi khi xoá dữ liệu", dot: "bg-rose-500" },
 };
 
 function RequestActions({

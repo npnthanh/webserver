@@ -1,6 +1,7 @@
 import "server-only";
 import { runUpstreamSync } from "@/lib/gateway-store";
 import { evaluateProjectAlerts } from "@/lib/server-alert-engine";
+import { processDataPurges } from "@/lib/server-data-purge";
 import {
   backfillPacketSignatures,
   dedupeSampleCopies,
@@ -36,6 +37,8 @@ async function tick() {
     // Lần đầu: lấy dấu CRC + MAC của bản tin cũ để chặn bắn lại dữ liệu cũ (xong thì bỏ qua).
     await backfillPacketSignatures().catch((error) => console.error("[alert-scheduler] signature backfill failed", error));
     await evaluateProjectAlerts();
+    // Yêu cầu xoá dữ liệu đã được Admin khác xác nhận: xoá dần theo lô.
+    await processDataPurges(15_000).catch((error) => console.error("[alert-scheduler] data purge failed", error));
     // Dọn mẫu thô / nhật ký gói tin quá hạn lưu (tối đa mỗi giờ một lần).
     await runRetention();
   } catch (error) {

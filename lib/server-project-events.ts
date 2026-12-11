@@ -17,7 +17,21 @@ export type ProjectEventType =
   | "project_delete_rejected"
   | "project_delete_cancelled"
   | "meter_reset_suspected"
-  | "login_attack";
+  | "login_attack"
+  | "data_purge_requested"
+  | "data_purge_approved"
+  | "data_purge_rejected"
+  | "data_purge_cancelled"
+  | "data_purge_done"
+  | "data_purge_failed";
+
+/** Loại thông báo gắn với yêu cầu xoá dự án (request_id trỏ vào project_deletion_requests). */
+const PROJECT_DELETE_TYPES = [
+  "project_delete_requested",
+  "project_deleted",
+  "project_delete_rejected",
+  "project_delete_cancelled",
+];
 
 export type AdminNotification = {
   id: number;
@@ -87,6 +101,35 @@ export function ensureProjectEventsSchema() {
       );
       // Nội dung thêm của thông báo hệ thống (VD: nghi thay đồng hồ ở điểm đo nào, lúc nào).
       await emsDb.query("ALTER TABLE admin_notifications ADD COLUMN detail VARCHAR(255) NULL").catch(() => undefined);
+      // Yêu cầu xoá dữ liệu theo khoảng ngày (lib/server-data-purge.ts): Admin khác xác nhận mới xoá.
+      await emsDb.query(
+        `CREATE TABLE IF NOT EXISTS data_purge_requests (
+           id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+           project_id VARCHAR(64) NOT NULL,
+           project_name VARCHAR(255) NOT NULL,
+           from_day CHAR(10) NOT NULL,
+           to_day CHAR(10) NOT NULL,
+           include_alerts TINYINT(1) NOT NULL DEFAULT 0,
+           reason VARCHAR(500) NOT NULL,
+           estimate_samples BIGINT NOT NULL DEFAULT 0,
+           estimate_alerts BIGINT NOT NULL DEFAULT 0,
+           status VARCHAR(20) NOT NULL DEFAULT 'pending',
+           requested_by VARCHAR(64) NOT NULL,
+           requested_by_name VARCHAR(100) NOT NULL,
+           decided_by VARCHAR(64) NULL,
+           decided_by_name VARCHAR(100) NULL,
+           created_at DATETIME(3) NOT NULL,
+           decided_at DATETIME(3) NULL,
+           finished_at DATETIME(3) NULL,
+           plan_json LONGTEXT NULL,
+           step INT NOT NULL DEFAULT 0,
+           deleted_rows BIGINT NOT NULL DEFAULT 0,
+           error VARCHAR(500) NULL,
+           PRIMARY KEY (id),
+           KEY idx_data_purge_status (status),
+           KEY idx_data_purge_project (project_id, status)
+         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+      );
     })().catch((error) => {
       schemaReady = null;
       throw error;
@@ -105,11 +148,12 @@ export async function addProjectEvent(
     projectName: string;
     actor: AuthSession | null;
     requestId?: number | null;
+    detail?: string | null;
   },
 ) {
   await db.execute(
-    `INSERT INTO admin_notifications (type, project_id, project_name, actor_id, actor_name, request_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))`,
+    `INSERT INTO admin_notifications (type, project_id, project_name, actor_id, actor_name, request_id, detail, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))`,
     [
       input.type,
       input.projectId,
@@ -117,6 +161,7 @@ export async function addProjectEvent(
       input.actor?.userId ?? null,
       input.actor?.username ?? null,
       input.requestId ?? null,
+      input.detail ? input.detail.slice(0, 255) : null,
     ],
   );
 }
@@ -268,10 +313,13 @@ export async function listNotifications(session: AuthSession, limit = 30) {
     `SELECT n.id, n.type, n.project_id AS projectId, n.project_name AS projectName,
             n.actor_id AS actorId, n.actor_name AS actorName, n.request_id AS requestId, n.detail AS detail,
             DATE_FORMAT(n.created_at, '%Y-%m-%d %H:%i:%s') AS createdAt,
-            r.status AS requestStatus, r.requested_by AS requestedBy,
-            r.requested_by_name AS requestedByName, r.decided_by_name AS decidedByName
+            COALESCE(r.status, p.status) AS requestStatus, COALESCE(r.requested_by, p.requested_by) AS requestedBy,
+            COALESCE(r.requested_by_name, p.requested_by_name) AS requestedByName,
+            COALESCE(r.decided_by_name, p.decided_by_name) AS decidedByName
        FROM admin_notifications n
-       LEFT JOIN project_deletion_requests r ON r.id = n.request_id
+       LEFT JOIN project_deletion_requests r
+         ON r.id = n.request_id AND n.type IN (${PROJECT_DELETE_TYPES.map((type) => `'${type}'`).join(",")})
+       LEFT JOIN data_purge_requests p ON p.id = n.request_id AND n.type LIKE 'data_purge%'
        ${where}
       ORDER BY n.id DESC
       LIMIT ${Math.max(1, Math.min(100, Math.floor(limit)))}`,
@@ -298,11 +346,14 @@ export async function listNotifications(session: AuthSession, limit = 30) {
       unread: String(row.actorId ?? "") !== session.userId && (!seenAt || createdAt > seenAt),
     };
     if (row.requestId != null && row.requestStatus) {
-      const pending = row.requestStatus === "pending";
+      // Yêu cầu xoá dữ liệu: đã xác nhận / đang xoá / xong / lỗi đều coi là "đã duyệt".
+      const rawStatus = String(row.requestStatus);
+      const status = ["approved", "running", "done", "failed"].includes(rawStatus) ? "approved" : rawStatus;
+      const pending = status === "pending";
       const isRequester = String(row.requestedBy) === session.userId;
       item.request = {
         id: Number(row.requestId),
-        status: row.requestStatus,
+        status: status as NonNullable<AdminNotification["request"]>["status"],
         requestedByName: String(row.requestedByName ?? ""),
         decidedByName: row.decidedByName ? String(row.decidedByName) : null,
         canDecide: pending && isAdmin && !isRequester,

@@ -9,6 +9,8 @@ import { canAccessPath } from "@/lib/permissions";
 const TABS = [
   { href: "/cau-hinh/website", label: "Cấu hình chung" },
   { href: "/cau-hinh/website/thong-bao", label: "Cấu hình thông báo" },
+  // Chỉ Admin (isAdminOnlyPath): xoá dữ liệu dự án theo khoảng ngày, cần Admin khác xác nhận.
+  { href: "/cau-hinh/website/xoa-du-lieu", label: "Xoá dữ liệu" },
 ];
 
 /** Trang Quản trị người dùng: danh sách tài khoản + phân quyền vai trò (chỉ Admin). */

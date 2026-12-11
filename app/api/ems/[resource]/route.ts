@@ -87,6 +87,13 @@ import {
   ProjectEventError,
   requestProjectDeletion,
 } from "@/lib/server-project-events";
+import {
+  decideDataPurge,
+  estimateDataPurge,
+  listDataPurges,
+  processDataPurges,
+  requestDataPurge,
+} from "@/lib/server-data-purge";
 
 type Params = { params: Promise<{ resource: string }> };
 type Row = Record<string, any>;
@@ -115,6 +122,7 @@ const RESOURCE_NAMES = new Set([
   "telegram-chats",
   "notifications",
   "project-deletions",
+  "data-purges",
   "alert-library",
   "cost-library",
   "alarm-codes",
@@ -1999,6 +2007,22 @@ export async function GET(request: NextRequest, context: Params) {
       if (!gate.ok || !gate.session) return forbidden();
       return Response.json(await listNotifications(gate.session));
     }
+    if (resource === "data-purges") {
+      // Xoá dữ liệu theo khoảng ngày: chỉ Admin (không khai báo trong server-access).
+      if (!access.session || !isAdminRole(access.session)) return forbidden();
+      const params = request.nextUrl.searchParams;
+      if (params.get("estimate") === "1") {
+        return Response.json(
+          await estimateDataPurge({
+            projectId: params.get("projectId") ?? "",
+            fromDay: params.get("from") ?? "",
+            toDay: params.get("to") ?? "",
+            includeAlerts: params.get("alerts") === "1",
+          }),
+        );
+      }
+      return Response.json(await listDataPurges(access.session));
+    }
     if (resource === "alert-library" || resource === "cost-library") {
       const gate = await requirePermission("projects.view");
       if (!gate.ok) return forbidden();
@@ -2186,6 +2210,30 @@ export async function POST(request: NextRequest, context: Params) {
       if (!gate.ok || !gate.session) return forbidden();
       await markNotificationsSeen(gate.session);
       return Response.json(await listNotifications(gate.session));
+    }
+    if (resource === "data-purges") {
+      if (!access.session || !isAdminRole(access.session)) return forbidden();
+      const action = asString(body.action);
+      if (action === "create") {
+        return Response.json(
+          await requestDataPurge(access.session, {
+            projectId: asString(body.projectId).trim(),
+            fromDay: asString(body.from).trim(),
+            toDay: asString(body.to).trim(),
+            includeAlerts: body.includeAlerts === true,
+            reason: asString(body.reason),
+          }),
+        );
+      }
+      if (action === "approve" || action === "reject" || action === "cancel" || action === "retry") {
+        const result = await decideDataPurge(access.session, Number(body.id), action, asString(body.confirmProjectId));
+        // Bắt đầu xoá ngay (không chờ lượt chạy nền kế tiếp); phần còn lại bộ lập lịch làm tiếp.
+        if (action === "approve" || action === "retry") {
+          void processDataPurges(10_000).catch((error) => console.error("[data-purge] start failed", error));
+        }
+        return Response.json(result);
+      }
+      return badRequest("Thao tác không hợp lệ.");
     }
     if (resource === "project-deletions") {
       const gate = await requirePermission("projects.view");
