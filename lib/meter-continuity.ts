@@ -200,7 +200,13 @@ function placeEvents(entries: RegisterEntry[], events: MeterSwapEvent[], windowS
           index = i;
           kind = "between";
           bestDistance = distance;
-        } else if (entries[i].last < entries[i].first - DROP_MIN_KWH && staysBelow(entries, i + 1, entries[i].first, 0)) {
+        } else if (
+          entries[i].gain != null
+            ? !!entries[i].innerReset && entries[i].innerReset!.after < entries[i].innerReset!.before - DROP_MIN_KWH
+            : entries[i].last < entries[i].first - DROP_MIN_KWH && staysBelow(entries, i + 1, entries[i].first, 0)
+        ) {
+          // Bảng tổng hợp đã ghi lại lần tụt thật bên trong khung (bản tin nhiễu đã bị bỏ) → tin luôn, kể cả khi về
+          // sau đồng hồ mới chạy vượt lại chỉ số cũ.
           index = i;
           kind = "intra";
           bestDistance = distance;
@@ -263,6 +269,18 @@ export function normalizeRegisterStream(
       // Thay đồng hồ ngay trong khung: phần đầu khung là đồng hồ cũ, phần sau là đồng hồ mới.
       const { finalIndex, initialIndex } = placement.event;
       vFirst = entry.first + offset;
+      if (entry.gain != null && entry.innerReset) {
+        // Bảng tổng hợp biết chính xác lần đọc cuối của đồng hồ cũ (before) và lần đọc đầu của đồng hồ mới (after);
+        // gain đã gồm phần chạy của cả hai đồng hồ trong khung, chỉ cộng thêm phần chênh với biên bản.
+        const { before, after } = entry.innerReset;
+        const endOld = finalIndex != null && finalIndex >= before ? finalIndex : before;
+        const startNew = initialIndex != null && initialIndex <= after ? initialIndex : after;
+        vLast = vFirst + Math.max(0, entry.gain) + (endOld - before) + (after - startNew);
+        offset = vLast - entry.last;
+        out.push({ ...entry, vFirst, vLast, rFirst, rLast: entry.last });
+        previousRaw = entry.last;
+        continue;
+      }
       const endOld = finalIndex != null && finalIndex >= entry.first ? finalIndex : entry.first;
       const startNew = initialIndex != null && initialIndex <= entry.last ? initialIndex : entry.last;
       offset = endOld + offset - startNew;

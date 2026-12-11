@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.5.4",
+    date: "2026-12-11",
+    changes: [
+      fix("Điện năng tiêu thụ không còn bị hụt ở khung 15 phút có thay đồng hồ / reset chỉ số giữa khung: phần đồng hồ cũ chạy trong khung trước lúc thay nay được cộng đủ."),
+    ],
+  },
+  {
     version: "2.5.3",
     date: "2026-12-10",
     changes: [
