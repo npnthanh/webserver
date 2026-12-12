@@ -375,41 +375,66 @@ body {
   animation: toast-in 0.2s ease-out;
 }
 
-/* Khung tên dự án ở trang chủ dự án (components/client/ClientDashboard.tsx) */
+/* Khung tên dự án ở trang chủ dự án (components/client/ClientDashboard.tsx):
+   nền xanh lưới điện + sóng điện 3 pha (L1/L2/L3 lệch 120°) tự vẽ khi mở trang, xung sáng chạy dọc pha L1. */
 .hero-banner {
+  --hero-a: #06281c;
+  --hero-b: #0b4a33;
+  --hero-c: #1f9d55;
   background:
-    radial-gradient(120% 140% at 100% 0%, rgba(74, 222, 128, 0.35) 0%, rgba(74, 222, 128, 0) 55%),
-    linear-gradient(105deg, #0a2219 0%, #0d4630 38%, #12784c 72%, #22a85a 100%);
+    radial-gradient(90% 160% at 105% 50%, rgba(134, 239, 172, 0.28) 0%, rgba(134, 239, 172, 0) 60%),
+    linear-gradient(100deg, var(--hero-a) 0%, var(--hero-b) 45%, var(--hero-c) 100%);
 }
-@keyframes hero-glow {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-    opacity: 0.55;
-  }
-  50% {
-    transform: translate(60px, 10px) scale(1.15);
-    opacity: 0.85;
-  }
+.dark .hero-banner {
+  --hero-a: #041a12;
+  --hero-b: #08382a;
+  --hero-c: #157a45;
 }
-@keyframes hero-sheen {
-  from {
-    transform: translateX(-120%) skewX(-18deg);
-  }
+.hero-waves {
+  -webkit-mask-image: linear-gradient(to right, transparent 18%, #000 62%);
+  mask-image: linear-gradient(to right, transparent 18%, #000 62%);
+}
+.hero-phase {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: hero-draw 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.hero-phase:nth-of-type(2) {
+  animation-delay: 0.15s;
+}
+.hero-phase:nth-of-type(3) {
+  animation-delay: 0.3s;
+}
+.hero-pulse {
+  stroke-dasharray: 70 930;
+  stroke-dashoffset: 1000;
+  opacity: 0;
+  animation:
+    hero-pulse 7s linear 1.8s infinite,
+    hero-fade 0.6s ease-out 1.8s forwards;
+}
+@keyframes hero-draw {
   to {
-    transform: translateX(420%) skewX(-18deg);
+    stroke-dashoffset: 0;
   }
 }
-.hero-glow {
-  animation: hero-glow 14s ease-in-out infinite;
+@keyframes hero-pulse {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
-.hero-sheen {
-  animation: hero-sheen 9s ease-in-out infinite;
+@keyframes hero-fade {
+  to {
+    opacity: 1;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-glow,
-  .hero-sheen {
+  .hero-phase {
     animation: none;
+    stroke-dashoffset: 0;
+  }
+  .hero-pulse {
+    display: none;
   }
 }
 

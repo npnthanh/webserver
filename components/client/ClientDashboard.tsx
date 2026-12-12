@@ -7,6 +7,16 @@ import { useDashboardBase, useDashboardContext } from "@/components/client/dashb
 import type { Project } from "@/lib/projects";
 import { vietnamFromStored, vietnamNow } from "@/lib/vietnam-time";
 
+/** Sóng điện 3 pha (L1, L2, L3 lệch nhau 120°) vẽ trên khung tên dự án: 4 chu kỳ trên bề rộng 1200. */
+const PHASE_PATHS = [0, 1, 2].map((phase) => {
+  const points: string[] = [];
+  for (let x = 0; x <= 1200; x += 8) {
+    const y = 80 - 38 * Math.sin((x / 300) * 2 * Math.PI - (phase * 2 * Math.PI) / 3);
+    points.push(`${x === 0 ? "M" : "L"}${x} ${y.toFixed(1)}`);
+  }
+  return points.join(" ");
+});
+
 /** Trang chủ dự án: bố cục và dữ liệu theo cấu hình quản trị viên đặt ở Sửa dự án → Cấu hình trang chủ. */
 export function ClientDashboard({ project }: { project: Project }) {
   const { base, failed, tick } = useDashboardBase(project);
@@ -35,19 +45,34 @@ export function ClientDashboard({ project }: { project: Project }) {
   return (
     <div className="min-h-full bg-canvas">
       <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-4 px-3 py-4 sm:px-6 sm:py-7 lg:px-8">
-        {/* Khung tên dự án: nền gradient xanh đậm, đường cong và quầng sáng mờ (chỉ trang trí, không đổi nội dung). */}
-        <div className="relative isolate flex min-h-[96px] flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-5 shadow-[0_10px_30px_-12px_rgba(10,60,40,0.55)] sm:min-h-[112px] sm:px-8">
+        {/* Khung tên dự án: nền xanh lưới điện + sóng điện 3 pha (chỉ trang trí, không đổi nội dung). */}
+        <div className="relative isolate flex min-h-[104px] flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-6 shadow-[0_14px_34px_-18px_rgba(6,40,28,0.7)] sm:min-h-[120px] sm:px-8">
           <div aria-hidden className="hero-banner pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
-            <div className="hero-glow absolute -top-24 -left-16 h-64 w-64 rounded-full bg-emerald-300/30 blur-3xl" />
-            <div className="hero-sheen absolute inset-y-0 left-0 w-1/4 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-            <svg className="absolute inset-y-0 right-0 h-full w-[60%]" viewBox="0 0 600 160" preserveAspectRatio="none" fill="none">
-              <path d="M120 170 C 220 60, 360 -10, 620 20" stroke="rgba(255,255,255,0.14)" strokeWidth="1.2" />
-              <path d="M260 170 C 330 90, 450 40, 620 70" stroke="rgba(255,255,255,0.10)" strokeWidth="1.2" />
-              <path d="M400 -10 C 440 60, 520 130, 620 150" stroke="rgba(255,255,255,0.12)" strokeWidth="1.2" />
-              <ellipse cx="560" cy="80" rx="150" ry="190" stroke="rgba(255,255,255,0.07)" strokeWidth="1.2" />
+            <svg className="hero-waves absolute inset-0 h-full w-full" viewBox="0 0 1200 160" preserveAspectRatio="none" fill="none">
+              <line x1="0" y1="80" x2="1200" y2="80" stroke="rgba(255,255,255,0.08)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              {PHASE_PATHS.map((d, index) => (
+                <path
+                  key={index}
+                  className="hero-phase"
+                  d={d}
+                  pathLength={1000}
+                  stroke={`rgba(255,255,255,${[0.34, 0.2, 0.12][index]})`}
+                  strokeWidth="1.5"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+              <path
+                className="hero-pulse"
+                d={PHASE_PATHS[0]}
+                pathLength={1000}
+                stroke="#86efac"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+              />
             </svg>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.25)] sm:text-[30px]">
+          <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-[32px]">
             {project.customer}
           </h1>
           <div className="flex flex-wrap items-center gap-2.5">
