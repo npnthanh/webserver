@@ -816,12 +816,6 @@ export function CostCharts() {
               </p>
             ) : (
               <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
-                <ChartTimeline
-                  labels={primaryBars.map((item) => item.label)}
-                  values={primaryBars.map((item) => item.dark)}
-                  range={range}
-                  onRange={setRange}
-                />
                 {view === "table" ? (
                   <ChartDataTable
                     title={`Bảng số liệu chi phí ${energy.toLowerCase()} (VNĐ)`}
@@ -857,6 +851,13 @@ export function CostCharts() {
                 ) : (
                   <MultiCostBarChart series={series} range={range} hover={hover} onHover={setHover} />
                 )}
+                {/* Thanh thu phóng đặt dưới biểu đồ / bảng, giống biểu đồ điện năng. */}
+                <ChartTimeline
+                  labels={primaryBars.map((item) => item.label)}
+                  values={primaryBars.map((item) => item.dark)}
+                  range={range}
+                  onRange={setRange}
+                />
               </div>
             )}
           </article>
