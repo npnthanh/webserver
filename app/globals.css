@@ -360,6 +360,48 @@ body {
   display: none;
 }
 
+/* Dây dẫn có điện trên sơ đồ: viền sáng + xung sáng chạy theo chiều dòng điện (nguồn → điểm đo). */
+.diagram-flow .react-flow__edge-path.wire-live {
+  filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.55));
+}
+.diagram-flow .wire-flow {
+  stroke: #fff7d6;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 6 60;
+  opacity: 0.85;
+  animation: wire-flow 1.6s linear infinite;
+  pointer-events: none;
+}
+.wire-v-live {
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.55);
+  background-image: linear-gradient(to bottom, transparent 0, transparent 54px, #fff7d6 60px, transparent 66px);
+  background-size: 100% 66px;
+  animation: wire-v-flow 1.6s linear infinite;
+}
+@keyframes wire-flow {
+  to {
+    stroke-dashoffset: -66;
+  }
+}
+@keyframes wire-v-flow {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 66px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diagram-flow .wire-flow {
+    display: none;
+  }
+  .wire-v-live {
+    animation: none;
+    background-image: none;
+  }
+}
+
 /* Thông báo góc trên bên phải (components/ui/Toaster.tsx) */
 @keyframes toast-in {
   from {

@@ -11,23 +11,29 @@ import type {
   SourceFlowNode,
 } from "./types";
 
-/* ---------------- Bảng màu sơ đồ đơn tuyến (Single-line, nền tối) ---------------- */
+/* ---------------- Bảng màu sơ đồ đơn tuyến (nền xanh lưới điện tối) ---------------- */
 /** Dây dẫn có điện / có dữ liệu. */
-const LINE_LIVE = "#facc15";
+const LINE_LIVE = "#fbbf24";
 /** Dây dẫn mất kết nối. */
-const LINE_DEAD = "#475569";
-const EQUIPMENT = "#fb923c";
-const VALUE_TEXT = "text-[#4ade80]";
+const LINE_DEAD = "#3b4a44";
+/** Thiết bị nguồn (cột điện, nhãn lưới). */
+const EQUIPMENT = "#fbbf24";
 
-const statusText: Record<MeterStatus, string> = {
-  normal: "text-[#4ade80]",
-  warning: "text-amber-300",
-  offline: "text-slate-400",
+/** Màu theo trạng thái điểm đo: viền thẻ, chấm trạng thái, nền biểu tượng. */
+const STATUS_TONE: Record<MeterStatus, { color: string; text: string }> = {
+  normal: { color: "#34d399", text: "text-[#6ee7b7]" },
+  warning: { color: "#fbbf24", text: "text-[#fcd34d]" },
+  offline: { color: "#94a3b8", text: "text-slate-400" },
 };
 
-/** Dây dẫn đứng, luôn nét liền: vàng khi có dữ liệu, xám khi mất kết nối. */
+/** Dây dẫn đứng, luôn nét liền: vàng có xung sáng chạy xuống khi có dữ liệu, xám đứng yên khi mất kết nối. */
 function VLine({ live, height }: { live: boolean; height: number }) {
-  return <span className="block w-[3px]" style={{ height, background: live ? LINE_LIVE : LINE_DEAD }} />;
+  return (
+    <span
+      className={`block w-[3px] rounded-full ${live ? "wire-v-live" : ""}`}
+      style={{ height, backgroundColor: live ? LINE_LIVE : LINE_DEAD }}
+    />
+  );
 }
 
 /** Nhãn nguồn cấp sửa trực tiếp trên sơ đồ: bấm vào chữ (hoặc biểu tượng bút) để sửa, Enter để lưu, Esc để huỷ. */
@@ -51,7 +57,7 @@ function EditableGridLabel({ value }: { value: string }) {
           if (event.key === "Enter") commit();
           if (event.key === "Escape") setDraft(null);
         }}
-        className="nodrag nopan w-[180px] rounded border border-[#fb923c]/60 bg-[#0b1220] px-1 py-0.5 font-mono text-[10.5px] font-bold outline-none"
+        className="nodrag nopan w-[180px] rounded-md border border-[#fcd34d]/50 bg-[#07130e] px-2 py-1 text-[12px] font-semibold outline-none"
         style={{ color: EQUIPMENT }}
         aria-label="Nhãn nguồn cấp"
       />
@@ -65,7 +71,7 @@ function EditableGridLabel({ value }: { value: string }) {
         event.stopPropagation();
         setDraft(value);
       }}
-      className="nodrag nopan group flex items-center gap-1 rounded px-0.5 text-left font-bold hover:bg-white/5"
+      className="nodrag nopan group flex items-center gap-1.5 rounded-full border border-[#fcd34d]/25 bg-[#0d1d17]/90 px-2.5 py-1 text-left text-[12px] font-semibold tracking-wide hover:border-[#fcd34d]/60"
       style={{ color: EQUIPMENT }}
       title="Bấm để sửa nhãn"
     >
@@ -95,7 +101,12 @@ export function SourceNode({ data }: NodeProps<SourceFlowNode>) {
         <div className="flex flex-col items-center">
           {/* Lưới điện trung thế */}
           <div className="flex items-end gap-3">
-            <svg viewBox="0 0 44 44" className="h-11 w-11 shrink-0" fill="none" aria-hidden>
+            <svg
+              viewBox="0 0 44 44"
+              className="h-12 w-12 shrink-0 drop-shadow-[0_0_10px_rgba(251,191,36,0.45)]"
+              fill="none"
+              aria-hidden
+            >
               <path
                 d="M22 3L13 41M22 3L31 41M10 41H34M9 14H35M11 24H33M15 14L29 24M29 14L15 24M14 24L30 37M30 24L14 37"
                 stroke={EQUIPMENT}
@@ -104,7 +115,7 @@ export function SourceNode({ data }: NodeProps<SourceFlowNode>) {
                 strokeLinejoin="round"
               />
             </svg>
-            <div className="pb-0.5 font-mono text-[10.5px] leading-[1.35]">
+            <div className="pb-1 leading-[1.35]">
               <EditableGridLabel value={data.gridLabel} />
             </div>
           </div>
@@ -116,20 +127,23 @@ export function SourceNode({ data }: NodeProps<SourceFlowNode>) {
       {/* Thanh cái tổng */}
       <div className="relative w-full">
         {/* Bộ đếm nằm nổi phía trên mép phải thanh cái để đường dây từ nguồn chạm thẳng vào thanh cái. */}
-        <div className="absolute bottom-full right-0 mb-1 flex items-end px-1 font-mono text-[10.5px]">
-          <span className="flex items-center gap-2 text-[10px] font-semibold">
-            <span className="text-[#4ade80]" title="Điểm đo bình thường">
-              ● {data.normalCount}
+        <div className="absolute bottom-full right-0 mb-2 flex items-end">
+          <span className="flex items-center gap-2.5 rounded-full border border-white/10 bg-[#0d1d17]/90 px-2.5 py-1 text-[11px] font-semibold tabular-nums">
+            <span className="flex items-center gap-1 text-[#6ee7b7]" title="Điểm đo bình thường">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#34d399]" /> {data.normalCount}
             </span>
-            <span className="text-amber-300" title="Điểm đo cảnh báo / mất kết nối">
-              ● {data.warningCount}
+            <span className="flex items-center gap-1 text-[#fcd34d]" title="Điểm đo cảnh báo / mất kết nối">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#fbbf24]" /> {data.warningCount}
             </span>
-            <span className="text-slate-400" title="Điểm đo ngoại tuyến">
-              ● {data.offlineCount}
+            <span className="flex items-center gap-1 text-slate-400" title="Điểm đo ngoại tuyến">
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-400" /> {data.offlineCount}
             </span>
           </span>
         </div>
-        <div className="h-[7px] w-full rounded-[1px]" style={{ backgroundColor: LINE_LIVE }} />
+        <div
+          className="h-2 w-full rounded-full shadow-[0_0_14px_rgba(251,191,36,0.45)]"
+          style={{ background: `linear-gradient(180deg, #fde68a 0%, ${LINE_LIVE} 45%, #d97706 100%)` }}
+        />
 
         {feeders.map((feeder) => (
           <Handle
@@ -150,6 +164,7 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
   const { openSettings, refreshLive } = useDiagramActions();
   const isOnline = data.status === "normal";
   const live = data.status !== "offline";
+  const tone = STATUS_TONE[data.status];
 
   return (
     <div className="flex w-[264px] flex-col items-center">
@@ -163,73 +178,86 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
 
       <VLine live={data.lineLive ?? live} height={62} />
 
-      {/* Thiết bị / phụ tải + nhãn thông số kiểu SCADA */}
+      {/* Thẻ điểm đo: biểu tượng + tên, trạng thái, thông số (tên trái / số phải), giờ cập nhật. */}
       <div
-        className={`diagram-card relative flex w-full flex-col items-center rounded-lg px-2 pb-2 pt-1.5 ${
-          selected ? "bg-white/[0.04] ring-1 ring-[#facc15]/60" : ""
+        className={`diagram-card relative w-full overflow-hidden rounded-xl border bg-[linear-gradient(180deg,#11261d_0%,#0b1914_100%)] text-left shadow-[0_12px_28px_-16px_rgba(0,0,0,0.9)] ${
+          selected ? "ring-2 ring-[#fcd34d]/70" : ""
         }`}
+        style={{ borderColor: `${tone.color}55`, boxShadow: isOnline ? `0 0 24px -10px ${tone.color}` : undefined }}
       >
-        <div className="absolute right-1 top-1 flex items-center gap-0.5 text-slate-500">
-          <button
-            type="button"
-            className="rounded p-0.5 hover:bg-white/10 hover:text-[#facc15]"
-            aria-label="Làm mới số liệu"
-            title="Làm mới số liệu"
-            onClick={(event) => {
-              event.stopPropagation();
-              refreshLive();
-            }}
+        <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: tone.color }} />
+        <div className="flex items-start gap-2.5 px-3 pt-3.5 pb-2.5">
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full text-[#ecfdf5]"
+            style={{ backgroundColor: `${tone.color}1f`, boxShadow: `inset 0 0 0 1px ${tone.color}55` }}
           >
-            <RefreshIcon className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            className="rounded p-0.5 hover:bg-white/10 hover:text-white"
-            aria-label="Cài đặt điểm đo"
-            title="Tùy chỉnh thông số hiển thị"
-            onClick={(event) => {
-              event.stopPropagation();
-              openSettings(id);
-            }}
-          >
-            <GearIcon className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <span className="flex h-12 w-12 items-center justify-center overflow-hidden" style={{ color: EQUIPMENT }}>
-          {data.iconImage ? (
-            <img src={data.iconImage} alt="" className="h-full w-full rounded object-cover" />
-          ) : (
-            <NodeGlyph type={data.icon} className="h-11 w-11" />
-          )}
-        </span>
-
-        <p
-          className="mt-1 max-w-full truncate text-center font-mono text-[12px] font-bold uppercase"
-          style={{ color: EQUIPMENT }}
-        >
-          {data.title}
-        </p>
-        <p className={`font-mono text-[9.5px] font-semibold tracking-wide ${statusText[data.status]}`}>
-          {data.subtitle ? `${data.subtitle} · ` : ""}
-          {data.statusLabel ?? "ĐANG ĐO ĐẾM ONLINE"}
-        </p>
-
-        <div
-          className={`mt-1.5 font-mono text-[11.5px] leading-[1.45] tabular-nums ${
-            isOnline ? VALUE_TEXT : "text-slate-400"
-          }`}
-        >
-          {data.metrics.map((metric) => (
-            <p key={metric.key ?? metric.label} className="whitespace-nowrap text-center">
-              {metric.label}: {metric.value}
+            {data.iconImage ? (
+              <img src={data.iconImage} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <NodeGlyph type={data.icon} className="h-6 w-6" />
+            )}
+          </span>
+          <div className="min-w-0 flex-1 pr-9">
+            <p className="truncate text-[13px] font-semibold text-white" title={data.title}>
+              {data.title}
             </p>
-          ))}
+            {data.subtitle ? <p className="truncate text-[10.5px] text-slate-400">{data.subtitle}</p> : null}
+            <p className={`mt-1 inline-flex items-center gap-1.5 text-[10px] font-semibold ${tone.text}`}>
+              <span
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: tone.color }}
+              />
+              {data.statusLabel ?? "ĐANG ĐO ĐẾM ONLINE"}
+            </p>
+          </div>
+          <div className="absolute right-1.5 top-2 flex items-center gap-0.5 text-slate-500">
+            <button
+              type="button"
+              className="rounded-md p-1 hover:bg-white/10 hover:text-[#fcd34d]"
+              aria-label="Làm mới số liệu"
+              title="Làm mới số liệu"
+              onClick={(event) => {
+                event.stopPropagation();
+                refreshLive();
+              }}
+            >
+              <RefreshIcon className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              className="rounded-md p-1 hover:bg-white/10 hover:text-white"
+              aria-label="Cài đặt điểm đo"
+              title="Tùy chỉnh thông số hiển thị"
+              onClick={(event) => {
+                event.stopPropagation();
+                openSettings(id);
+              }}
+            >
+              <GearIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
+
+        {data.metrics.length ? (
+          <dl className="mx-3 divide-y divide-white/[0.06] border-t border-white/[0.08] text-[12px] tabular-nums">
+            {data.metrics.map((metric) => (
+              <div key={metric.key ?? metric.label} className="flex items-baseline justify-between gap-3 py-1">
+                <dt className="truncate text-slate-400">{metric.label}</dt>
+                <dd className={`whitespace-nowrap font-semibold ${isOnline ? "text-[#a7f3d0]" : "text-slate-400"}`}>
+                  {metric.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
 
         {data.sampleAt ? (
-          <p className="mt-1 font-mono text-[9.5px] text-slate-500">Cập nhật: {data.sampleAt}</p>
-        ) : null}
+          <p className="mt-1 border-t border-white/[0.08] px-3 py-1.5 text-[10px] text-slate-500 tabular-nums">
+            Cập nhật: {data.sampleAt}
+          </p>
+        ) : (
+          <div className="h-2" />
+        )}
       </div>
 
       <VLine live={data.lineLive ?? live} height={18} />

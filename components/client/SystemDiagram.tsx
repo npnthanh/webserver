@@ -5,12 +5,16 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Background,
+  BaseEdge,
   Panel,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
   useReactFlow,
+  getSmoothStepPath,
+  type EdgeProps,
+  type EdgeTypes,
   type NodeTypes,
   type Viewport,
 } from "@xyflow/react";
@@ -73,8 +77,28 @@ const nodeTypes: NodeTypes = {
 };
 
 /** Dây dẫn sơ đồ đơn tuyến: luôn nét liền; vàng khi có dữ liệu, xám khi mất kết nối. */
-const edgeStyle = { stroke: "#facc15", strokeWidth: 3 };
-const offlineEdgeStyle = { stroke: "#475569", strokeWidth: 3 };
+const edgeStyle = { stroke: "#fbbf24", strokeWidth: 3 };
+const offlineEdgeStyle = { stroke: "#3b4a44", strokeWidth: 3 };
+
+/**
+ * Dây dẫn vuông góc (như kiểu "step"). Dây có điện: nét liền vàng có viền sáng, thêm lớp xung sáng chạy theo chiều
+ * dòng điện (từ nguồn xuống điểm đo). Dây mất kết nối: nét xám đứng yên.
+ */
+function WireEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style }: EdgeProps) {
+  const [path] = getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 0 });
+  const live = style?.stroke === edgeStyle.stroke;
+  return (
+    <>
+      <BaseEdge id={id} path={path} style={style} className={live ? "wire-live" : undefined} />
+      {live ? <path d={path} className="wire-flow" fill="none" /> : null}
+    </>
+  );
+}
+
+const edgeTypes: EdgeTypes = { wire: WireEdge };
+
+/** Nền canvas: xanh lưới điện tối, sáng nhẹ ở giữa. */
+const CANVAS_BG = "radial-gradient(ellipse 80% 70% at 50% 35%, #10291f 0%, #07130e 70%)";
 
 const SOURCE_NODE_ID = "__grid_source__";
 const DEFAULT_GRID_LABEL = "LƯỚI ĐIỆN 22kV";
@@ -359,7 +383,7 @@ function buildFlowFromMeters(
         sourceHandle: "child",
         target: child.id,
         targetHandle: "parent",
-        type: "step",
+        type: "wire",
         animated: false,
         style: childOnline
           ? edgeStyle
@@ -410,7 +434,7 @@ function buildFlowFromMeters(
         sourceHandle: `bus-${root.id}`,
         target: root.id,
         targetHandle: "parent",
-        type: "step",
+        type: "wire",
         animated: false,
         style: rootOnline
           ? edgeStyle
@@ -949,11 +973,12 @@ function SystemDiagramInner() {
               <ReactFlow
                 className="diagram-flow"
                 // Đặt nền qua style: CSS gốc của React Flow (không thuộc layer Tailwind) đè lên class bg-*.
-                style={{ backgroundColor: "#0b1220" }}
+                style={{ background: CANVAS_BG }}
                 colorMode="dark"
                 nodes={nodes}
                 edges={edges}
                 nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onNodeClick={(_, node) => {
@@ -985,7 +1010,7 @@ function SystemDiagramInner() {
                 maxZoom={2.0}
                 proOptions={{ hideAttribution: true }}
               >
-                <Background gap={24} size={1} color="#334155" bgColor="#0b1220" />
+                <Background gap={24} size={1} color="#1f3d31" bgColor="transparent" />
 
                 {savedNotice && (
                   <Panel position="top-right" className="m-2 sm:m-3">
@@ -998,11 +1023,13 @@ function SystemDiagramInner() {
 
                 <Panel
                   position="top-center"
-                  className="m-2 max-w-[calc(100vw-24px)] rounded-md border border-slate-600 bg-[#0b1220]/95 px-3 py-1.5 font-mono text-xs font-bold text-[#4ade80] sm:m-3 sm:px-4 sm:py-2 sm:text-sm"
+                  className="m-2 max-w-[calc(100vw-24px)] rounded-full border border-[#6ee7b7]/20 bg-[#0d1d17]/85 px-3.5 py-1.5 text-xs font-semibold text-[#ecfdf5] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md sm:m-3 sm:px-4 sm:py-2 sm:text-[13px]"
                 >
                   <p className="flex items-center gap-2 truncate">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ade80]" />
-                    <span className="truncate">SƠ ĐỒ ĐƠN TUYẾN · {projectName.toUpperCase()}</span>
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d399] shadow-[0_0_8px_#34d399]" />
+                    <span className="truncate">
+                      <span className="text-[#6ee7b7]/80">Sơ đồ đơn tuyến</span> · {projectName}
+                    </span>
                   </p>
                 </Panel>
 
@@ -1344,7 +1371,7 @@ function ControlButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`${className} h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-base text-ink-2 shadow-md hover:bg-canvas hover:text-ink transition-colors`}
+      className={`${className} h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#0d1d17]/85 text-base text-[#ecfdf5] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] backdrop-blur-md transition-colors hover:border-[#fcd34d]/50 hover:text-[#fcd34d] focus-visible:outline-2 focus-visible:outline-[#fcd34d]`}
     >
       {children}
     </button>
