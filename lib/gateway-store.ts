@@ -27,6 +27,7 @@ import { resolveMeterNames } from "@/lib/server-meter-catalog";
 import {
   ROLLUP_SECONDS,
   isRollupReady,
+  loadRawEpaedTail,
   loadRollupBuckets,
   loadRollupParams,
   rawRetentionCutoffWall,
@@ -2742,6 +2743,50 @@ function vietnamKeyToWall(key: string) {
   return sqlDateTime(new Date(ms));
 }
 
+/**
+ * Bảng tổng hợp 15 phút chỉ cập nhật mỗi phút: cộng thêm các bản tin mới hơn bản tin cuối đã tổng hợp để tổng điện
+ * năng theo kịp số mẫu đang xem (không trễ ~1 phút). Chỉ nối khi chỉ số tăng đều; gặp chỉ số tụt (reset / nhiễu) thì
+ * dừng, để lượt tổng hợp kế tiếp xử lý.
+ */
+async function appendRawTail(
+  seg: MeterHistorySegment,
+  segment: number,
+  buckets: Array<{ bucketStart: string; lastAt: string; epaedLast: number | null }>,
+  startBound: string,
+  endBound: string,
+  mode: EnergyMode,
+  entries: RegisterEntry[],
+) {
+  let lastAt = "";
+  for (const bucket of buckets) if (bucket.lastAt > lastAt) lastAt = bucket.lastAt;
+  const after = lastAt && lastAt > startBound ? lastAt : startBound;
+  if (after >= endBound) return;
+  const tail = await loadRawEpaedTail(seg.meterId, after, endBound).catch(() => []);
+  if (!tail.length) return;
+  const keyOf = (bucketWall: string) => {
+    const { day, hour, minute } = vietnamParts(bucketWall);
+    return mode === "day" ? day : `${day} ${pad2(hour)}:${pad2(minute - (minute % mode))}`;
+  };
+  const lastEntry = entries.length ? entries[entries.length - 1] : null;
+  let previous = lastEntry ? lastEntry.last : null;
+  let current: RegisterEntry | null = null;
+  for (const sample of tail) {
+    if (previous != null && sample.epaed < previous) break;
+    const bucketAt = sample.bucket.slice(0, 19);
+    if (lastEntry && !current && lastEntry.at === bucketAt) {
+      // Cùng khung với khung tổng hợp cuối: kéo dài khung đó.
+      if (lastEntry.gain != null) lastEntry.gain += sample.epaed - lastEntry.last;
+      lastEntry.last = sample.epaed;
+    } else if (current && current.at === bucketAt) {
+      current.last = sample.epaed;
+    } else {
+      current = { at: bucketAt, key: keyOf(bucketAt), first: sample.epaed, last: sample.epaed, meterId: seg.meterId, segment };
+      entries.push(current);
+    }
+    previous = sample.epaed;
+  }
+}
+
 /** Các khung chỉ số EPaed của một đoạn đồng hồ: khung 15 phút của bảng tổng hợp, hoặc ngày / khung từ bảng mẫu gốc. */
 async function energyEntriesForSegment(
   seg: MeterHistorySegment,
@@ -2768,6 +2813,7 @@ async function energyEntriesForSegment(
         ...(bucket.epaedGain != null ? { gain: bucket.epaedGain, innerReset: bucket.reset } : {}),
       });
     }
+    await appendRawTail(seg, segment, buckets, startBound, endBound, mode, entries);
     return entries;
   }
 

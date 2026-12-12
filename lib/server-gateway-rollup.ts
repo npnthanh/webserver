@@ -490,6 +490,34 @@ export async function loadRollupBuckets(
   }));
 }
 
+/**
+ * Chỉ số EPaed của các bản tin MỚI chưa vào bảng tổng hợp (bảng chỉ được cập nhật mỗi phút một lần):
+ * bản tin của đồng hồ nhận sau `afterWall` (mốc bản tin cuối đã tổng hợp) và trước `endWall`.
+ */
+export async function loadRawEpaedTail(meterId: string, afterWall: string, endWall: string) {
+  // Chỉ các bản tin có id lớn hơn mốc đã tổng hợp (watermark): bảng tổng hợp đã có mọi bản tin id ≤ mốc.
+  const watermark = Number((await readState(STATE_WATERMARK)) ?? 0) || 0;
+  if (!watermark) return [];
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT received_at,
+            CAST(JSON_UNQUOTE(JSON_EXTRACT(values_json, '$.EPaed')) AS DECIMAL(18,6)) AS epaed
+       FROM gateway_samples
+      WHERE id > ? AND meter_id = ? AND received_at > ? AND received_at < ?
+        AND JSON_EXTRACT(values_json, '$.EPaed') IS NOT NULL
+      ORDER BY received_at ASC, id ASC
+      LIMIT 2000`,
+    [watermark, meterId, afterWall, endWall],
+  );
+  const out: Array<{ wall: string; bucket: string; epaed: number }> = [];
+  for (const row of rows) {
+    const wall = wallTime(row.received_at);
+    const epaed = Number(row.epaed);
+    if (!wall || !Number.isFinite(epaed) || epaed <= 0) continue;
+    out.push({ wall, bucket: bucketOf(wall), epaed });
+  }
+  return out;
+}
+
 /** Như loadRollupBuckets nhưng chỉ lấy vài thông số (database tự bóc, không tải cả bản tin về). */
 export async function loadRollupParams(meterId: string, startWall: string, endWall: string, keys: string[]) {
   await ensureRollupSchema();
