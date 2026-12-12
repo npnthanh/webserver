@@ -702,7 +702,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
   }
 
   return (
-    <div className="mx-auto max-w-[1600px] p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-[1920px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[310px_minmax(0,1fr)]">
         {/* Cột trái: Cây phân cấp phát thải */}
         <aside className="self-start rounded-card border border-line bg-surface p-4 shadow-xs lg:sticky lg:top-6">
