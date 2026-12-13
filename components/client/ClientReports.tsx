@@ -868,15 +868,14 @@ export function ClientReports({
     const grandTotalKwh = meterCalculations.reduce((s, m) => s + m.totalKwh, 0);
     const grandTotalVnd = meterCalculations.reduce((s, m) => s + m.totalVnd, 0);
     const voltageLabel = voltageLevelById(voltageLevel).label;
-    /** Nhóm / bậc tự đặt: 3 nhóm có sản lượng lớn nhất làm chỉ số tóm tắt. */
-    const topBands = (kind: "kwh" | "vnd") =>
+    /** Nhóm / bậc tự đặt: đủ mọi nhóm / bậc theo thứ tự đã đặt ("Không xác định" chỉ hiện khi có số liệu). */
+    const bandKpis = (kind: "kwh" | "vnd") =>
       (customBands ?? [])
         .map((meta) => ({
           meta,
           value: meterCalculations.reduce((sum, m) => sum + (m.bands[meta.id]?.[kind] ?? 0), 0),
         }))
-        .sort((a, b) => b.value - a.value)
-        .slice(0, 3)
+        .filter(({ meta, value }) => meta.id !== UNKNOWN_BAND_META.id || value > 0)
         .map(({ meta, value }) =>
           kind === "kwh"
             ? { label: meta.label, value: `${formatNum(value, 3)} kWh` }
@@ -984,7 +983,7 @@ export function ClientReports({
         kpis: [
           { label: "Tổng điện năng tiêu hao", value: `${formatNum(grandTotalKwh, 3)} kWh` },
           ...(customBands
-            ? topBands("kwh")
+            ? bandKpis("kwh")
             : [
           {
             label: "Giờ bình thường",
@@ -1072,7 +1071,7 @@ export function ClientReports({
         kpis: [
           { label: "Tổng chi phí năng lượng", value: `${formatVnd(grandTotalVnd)} VNĐ` },
           ...(customBands
-            ? topBands("vnd")
+            ? bandKpis("vnd")
             : [
           {
             label: "Chi phí giờ bình thường",
