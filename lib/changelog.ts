@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.8.6",
+    date: "2026-12-13",
+    changes: [
+      improve("Trang chủ dự án: dự án tính tiền điện theo bậc thang thì biểu đồ tròn ghi \"Tiền điện theo bậc lũy tiến\" thay cho \"theo khung giờ\" (tiêu đề tự đặt vẫn giữ nguyên)."),
+    ],
+  },
+  {
     version: "2.8.5",
     date: "2026-12-13",
     changes: [

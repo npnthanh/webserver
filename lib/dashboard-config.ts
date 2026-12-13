@@ -6,6 +6,19 @@ import type { ClientMeter } from "@/lib/client-meters";
 import { isElectricMeterType } from "@/lib/report-config";
 
 /** Mọi loại năng lượng (chỉ dùng cho dữ liệu cộng được giữa các loại: tiền, cảnh báo, thiết bị; hoặc biểu đồ chia dòng). */
+/** Tiêu đề mặc định của biểu đồ tròn tiền điện chia theo khung giờ. */
+export const DEFAULT_BAND_DONUT_TITLE = "Tiền điện theo khung giờ";
+
+/**
+ * Tiêu đề biểu đồ tròn theo cấu hình chi phí: biểu giá bậc thang (mọi phần có số liệu là bậc) thì tiêu đề mặc định
+ * đổi thành "theo bậc lũy tiến". Quản trị viên đã tự đặt tiêu đề khác thì giữ nguyên.
+ */
+export function donutDisplayTitle(title: string, groupBy: string, slices: Array<{ id: string; value: number }>) {
+  if (groupBy !== "band" || title.trim() !== DEFAULT_BAND_DONUT_TITLE) return title;
+  const used = slices.filter((slice) => slice.value > 0 && slice.id !== "none");
+  return used.length > 0 && used.every((slice) => slice.id.startsWith("tier-")) ? "Tiền điện theo bậc lũy tiến" : title;
+}
+
 export const ALL_UTILITIES = "*";
 
 export const CALC_IDS = [
@@ -173,7 +186,7 @@ export function defaultDashboardConfig(utilities: string[], meters: ClientMeter[
       },
       donut: {
         visible: true,
-        title: electric ? "Tiền điện theo khung giờ" : `Tiền ${only.toLowerCase()} theo điểm đo`,
+        title: electric ? DEFAULT_BAND_DONUT_TITLE : `Tiền ${only.toLowerCase()} theo điểm đo`,
         groupBy: electric ? "band" : "point",
         source: calc("cost"),
         utility: only,

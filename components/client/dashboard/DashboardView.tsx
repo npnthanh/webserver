@@ -7,7 +7,7 @@ import type { DashboardBase } from "@/components/client/dashboard/useDashboardDa
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { alertValueText } from "@/lib/alert-events";
 import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
-import { ALL_UTILITIES, type DashboardConfig, type DashList } from "@/lib/dashboard-config";
+import { ALL_UTILITIES, donutDisplayTitle, type DashboardConfig, type DashList } from "@/lib/dashboard-config";
 import {
   evalCard,
   evalDays,
@@ -502,13 +502,13 @@ function DonutBlock({ config, context, href }: { config: DashboardConfig; contex
   const pct = donut.compare ? percentChange(data.total.value, data.prev.value) : null;
   return (
     <>
-      <Title right={<More href={href}>Chi tiết →</More>}>{donut.title}</Title>
+      <Title right={<More href={href}>Chi tiết →</More>}>{donutDisplayTitle(donut.title, donut.groupBy, data.slices)}</Title>
       {data.problem ? (
         <Empty>{data.problem}</Empty>
       ) : (
         <div className="flex flex-1 flex-wrap items-center justify-center gap-5">
           <div className="relative h-[180px] w-[180px] shrink-0" onMouseLeave={() => setActive(null)}>
-            <svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label={donut.title}>
+            <svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label={donutDisplayTitle(donut.title, donut.groupBy, data.slices)}>
               <g transform="rotate(-90 90 90)">
                 {sum > 0 ? (
                   arcs
