@@ -50,6 +50,8 @@ export type SourceNodeData = {
   title: string;
   /** Nhãn nguồn cấp phía trên (mặc định "LƯỚI ĐIỆN 22kV"), người dùng tự sửa được. */
   gridLabel: string;
+  /** Nhãn thanh cái (mặc định "THANH CÁI"), sửa được, nhiều dòng. */
+  busLabel: string;
   subtitle: string;
   energy: EnergyKind;
   totalPowerText: string;

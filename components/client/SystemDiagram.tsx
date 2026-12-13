@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Background,
   BaseEdge,
   Panel,
   ReactFlow,
@@ -76,20 +75,20 @@ const nodeTypes: NodeTypes = {
   source: SourceNode,
 };
 
-/** Dây dẫn sơ đồ đơn tuyến: luôn nét liền; vàng khi có dữ liệu, xám khi mất kết nối. */
-const edgeStyle = { stroke: "#fbbf24", strokeWidth: 3 };
-const offlineEdgeStyle = { stroke: "#3b4a44", strokeWidth: 3 };
+/** Dây dẫn sơ đồ đơn tuyến: màu thật lấy từ CSS (.wire-live / .wire-dead trong globals.css) theo giao diện sáng / tối. */
+const edgeStyle = { stroke: "#4be3a5", strokeWidth: 4 };
+const offlineEdgeStyle = { stroke: "#9db1c6", strokeWidth: 2 };
 
 /**
- * Dây dẫn vuông góc (như kiểu "step"). Dây có điện: nét liền vàng có viền sáng, thêm lớp xung sáng chạy theo chiều
- * dòng điện (từ nguồn xuống điểm đo). Dây mất kết nối: nét xám đứng yên.
+ * Dây dẫn vuông góc (như kiểu "step"). Dây tới điểm đo có dữ liệu: xanh, nét chạy theo chiều dòng điện (nguồn → điểm
+ * đo). Dây mất kết nối / chưa gắn đồng hồ: xám nét đứt đứng yên.
  */
 function WireEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style }: EdgeProps) {
   const [path] = getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 0 });
   const live = style?.stroke === edgeStyle.stroke;
   return (
     <>
-      <BaseEdge id={id} path={path} style={style} className={live ? "wire-live" : undefined} />
+      <BaseEdge id={id} path={path} style={style} className={live ? "wire-live" : "wire-dead"} />
       {live ? <path d={path} className="wire-flow" fill="none" /> : null}
     </>
   );
@@ -97,11 +96,11 @@ function WireEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
 
 const edgeTypes: EdgeTypes = { wire: WireEdge };
 
-/** Nền canvas: xanh lưới điện tối, sáng nhẹ ở giữa. */
-const CANVAS_BG = "radial-gradient(ellipse 80% 70% at 50% 35%, #10291f 0%, #07130e 70%)";
-
 const SOURCE_NODE_ID = "__grid_source__";
 const DEFAULT_GRID_LABEL = "LƯỚI ĐIỆN 22kV";
+/** Khoá lưu nhãn thanh cái trong displays của sơ đồ. */
+const BUSBAR_DISPLAY_ID = "__busbar__";
+const DEFAULT_BUS_LABEL = "THANH CÁI";
 const SOURCE_W = 440;
 const NODE_W = 264;
 const H_GAP = 56;
@@ -318,6 +317,7 @@ function buildSourceNodeData(
   return {
     title: `Trạm biến áp & Tủ tổng ${projectName}`,
     gridLabel: displays[SOURCE_NODE_ID]?.title?.trim() || DEFAULT_GRID_LABEL,
+    busLabel: displays[BUSBAR_DISPLAY_ID]?.title?.trim() || DEFAULT_BUS_LABEL,
     subtitle:
       energy === "Điện"
         ? "Sơ đồ đơn tuyến hệ thống phân phối & đo đếm điện năng"
@@ -698,6 +698,25 @@ function SystemDiagramInner() {
     [meters, selectedId],
   );
 
+  /** Đổi nhãn nguồn cấp / thanh cái (nhiều dòng); rỗng hoặc trùng mặc định thì xoá bản lưu. */
+  const renameLabel = useCallback(
+    (displayId: string, fallback: string, label: string) => {
+      const title = label
+        .split("\n")
+        .map((line) => line.trim())
+        .join("\n")
+        .trim();
+      setDisplays((current) => {
+        const next = { ...current };
+        if (title && title !== fallback) next[displayId] = { ...current[displayId], title };
+        else delete next[displayId];
+        saveDiagramDisplays(projectId, energy, next);
+        return next;
+      });
+    },
+    [projectId, energy],
+  );
+
   const diagramActions = useMemo(
     () => ({
       openSettings: (nodeId: string) => {
@@ -708,18 +727,10 @@ function SystemDiagramInner() {
         );
       },
       refreshLive,
-      renameSource: (label: string) => {
-        const title = label.trim();
-        setDisplays((current) => {
-          const next = { ...current };
-          if (title && title !== DEFAULT_GRID_LABEL) next[SOURCE_NODE_ID] = { ...current[SOURCE_NODE_ID], title };
-          else delete next[SOURCE_NODE_ID];
-          saveDiagramDisplays(projectId, energy, next);
-          return next;
-        });
-      },
+      renameSource: (label: string) => renameLabel(SOURCE_NODE_ID, DEFAULT_GRID_LABEL, label),
+      renameBusbar: (label: string) => renameLabel(BUSBAR_DISPLAY_ID, DEFAULT_BUS_LABEL, label),
     }),
-    [setNodes, refreshLive, projectId, energy],
+    [setNodes, refreshLive, renameLabel],
   );
 
   const updateSelectedDisplay = useCallback(
@@ -969,11 +980,12 @@ function SystemDiagramInner() {
 
           {/* React Flow Area */}
           <div ref={wrapperRef} className="relative flex min-h-0 flex-1">
-            <div className="relative min-h-0 min-w-0 flex-1">
+            <div className="sld relative min-h-0 min-w-0 flex-1" style={{ background: "var(--sld-bg)" }}>
+              <CircuitDecor />
               <ReactFlow
                 className="diagram-flow"
-                // Đặt nền qua style: CSS gốc của React Flow (không thuộc layer Tailwind) đè lên class bg-*.
-                style={{ background: CANVAS_BG }}
+                // Nền nằm ở khung ngoài (có hoạ tiết mạch điện); CSS gốc của React Flow đè class bg-* nên đặt qua style.
+                style={{ background: "transparent" }}
                 colorMode="dark"
                 nodes={nodes}
                 edges={edges}
@@ -1010,8 +1022,6 @@ function SystemDiagramInner() {
                 maxZoom={2.0}
                 proOptions={{ hideAttribution: true }}
               >
-                <Background gap={24} size={1} color="#1f3d31" bgColor="transparent" />
-
                 {savedNotice && (
                   <Panel position="top-right" className="m-2 sm:m-3">
                     <div className="flex items-center gap-2 rounded-xl bg-ink/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md animate-fadeIn">
@@ -1021,16 +1031,17 @@ function SystemDiagramInner() {
                   </Panel>
                 )}
 
-                <Panel
-                  position="top-center"
-                  className="m-2 max-w-[calc(100vw-24px)] rounded-full border border-[#6ee7b7]/20 bg-[#0d1d17]/85 px-3.5 py-1.5 text-xs font-semibold text-[#ecfdf5] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.8)] backdrop-blur-md sm:m-3 sm:px-4 sm:py-2 sm:text-[13px]"
-                >
-                  <p className="flex items-center gap-2 truncate">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d399] shadow-[0_0_8px_#34d399]" />
-                    <span className="truncate">
-                      <span className="text-[#6ee7b7]/80">Sơ đồ đơn tuyến</span> · {projectName}
-                    </span>
+                {/* Tên sơ đồ: tab treo ở mép trên, vạch sáng xanh phía trên. */}
+                <Panel position="top-center" className="!m-0 max-w-[calc(100vw-24px)]">
+                  <span className="absolute inset-x-[-24px] top-0 h-[3px] bg-[linear-gradient(90deg,transparent,#4be3a5_30%,#4be3a5_70%,transparent)]" />
+                  <p className="sld-tab flex h-10 items-center gap-2 truncate bg-[#123150] px-9 text-xs font-semibold text-white sm:h-11 sm:px-10 sm:text-[14px]">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#4be3a5] shadow-[0_0_8px_#4be3a5]" />
+                    <span className="truncate">Sơ đồ đơn tuyến · {projectName}</span>
                   </p>
+                </Panel>
+
+                <Panel position="bottom-left" className="m-2 hidden sm:m-4 md:block">
+                  <DiagramLegend />
                 </Panel>
 
                 <CanvasControls
@@ -1303,6 +1314,84 @@ function SettingsField({
   );
 }
 
+// ---------------- Hoạ tiết & chú thích ----------------
+
+/** Đường mạch điện cách điệu ở góc phải trên và góc trái dưới (chỉ trang trí, không bắt chuột). */
+function CircuitDecor() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-50 sm:opacity-100" aria-hidden>
+      <svg
+        className="absolute top-0 right-0 h-[260px] w-[300px] sm:h-[380px] sm:w-[440px]"
+        viewBox="0 0 440 380"
+        fill="none"
+        stroke="var(--sld-circuit)"
+        strokeOpacity=".45"
+        strokeWidth="1.5"
+      >
+        <path d="M440 70H330l-26 26h-90" /><circle cx="210" cy="96" r="5" />
+        <path d="M440 110H350l-20 20v50l-24 24h-70" /><circle cx="232" cy="204" r="5" />
+        <path d="M440 150h-50l-14 14v110l22 22h42" /><circle cx="440" cy="296" r="4" fill="var(--sld-circuit)" />
+        <path d="M440 190h-26v150" /><circle cx="414" cy="344" r="5" />
+        <path d="M290 0v40l-30 30h-40" /><circle cx="216" cy="70" r="4" fill="var(--sld-circuit)" />
+        <path d="M380 0v30l20 20h40" />
+        <path d="M300 230v60l30 30h50" /><circle cx="300" cy="226" r="4" fill="var(--sld-circuit)" />
+        <rect x="236" y="130" width="18" height="12" rx="2" />
+        <rect x="260" y="130" width="18" height="12" rx="2" />
+        <rect x="284" y="130" width="18" height="12" rx="2" />
+        <g fill="var(--sld-circuit)" stroke="none" fillOpacity=".6">
+          {[210, 220, 230].flatMap((y) => [340, 350, 360].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2" />))}
+          <circle cx="350" cy="240" r="2" />
+        </g>
+        <circle cx="300" cy="190" r="22" strokeOpacity=".35" />
+        <circle cx="300" cy="190" r="14" strokeOpacity=".6" />
+        <circle cx="300" cy="190" r="6" fill="var(--sld-circuit)" fillOpacity=".5" stroke="none" />
+        <rect x="352" y="260" width="64" height="56" rx="6" strokeOpacity=".35" />
+        <path d="M366 300v-22M376 300v-30M386 300v-16M396 300v-26" strokeWidth="3" strokeOpacity=".55" />
+        <path d="M250 380 440 210" strokeOpacity=".18" />
+        <path d="M180 0l70 70" strokeOpacity=".18" />
+      </svg>
+      <svg
+        className="absolute bottom-20 left-0 hidden h-[260px] w-[300px] sm:block"
+        viewBox="0 0 300 260"
+        fill="none"
+        stroke="var(--sld-circuit)"
+        strokeOpacity=".3"
+        strokeWidth="1.5"
+      >
+        <path d="M0 60h90l30 30v70" />
+        <path d="M0 120h50l20 20v80h80" />
+        <path d="M0 200h30" />
+        <path d="M190 40h-40l-20-20" />
+        <circle cx="120" cy="160" r="4" fill="var(--sld-circuit)" />
+        <circle cx="150" cy="220" r="4" fill="var(--sld-circuit)" />
+        <circle cx="30" cy="200" r="4" fill="var(--sld-circuit)" />
+        <circle cx="130" cy="20" r="4" fill="var(--sld-circuit)" />
+        <path d="M220 150v40M232 140v50M244 160v30M256 130v60" strokeOpacity=".45" strokeWidth="4" />
+      </svg>
+    </div>
+  );
+}
+
+/** Chú thích màu dây. */
+function DiagramLegend() {
+  return (
+    <div className="flex items-center gap-4 rounded-xl border border-[var(--sld-panel-border)] bg-[var(--sld-panel)] px-3.5 py-2.5 text-[11.5px] text-[var(--sld-muted)] shadow-[0_8px_20px_-12px_rgba(0,0,0,0.5)] backdrop-blur-md">
+      <span className="flex items-center gap-2">
+        <span className="h-1 w-5 rounded-full bg-[var(--sld-amber)]" />
+        Lưới / thanh cái
+      </span>
+      <span className="flex items-center gap-2">
+        <span className="h-1 w-5 rounded-full bg-[var(--sld-green)]" />
+        Đang đo (dòng chạy)
+      </span>
+      <span className="flex items-center gap-2">
+        <span className="w-5 border-t-2 border-dashed border-[var(--sld-dead)]" />
+        Chưa gắn / mất kết nối
+      </span>
+    </div>
+  );
+}
+
 // ---------------- Canvas Controls ----------------
 
 function CanvasControls({
@@ -1371,7 +1460,7 @@ function ControlButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`${className} h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#0d1d17]/85 text-base text-[#ecfdf5] shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8)] backdrop-blur-md transition-colors hover:border-[#fcd34d]/50 hover:text-[#fcd34d] focus-visible:outline-2 focus-visible:outline-[#fcd34d]`}
+      className={`${className} h-9 w-9 items-center justify-center rounded-xl border border-[var(--sld-panel-border)] bg-[var(--sld-panel)] text-base text-[var(--sld-text)] shadow-[0_8px_20px_-12px_rgba(0,0,0,0.5)] backdrop-blur-md transition-colors hover:border-[var(--sld-amber)] hover:text-[var(--sld-amber-text)] focus-visible:outline-2 focus-visible:outline-[var(--sld-amber)]`}
     >
       {children}
     </button>

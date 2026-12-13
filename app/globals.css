@@ -360,45 +360,124 @@ body {
   display: none;
 }
 
-/* Dây dẫn có điện trên sơ đồ: viền sáng + xung sáng chạy theo chiều dòng điện (nguồn → điểm đo). */
+/* ---------- Sơ đồ đơn tuyến (components/client/SystemDiagram.tsx, diagram/nodes.tsx) ----------
+ * Giao diện sáng: nền xám xanh nhạt, thẻ trắng. Giao diện tối: nền xanh dương "số hoá".
+ * Dây: thanh cái / nguồn vàng nét chạy; nhánh vào điểm đo có dữ liệu xanh nét chạy; mất kết nối xám nét đứt đứng yên. */
+.sld {
+  --sld-bg: radial-gradient(ellipse 60% 50% at 50% 35%, rgba(80, 160, 230, 0.12), transparent 70%),
+    linear-gradient(180deg, #f6f9fc, #e4ecf5);
+  --sld-card: #ffffff;
+  --sld-card-live: #f3fff9;
+  --sld-card-border: #d3deea;
+  --sld-card-shadow: 0 6px 18px rgba(18, 70, 120, 0.08);
+  --sld-divider: #e3eaf2;
+  --sld-text: #12263d;
+  --sld-muted: #4f6580;
+  --sld-soft: #eaf0f7;
+  --sld-panel: rgba(255, 255, 255, 0.92);
+  --sld-panel-border: #d3deea;
+  --sld-amber: #ffc24d;
+  --sld-amber-deep: #e09a1a;
+  --sld-amber-text: #9a6200;
+  --sld-amber-icon: #c98a0b;
+  --sld-label-bg: #fff8e8;
+  --sld-green: #4be3a5;
+  --sld-green-text: #0b7a50;
+  --sld-green-icon: #12a26b;
+  --sld-red-text: #b3261e;
+  --sld-dead: #8a9bb0;
+  --sld-circuit: #6e9ccb;
+}
+.dark .sld {
+  --sld-bg: radial-gradient(ellipse 60% 50% at 50% 35%, rgba(120, 200, 255, 0.16), transparent 70%),
+    linear-gradient(180deg, #1a5280, #0f3456);
+  --sld-card: rgba(12, 42, 70, 0.9);
+  --sld-card-live: rgba(12, 52, 72, 0.94);
+  --sld-card-border: rgba(160, 205, 240, 0.3);
+  --sld-card-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.7);
+  --sld-divider: rgba(160, 205, 240, 0.2);
+  --sld-text: #f2f7fc;
+  --sld-muted: #c3d6ea;
+  --sld-soft: rgba(255, 255, 255, 0.08);
+  --sld-panel: rgba(10, 38, 64, 0.8);
+  --sld-panel-border: rgba(160, 205, 240, 0.25);
+  --sld-amber-text: #ffc24d;
+  --sld-amber-icon: #ffc24d;
+  --sld-label-bg: rgba(10, 38, 64, 0.65);
+  --sld-green-text: #a8f5d2;
+  --sld-green-icon: #4be3a5;
+  --sld-red-text: #ffc2c2;
+  --sld-dead: #9db1c6;
+  --sld-circuit: #8cc8f0;
+}
+/* Dây trên sơ đồ (cạnh nối giữa các nút). */
 .diagram-flow .react-flow__edge-path.wire-live {
-  filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.55));
+  stroke: var(--sld-green) !important;
+  stroke-opacity: 0.3;
+}
+.diagram-flow .react-flow__edge-path.wire-dead {
+  stroke: var(--sld-dead) !important;
+  stroke-width: 2 !important;
+  stroke-dasharray: 6 6;
 }
 .diagram-flow .wire-flow {
-  stroke: #fff7d6;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 6 60;
-  opacity: 0.85;
-  animation: wire-flow 1.6s linear infinite;
+  stroke: var(--sld-green);
+  stroke-width: 3;
+  stroke-dasharray: 10 10;
+  animation: sld-dash 1s linear infinite;
   pointer-events: none;
 }
-.wire-v-live {
-  box-shadow: 0 0 6px rgba(251, 191, 36, 0.55);
-  background-image: linear-gradient(to bottom, transparent 0, transparent 54px, #fff7d6 60px, transparent 66px);
-  background-size: 100% 66px;
-  animation: wire-v-flow 1.6s linear infinite;
+/* Dây đứng trong nút (đoạn trên / dưới thẻ điểm đo, nguồn xuống thanh cái) và thanh cái. */
+.sld-flow-v {
+  background: repeating-linear-gradient(180deg, var(--sld-green) 0 10px, rgba(75, 227, 165, 0.3) 10px 20px);
+  background-size: 100% 20px;
+  animation: sld-flow-v 1s linear infinite;
 }
-@keyframes wire-flow {
+.sld-flow-v-amber {
+  background: repeating-linear-gradient(180deg, var(--sld-amber) 0 14px, var(--sld-amber-deep) 14px 28px);
+  background-size: 100% 28px;
+  box-shadow: 0 0 10px rgba(255, 194, 77, 0.5);
+  animation: sld-flow-v28 1.4s linear infinite;
+}
+.sld-flow-x {
+  background: repeating-linear-gradient(90deg, var(--sld-amber) 0 14px, var(--sld-amber-deep) 14px 28px);
+  background-size: 28px 100%;
+  box-shadow: 0 0 14px rgba(255, 194, 77, 0.5);
+  animation: sld-flow-x 1.4s linear infinite;
+}
+.sld-dead-v {
+  border-left: 2px dashed var(--sld-dead);
+}
+@keyframes sld-dash {
   to {
-    stroke-dashoffset: -66;
+    stroke-dashoffset: -20;
   }
 }
-@keyframes wire-v-flow {
-  from {
-    background-position: 0 0;
-  }
+@keyframes sld-flow-v {
   to {
-    background-position: 0 66px;
+    background-position: 0 20px;
   }
+}
+@keyframes sld-flow-v28 {
+  to {
+    background-position: 0 28px;
+  }
+}
+@keyframes sld-flow-x {
+  to {
+    background-position: 28px 0;
+  }
+}
+/* Tên sơ đồ dạng tab treo ở mép trên. */
+.sld-tab {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .diagram-flow .wire-flow {
-    display: none;
-  }
-  .wire-v-live {
+  .diagram-flow .wire-flow,
+  .sld-flow-v,
+  .sld-flow-v-amber,
+  .sld-flow-x {
     animation: none;
-    background-image: none;
   }
 }
 

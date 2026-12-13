@@ -21,6 +21,16 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.10.0",
+    date: "2026-12-13",
+    changes: [
+      improve("Sơ đồ đơn tuyến: giao diện mới dễ nhìn hơn. Giao diện sáng nền xám xanh nhạt, giao diện tối nền xanh dương; tên sơ đồ dạng tab ở mép trên, hoạ tiết mạch điện ở góc, thêm chú thích màu dây."),
+      improve("Sơ đồ đơn tuyến: thanh cái và nguồn lưới có vạch vàng chạy, nhánh vào điểm đo đang đo có vạch xanh chạy, nhánh chưa gắn / mất kết nối là nét đứt xám."),
+      improve("Sơ đồ đơn tuyến: thẻ điểm đo chữ to hơn; điểm đo chưa gắn đồng hồ hiện gọn một dòng."),
+      add("Sơ đồ đơn tuyến: sửa được nhãn thanh cái; nhãn lưới điện và nhãn thanh cái được xuống dòng (dòng đầu là tiêu đề, các dòng sau là ghi chú)."),
+    ],
+  },
+  {
     version: "2.9.0",
     date: "2026-12-13",
     changes: [
