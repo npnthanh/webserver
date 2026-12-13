@@ -98,7 +98,7 @@ export const REPORT_FIELDS: Record<ReportTypeId, ReportFieldDef[]> = {
     { key: "point", label: "Điểm đo / Mã thiết bị", align: "left", defaultChecked: true },
     { key: "utility", label: "Loại năng lượng", align: "left", defaultChecked: true },
     { key: "kwhTotal", label: "Tổng tiêu thụ (kWh)", align: "right", defaultChecked: true },
-    { key: "kwhPeak", label: "Tiêu thụ giờ cao điểm (kWh)", align: "right", defaultChecked: true },
+    { key: "kwhPeak", label: "Tiêu thụ theo khung giờ (kWh)", align: "right", defaultChecked: true },
     { key: "powerAvg", label: "Công suất P hiện tại (kW)", align: "right", defaultChecked: true },
     { key: "costVnd", label: "Chi phí ước tính (VNĐ)", align: "right", defaultChecked: true },
     { key: "ghgTons", label: "Phát thải quy đổi (tCO₂e)", align: "right", defaultChecked: true },

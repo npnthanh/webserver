@@ -510,7 +510,7 @@ export function ClientReports({
     return fields
       .filter((field) => !["offKwh", "peakKwh", "noneKwh", "offVnd", "peakVnd", "noneVnd"].includes(field.key))
       .map((field) =>
-        field.key === "normalKwh"
+        field.key === "normalKwh" || field.key === "kwhPeak"
           ? { ...field, label: `Sản lượng theo ${what} (kWh)` }
           : field.key === "normalVnd"
             ? { ...field, label: `Tiền theo ${what} (VNĐ)` }
@@ -534,31 +534,6 @@ export function ClientReports({
     if (picked.length === 0) picked = activeFields.filter((f) => f.defaultChecked !== false).map((f) => f.key);
     return picked.length ? picked : keys;
   }, [activeFields, savedFieldKeys]);
-  const visibleColumns = useMemo(() => {
-    const picked = activeFields.filter((f) => selectedFieldKeys.includes(f.key));
-    if (!customBands) return picked;
-    const groups: { keys: string[]; kind: "kwh" | "vnd"; unit: string }[] = [
-      { keys: ["normalKwh", "offKwh", "peakKwh", "noneKwh"], kind: "kwh", unit: "kWh" },
-      { keys: ["normalVnd", "offVnd", "peakVnd", "noneVnd"], kind: "vnd", unit: "VNĐ" },
-    ];
-    const out: typeof picked = [];
-    for (const field of picked) {
-      const group = groups.find((g) => g.keys.includes(field.key));
-      if (!group) {
-        out.push(field);
-        continue;
-      }
-      if (out.some((f) => f.key.startsWith("band:") && f.key.endsWith(`:${group.kind}`))) continue;
-      for (const meta of customBands) {
-        out.push({
-          ...field,
-          key: bandFieldKey(meta.id, group.kind),
-          label: group.kind === "kwh" ? `${meta.label} (${group.unit})` : `Tiền ${meta.label} (${group.unit})`,
-        });
-      }
-    }
-    return out;
-  }, [activeFields, selectedFieldKeys, customBands]);
 
   /** Ghi lựa chọn trường của loại điểm đo đang xem, giữ nguyên trường của loại khác trong cùng báo cáo. */
   const setCurrentFields = (next: string[], keepParamMarker = true) => {
@@ -823,6 +798,48 @@ export function ClientReports({
       };
     });
   }, [selectedMeters, slots, leadSlots, leadTo, meterSwaps, timeFilter, electricCost, latestSamples]);
+  const overviewHasNone = useMemo(() => meterCalculations.some((m) => m.noneKwh > 0.0005 || (m.bands[UNKNOWN_BAND_META.id]?.kwh ?? 0) > 0.0005), [meterCalculations]);
+  const visibleColumns = useMemo(() => {
+    const picked = activeFields.filter((f) => selectedFieldKeys.includes(f.key));
+    // Báo cáo tổng hợp: trường "theo khung giờ" bung thành từng khung giờ (hoặc từng nhóm / bậc của biểu giá).
+    const slotIndex = picked.findIndex((f) => f.key === "kwhPeak");
+    if (slotIndex >= 0) {
+      const field = picked[slotIndex];
+      const slotColumns = customBands
+        ? customBands
+            .filter((meta) => meta.id !== UNKNOWN_BAND_META.id || overviewHasNone)
+            .map((meta) => ({ ...field, key: bandFieldKey(meta.id, "kwh"), label: `${meta.label} (kWh)` }))
+        : [
+            { ...field, key: "kwhNormal", label: "Giờ bình thường (kWh)" },
+            { ...field, key: "kwhOff", label: "Giờ thấp điểm (kWh)" },
+            { ...field, key: "kwhPeak", label: "Giờ cao điểm (kWh)" },
+            ...(overviewHasNone ? [{ ...field, key: "kwhNone", label: "Không xác định khung giờ (kWh)" }] : []),
+          ];
+      return [...picked.slice(0, slotIndex), ...slotColumns, ...picked.slice(slotIndex + 1)];
+    }
+    if (!customBands) return picked;
+    const groups: { keys: string[]; kind: "kwh" | "vnd"; unit: string }[] = [
+      { keys: ["normalKwh", "offKwh", "peakKwh", "noneKwh"], kind: "kwh", unit: "kWh" },
+      { keys: ["normalVnd", "offVnd", "peakVnd", "noneVnd"], kind: "vnd", unit: "VNĐ" },
+    ];
+    const out: typeof picked = [];
+    for (const field of picked) {
+      const group = groups.find((g) => g.keys.includes(field.key));
+      if (!group) {
+        out.push(field);
+        continue;
+      }
+      if (out.some((f) => f.key.startsWith("band:") && f.key.endsWith(`:${group.kind}`))) continue;
+      for (const meta of customBands) {
+        out.push({
+          ...field,
+          key: bandFieldKey(meta.id, group.kind),
+          label: group.kind === "kwh" ? `${meta.label} (${group.unit})` : `Tiền ${meta.label} (${group.unit})`,
+        });
+      }
+    }
+    return out;
+  }, [activeFields, selectedFieldKeys, customBands, overviewHasNone]);
 
   // Loại không phải điện: thống kê từ mẫu gateway theo thông số khai báo của đồng hồ.
   const utilityCalcs = useMemo(() => {
@@ -898,7 +915,16 @@ export function ClientReports({
             },
             utility: { display: item.meter.utility || "Điện", raw: item.meter.utility || "Điện" },
             kwhTotal: { display: `${formatNum(item.totalKwh, 3)} kWh`, raw: Number(item.totalKwh.toFixed(3)) },
+            kwhNormal: { display: `${formatNum(item.normalKwh, 3)} kWh`, raw: Number(item.normalKwh.toFixed(3)) },
+            kwhOff: { display: `${formatNum(item.offKwh, 3)} kWh`, raw: Number(item.offKwh.toFixed(3)) },
             kwhPeak: { display: `${formatNum(item.peakKwh, 3)} kWh`, raw: Number(item.peakKwh.toFixed(3)) },
+            kwhNone: { display: `${formatNum(item.noneKwh, 3)} kWh`, raw: Number(item.noneKwh.toFixed(3)) },
+            ...Object.fromEntries(
+              (customBands ?? []).map((meta) => {
+                const kwh = item.bands[meta.id]?.kwh ?? 0;
+                return [bandFieldKey(meta.id, "kwh"), { display: `${formatNum(kwh, 3)} kWh`, raw: Number(kwh.toFixed(3)) }];
+              }),
+            ),
             powerAvg: { display: `${formatNum(item.pNow, 2)} kW`, raw: Number(item.pNow.toFixed(2)) },
             costVnd: { display: `${formatVnd(item.totalVnd)} VNĐ`, raw: Math.round(item.totalVnd) },
             ghgTons: { display: `${formatNum(ghgTons, 4)} tCO₂e`, raw: Number(ghgTons.toFixed(4)) },

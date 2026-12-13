@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.8.3",
+    date: "2026-12-13",
+    changes: [
+      fix("Báo cáo tổng hợp: trường \"Tiêu thụ theo khung giờ\" hiện đủ giờ bình thường, thấp điểm và cao điểm (trước chỉ có cao điểm); biểu giá bậc thang / nhóm tự đặt thì hiện theo từng bậc / nhóm."),
+    ],
+  },
+  {
     version: "2.8.2",
     date: "2026-12-13",
     changes: [
