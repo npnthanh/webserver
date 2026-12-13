@@ -28,6 +28,7 @@ import { exportTimeTokens, headerFooterTokens } from "@/lib/report-sample";
 import { formatAppNumber } from "@/lib/number-format";
 import {
   DEFAULT_HEADER_FOOTER,
+  BAND_FIELD_PREFIX,
   PARAM_FIELD_PREFIX,
   REPORTS,
   consumptionUnitWith,
@@ -101,6 +102,8 @@ function buildTemplateState(base: ReportConfig, tpl: ReportTemplate | null, curr
     const fields = { ...base.fieldsByReport };
     for (const rid of REPORTS.map((item) => item.id)) {
       const allowed = base.allowedFields[rid];
+      // Khách đã tự lưu lựa chọn trường cho loại báo cáo này: giữ lựa chọn đó, mẫu không ghi đè.
+      if (base.customFields?.includes(rid) && base.fieldsByReport[rid]?.length) continue;
       const picked = (tpl.fieldsByReport[rid] ?? []).filter(
         (key) => allowed.includes(key) || key.startsWith(PARAM_FIELD_PREFIX),
       );
@@ -157,7 +160,17 @@ function addBand(target: BandSum, band: string, kwh: number, vnd: number) {
 }
 
 /** Cột theo nhóm khung giờ / bậc: `band:<id>:kwh`, `band:<id>:vnd`. */
-const bandFieldKey = (id: string, kind: "kwh" | "vnd") => `band:${id}:${kind}`;
+const bandFieldKey = (id: string, kind: "kwh" | "vnd") => `${BAND_FIELD_PREFIX}${id}:${kind}`;
+const bandMarker = (kind: "kwh" | "vnd") => `${BAND_FIELD_PREFIX}*:${kind}`;
+/** Biểu giá 3 khung giờ chuẩn: các cột con của báo cáo tổng hợp. */
+const TOU_BAND_METAS: BandMeta[] = [
+  { id: "normal", label: "Giờ bình thường", color: "#27ae60" },
+  { id: "off", label: "Giờ thấp điểm", color: "#7ec8e3" },
+  { id: "peak", label: "Giờ cao điểm", color: "#e67e22" },
+  { ...UNKNOWN_BAND_META, label: "Không xác định khung giờ" },
+];
+/** Trường hiển thị ở ô chọn: trường chuẩn, hoặc cột con theo khung giờ / nhóm / bậc (parent = trường gốc). */
+type ReportFieldOption = ReportFieldDef & { parent?: string; kind?: "kwh" | "vnd"; isUnknown?: boolean };
 
 function bandCells(bands: BandSum, metas: BandMeta[]) {
   const cells: Record<string, { display: string; raw: ExcelCellValue }> = {};
@@ -245,6 +258,8 @@ export function ClientReports({
   const [showPreview, setShowPreview] = useState(true);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [saveNotice, setSaveNotice] = useState("");
+  const [savingFields, setSavingFields] = useState(false);
+  const [fieldsNotice, setFieldsNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Dữ liệu thực của dự án
   const [slots, setSlots] = useState<GatewayEnergySlot[]>([]);
@@ -498,75 +513,6 @@ export function ClientReports({
       metas.every((meta) => defaults.some((d) => d.id === meta.id && d.label === meta.label));
     return same ? null : metas;
   }, [electricReport, electricCost, timeFilter]);
-  // Chỉ các trường quản trị viên cho phép xem (Quản lý dự án → Cấu hình báo cáo); trường theo loại điểm đo.
-  // Biểu giá có nhóm tự đặt / bậc thang: 4 trường khung giờ gộp thành một trường "theo nhóm / bậc".
-  const activeFields = useMemo(() => {
-    const fields = reportFieldsFor(reportId, reportUtility, declaredParams).filter((field) =>
-      isReportFieldAllowed(reportConfig, reportId, field.key),
-    );
-    if (!customBands) return fields;
-    const tiered = customBands.some((meta) => meta.id.startsWith("tier-"));
-    const what = tiered ? "bậc" : "nhóm khung giờ";
-    return fields
-      .filter((field) => !["offKwh", "peakKwh", "noneKwh", "offVnd", "peakVnd", "noneVnd"].includes(field.key))
-      .map((field) =>
-        field.key === "normalKwh" || field.key === "kwhPeak"
-          ? { ...field, label: `Sản lượng theo ${what} (kWh)` }
-          : field.key === "normalVnd"
-            ? { ...field, label: `Tiền theo ${what} (VNĐ)` }
-            : field,
-      );
-  }, [reportId, reportUtility, declaredParams, reportConfig, customBands]);
-  const savedFieldKeys = fieldsByReport[reportId];
-  const selectedFieldKeys = useMemo(() => {
-    const keys = activeFields.map((f) => f.key);
-    const saved = savedFieldKeys ?? keys;
-    let picked = saved.filter((key) => keys.includes(key));
-    // Chưa từng chọn trường thông số đo (VD thông số mới khai báo): tích sẵn các trường mặc định.
-    if (!saved.some((key) => key.startsWith(PARAM_FIELD_PREFIX))) {
-      picked = [
-        ...picked,
-        ...activeFields
-          .filter((f) => f.key.startsWith(PARAM_FIELD_PREFIX) && f.defaultChecked !== false)
-          .map((f) => f.key),
-      ];
-    }
-    if (picked.length === 0) picked = activeFields.filter((f) => f.defaultChecked !== false).map((f) => f.key);
-    return picked.length ? picked : keys;
-  }, [activeFields, savedFieldKeys]);
-
-  /** Ghi lựa chọn trường của loại điểm đo đang xem, giữ nguyên trường của loại khác trong cùng báo cáo. */
-  const setCurrentFields = (next: string[], keepParamMarker = true) => {
-    setFieldsByReport((prev) => {
-      const activeKeys = new Set(activeFields.map((f) => f.key));
-      const others = (prev[reportId] ?? []).filter(
-        (key) => !activeKeys.has(key) && key !== PARAM_FIELD_PREFIX,
-      );
-      // Dấu "param:" = đã tự chọn trường thông số đo (kể cả bỏ hết), không tích lại mặc định.
-      const marker = keepParamMarker && !electricReport ? [PARAM_FIELD_PREFIX] : [];
-      return { ...prev, [reportId]: [...others, ...next, ...marker] };
-    });
-  };
-
-  const toggleField = (fieldKey: string) => {
-    const current = selectedFieldKeys;
-    if (current.includes(fieldKey)) {
-      if (current.length <= 1) return;
-      setCurrentFields(current.filter((k) => k !== fieldKey));
-      return;
-    }
-    setCurrentFields(activeFields.map((f) => f.key).filter((k) => current.includes(k) || k === fieldKey));
-  };
-
-  const selectAllFields = () => {
-    setCurrentFields(activeFields.map((f) => f.key));
-  };
-
-  const resetDefaultFields = () => {
-    const defaults = activeFields.filter((f) => f.defaultChecked !== false).map((f) => f.key);
-    setCurrentFields(defaults.length ? defaults : activeFields.map((f) => f.key), false);
-  };
-
   const handleSaveTemplateConfig = async () => {
     setSavingTemplate(true);
     setSaveNotice("");
@@ -798,48 +744,154 @@ export function ClientReports({
       };
     });
   }, [selectedMeters, slots, leadSlots, leadTo, meterSwaps, timeFilter, electricCost, latestSamples]);
-  const overviewHasNone = useMemo(() => meterCalculations.some((m) => m.noneKwh > 0.0005 || (m.bands[UNKNOWN_BAND_META.id]?.kwh ?? 0) > 0.0005), [meterCalculations]);
-  const visibleColumns = useMemo(() => {
-    const picked = activeFields.filter((f) => selectedFieldKeys.includes(f.key));
-    // Báo cáo tổng hợp: trường "theo khung giờ" bung thành từng khung giờ (hoặc từng nhóm / bậc của biểu giá).
-    const slotIndex = picked.findIndex((f) => f.key === "kwhPeak");
-    if (slotIndex >= 0) {
-      const field = picked[slotIndex];
-      const slotColumns = customBands
-        ? customBands
-            .filter((meta) => meta.id !== UNKNOWN_BAND_META.id || overviewHasNone)
-            .map((meta) => ({ ...field, key: bandFieldKey(meta.id, "kwh"), label: `${meta.label} (kWh)` }))
-        : [
-            { ...field, key: "kwhNormal", label: "Giờ bình thường (kWh)" },
-            { ...field, key: "kwhOff", label: "Giờ thấp điểm (kWh)" },
-            { ...field, key: "kwhPeak", label: "Giờ cao điểm (kWh)" },
-            ...(overviewHasNone ? [{ ...field, key: "kwhNone", label: "Không xác định khung giờ (kWh)" }] : []),
-          ];
-      return [...picked.slice(0, slotIndex), ...slotColumns, ...picked.slice(slotIndex + 1)];
-    }
-    if (!customBands) return picked;
-    const groups: { keys: string[]; kind: "kwh" | "vnd"; unit: string }[] = [
-      { keys: ["normalKwh", "offKwh", "peakKwh", "noneKwh"], kind: "kwh", unit: "kWh" },
-      { keys: ["normalVnd", "offVnd", "peakVnd", "noneVnd"], kind: "vnd", unit: "VNĐ" },
-    ];
-    const out: typeof picked = [];
-    for (const field of picked) {
-      const group = groups.find((g) => g.keys.includes(field.key));
-      if (!group) {
-        out.push(field);
+
+  /**
+   * Cột khung giờ / nhóm / bậc dùng trong báo cáo: biểu giá đổi giữa kỳ (VD khung giờ → bậc thang) thì nhóm cũ
+   * không có sản lượng nào trong kỳ bị bỏ, để dự án tính bậc thang không còn cột giờ cao điểm toàn số 0.
+   * Bậc thang luôn đủ các bậc (kể cả bậc chưa dùng tới).
+   */
+  const reportBands = useMemo(() => {
+    if (!customBands) return null;
+    const used = (id: string) => meterCalculations.some((m) => Math.abs(m.bands[id]?.kwh ?? 0) > 0.0005);
+    const tiered = customBands.some((meta) => meta.id.startsWith("tier-"));
+    return customBands.filter((meta) => (tiered && meta.id.startsWith("tier-")) || used(meta.id) || (!tiered && meta.id !== UNKNOWN_BAND_META.id));
+  }, [customBands, meterCalculations]);
+
+  // Chỉ các trường quản trị viên cho phép xem (Quản lý dự án → Cấu hình báo cáo); trường theo loại điểm đo.
+  // Cột theo khung giờ / nhóm / bậc: mỗi khung giờ / nhóm / bậc là một ô tích riêng (band:<id>:<kwh|vnd>),
+  // theo đúng biểu giá của dự án (bậc thang thì không còn giờ cao điểm). Trường gốc được phép thì các cột con được phép.
+  const activeFields = useMemo<ReportFieldOption[]>(() => {
+    const fields = reportFieldsFor(reportId, reportUtility, declaredParams).filter((field) =>
+      isReportFieldAllowed(reportConfig, reportId, field.key),
+    );
+    const out: ReportFieldOption[] = [];
+    const bandChildren = (field: ReportFieldDef, kind: "kwh" | "vnd", metas: BandMeta[]) =>
+      metas.map((meta) => ({
+        ...field,
+        key: bandFieldKey(meta.id, kind),
+        label: kind === "kwh" ? `${meta.label} (kWh)` : `Tiền ${meta.label} (VNĐ)`,
+        parent: field.key,
+        kind,
+        isUnknown: meta.id === UNKNOWN_BAND_META.id,
+      }));
+    for (const field of fields) {
+      if (field.key === "kwhPeak") {
+        // Báo cáo tổng hợp: sản lượng theo khung giờ (hoặc theo nhóm / bậc của biểu giá).
+        out.push(...bandChildren(field, "kwh", reportBands ?? TOU_BAND_METAS));
         continue;
       }
-      if (out.some((f) => f.key.startsWith("band:") && f.key.endsWith(`:${group.kind}`))) continue;
-      for (const meta of customBands) {
-        out.push({
-          ...field,
-          key: bandFieldKey(meta.id, group.kind),
-          label: group.kind === "kwh" ? `${meta.label} (${group.unit})` : `Tiền ${meta.label} (${group.unit})`,
-        });
+      if (reportBands) {
+        if (["offKwh", "peakKwh", "noneKwh", "offVnd", "peakVnd", "noneVnd"].includes(field.key)) continue;
+        if (field.key === "normalKwh") {
+          out.push(...bandChildren(field, "kwh", reportBands));
+          continue;
+        }
+        if (field.key === "normalVnd") {
+          out.push(...bandChildren(field, "vnd", reportBands));
+          continue;
+        }
       }
+      out.push(field);
     }
     return out;
-  }, [activeFields, selectedFieldKeys, customBands, overviewHasNone]);
+  }, [reportId, reportUtility, declaredParams, reportConfig, reportBands]);
+  const savedFieldKeys = fieldsByReport[reportId];
+  const selectedFieldKeys = useMemo(() => {
+    const keys = activeFields.map((f) => f.key);
+    const saved = savedFieldKeys ?? keys;
+    // Cột khung giờ / bậc chưa từng tự chọn từng cột (lựa chọn cũ chỉ có trường gốc): theo trường gốc.
+    // Báo cáo tổng hợp: cột "Không xác định" mặc định không tích.
+    const inherited = activeFields
+      .filter(
+        (field) =>
+          field.parent &&
+          !saved.includes(field.key) &&
+          !saved.includes(bandMarker(field.kind ?? "kwh")) &&
+          (saved.includes(field.parent) || (!savedFieldKeys && field.defaultChecked !== false)) &&
+          !(field.parent === "kwhPeak" && field.isUnknown),
+      )
+      .map((field) => field.key);
+    let picked = [...saved.filter((key) => keys.includes(key)), ...inherited];
+    // Chưa từng chọn trường thông số đo (VD thông số mới khai báo): tích sẵn các trường mặc định.
+    if (!saved.some((key) => key.startsWith(PARAM_FIELD_PREFIX))) {
+      picked = [
+        ...picked,
+        ...activeFields
+          .filter((f) => f.key.startsWith(PARAM_FIELD_PREFIX) && f.defaultChecked !== false)
+          .map((f) => f.key),
+      ];
+    }
+    if (picked.length === 0) picked = activeFields.filter((f) => f.defaultChecked !== false).map((f) => f.key);
+    return picked.length ? picked : keys;
+  }, [activeFields, savedFieldKeys]);
+
+  /** Ghi lựa chọn trường của loại điểm đo đang xem, giữ nguyên trường của loại khác trong cùng báo cáo. */
+  const setCurrentFields = (next: string[], keepParamMarker = true) => {
+    setFieldsByReport((prev) => {
+      const activeKeys = new Set(activeFields.map((f) => f.key));
+      const others = (prev[reportId] ?? []).filter(
+        (key) => !activeKeys.has(key) && key !== PARAM_FIELD_PREFIX,
+      );
+      // Dấu "param:" = đã tự chọn trường thông số đo (kể cả bỏ hết), không tích lại mặc định.
+      const marker = keepParamMarker && !electricReport ? [PARAM_FIELD_PREFIX] : [];
+      // Dấu "band:*:<kwh|vnd>" = đã tự chọn từng cột khung giờ / bậc (kể cả bỏ hết).
+      const kinds = Array.from(new Set(activeFields.filter((f) => f.parent).map((f) => f.kind ?? "kwh")));
+      const bandMarkers = kinds.map(bandMarker).filter((m) => !others.includes(m));
+      return { ...prev, [reportId]: [...others, ...next, ...marker, ...bandMarkers] };
+    });
+  };
+
+  const toggleField = (fieldKey: string) => {
+    const current = selectedFieldKeys;
+    if (current.includes(fieldKey)) {
+      if (current.length <= 1) return;
+      setCurrentFields(current.filter((k) => k !== fieldKey));
+      return;
+    }
+    setCurrentFields(activeFields.map((f) => f.key).filter((k) => current.includes(k) || k === fieldKey));
+  };
+
+  const selectAllFields = () => {
+    setCurrentFields(activeFields.map((f) => f.key));
+  };
+
+  const resetDefaultFields = () => {
+    const defaults = activeFields.filter((f) => f.defaultChecked !== false).map((f) => f.key);
+    setCurrentFields(defaults.length ? defaults : activeFields.map((f) => f.key), false);
+  };
+
+  /** Lưu lựa chọn trường của loại báo cáo đang xem: lần sau mở trang dùng lại, mẫu thư viện không ghi đè. */
+  const handleSaveFields = async () => {
+    setSavingFields(true);
+    setFieldsNotice(null);
+    try {
+      const base = baseConfig ?? reportConfig;
+      const picked = [...(fieldsByReport[reportId] ?? selectedFieldKeys)];
+      const savedConfig: ReportConfig = {
+        ...base,
+        fieldsByReport: { ...base.fieldsByReport, [reportId]: picked },
+        customFields: Array.from(new Set([...(base.customFields ?? []), reportId])),
+      };
+      await saveProjectSettings(projectId, { reportConfig: savedConfig });
+      setBaseConfig(savedConfig);
+      setReportConfig((current) => ({
+        ...current,
+        fieldsByReport: { ...current.fieldsByReport, [reportId]: picked },
+        customFields: savedConfig.customFields,
+      }));
+      setFieldsNotice({ ok: true, text: "Đã lưu lựa chọn" });
+      window.setTimeout(() => setFieldsNotice(null), 2500);
+    } catch {
+      setFieldsNotice({ ok: false, text: "Không lưu được lựa chọn" });
+    } finally {
+      setSavingFields(false);
+    }
+  };
+
+  const visibleColumns = useMemo(
+    () => activeFields.filter((f) => selectedFieldKeys.includes(f.key)),
+    [activeFields, selectedFieldKeys],
+  );
 
   // Loại không phải điện: thống kê từ mẫu gateway theo thông số khai báo của đồng hồ.
   const utilityCalcs = useMemo(() => {
@@ -887,7 +939,7 @@ export function ClientReports({
     const voltageLabel = voltageLevelById(voltageLevel).label;
     /** Nhóm / bậc tự đặt: đủ mọi nhóm / bậc theo thứ tự đã đặt ("Không xác định" chỉ hiện khi có số liệu). */
     const bandKpis = (kind: "kwh" | "vnd") =>
-      (customBands ?? [])
+      (reportBands ?? [])
         .map((meta) => ({
           meta,
           value: meterCalculations.reduce((sum, m) => sum + (m.bands[meta.id]?.[kind] ?? 0), 0),
@@ -915,13 +967,11 @@ export function ClientReports({
             },
             utility: { display: item.meter.utility || "Điện", raw: item.meter.utility || "Điện" },
             kwhTotal: { display: `${formatNum(item.totalKwh, 3)} kWh`, raw: Number(item.totalKwh.toFixed(3)) },
-            kwhNormal: { display: `${formatNum(item.normalKwh, 3)} kWh`, raw: Number(item.normalKwh.toFixed(3)) },
-            kwhOff: { display: `${formatNum(item.offKwh, 3)} kWh`, raw: Number(item.offKwh.toFixed(3)) },
-            kwhPeak: { display: `${formatNum(item.peakKwh, 3)} kWh`, raw: Number(item.peakKwh.toFixed(3)) },
-            kwhNone: { display: `${formatNum(item.noneKwh, 3)} kWh`, raw: Number(item.noneKwh.toFixed(3)) },
             ...Object.fromEntries(
-              (customBands ?? []).map((meta) => {
-                const kwh = item.bands[meta.id]?.kwh ?? 0;
+              (customBands ?? TOU_BAND_METAS).map((meta) => {
+                const kwh = customBands
+                  ? (item.bands[meta.id]?.kwh ?? 0)
+                  : { normal: item.normalKwh, off: item.offKwh, peak: item.peakKwh }[meta.id] ?? item.noneKwh;
                 return [bandFieldKey(meta.id, "kwh"), { display: `${formatNum(kwh, 3)} kWh`, raw: Number(kwh.toFixed(3)) }];
               }),
             ),
@@ -1396,6 +1446,7 @@ export function ClientReports({
     utilityCalcs,
     utilityAlertEvents,
     customBands,
+    reportBands,
   ]);
 
   /** Mẫu kéo thả riêng của loại báo cáo đang xem (không có = bố cục chuẩn). */
@@ -1739,7 +1790,12 @@ export function ClientReports({
                     active ? "bg-white/20 text-white" : "bg-subtle text-muted"
                   }`}
                 >
-                  { (fieldsByReport[item.id] ?? reportConfig.allowedFields[item.id]).length } trường
+                  {item.id === reportId
+                    ? visibleColumns.length
+                    : (fieldsByReport[item.id] ?? reportConfig.allowedFields[item.id]).filter(
+                        (key) => key !== PARAM_FIELD_PREFIX && !key.startsWith(`${BAND_FIELD_PREFIX}*`),
+                      ).length}{" "}
+                  trường
                 </span>
               </button>
             );
@@ -1934,6 +1990,20 @@ export function ClientReports({
                   className="font-medium text-muted hover:underline"
                 >
                   Mặc định
+                </button>
+                {fieldsNotice ? (
+                  <span className={`font-semibold ${fieldsNotice.ok ? "text-brand" : "text-rose-600"}`} role="status">
+                    {fieldsNotice.text}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => void handleSaveFields()}
+                  disabled={savingFields}
+                  title="Lưu các trường đang tích để lần sau mở báo cáo không phải chọn lại"
+                  className="rounded-md bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-deep disabled:opacity-60"
+                >
+                  {savingFields ? "Đang lưu..." : "Lưu lựa chọn"}
                 </button>
               </div>
             </div>

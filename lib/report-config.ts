@@ -168,6 +168,8 @@ export const REPORT_FIELDS: Record<ReportTypeId, ReportFieldDef[]> = {
 
 /** Trường theo thông số khai báo ở Hàm nhận dữ liệu của đồng hồ: `param:<tên>:<avg|min|max>`. */
 export const PARAM_FIELD_PREFIX = "param:";
+/** Cột theo từng khung giờ / nhóm / bậc của biểu giá: `band:<id>:<kwh|vnd>`; `band:*:<kind>` = đã tự chọn từng cột. */
+export const BAND_FIELD_PREFIX = "band:";
 
 export type DeclaredReportParam = { key: string; label: string; unit: string; cumulative?: boolean };
 
@@ -312,6 +314,8 @@ export type ReportConfig = {
    * quản trị viên bỏ tích ở Cấu hình báo cáo thì ghi vào đây.
    */
   hiddenParamFields?: Partial<Record<ReportTypeId, string[]>>;
+  /** Loại báo cáo khách đã tự lưu lựa chọn trường (mẫu thư viện đang gắn không ghi đè lựa chọn này). */
+  customFields?: ReportTypeId[];
 };
 
 /** Khách có được xem trường này không (trường chuẩn: theo allowedFields; trường thông số đo: trừ khi bị ẩn). */
@@ -446,8 +450,12 @@ export function readReportConfig(settings: Record<string, unknown> | undefined |
       ? (raw.fieldsByReport as Record<string, unknown>)[id]
       : null;
     // Trường theo thông số riêng của đồng hồ (param:…) không nằm trong danh sách chuẩn: giữ nguyên.
+    // Cột từng khung giờ / nhóm / bậc (band:…) cũng không nằm trong danh sách chuẩn: giữ nguyên.
     const paramKeys = Array.isArray(list)
-      ? list.filter((key): key is string => typeof key === "string" && key.startsWith(PARAM_FIELD_PREFIX))
+      ? list.filter(
+          (key): key is string =>
+            typeof key === "string" && (key.startsWith(PARAM_FIELD_PREFIX) || key.startsWith(BAND_FIELD_PREFIX)),
+        )
       : [];
     const saved = Array.isArray(list) ? [...allowed.filter((key) => list.includes(key)), ...paramKeys] : [];
     const fallback = allowed.filter((key) => defaults[id].includes(key));
@@ -484,10 +492,15 @@ export function readReportConfig(settings: Record<string, unknown> | undefined |
     format: layoutRaw.format === ".xlsx" ? ".xlsx" : ".pdf",
   };
 
+  const customFields = Array.isArray(raw.customFields)
+    ? REPORT_TYPE_IDS.filter((id) => (raw.customFields as unknown[]).includes(id))
+    : [];
+
   return {
     headerFooter,
     fieldsByReport,
     allowedFields,
+    ...(customFields.length ? { customFields } : {}),
     // Không cho tắt hết: ít nhất còn báo cáo tổng hợp.
     enabledReports: enabled.length ? enabled : ["overview"],
     titles,

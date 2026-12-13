@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.8.4",
+    date: "2026-12-13",
+    changes: [
+      improve("Báo cáo: mỗi khung giờ / nhóm / bậc là một ô tích riêng (VD Bậc 1, Bậc 2… hoặc Giờ bình thường, Thấp điểm, Cao điểm), chọn cột nào thì báo cáo hiện cột đó."),
+      add("Báo cáo: nút \"Lưu lựa chọn\" ở phần chọn trường dữ liệu, lần sau mở báo cáo không phải tích lại."),
+      fix("Báo cáo theo biểu giá bậc thang không còn hiện cột giờ bình thường / thấp điểm / cao điểm toàn số 0 khi biểu giá đổi giữa kỳ."),
+    ],
+  },
+  {
     version: "2.8.3",
     date: "2026-12-13",
     changes: [
