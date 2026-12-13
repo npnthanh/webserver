@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { TrendSeriesConfig } from "@/components/client/SampleTrendChart";
+import { useChartSelections } from "@/components/client/ChartSelectionContext";
 import {
   availableModes,
   sectionOptionLabel,
@@ -27,7 +28,12 @@ export function useSectionSeries(
 ) {
   const modes = useMemo(() => availableModes(tabId, sectionIds, chartParams), [tabId, sectionIds, chartParams]);
   const [picked, setPicked] = useState<string[] | null>(null);
-  const selectedIds = picked ?? modes.slice(0, 1).map((mode) => mode.section.id);
+  // Nhóm đã lưu (nút "Lưu lựa chọn"), bỏ nhóm không còn trong cấu hình tham số; mặc định tích nhóm đầu.
+  const saved = useChartSelections()?.selections?.sections[tabId];
+  const savedValid = saved?.filter((id) => modes.some((mode) => mode.section.id === id));
+  const selectedIds =
+    picked ??
+    (saved && (savedValid?.length || saved.length === 0) ? savedValid ?? [] : modes.slice(0, 1).map((mode) => mode.section.id));
   const selectedKey = selectedIds.join("|");
 
   // Tham chiếu ổn định theo nhóm đã tích: SampleTrendChart đặt lại trạng thái ẩn/hiện đường khi `series` đổi.

@@ -31,6 +31,8 @@ export function PowerFactorChart({
       title="Hệ số công suất (PF / DPF)"
       unitLabel="cosφ"
       series={factor.series}
+      selectionKey="pf"
+      selectedSections={factor.selectedIds}
       samples={samples}
       onRefresh={onRefresh}
       heightClass={TREND_FILL_HEIGHT}
@@ -60,6 +62,8 @@ export function PowerChart({
         title="Công suất tức thời"
         unitLabel={power.unitLabel || "kW"}
         series={power.series}
+        selectionKey="power"
+        selectedSections={power.selectedIds}
         samples={samples}
         onRefresh={onRefresh}
         heightClass={TREND_FILL_HEIGHT}

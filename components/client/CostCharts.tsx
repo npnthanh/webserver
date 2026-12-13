@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveSelectionButton } from "@/components/client/ChartSelectionContext";
+import { readChartSelections, saveChartSelections } from "@/lib/chart-selections";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartTimeline } from "@/components/client/ChartTimeline";
@@ -209,6 +211,8 @@ export function CostCharts() {
   const [slots, setSlots] = useState<GatewayEnergySlot[]>([]);
   const [voltageLevel, setVoltageLevel] = useState<VoltageLevelId>("kv-under-6");
   const [savedCostConfig, setSavedCostConfig] = useState<SavedElectricityCostConfig | undefined>(undefined);
+  /** Điểm đo đã lưu (nút "Lưu lựa chọn") theo loại chi phí, khoá "cost:<loại>". */
+  const [savedPoints, setSavedPoints] = useState<Record<string, string[]>>({});
   /** Bậc thang: dữ liệu từ đầu tháng tới trước kỳ đang xem (để biết sản lượng đã dùng trong tháng). */
   const [leadSlots, setLeadSlots] = useState<GatewayEnergySlot[]>([]);
   const [leadSamples, setLeadSamples] = useState<ProjectGatewaySample[]>([]);
@@ -254,6 +258,7 @@ export function CostCharts() {
         if (!active) return;
         const saved = settings.costConfig as SavedElectricityCostConfig | undefined;
         setSavedCostConfig(saved);
+        setSavedPoints(readChartSelections(settings).points);
         setVoltageLevel(resolveTouPrices(saved?.electricity?.voltageLevel, saved?.electricity?.prices).levelId);
         const project = projects.find((item) => item.id === projectId);
         const types = resolveMeterTypes(project);
@@ -376,6 +381,8 @@ export function CostCharts() {
     setSelectedIds((current) => {
       const kept = current.filter((id) => pointsForEnergy.some((p) => p.id === id));
       if (selectionTouched.current) return kept;
+      const saved = savedPoints[`cost:${energy}`]?.filter((id) => pointsForEnergy.some((p) => p.id === id));
+      if (saved?.length) return saved;
       const linked = pointsForEnergy.filter((point) => slots.some((slot) => slot.meterPointId === point.id));
       if (linked.length > 0 && !kept.some((id) => linked.some((point) => point.id === id))) {
         return linked.slice(0, 1).map((point) => point.id);
@@ -384,7 +391,7 @@ export function CostCharts() {
       const source = linked.length > 0 ? linked : pointsForEnergy;
       return source.slice(0, 1).map((point) => point.id);
     });
-  }, [pointsForEnergy, slots]);
+  }, [pointsForEnergy, slots, savedPoints, energy]);
 
   const selectedPoints = useMemo(
     () => pointsForEnergy.filter((p) => selectedIds.includes(p.id)),
@@ -636,7 +643,7 @@ export function CostCharts() {
               className="h-9 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand transition-colors"
             />
           </label>
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
             <span>Đã chọn {selectedPoints.length}/{filteredPoints.length}</span>
             <span className="flex items-center gap-2">
               <button
@@ -653,6 +660,15 @@ export function CostCharts() {
               >
                 Bỏ chọn
               </button>
+              <SaveSelectionButton
+                variant="link"
+                onSave={async () => {
+                  const next = await saveChartSelections(projectId, {
+                    points: { [`cost:${energy}`]: selectedPoints.map((p) => p.id) },
+                  });
+                  setSavedPoints(next.points);
+                }}
+              />
             </span>
           </div>
           <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">

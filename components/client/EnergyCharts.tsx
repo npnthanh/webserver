@@ -17,6 +17,13 @@ import {
 import { FrequencyChart } from "@/components/client/FrequencyChart";
 import { HarmonicsChart } from "@/components/client/HarmonicsChart";
 import { PowerChart, PowerFactorChart } from "@/components/client/PowerChart";
+import { ChartSelectionContext, SaveSelectionButton, useChartSelections } from "@/components/client/ChartSelectionContext";
+import {
+  readChartSelections,
+  saveChartSelections,
+  type ChartSelections,
+  type ChartSelectionsPatch,
+} from "@/lib/chart-selections";
 import {
   mergeOverlaySamples,
   SampleTrendChart,
@@ -504,6 +511,15 @@ export function EnergyCharts() {
   const [costConfig, setCostConfig] = useState<SavedElectricityCostConfig | undefined>(undefined);
   const [leadSlots, setLeadSlots] = useState<GatewayEnergySlot[]>([]);
   const [utilityHidden, setUtilityHidden] = useState<UtilityChartHidden>({});
+  /** Lựa chọn đã lưu (nhóm thông số, đường trên chú thích, điểm đo): null khi chưa tải xong. */
+  const [chartSelections, setChartSelections] = useState<ChartSelections | null>(null);
+  const chartSelectionValue = useMemo(
+    () => ({
+      selections: chartSelections,
+      save: async (patch: ChartSelectionsPatch) => setChartSelections(await saveChartSelections(projectId, patch)),
+    }),
+    [chartSelections, projectId],
+  );
   useEffect(() => {
     let active = true;
     void hydrateProjectSettings(projectId, { force: true })
@@ -513,6 +529,7 @@ export function EnergyCharts() {
         setCostConfig(settings.costConfig as SavedElectricityCostConfig | undefined);
         setUtilityHidden(readUtilityChartHidden(settings as Record<string, unknown>));
         setChartDisplay({ showMarkers: readChartShowMarkers(settings) });
+        setChartSelections(readChartSelections(settings));
       })
       .catch(() => undefined);
     return () => {
@@ -756,6 +773,9 @@ export function EnergyCharts() {
     setSelectedIds((current) => {
       const kept = current.filter((id) => pointsForEnergy.some((p) => p.id === id));
       if (selectionTouched.current) return kept;
+      // Điểm đo đã lưu (nút "Lưu lựa chọn") cho loại năng lượng đang xem.
+      const saved = chartSelections?.points[`energy:${energy}`]?.filter((id) => pointsForEnergy.some((p) => p.id === id));
+      if (saved?.length) return saved;
       const linked = pointsForEnergy.filter(
         (point) =>
           gatewaySamples.some((sample) => sample.meterPointId === point.id) ||
@@ -768,7 +788,7 @@ export function EnergyCharts() {
       const source = linked.length > 0 ? linked : pointsForEnergy;
       return source.slice(0, Math.min(2, source.length)).map((point) => point.id);
     });
-  }, [dailyRows, pointsForEnergy, gatewaySamples]);
+  }, [dailyRows, pointsForEnergy, gatewaySamples, chartSelections, energy]);
 
   const selectedPoints = useMemo(
     () => pointsForEnergy.filter((p) => selectedIds.includes(p.id)),
@@ -1101,614 +1121,620 @@ export function EnergyCharts() {
   }
 
   return (
-    <div className="flex h-full min-h-0 bg-canvas">
-      {pointsOpen ? (
-        <button
-          type="button"
-          aria-label="Đóng danh sách điểm đo"
-          className="fixed inset-0 z-30 bg-ink/40 md:hidden"
-          onClick={() => setPointsOpen(false)}
-        />
-      ) : null}
-      <aside
-        className={`${
-          pointsOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
-        } w-[min(280px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[280px]`}
-      >
-        <div className="border-b border-line px-4 py-3">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-ink">Điểm đo trên sơ đồ</h2>
-              <p className="mt-0.5 text-xs leading-4 text-muted">
-                Tick chọn vị trí điểm đo (cùng danh sách Cấu hình / Sơ đồ) để hiển thị trên biểu đồ
-              </p>
+    <ChartSelectionContext.Provider value={chartSelectionValue}>
+      <div className="flex h-full min-h-0 bg-canvas">
+        {pointsOpen ? (
+          <button
+            type="button"
+            aria-label="Đóng danh sách điểm đo"
+            className="fixed inset-0 z-30 bg-ink/40 md:hidden"
+            onClick={() => setPointsOpen(false)}
+          />
+        ) : null}
+        <aside
+          className={`${
+            pointsOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
+          } w-[min(280px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[280px]`}
+        >
+          <div className="border-b border-line px-4 py-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Điểm đo trên sơ đồ</h2>
+                <p className="mt-0.5 text-xs leading-4 text-muted">
+                  Tick chọn vị trí điểm đo (cùng danh sách Cấu hình / Sơ đồ) để hiển thị trên biểu đồ
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPointsOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-subtle md:hidden"
+                aria-label="Đóng"
+              >
+                ×
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setPointsOpen(false)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-subtle md:hidden"
-              aria-label="Đóng"
-            >
-              ×
-            </button>
           </div>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col px-4 py-3">
-          <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">
-            DANH SÁCH ĐIỂM ĐO · {energy.toUpperCase()}
-          </p>
-          <label className="relative mb-2 block">
-            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
-              <SearchIcon className="h-3.5 w-3.5" />
-            </span>
-            <input
-              value={pointQuery}
-              onChange={(e) => setPointQuery(e.target.value)}
-              placeholder="Tìm điểm đo..."
-              className="h-9 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand"
-            />
-          </label>
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted">
-            <span>
-              Đã chọn {selectedPoints.length}/{filteredPoints.length}
-            </span>
-            <span className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={selectAllVisible}
-                className="font-medium text-brand hover:underline"
-              >
-                Chọn tất cả
-              </button>
-              <button
-                type="button"
-                onClick={clearSelection}
-                className="font-medium text-muted hover:underline"
-              >
-                Bỏ chọn
-              </button>
-            </span>
+          <div className="flex min-h-0 flex-1 flex-col px-4 py-3">
+            <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">
+              DANH SÁCH ĐIỂM ĐO · {energy.toUpperCase()}
+            </p>
+            <label className="relative mb-2 block">
+              <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
+                <SearchIcon className="h-3.5 w-3.5" />
+              </span>
+              <input
+                value={pointQuery}
+                onChange={(e) => setPointQuery(e.target.value)}
+                placeholder="Tìm điểm đo..."
+                className="h-9 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand"
+              />
+            </label>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
+              <span>
+                Đã chọn {selectedPoints.length}/{filteredPoints.length}
+              </span>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={selectAllVisible}
+                  className="font-medium text-brand hover:underline"
+                >
+                  Chọn tất cả
+                </button>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="font-medium text-muted hover:underline"
+                >
+                  Bỏ chọn
+                </button>
+                <SaveSelectionButton
+                  variant="link"
+                  onSave={() => chartSelectionValue.save({ points: { [`energy:${energy}`]: selectedPoints.map((p) => p.id) } })}
+                />
+              </span>
+            </div>
+            <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+              {filteredPoints.length === 0 ? (
+                <li className="py-8 text-center text-sm text-muted">
+                  Không có điểm đo loại {energy}. Thêm tại Cấu hình → Cụm điểm đo.
+                </li>
+              ) : (
+                filteredPoints.map((point, index) => {
+                  const checked = selectedIds.includes(point.id);
+                  return (
+                    <li key={point.id}>
+                      <label
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors ${
+                          checked
+                            ? "bg-brand text-white shadow-sm"
+                            : "text-ink-2 hover:bg-canvas"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePoint(point.id)}
+                          className="h-4 w-4 shrink-0 rounded border border-white/40 bg-surface accent-brand"
+                        />
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-[2px] ring-1 ring-black/10"
+                          style={{ backgroundColor: point.color }}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block truncate text-[13px] font-medium ${
+                              checked ? "text-white" : "text-ink-2"
+                            }`}
+                          >
+                            {index + 1}. {point.name}
+                          </span>
+                          <span
+                            className={`block truncate text-xs ${
+                              checked ? "text-white/75" : "text-muted"
+                            }`}
+                          >
+                            ({point.code})
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
           </div>
-          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-            {filteredPoints.length === 0 ? (
-              <li className="py-8 text-center text-sm text-muted">
-                Không có điểm đo loại {energy}. Thêm tại Cấu hình → Cụm điểm đo.
-              </li>
-            ) : (
-              filteredPoints.map((point, index) => {
-                const checked = selectedIds.includes(point.id);
-                return (
-                  <li key={point.id}>
-                    <label
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors ${
-                        checked
-                          ? "bg-brand text-white shadow-sm"
-                          : "text-ink-2 hover:bg-canvas"
+        </aside>
+
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
+          <div className="shrink-0 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none sm:flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setPointsOpen(true)}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[13px] font-medium text-ink-2 md:hidden"
+                >
+                  Điểm đo ({selectedPoints.length})
+                </button>
+                {energyKinds.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => {
+                      setEnergy(item);
+                      setMetric("energy");
+                    }}
+                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors ${
+                      energy === item
+                        ? "border-brand bg-brand text-white shadow-xs"
+                        : "border-line bg-surface text-ink-2 hover:bg-canvas"
+                    }`}
+                  >
+                    <EnergyGlyph type={ENERGY_KIND_META[item] ?? "bolt"} className="h-3.5 w-3.5" />
+                    {item}
+                  </button>
+                ))}
+              </div>
+              <TimeFilterBar
+                className="w-full"
+                value={timeFilter}
+                onChange={(next) => {
+                  filterTouched.current = true;
+                  setTimeFilter(next);
+                }}
+              />
+            </div>
+            <div className="mt-2 flex items-center gap-1 overflow-x-auto border-t border-line pt-2 pb-0.5 scrollbar-none sm:flex-wrap">
+              {!isElectric ? (
+                utilityParams.length ? (
+                  utilityParams.map((param) => (
+                    <button
+                      key={param.key}
+                      type="button"
+                      onClick={() => setUtilityParamChoice(param.key)}
+                      title={`${param.key}${param.cumulative ? " · cộng dồn (biểu đồ cột)" : " · biểu đồ đường"}`}
+                      className={`h-7 shrink-0 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                        utilityParam?.key === param.key
+                          ? "bg-brand text-white shadow-xs"
+                          : "bg-canvas text-ink-2 ring-1 ring-line hover:bg-surface"
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => togglePoint(point.id)}
-                        className="h-4 w-4 shrink-0 rounded border border-white/40 bg-surface accent-brand"
-                      />
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-[2px] ring-1 ring-black/10"
-                        style={{ backgroundColor: point.color }}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span
-                          className={`block truncate text-[13px] font-medium ${
-                            checked ? "text-white" : "text-ink-2"
-                          }`}
-                        >
-                          {index + 1}. {point.name}
-                        </span>
-                        <span
-                          className={`block truncate text-xs ${
-                            checked ? "text-white/75" : "text-muted"
-                          }`}
-                        >
-                          ({point.code})
-                        </span>
-                      </span>
-                    </label>
-                  </li>
-                );
-              })
-            )}
-          </ul>
-        </div>
-      </aside>
-
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
-        <div className="shrink-0 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
-          <div className="flex flex-col gap-2.5">
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none sm:flex-wrap">
-              <button
-                type="button"
-                onClick={() => setPointsOpen(true)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[13px] font-medium text-ink-2 md:hidden"
-              >
-                Điểm đo ({selectedPoints.length})
-              </button>
-              {energyKinds.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => {
-                    setEnergy(item);
-                    setMetric("energy");
-                  }}
-                  className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors ${
-                    energy === item
-                      ? "border-brand bg-brand text-white shadow-xs"
-                      : "border-line bg-surface text-ink-2 hover:bg-canvas"
-                  }`}
-                >
-                  <EnergyGlyph type={ENERGY_KIND_META[item] ?? "bolt"} className="h-3.5 w-3.5" />
-                  {item}
-                </button>
-              ))}
-            </div>
-            <TimeFilterBar
-              className="w-full"
-              value={timeFilter}
-              onChange={(next) => {
-                filterTouched.current = true;
-                setTimeFilter(next);
-              }}
-            />
-          </div>
-          <div className="mt-2 flex items-center gap-1 overflow-x-auto border-t border-line pt-2 pb-0.5 scrollbar-none sm:flex-wrap">
-            {!isElectric ? (
-              utilityParams.length ? (
-                utilityParams.map((param) => (
+                      {paramTitle(param)}
+                      {param.unit ? ` (${param.unit})` : ""}
+                    </button>
+                  ))
+                ) : (
+                  <span className="text-xs text-muted">
+                    Chưa có thông số: khai báo ở Danh sách đồng hồ → đồng hồ loại {energy} → Hàm nhận dữ liệu từ gateway.
+                  </span>
+                )
+              ) : METRICS.filter((m) => m.id !== "pst" || pstKeys.length > 0).map(
+                (item) => (
                   <button
-                    key={param.key}
+                    key={item.id}
                     type="button"
-                    onClick={() => setUtilityParamChoice(param.key)}
-                    title={`${param.key}${param.cumulative ? " · cộng dồn (biểu đồ cột)" : " · biểu đồ đường"}`}
+                    onClick={() => setMetric(item.id)}
                     className={`h-7 shrink-0 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                      utilityParam?.key === param.key
+                      metric === item.id
                         ? "bg-brand text-white shadow-xs"
                         : "bg-canvas text-ink-2 ring-1 ring-line hover:bg-surface"
                     }`}
                   >
-                    {paramTitle(param)}
-                    {param.unit ? ` (${param.unit})` : ""}
+                    {item.label}
                   </button>
-                ))
-              ) : (
-                <span className="text-xs text-muted">
-                  Chưa có thông số: khai báo ở Danh sách đồng hồ → đồng hồ loại {energy} → Hàm nhận dữ liệu từ gateway.
-                </span>
-              )
-            ) : METRICS.filter((m) => m.id !== "pst" || pstKeys.length > 0).map(
-              (item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setMetric(item.id)}
-                  className={`h-7 shrink-0 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                    metric === item.id
-                      ? "bg-brand text-white shadow-xs"
-                      : "bg-canvas text-ink-2 ring-1 ring-line hover:bg-surface"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-
-        <div className="min-w-0 flex-1 md:min-h-0 md:overflow-y-auto p-2 sm:p-3">
-        {isPstChart || isUiChart || isFreqChart || isPowerChart || isPfChart || isHarmChart || isUnbChart ? (
-          <PointTrends
-            items={trendPoints}
-            render={(samples) =>
-              isPstChart ? (
-                <PstTrend keys={flickerKeys(samples)} samples={samples} onRefresh={handleRefresh} />
-              ) : isUiChart ? (
-                <section className="w-full min-w-0 rounded-lg border border-line bg-surface p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-3">
-                  <UiWaveform timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
-                </section>
-              ) : isFreqChart ? (
-                <FrequencyChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
-              ) : isPowerChart ? (
-                <PowerChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
-              ) : isPfChart ? (
-                <PowerFactorChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
-              ) : isHarmChart ? (
-                <HarmonicsChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
-              ) : (
-                <UnbalanceChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
-              )
-            }
-          />
-        ) : !isElectric && !utilityParam ? (
-          <section className="rounded-lg border border-line bg-surface p-6 text-center text-sm text-muted shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-            Đồng hồ loại {energy} chưa có thông số đo. Khai báo ở Danh sách đồng hồ → Hàm nhận dữ liệu từ gateway.
-          </section>
-        ) : !isElectric && utilityParam && !utilityParam.cumulative ? (
-          <PointTrends
-            items={trendPoints}
-            render={(samples, point) => (
-              <UtilityParamTrend param={utilityParam} nodeName={point.name} samples={samples} onRefresh={handleRefresh} />
-            )}
-          />
-        ) : isConsumptionChart ? (
-          <>
-            <div className="flex w-full min-w-0 flex-col gap-4">
-              <article className="w-full min-w-0 rounded-lg border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-[15px] font-semibold text-ink">{consumptionTitle}</h2>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
-                      {selectedPoints.length === 0 ? (
-                        <span className="text-muted">Chọn điểm đo bên trái để hiển thị</span>
-                      ) : (
-                        selectedPoints.map((point) => (
-                          <span key={point.id} className="inline-flex items-center gap-1.5">
-                            <span
-                              className="h-2.5 w-2.5 rounded-[2px]"
-                              style={{ backgroundColor: point.color }}
-                            />
-                            ({point.code}) {point.name}
-                          </span>
-                        ))
-                      )}
-                      {showSum && selectedPoints.length > 0 ? (
-                        <span className="font-semibold text-brand">
-                          Σ {formatNum(barSum)} {consumptionUnit}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    {isDayMode ? (
-                      <div
-                        className="inline-flex items-center rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold"
-                        role="group"
-                        aria-label="Khoảng thời gian mỗi cột"
-                        title="Khoảng thời gian mỗi cột"
-                      >
-                        {SLOT_INTERVALS.map((option) => (
-                          <button
-                            key={option}
-                            type="button"
-                            onClick={() => setSlotInterval(option)}
-                            className={`rounded-md px-2 py-1 transition-colors ${
-                              slotInterval === option
-                                ? "bg-surface text-brand shadow-sm"
-                                : "text-muted hover:text-ink"
-                            }`}
-                          >
-                            {option === 60 ? "1 giờ" : `${option} phút`}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div className="flex items-center">
-                    <IconBtn
-                      label="Biểu đồ cột"
-                      active={view === "chart"}
-                      onClick={() => setView("chart")}
-                    >
-                      <BarIcon className="h-4 w-4" />
-                    </IconBtn>
-                    <IconBtn label="Tổng" active={showSum} onClick={() => setShowSum((v) => !v)}>
-                      <SigmaIcon className="h-4 w-4" />
-                    </IconBtn>
-                    <IconBtn
-                      label="Bảng dữ liệu"
-                      active={view === "table"}
-                      onClick={() => setView("table")}
-                    >
-                      <TableIcon className="h-4 w-4" />
-                    </IconBtn>
-                    <IconBtn label="Làm mới" onClick={handleRefresh}>
-                      <RefreshIcon className="h-4 w-4" />
-                    </IconBtn>
-                    </div>
-                  </div>
-                </div>
-
-                {selectedPoints.length === 0 ? (
-                  <p className="py-16 text-center text-sm text-muted">
-                    Tick chọn điểm đo bên trái để xem tiêu thụ
-                  </p>
-                ) : view === "chart" ? (
-                  <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
-                    <MultiConsumptionBarChart
-                      series={multiBars}
-                      range={range}
-                      hover={hover}
-                      onHover={setHover}
-                      unit={consumptionUnit}
-                      yMaxHint={260}
-                    />
-                    <ChartTimeline
-                      labels={primaryBars.map((item) => item.label)}
-                      values={primaryBars.map((item) => item.kwh)}
-                      range={range}
-                      onRange={setRange}
-                    />
-                  </div>
-                ) : (
-                  <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
-                    <ChartDataTable
-                      title={consumptionTitle}
-                      subtitle={`Kỳ lọc: ${getTimeFilterLabel(timeFilter)} · Đơn vị: ${consumptionUnit}${
-                        realtimeTable
-                          ? ` · Thời gian thực (${formatAppNumber(liveSamples.length, 0)} bản ghi)`
-                          : ""
-                      }`}
-                      filename={`tieu-thu-${energy.toLowerCase()}`}
-                      columns={[
-                        { header: realtimeTable ? "Time (Thời gian thực)" : "Thời điểm" },
-                        ...selectedPoints.map((p) => ({
-                          header: `(${p.code}) ${p.name} (${consumptionUnit})`,
-                          color: p.color,
-                        })),
-                      ]}
-                      rows={
-                        realtimeTable
-                          ? liveSamples.slice(-500).map((sample) => ({
-                              label: formatStoredVietnam(sample.at) ?? sample.at,
-                              values: selectedPoints.map((p) => {
-                                const ptSamples = gatewayByPoint.get(p.id);
-                                const raw =
-                                  (ptSamples?.find((s) => s.at === sample.at) ?? sample).values.EPaed;
-                                const kwh =
-                                  typeof raw === "number" && Number.isFinite(raw)
-                                    ? Number(registerToKwh(raw).toFixed(2))
-                                    : 0;
-                                return {
-                                  raw: kwh,
-                                  display: `${formatAppNumber(kwh, { maxDecimals: 2 })} ${consumptionUnit}`,
-                                };
-                              }),
-                            }))
-                          : visibleBars.map((point, rowIdx) => ({
-                              label: point.label,
-                              values: multiBars.map((series) => {
-                                const kwh = Number(
-                                  (series.bars[range.start + rowIdx]?.kwh ?? 0).toFixed(3),
-                                );
-                                return {
-                                  raw: kwh,
-                                  display: `${formatKwh(kwh)} ${consumptionUnit}`,
-                                };
-                              }),
-                            }))
-                      }
-                    />
-                    <ChartTimeline
-                      labels={primaryBars.map((item) => item.label)}
-                      values={primaryBars.map((item) => item.kwh)}
-                      range={range}
-                      onRange={setRange}
-                    />
-                  </div>
-                )}
-              </article>
-
-              {/* Biểu đồ xu hướng chỉ số điện năng 2 chiều (6 tham số) hoặc tham số động cho Nước/Khí nén/Nhiệt/Hơi */}
-              {isElectric ? (
-                <PointTrends
-                  items={trendPoints}
-                  render={(samples, point) => (
-                    <BidirectionalEnergyTrend
-                      samples={samples}
-                      nodeName={point.name}
-                      onRefresh={handleRefresh}
-                      chartParams={chartParams}
-                    />
-                  )}
-                />
-              ) : null}
-
-              {isElectric ? (
-              <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
-                <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                  <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
-                    TỔNG ĐIỆN NĂNG TIÊU THỤ
-                  </h2>
-                  <ConsumptionDonut
-                    value={grandTotal}
-                    unit={consumptionUnit}
-                    segments={pointTotals}
-                  />
-                  <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
-                    {pointTotals.map((item) => {
-                      const pct = grandTotal > 0 ? Math.round((item.total / grandTotal) * 100) : 0;
-                      return (
-                        <div
-                          key={item.point.id}
-                          className="rounded-md bg-sky-50 px-3 py-2 text-xs text-ink-2"
-                        >
-                          <p className="flex items-start gap-2">
-                            <span
-                              className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: item.point.color }}
-                            />
-                            <span>
-                              ({item.point.code}) {item.point.name}
-                              <span className="mt-0.5 block font-semibold">
-                                {formatNum(item.total)} {consumptionUnit} (~{pct}%)
-                              </span>
-                            </span>
-                          </p>
-                        </div>
-                      );
-                    })}
-                    {pointTotals.length === 0 ? (
-                      <p className="py-4 text-center text-xs text-muted">Chưa chọn điểm đo</p>
-                    ) : null}
-                  </div>
-                </article>
-
-                {isElectric ? (
-                  <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                    <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
-                      {bandTiered ? "TỔNG HỢP TIÊU THỤ THEO BẬC" : "TỔNG HỢP TIÊU THỤ THEO KHUNG GIỜ"}
-                    </h2>
-                    <TouConsumptionChart items={touItems} />
-                    <p className="mt-1 text-right text-xs text-muted">({consumptionUnit})</p>
-                  </article>
-                ) : null}
-              </div>
-              ) : null}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink-2 shadow-xs">
-                <span className="text-muted font-normal">Kỳ lọc:</span>
-                <span className="text-ink">{getTimeFilterLabel(timeFilter)}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-                <p className="flex items-center gap-2">
-                  <span className={`h-2.5 w-2.5 rounded-full ${liveSamples.length ? "bg-emerald-500" : "bg-slate-300"}`} />
-                  {liveSamples.length ? "Đang có số liệu đo" : "Chưa có số liệu đo"}
-                </p>
-                <p>{liveSamples.length ? `Cập nhật: ${formatStoredVietnam(liveSamples[liveSamples.length - 1].at) ?? liveSamples[liveSamples.length - 1].at}` : "Chưa có số liệu"}</p>
-              </div>
-            </div>
-          </>
-        ) : (
-          <section className="rounded-lg border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
-            <div className="relative">
-              <h1 className="text-center text-[15px] font-semibold text-ink sm:text-[16px]">
-                {meta.title}
-              </h1>
-              <div className="absolute top-0 right-0 flex items-center gap-0.5">
-                <IconBtn label="Biểu đồ" active={view === "chart"} onClick={() => setView("chart")}>
-                  <BarIcon className="h-4 w-4" />
-                </IconBtn>
-                <IconBtn label="Tổng" active={showSum} onClick={() => setShowSum((v) => !v)}>
-                  <SigmaIcon className="h-4 w-4" />
-                </IconBtn>
-                <IconBtn label="Bảng dữ liệu" active={view === "table"} onClick={() => setView("table")}>
-                  <TableIcon className="h-4 w-4" />
-                </IconBtn>
-                <IconBtn label="Làm mới" onClick={handleRefresh}>
-                  <RefreshIcon className="h-4 w-4" />
-                </IconBtn>
-              </div>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
-              {selectedPoints.length === 0 ? (
-                <span className="text-muted">Chọn điểm đo bên trái để hiển thị</span>
-              ) : (
-                selectedPoints.map((point) => (
-                  <span key={point.id} className="inline-flex items-center gap-1.5">
-                    <span
-                      className="inline-block h-2.5 w-2.5 rounded-[2px]"
-                      style={{ backgroundColor: point.color }}
-                    />
-                    ({point.code}) {point.name}
-                  </span>
-                ))
+                ),
               )}
             </div>
+          </div>
 
-            {view === "chart" ? (
-              <div className="relative mt-2">
-                <LineChart
-                  values={values}
-                  colors={selectedPoints.map((p) => p.color)}
-                  names={selectedPoints.map((p) => p.name)}
-                  yMin={yMin}
-                  yMax={yMax}
-                  zoom={zoom}
-                  hover={hover}
-                  onHover={setHover}
-                />
-                <div className="absolute top-3 right-1 flex flex-col gap-1">
-                  <IconBtn label="Phóng to" onClick={() => setZoom((z) => Math.min(3, z + 0.35))}>
-                    +
+          <div className="min-w-0 flex-1 md:min-h-0 md:overflow-y-auto p-2 sm:p-3">
+          {isPstChart || isUiChart || isFreqChart || isPowerChart || isPfChart || isHarmChart || isUnbChart ? (
+            <PointTrends
+              items={trendPoints}
+              render={(samples) =>
+                isPstChart ? (
+                  <PstTrend keys={flickerKeys(samples)} samples={samples} onRefresh={handleRefresh} />
+                ) : isUiChart ? (
+                  <section className="w-full min-w-0 rounded-lg border border-line bg-surface p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-3">
+                    <UiWaveform timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+                  </section>
+                ) : isFreqChart ? (
+                  <FrequencyChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+                ) : isPowerChart ? (
+                  <PowerChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+                ) : isPfChart ? (
+                  <PowerFactorChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+                ) : isHarmChart ? (
+                  <HarmonicsChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+                ) : (
+                  <UnbalanceChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
+                )
+              }
+            />
+          ) : !isElectric && !utilityParam ? (
+            <section className="rounded-lg border border-line bg-surface p-6 text-center text-sm text-muted shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+              Đồng hồ loại {energy} chưa có thông số đo. Khai báo ở Danh sách đồng hồ → Hàm nhận dữ liệu từ gateway.
+            </section>
+          ) : !isElectric && utilityParam && !utilityParam.cumulative ? (
+            <PointTrends
+              items={trendPoints}
+              render={(samples, point) => (
+                <UtilityParamTrend param={utilityParam} nodeName={point.name} samples={samples} onRefresh={handleRefresh} />
+              )}
+            />
+          ) : isConsumptionChart ? (
+            <>
+              <div className="flex w-full min-w-0 flex-col gap-4">
+                <article className="w-full min-w-0 rounded-lg border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-[15px] font-semibold text-ink">{consumptionTitle}</h2>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
+                        {selectedPoints.length === 0 ? (
+                          <span className="text-muted">Chọn điểm đo bên trái để hiển thị</span>
+                        ) : (
+                          selectedPoints.map((point) => (
+                            <span key={point.id} className="inline-flex items-center gap-1.5">
+                              <span
+                                className="h-2.5 w-2.5 rounded-[2px]"
+                                style={{ backgroundColor: point.color }}
+                              />
+                              ({point.code}) {point.name}
+                            </span>
+                          ))
+                        )}
+                        {showSum && selectedPoints.length > 0 ? (
+                          <span className="font-semibold text-brand">
+                            Σ {formatNum(barSum)} {consumptionUnit}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {isDayMode ? (
+                        <div
+                          className="inline-flex items-center rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold"
+                          role="group"
+                          aria-label="Khoảng thời gian mỗi cột"
+                          title="Khoảng thời gian mỗi cột"
+                        >
+                          {SLOT_INTERVALS.map((option) => (
+                            <button
+                              key={option}
+                              type="button"
+                              onClick={() => setSlotInterval(option)}
+                              className={`rounded-md px-2 py-1 transition-colors ${
+                                slotInterval === option
+                                  ? "bg-surface text-brand shadow-sm"
+                                  : "text-muted hover:text-ink"
+                              }`}
+                            >
+                              {option === 60 ? "1 giờ" : `${option} phút`}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="flex items-center">
+                      <IconBtn
+                        label="Biểu đồ cột"
+                        active={view === "chart"}
+                        onClick={() => setView("chart")}
+                      >
+                        <BarIcon className="h-4 w-4" />
+                      </IconBtn>
+                      <IconBtn label="Tổng" active={showSum} onClick={() => setShowSum((v) => !v)}>
+                        <SigmaIcon className="h-4 w-4" />
+                      </IconBtn>
+                      <IconBtn
+                        label="Bảng dữ liệu"
+                        active={view === "table"}
+                        onClick={() => setView("table")}
+                      >
+                        <TableIcon className="h-4 w-4" />
+                      </IconBtn>
+                      <IconBtn label="Làm mới" onClick={handleRefresh}>
+                        <RefreshIcon className="h-4 w-4" />
+                      </IconBtn>
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedPoints.length === 0 ? (
+                    <p className="py-16 text-center text-sm text-muted">
+                      Tick chọn điểm đo bên trái để xem tiêu thụ
+                    </p>
+                  ) : view === "chart" ? (
+                    <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
+                      <MultiConsumptionBarChart
+                        series={multiBars}
+                        range={range}
+                        hover={hover}
+                        onHover={setHover}
+                        unit={consumptionUnit}
+                        yMaxHint={260}
+                      />
+                      <ChartTimeline
+                        labels={primaryBars.map((item) => item.label)}
+                        values={primaryBars.map((item) => item.kwh)}
+                        range={range}
+                        onRange={setRange}
+                      />
+                    </div>
+                  ) : (
+                    <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
+                      <ChartDataTable
+                        title={consumptionTitle}
+                        subtitle={`Kỳ lọc: ${getTimeFilterLabel(timeFilter)} · Đơn vị: ${consumptionUnit}${
+                          realtimeTable
+                            ? ` · Thời gian thực (${formatAppNumber(liveSamples.length, 0)} bản ghi)`
+                            : ""
+                        }`}
+                        filename={`tieu-thu-${energy.toLowerCase()}`}
+                        columns={[
+                          { header: realtimeTable ? "Time (Thời gian thực)" : "Thời điểm" },
+                          ...selectedPoints.map((p) => ({
+                            header: `(${p.code}) ${p.name} (${consumptionUnit})`,
+                            color: p.color,
+                          })),
+                        ]}
+                        rows={
+                          realtimeTable
+                            ? liveSamples.slice(-500).map((sample) => ({
+                                label: formatStoredVietnam(sample.at) ?? sample.at,
+                                values: selectedPoints.map((p) => {
+                                  const ptSamples = gatewayByPoint.get(p.id);
+                                  const raw =
+                                    (ptSamples?.find((s) => s.at === sample.at) ?? sample).values.EPaed;
+                                  const kwh =
+                                    typeof raw === "number" && Number.isFinite(raw)
+                                      ? Number(registerToKwh(raw).toFixed(2))
+                                      : 0;
+                                  return {
+                                    raw: kwh,
+                                    display: `${formatAppNumber(kwh, { maxDecimals: 2 })} ${consumptionUnit}`,
+                                  };
+                                }),
+                              }))
+                            : visibleBars.map((point, rowIdx) => ({
+                                label: point.label,
+                                values: multiBars.map((series) => {
+                                  const kwh = Number(
+                                    (series.bars[range.start + rowIdx]?.kwh ?? 0).toFixed(3),
+                                  );
+                                  return {
+                                    raw: kwh,
+                                    display: `${formatKwh(kwh)} ${consumptionUnit}`,
+                                  };
+                                }),
+                              }))
+                        }
+                      />
+                      <ChartTimeline
+                        labels={primaryBars.map((item) => item.label)}
+                        values={primaryBars.map((item) => item.kwh)}
+                        range={range}
+                        onRange={setRange}
+                      />
+                    </div>
+                  )}
+                </article>
+
+                {/* Biểu đồ xu hướng chỉ số điện năng 2 chiều (6 tham số) hoặc tham số động cho Nước/Khí nén/Nhiệt/Hơi */}
+                {isElectric ? (
+                  <PointTrends
+                    items={trendPoints}
+                    render={(samples, point) => (
+                      <BidirectionalEnergyTrend
+                        samples={samples}
+                        nodeName={point.name}
+                        onRefresh={handleRefresh}
+                        chartParams={chartParams}
+                      />
+                    )}
+                  />
+                ) : null}
+
+                {isElectric ? (
+                <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
+                  <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                    <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
+                      TỔNG ĐIỆN NĂNG TIÊU THỤ
+                    </h2>
+                    <ConsumptionDonut
+                      value={grandTotal}
+                      unit={consumptionUnit}
+                      segments={pointTotals}
+                    />
+                    <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
+                      {pointTotals.map((item) => {
+                        const pct = grandTotal > 0 ? Math.round((item.total / grandTotal) * 100) : 0;
+                        return (
+                          <div
+                            key={item.point.id}
+                            className="rounded-md bg-sky-50 px-3 py-2 text-xs text-ink-2"
+                          >
+                            <p className="flex items-start gap-2">
+                              <span
+                                className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: item.point.color }}
+                              />
+                              <span>
+                                ({item.point.code}) {item.point.name}
+                                <span className="mt-0.5 block font-semibold">
+                                  {formatNum(item.total)} {consumptionUnit} (~{pct}%)
+                                </span>
+                              </span>
+                            </p>
+                          </div>
+                        );
+                      })}
+                      {pointTotals.length === 0 ? (
+                        <p className="py-4 text-center text-xs text-muted">Chưa chọn điểm đo</p>
+                      ) : null}
+                    </div>
+                  </article>
+
+                  {isElectric ? (
+                    <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+                      <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
+                        {bandTiered ? "TỔNG HỢP TIÊU THỤ THEO BẬC" : "TỔNG HỢP TIÊU THỤ THEO KHUNG GIỜ"}
+                      </h2>
+                      <TouConsumptionChart items={touItems} />
+                      <p className="mt-1 text-right text-xs text-muted">({consumptionUnit})</p>
+                    </article>
+                  ) : null}
+                </div>
+                ) : null}
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink-2 shadow-xs">
+                  <span className="text-muted font-normal">Kỳ lọc:</span>
+                  <span className="text-ink">{getTimeFilterLabel(timeFilter)}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+                  <p className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 rounded-full ${liveSamples.length ? "bg-emerald-500" : "bg-slate-300"}`} />
+                    {liveSamples.length ? "Đang có số liệu đo" : "Chưa có số liệu đo"}
+                  </p>
+                  <p>{liveSamples.length ? `Cập nhật: ${formatStoredVietnam(liveSamples[liveSamples.length - 1].at) ?? liveSamples[liveSamples.length - 1].at}` : "Chưa có số liệu"}</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <section className="rounded-lg border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
+              <div className="relative">
+                <h1 className="text-center text-[15px] font-semibold text-ink sm:text-[16px]">
+                  {meta.title}
+                </h1>
+                <div className="absolute top-0 right-0 flex items-center gap-0.5">
+                  <IconBtn label="Biểu đồ" active={view === "chart"} onClick={() => setView("chart")}>
+                    <BarIcon className="h-4 w-4" />
                   </IconBtn>
-                  <IconBtn label="Thu nhỏ" onClick={() => setZoom((z) => Math.max(1, z - 0.35))}>
-                    −
+                  <IconBtn label="Tổng" active={showSum} onClick={() => setShowSum((v) => !v)}>
+                    <SigmaIcon className="h-4 w-4" />
                   </IconBtn>
-                  <IconBtn label="Về mặc định" onClick={() => setZoom(1)}>
-                    <HomeIcon className="h-4 w-4" />
+                  <IconBtn label="Bảng dữ liệu" active={view === "table"} onClick={() => setView("table")}>
+                    <TableIcon className="h-4 w-4" />
+                  </IconBtn>
+                  <IconBtn label="Làm mới" onClick={handleRefresh}>
+                    <RefreshIcon className="h-4 w-4" />
                   </IconBtn>
                 </div>
               </div>
-            ) : (
-              <ChartDataTable
-                title={meta.title}
-                subtitle={`Kỳ lọc: ${getTimeFilterLabel(timeFilter)}`}
-                filename={`bieu-do-${metric}`}
-                columns={[
-                  { header: "Thời điểm" },
-                  ...selectedPoints.map((p) => ({
-                    header: `(${p.code}) ${p.name}`,
-                    color: p.color,
-                  })),
-                ]}
-                rows={Array.from({ length: 25 }, (_, i) => ({
-                  label: `${String(i).padStart(2, "0")}:00`,
-                  values: values.map((row) => {
-                    const num = Number((row[i] ?? 0).toFixed(2));
-                    return { raw: num, display: formatAppNumber(num, { minDecimals: 1, maxDecimals: 1 }) };
-                  }),
-                }))}
-              />
-            )}
 
-            {isElectric && totals.kind === "stats" ? (
-              <div className="mt-4 grid gap-3 md:grid-cols-3">
-                <StatCard
-                  label={`GIÁ TRỊ NHỎ NHẤT (${totals.count} ĐIỂM)`}
-                  value={totals.min}
-                  unit={statsUnit}
-                  color="text-brand"
-                />
-                <StatCard
-                  label={`GIÁ TRỊ LỚN NHẤT (${totals.count} ĐIỂM)`}
-                  value={totals.max}
-                  unit={statsUnit}
-                  color="text-red-500"
-                />
-                <StatCard
-                  label={`GIÁ TRỊ TRUNG BÌNH (${totals.count} ĐIỂM)`}
-                  value={totals.avg}
-                  unit={statsUnit}
-                  color="text-brand"
-                />
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink-2">
+                {selectedPoints.length === 0 ? (
+                  <span className="text-muted">Chọn điểm đo bên trái để hiển thị</span>
+                ) : (
+                  selectedPoints.map((point) => (
+                    <span key={point.id} className="inline-flex items-center gap-1.5">
+                      <span
+                        className="inline-block h-2.5 w-2.5 rounded-[2px]"
+                        style={{ backgroundColor: point.color }}
+                      />
+                      ({point.code}) {point.name}
+                    </span>
+                  ))
+                )}
               </div>
-            ) : null}
-          </section>
-        )}
 
-        {!isUiChart &&
-        !isFreqChart &&
-        !isPowerChart &&
-        !isPfChart &&
-        !isHarmChart &&
-        !isUnbChart &&
-        !isConsumptionChart ? null : isConsumptionChart ? null : (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
-            <p className="flex items-center gap-3">
-              <span className={`rounded px-2 py-1 text-xs font-bold tracking-wide ${liveSamples.length ? "bg-brand-soft text-brand" : "bg-subtle text-muted"}`}>
-                {liveSamples.length ? "ĐANG CÓ SỐ LIỆU" : "CHƯA CÓ SỐ LIỆU"}
-              </span>
-              <span>{liveSamples.length ? `Cập nhật: ${formatStoredVietnam(liveSamples[liveSamples.length - 1].at) ?? liveSamples[liveSamples.length - 1].at}` : "Chưa có số liệu"}</span>
-            </p>
-            <p className="inline-flex items-center gap-1.5 font-medium text-muted">
-              <ShieldIcon className="h-4 w-4" />
-              DỮ LIỆU BẢO MẬT
-            </p>
+              {view === "chart" ? (
+                <div className="relative mt-2">
+                  <LineChart
+                    values={values}
+                    colors={selectedPoints.map((p) => p.color)}
+                    names={selectedPoints.map((p) => p.name)}
+                    yMin={yMin}
+                    yMax={yMax}
+                    zoom={zoom}
+                    hover={hover}
+                    onHover={setHover}
+                  />
+                  <div className="absolute top-3 right-1 flex flex-col gap-1">
+                    <IconBtn label="Phóng to" onClick={() => setZoom((z) => Math.min(3, z + 0.35))}>
+                      +
+                    </IconBtn>
+                    <IconBtn label="Thu nhỏ" onClick={() => setZoom((z) => Math.max(1, z - 0.35))}>
+                      −
+                    </IconBtn>
+                    <IconBtn label="Về mặc định" onClick={() => setZoom(1)}>
+                      <HomeIcon className="h-4 w-4" />
+                    </IconBtn>
+                  </div>
+                </div>
+              ) : (
+                <ChartDataTable
+                  title={meta.title}
+                  subtitle={`Kỳ lọc: ${getTimeFilterLabel(timeFilter)}`}
+                  filename={`bieu-do-${metric}`}
+                  columns={[
+                    { header: "Thời điểm" },
+                    ...selectedPoints.map((p) => ({
+                      header: `(${p.code}) ${p.name}`,
+                      color: p.color,
+                    })),
+                  ]}
+                  rows={Array.from({ length: 25 }, (_, i) => ({
+                    label: `${String(i).padStart(2, "0")}:00`,
+                    values: values.map((row) => {
+                      const num = Number((row[i] ?? 0).toFixed(2));
+                      return { raw: num, display: formatAppNumber(num, { minDecimals: 1, maxDecimals: 1 }) };
+                    }),
+                  }))}
+                />
+              )}
+
+              {isElectric && totals.kind === "stats" ? (
+                <div className="mt-4 grid gap-3 md:grid-cols-3">
+                  <StatCard
+                    label={`GIÁ TRỊ NHỎ NHẤT (${totals.count} ĐIỂM)`}
+                    value={totals.min}
+                    unit={statsUnit}
+                    color="text-brand"
+                  />
+                  <StatCard
+                    label={`GIÁ TRỊ LỚN NHẤT (${totals.count} ĐIỂM)`}
+                    value={totals.max}
+                    unit={statsUnit}
+                    color="text-red-500"
+                  />
+                  <StatCard
+                    label={`GIÁ TRỊ TRUNG BÌNH (${totals.count} ĐIỂM)`}
+                    value={totals.avg}
+                    unit={statsUnit}
+                    color="text-brand"
+                  />
+                </div>
+              ) : null}
+            </section>
+          )}
+
+          {!isUiChart &&
+          !isFreqChart &&
+          !isPowerChart &&
+          !isPfChart &&
+          !isHarmChart &&
+          !isUnbChart &&
+          !isConsumptionChart ? null : isConsumptionChart ? null : (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+              <p className="flex items-center gap-3">
+                <span className={`rounded px-2 py-1 text-xs font-bold tracking-wide ${liveSamples.length ? "bg-brand-soft text-brand" : "bg-subtle text-muted"}`}>
+                  {liveSamples.length ? "ĐANG CÓ SỐ LIỆU" : "CHƯA CÓ SỐ LIỆU"}
+                </span>
+                <span>{liveSamples.length ? `Cập nhật: ${formatStoredVietnam(liveSamples[liveSamples.length - 1].at) ?? liveSamples[liveSamples.length - 1].at}` : "Chưa có số liệu"}</span>
+              </p>
+              <p className="inline-flex items-center gap-1.5 font-medium text-muted">
+                <ShieldIcon className="h-4 w-4" />
+                DỮ LIỆU BẢO MẬT
+              </p>
+            </div>
+          )}
           </div>
-        )}
         </div>
       </div>
-    </div>
+    </ChartSelectionContext.Provider>
   );
 }
 
@@ -2439,8 +2465,24 @@ function BidirectionalEnergyTrend({
   /** Cấu hình → Tham số biểu đồ → Điện năng: chỉ số nào được vẽ. */
   chartParams?: ChartParameterConfig;
 }) {
-  const [kinds, setKinds] = useState<EnergyRegisterKind[]>(["P"]);
-  const [dirs, setDirs] = useState<EnergyRegisterDir[]>(["in", "out"]);
+  // Lựa chọn đã lưu (nút "Lưu lựa chọn"): khoá "energy-index", gồm loại (P/Q/S) và chiều ("dir:in"/"dir:out").
+  const savedIndex = useChartSelections()?.selections?.sections["energy-index"];
+  const [pickedKinds, setKinds] = useState<EnergyRegisterKind[] | null>(null);
+  const [pickedDirs, setDirs] = useState<EnergyRegisterDir[] | null>(null);
+  const kinds = useMemo<EnergyRegisterKind[]>(
+    () =>
+      pickedKinds ??
+      (savedIndex ? (savedIndex.filter((item) => item === "P" || item === "Q" || item === "S") as EnergyRegisterKind[]) : ["P"]),
+    [pickedKinds, savedIndex],
+  );
+  const dirs = useMemo<EnergyRegisterDir[]>(
+    () =>
+      pickedDirs ??
+      (savedIndex
+        ? (savedIndex.filter((item) => item === "dir:in" || item === "dir:out").map((item) => item.slice(4)) as EnergyRegisterDir[])
+        : ["in", "out"]),
+    [pickedDirs, savedIndex],
+  );
   const allowedRegisters = useMemo(
     () => ENERGY_REGISTERS.filter((item) => isParamAllowed(chartParams, "energy", item.key)),
     [chartParams],
@@ -2472,6 +2514,8 @@ function BidirectionalEnergyTrend({
       title={nodeName ? `Chỉ số điện năng ${nodeName} theo thời gian thực` : "Chỉ số điện năng theo thời gian thực"}
       unitLabel="kWh / kVARh / kVAh"
       series={series}
+      selectionKey="energy-index"
+      selectedSections={[...kinds, ...dirs.map((dir) => `dir:${dir}`)]}
       samples={samples}
       onRefresh={onRefresh}
       headerControls={
@@ -2482,7 +2526,7 @@ function BidirectionalEnergyTrend({
                 <input
                   type="checkbox"
                   checked={kinds.includes(kind)}
-                  onChange={() => setKinds((list) => toggleItem(list, kind))}
+                  onChange={() => setKinds(toggleItem(kinds, kind))}
                   className="accent-brand"
                 />
                 {kind === "P" ? "P (kWh)" : kind === "Q" ? "Q (kVARh)" : "S (kVAh)"}
@@ -2495,7 +2539,7 @@ function BidirectionalEnergyTrend({
                 <input
                   type="checkbox"
                   checked={dirs.includes(dir)}
-                  onChange={() => setDirs((list) => toggleItem(list, dir))}
+                  onChange={() => setDirs(toggleItem(dirs, dir))}
                   className="accent-brand"
                 />
                 {dir === "in" ? "Điện vào" : "Điện ra"}
@@ -2538,6 +2582,7 @@ function UtilityParamTrend({
       title={nodeName ? `${title} ${nodeName} theo thời gian thực` : `${title} theo thời gian thực`}
       unitLabel={param.unit}
       series={series}
+      selectionKey={`utility:${param.key}`}
       samples={samples}
       onRefresh={onRefresh}
     />
@@ -2582,6 +2627,7 @@ function PstTrend({
       title="Nháy sáng Pst/Plt theo thời gian thực"
       unitLabel="Chỉ số"
       series={series}
+      selectionKey="pst"
       samples={samples}
       onRefresh={onRefresh}
     />

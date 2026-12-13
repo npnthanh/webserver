@@ -31,6 +31,8 @@ export function UnbalanceChart({
           title="Mất cân bằng điện áp"
           unitLabel="%"
           series={voltage.series}
+          selectionKey="unbalance"
+          selectedSections={voltage.selectedIds}
           samples={samples}
           onRefresh={onRefresh}
           startAtZero
@@ -47,6 +49,7 @@ export function UnbalanceChart({
           title={`Mất cân bằng dòng điện (${currentSeries.map((item) => item.key).join(", ")})`}
           unitLabel="%"
           series={currentSeries}
+          selectionKey="unbalance-current"
           samples={samples}
           onRefresh={onRefresh}
           startAtZero

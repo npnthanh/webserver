@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useMemo, useRef, useState } from "react";
+import { SaveSelectionButton, useChartSelections } from "@/components/client/ChartSelectionContext";
 import { useChartSize } from "@/components/client/useChartSize";
 import { useChartShowMarkers } from "@/lib/chart-display";
 import { exportToExcel } from "@/lib/excel-export";
@@ -169,6 +170,8 @@ export function SampleTrendChart({
   heightClass = "h-[360px] sm:h-[430px]",
   startAtZero = false,
   gapMinutes = 15,
+  selectionKey,
+  selectedSections,
 }: {
   title: string;
   unitLabel: string;
@@ -180,6 +183,10 @@ export function SampleTrendChart({
   startAtZero?: boolean;
   /** Khoảng cách tối đa giữa 2 bản tin liên tiếp (phút) trước khi ngắt nét để hiển thị mất dữ liệu (loss data). */
   gapMinutes?: number;
+  /** Khoá lưu lựa chọn (thường là mã tab tham số): có thì hiện nút "Lưu lựa chọn" khi trang có ChartSelectionContext. */
+  selectionKey?: string;
+  /** Nhóm thông số đang tích (useSectionSeries) để lưu cùng các đường đang tắt. */
+  selectedSections?: string[];
 }) {
   // Dấu chấm tại từng điểm dữ liệu: bật / tắt ở Cấu hình → Tham số biểu đồ (mặc định ẩn).
   const showMarkers = useChartShowMarkers();
@@ -207,7 +214,14 @@ export function SampleTrendChart({
   const [tableMode, setTableMode] = useState(false);
   const [tableScope, setTableScope] = useState<"all" | "zoom">("all");
   const [tableScrollTop, setTableScrollTop] = useState(0);
-  const [hiddenKeys, setHiddenKeys] = useState<string[]>([]);
+  const chartSelections = useChartSelections();
+  const savedHidden = selectionKey ? chartSelections?.selections?.hidden[selectionKey] : undefined;
+  /** null: chưa bấm chú thích lần nào, dùng lựa chọn đã lưu. */
+  const [hiddenOverride, setHiddenOverride] = useState<string[] | null>(null);
+  const hiddenKeys = useMemo(
+    () => (hiddenOverride ?? savedHidden ?? []).filter((k) => series.some((s) => s.key === k)),
+    [hiddenOverride, savedHidden, series],
+  );
   const [zoom, setZoom] = useState<{ startPct: number; endPct: number }>({ startPct: 0, endPct: 1 });
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [boxSelect, setBoxSelect] = useState<{ startX: number; currentX: number } | null>(null);
@@ -268,11 +282,6 @@ export function SampleTrendChart({
     }
     return { parsedSamples: deduped, medianStepSec: stepSec, gapThresholdMs: dynamicGap };
   }, [samples, gapMinutes]);
-
-  // Reset hiddenKeys if series change completely
-  useEffect(() => {
-    setHiddenKeys((prev) => prev.filter((k) => series.some((s) => s.key === k)));
-  }, [series]);
 
   const activeSeries = useMemo(
     () => series.filter((s) => !hiddenKeys.includes(s.key)),
@@ -394,11 +403,8 @@ export function SampleTrendChart({
   }, [W, innerW, pad.l, viewSpanMs, viewStartMs]);
 
   const toggleSeries = (key: string) => {
-    setHiddenKeys((prev) => {
-      if (prev.includes(key)) return prev.filter((item) => item !== key);
-      // Cho phép ẩn hết các đường.
-      return [...prev, key];
-    });
+    // Cho phép ẩn hết các đường.
+    setHiddenOverride(hiddenKeys.includes(key) ? hiddenKeys.filter((item) => item !== key) : [...hiddenKeys, key]);
   };
 
   // Dragging DataZoom slider (tương thích hoàn toàn với cả cảm ứng điện thoại & chuột máy tính)
@@ -849,6 +855,16 @@ export function SampleTrendChart({
             </div>
 
             <div className="flex items-center gap-1.5">
+              {selectionKey && chartSelections ? (
+                <SaveSelectionButton
+                  onSave={() =>
+                    chartSelections.save({
+                      hidden: { [selectionKey]: hiddenKeys },
+                      ...(selectedSections ? { sections: { [selectionKey]: selectedSections } } : {}),
+                    })
+                  }
+                />
+              ) : null}
               <button
                 type="button"
                 title="Xem bảng dữ liệu chi tiết"

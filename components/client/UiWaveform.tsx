@@ -32,6 +32,8 @@ export function UiWaveform({
           title="Điện áp"
           unitLabel={voltage.unitLabel || "V"}
           series={voltage.series}
+          selectionKey="ui"
+          selectedSections={voltage.selectedIds}
           samples={samples}
           onRefresh={onRefresh}
           startAtZero
@@ -48,6 +50,7 @@ export function UiWaveform({
           title={`Dòng điện (${currentSeries.map((item) => item.key).join(", ")})`}
           unitLabel="A"
           series={currentSeries}
+          selectionKey="ui-current"
           samples={samples}
           onRefresh={onRefresh}
           startAtZero

@@ -25,6 +25,7 @@ export function FrequencyChart({
       title="Tần số lưới điện"
       unitLabel="Hz"
       series={series}
+      selectionKey="freq"
       samples={samples}
       onRefresh={onRefresh}
       heightClass={TREND_FILL_HEIGHT}

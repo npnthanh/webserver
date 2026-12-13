@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.9.0",
+    date: "2026-12-13",
+    changes: [
+      add("Biểu đồ: nút \"Lưu lựa chọn\" cạnh \"Bảng chi tiết\" lưu nhóm thông số đã tích (VD Công suất P / Q / S) và các đường đã tắt trên chú thích, lần sau mở biểu đồ không phải tích lại."),
+      add("Biểu đồ và Chi phí: nút \"Lưu lựa chọn\" ở danh sách điểm đo, lần sau mở trang giữ đúng các điểm đo đã chọn."),
+    ],
+  },
+  {
     version: "2.8.7",
     date: "2026-12-13",
     changes: [

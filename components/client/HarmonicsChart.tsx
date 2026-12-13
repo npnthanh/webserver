@@ -82,6 +82,8 @@ export function HarmonicsChart({
           title="Tổng biến dạng sóng hài (THD)"
           unitLabel="%"
           series={thd.series}
+          selectionKey="harm"
+          selectedSections={thd.selectedIds}
           samples={samples}
           onRefresh={onRefresh}
           startAtZero
