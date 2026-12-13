@@ -436,20 +436,14 @@ body {
   -webkit-mask-image: linear-gradient(to right, transparent 18%, #000 62%);
   mask-image: linear-gradient(to right, transparent 18%, #000 62%);
 }
-.hero-phase {
-  stroke-dasharray: 1000;
-  stroke-dashoffset: 1000;
+/* Sóng vẽ dần từ trái sang bằng clip-path (không dùng nét đứt: đúng trên mọi độ rộng màn hình). */
+.hero-phases {
+  clip-path: inset(0 100% 0 0);
   animation: hero-draw 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-.hero-phase:nth-of-type(2) {
-  animation-delay: 0.15s;
-}
-.hero-phase:nth-of-type(3) {
-  animation-delay: 0.3s;
-}
 .hero-pulse {
-  stroke-dasharray: 70 930;
-  stroke-dashoffset: 1000;
+  stroke-dasharray: calc(var(--hero-len) * 0.07) var(--hero-len);
+  stroke-dashoffset: calc(var(--hero-len) * 1.07);
   opacity: 0;
   animation:
     hero-pulse 7s linear 1.8s infinite,
@@ -457,7 +451,7 @@ body {
 }
 @keyframes hero-draw {
   to {
-    stroke-dashoffset: 0;
+    clip-path: inset(0 0 0 0);
   }
 }
 @keyframes hero-pulse {
@@ -471,9 +465,9 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-phase {
+  .hero-phases {
     animation: none;
-    stroke-dashoffset: 0;
+    clip-path: none;
   }
   .hero-pulse {
     display: none;

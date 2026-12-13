@@ -16,6 +16,20 @@ const PHASE_PATHS = [0, 1, 2].map((phase) => {
   }
   return points.join(" ");
 });
+/**
+ * Độ dài thật của sóng (đơn vị viewBox) cho xung sáng: không dùng pathLength vì cùng vector-effect="non-scaling-stroke"
+ * thì trình duyệt tính sai độ dài nét đứt trên màn hình rộng (sóng bị đứt giữa chừng).
+ */
+const PULSE_LEN = (() => {
+  let total = 0;
+  let prev: [number, number] | null = null;
+  for (let x = 0; x <= 1200; x += 8) {
+    const y = 80 - 38 * Math.sin((x / 300) * 2 * Math.PI);
+    if (prev) total += Math.hypot(x - prev[0], y - prev[1]);
+    prev = [x, y];
+  }
+  return Math.round(total);
+})();
 
 /** Trang chủ dự án: bố cục và dữ liệu theo cấu hình quản trị viên đặt ở Sửa dự án → Cấu hình trang chủ. */
 export function ClientDashboard({ project }: { project: Project }) {
@@ -50,25 +64,24 @@ export function ClientDashboard({ project }: { project: Project }) {
           <div aria-hidden className="hero-banner pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
             <svg className="hero-waves absolute inset-0 h-full w-full" viewBox="0 0 1200 160" preserveAspectRatio="none" fill="none">
               <line x1="0" y1="80" x2="1200" y2="80" stroke="rgba(255,255,255,0.08)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-              {PHASE_PATHS.map((d, index) => (
-                <path
-                  key={index}
-                  className="hero-phase"
-                  d={d}
-                  pathLength={1000}
-                  stroke={`rgba(255,255,255,${[0.34, 0.2, 0.12][index]})`}
-                  strokeWidth="1.5"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
+              <g className="hero-phases">
+                {PHASE_PATHS.map((d, index) => (
+                  <path
+                    key={index}
+                    d={d}
+                    stroke={`rgba(255,255,255,${[0.34, 0.2, 0.12][index]})`}
+                    strokeWidth="1.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+              </g>
               <path
                 className="hero-pulse"
                 d={PHASE_PATHS[0]}
-                pathLength={1000}
+                style={{ "--hero-len": `${PULSE_LEN}px` } as React.CSSProperties}
                 stroke="#86efac"
-                strokeWidth="2.5"
+                strokeWidth="2.2"
                 strokeLinecap="round"
-                vectorEffect="non-scaling-stroke"
               />
             </svg>
           </div>
