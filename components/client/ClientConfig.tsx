@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/components/auth/useAuth";
 import {
   CUSTOMER_BRANCH_ROLES,
+  customerAccountLevel,
   canEditCustomerConfig,
   defaultCustomerAccount,
   ensureCustomerAccount,
@@ -313,10 +314,13 @@ export function ClientConfig() {
   const [adding, setAdding] = useState(false);
   const [accountActionError, setAccountActionError] = useState("");
 
-  const canManageCustomerAccounts = useMemo(() => {
-    if (!session) return true;
-    if (session.portal === "admin") return true;
-    return session.role === "Admin" || session.userId === `cus-${projectId}`;
+  /**
+   * Cấp của người đang đăng nhập với tài khoản khách hàng: quản trị nội bộ / Admin = 3, Xem và chỉnh sửa = 2,
+   * Chỉ xem = 1. Chỉ quản lý (thêm / sửa / xoá) tài khoản cùng cấp hoặc thấp hơn, không thấy tài khoản cấp cao hơn.
+   */
+  const myAccountLevel = useMemo(() => {
+    if (!session || session.portal === "admin") return 3;
+    return customerAccountLevel(session.role || "Chỉ xem", session.userId === `cus-${projectId}`);
   }, [session, projectId]);
 
   const canEditConfig = useMemo(
@@ -955,7 +959,7 @@ export function ClientConfig() {
             <AccountsPanel
               projectId={projectId}
               accounts={accounts}
-              canManage={canManageCustomerAccounts}
+              myLevel={myAccountLevel}
               errorMessage={accountActionError}
               adding={adding}
               onAdding={(v) => {
@@ -2983,7 +2987,7 @@ function AlertsPanel({
 function AccountsPanel({
   projectId,
   accounts,
-  canManage,
+  myLevel,
   errorMessage,
   adding,
   onAdding,
@@ -2992,7 +2996,8 @@ function AccountsPanel({
 }: {
   projectId: string;
   accounts: CustomerAccount[];
-  canManage: boolean;
+  /** Cấp của người đang đăng nhập (3 Admin, 2 Xem và chỉnh sửa, 1 Chỉ xem). */
+  myLevel: number;
   errorMessage?: string;
   adding: boolean;
   onAdding: (v: boolean) => void;
@@ -3000,6 +3005,10 @@ function AccountsPanel({
   onRemove: (id: string) => Promise<void> | void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
+  const canManage = myLevel >= 2;
+  const levelOf = (row: CustomerAccount) => customerAccountLevel(row.role, row.id === `cus-${projectId}`);
+  /** Vai trò được gán: không cao hơn cấp của mình. */
+  const roleOptions = CUSTOMER_BRANCH_ROLES.filter((item) => customerAccountLevel(item.value) <= myLevel);
   const editFormRef = useRef<HTMLDivElement>(null);
   // Khung sửa nằm phía trên bảng: bấm "Sửa" ở một dòng thì cuộn lên khung sửa (sau khi khung đã hiện ra).
   useEffect(() => {
@@ -3036,7 +3045,9 @@ function AccountsPanel({
   }, [projectId]);
 
   const displayAccounts = useMemo(() => {
-    if (accounts.length > 0) return accounts;
+    // Không thấy tài khoản cấp cao hơn mình (VD Xem và chỉnh sửa không thấy Admin).
+    const visible = accounts.filter((row) => customerAccountLevel(row.role, row.id === `cus-${projectId}`) <= myLevel);
+    if (accounts.length > 0 || myLevel < 3) return visible;
     const project = loadProjects().find((item) => item.id === projectId);
     return [
       defaultCustomerAccount({
@@ -3044,7 +3055,7 @@ function AccountsPanel({
         customer: project?.customer ?? projectId,
       }),
     ];
-  }, [accounts, projectId]);
+  }, [accounts, projectId, myLevel]);
   const accountPaging = usePagination(displayAccounts, "client-accounts", 10);
 
   const isEditingPrimary = editingId === `cus-${projectId}`;
@@ -3112,6 +3123,7 @@ function AccountsPanel({
           </h3>
           <p className="mt-0.5 text-xs text-muted">
             Hệ thống khởi tạo tài khoản <strong>Admin</strong> ban đầu. Từ tài khoản Admin, khách hàng tạo các tài khoản nhánh với quyền <strong>Chỉ xem</strong> hoặc <strong>Xem và chỉnh sửa</strong> cấu hình thông số.
+            {myLevel === 2 ? " Bạn chỉ tạo và quản lý được tài khoản cùng cấp hoặc thấp hơn mình." : ""}
           </p>
         </div>
         {canManage ? (
@@ -3125,7 +3137,7 @@ function AccountsPanel({
           </button>
         ) : (
           <span className="rounded-md bg-subtle px-3 py-1.5 text-xs font-medium text-muted">
-            Chỉ tài khoản Admin mới có quyền quản lý tài khoản nhánh
+            Tài khoản Chỉ xem không quản lý được tài khoản nhánh
           </span>
         )}
       </div>
@@ -3183,7 +3195,7 @@ function AccountsPanel({
                 onChange={(e) => setDraft({ ...draft, role: e.target.value as CustomerBranchRole })}
                 className="h-9 rounded-md border border-line bg-surface px-2.5 text-sm text-ink-2"
               >
-                {CUSTOMER_BRANCH_ROLES.map((item) => (
+                {roleOptions.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
                   </option>
@@ -3309,7 +3321,7 @@ function AccountsPanel({
                     </span>
                   </td>
                   <td className="py-3 text-right">
-                    {canManage ? (
+                    {canManage && levelOf(row) <= myLevel ? (
                       <span className="inline-flex justify-end gap-1 text-muted">
                         <IconBtn label="Sửa tài khoản" onClick={() => startEdit(row)}>
                           <PencilIcon />

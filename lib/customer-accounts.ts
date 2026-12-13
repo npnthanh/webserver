@@ -33,6 +33,12 @@ export function normalizeCustomerRole(
   return "Chỉ xem";
 }
 
+/** Cấp tài khoản khách hàng: Admin (kể cả tài khoản gốc) = 3, Xem và chỉnh sửa = 2, Chỉ xem = 1. */
+export function customerAccountLevel(role: string | null | undefined, isPrimaryAdmin = false) {
+  const normalized = normalizeCustomerRole(role, isPrimaryAdmin);
+  return normalized === "Admin" ? 3 : normalized === "Xem và chỉnh sửa" ? 2 : 1;
+}
+
 export function canEditCustomerConfig(
   session: { portal?: string; role?: string; userId?: string } | null | undefined,
   projectId?: string,

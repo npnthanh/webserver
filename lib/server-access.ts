@@ -50,15 +50,45 @@ async function one(sql: string, params: string[]) {
   return (await queryRows<Row>(sql, params))[0];
 }
 
-async function customerAccountWrite(session: AuthSession, id: string, projectId: string | null): Promise<boolean> {
-  const existing = id ? await one("SELECT project_id AS projectId FROM customer_accounts WHERE id = ? LIMIT 1", [id]) : undefined;
+/**
+ * Cấp của tài khoản khách hàng: Admin (kể cả tài khoản gốc cus-…) = 3, Xem và chỉnh sửa = 2, Chỉ xem = 1.
+ * Vai trò để trống được lưu thành Admin nên cũng tính là cấp Admin.
+ */
+export function customerLevel(role: unknown, id: string, projectId: string) {
+  const raw = text(role).trim();
+  if (!raw || id === `cus-${projectId}`) return 3;
+  const normalized = normalizeCustomerRole(raw, false);
+  return normalized === "Admin" ? 3 : normalized === "Xem và chỉnh sửa" ? 2 : 1;
+}
+
+function sessionCustomerLevel(session: AuthSession) {
+  return customerLevel(session.role || "Chỉ xem", session.userId, session.projectId ?? "");
+}
+
+async function customerAccountWrite(
+  session: AuthSession,
+  id: string,
+  projectId: string | null,
+  role?: unknown,
+): Promise<boolean> {
+  const existing = id
+    ? await one("SELECT project_id AS projectId, role FROM customer_accounts WHERE id = ? LIMIT 1", [id])
+    : undefined;
   // Sửa / xoá: dự án hiện tại của tài khoản. Thêm hoặc chuyển dự án: cả dự án đích.
   const scopes = [existing ? text(existing.projectId) : "", projectId ?? ""].filter(Boolean);
   if (!scopes.length) return false;
   if (session.portal === "admin") return scopes.every((scope) => canWriteProject(session, scope));
-  if (!isCustomerAdmin(session) || scopes.some((scope) => scope !== session.projectId)) return false;
+  if (scopes.some((scope) => scope !== session.projectId)) return false;
   // Tài khoản gốc của dự án (cus-…): chỉ chính nó được sửa, không tạo được mã dạng này.
-  return !id.startsWith("cus-") || (Boolean(existing) && id === session.userId);
+  if (id.startsWith("cus-")) return isCustomerAdmin(session) && Boolean(existing) && id === session.userId;
+  // Khách hàng chỉ thêm / sửa / xoá tài khoản cùng cấp hoặc thấp hơn mình (Chỉ xem không quản lý tài khoản),
+  // và không nâng tài khoản lên cao hơn cấp của mình.
+  const mine = sessionCustomerLevel(session);
+  if (mine < 2) return false;
+  const scope = session.projectId ?? "";
+  if (existing && customerLevel(existing.role, id, scope) > mine) return false;
+  if (role !== undefined && customerLevel(role, id, scope) > mine) return false;
+  return true;
 }
 
 async function projectsWrite(session: AuthSession, body: Row): Promise<boolean> {
@@ -172,7 +202,7 @@ async function allowed(
       // Người quản lý kho đồng hồ sửa được mọi đồng hồ; người khác chỉ đồng hồ của dự án mình.
       return (staff && hasPermission(session, "devices.update")) || deviceRegistersWrite(session, text(body.id));
     }
-    if (resource === "customer-accounts") return customerAccountWrite(session, text(body.id), projectId);
+    if (resource === "customer-accounts") return customerAccountWrite(session, text(body.id), projectId, body.role ?? "");
     if (resource === "client-meters") {
       if (!canWriteProject(session, projectId)) return false;
       // Mã điểm đo của dự án khác: không cho ghi đè.
@@ -229,7 +259,13 @@ export function filterForSession(resource: string, session: AuthSession | null, 
   switch (resource) {
     case "projects":
       return rows.filter((row) => canReadProject(session, text(row.id)));
-    case "customer-accounts":
+    case "customer-accounts": {
+      const visible = rows.filter((row) => canReadProject(session, text(row.projectId)));
+      if (session.portal === "admin") return visible;
+      // Khách hàng không thấy tài khoản cấp cao hơn mình (VD Xem và chỉnh sửa không thấy Admin).
+      const mine = sessionCustomerLevel(session);
+      return visible.filter((row) => customerLevel(row.role, text(row.id), text(row.projectId)) <= mine);
+    }
     case "project-telemetry":
       return rows.filter((row) => canReadProject(session, text(row.projectId)));
     case "alert-events":

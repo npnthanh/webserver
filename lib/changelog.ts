@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.8.7",
+    date: "2026-12-13",
+    changes: [
+      improve("Quản lý tài khoản của dự án: tài khoản \"Xem và chỉnh sửa\" được tạo và quản lý tài khoản cùng cấp hoặc thấp hơn (không tạo được tài khoản Admin), và không nhìn thấy tài khoản cấp cao hơn mình."),
+    ],
+  },
+  {
     version: "2.8.6",
     date: "2026-12-13",
     changes: [
