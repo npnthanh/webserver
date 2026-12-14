@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.6",
+    date: "2026-12-14",
+    changes: [
+      fix("File Excel tải về (file mẫu nhập số liệu, xuất bảng, báo cáo): dòng cao hơn, chữ tiếng Việt có dấu không còn bị cắt nửa khi mở bằng Excel."),
+    ],
+  },
+  {
     version: "2.11.5",
     date: "2026-12-14",
     changes: [

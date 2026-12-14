@@ -145,19 +145,20 @@ export function exportToExcel(options: ExportExcelOptions) {
     (options.sheetName ?? "Bảng số liệu").replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 31) ||
     "Sheet1";
 
+  // Chiều cao dòng (pt): Segoe UI có dấu tiếng Việt cần ~21pt cho cỡ 11, thấp hơn sẽ bị cắt chữ khi mở bằng Excel.
   const xmlRows: string[] = [];
   let rowIndex = 1;
 
   if (options.title) {
     xmlRows.push(
-      `<row r="${rowIndex}" ht="24" customHeight="1"><c r="A${rowIndex}" s="1" t="inlineStr"><is><t>${escapeXml(options.title)}</t></is></c></row>`,
+      `<row r="${rowIndex}" ht="30" customHeight="1"><c r="A${rowIndex}" s="1" t="inlineStr"><is><t>${escapeXml(options.title)}</t></is></c></row>`,
     );
     rowIndex += 1;
   }
 
   if (options.subtitle) {
     xmlRows.push(
-      `<row r="${rowIndex}" ht="18" customHeight="1"><c r="A${rowIndex}" s="2" t="inlineStr"><is><t>${escapeXml(options.subtitle)}</t></is></c></row>`,
+      `<row r="${rowIndex}" ht="22" customHeight="1"><c r="A${rowIndex}" s="2" t="inlineStr"><is><t>${escapeXml(options.subtitle)}</t></is></c></row>`,
     );
     rowIndex += 1;
   }
@@ -172,7 +173,7 @@ export function exportToExcel(options: ExportExcelOptions) {
       return `<c r="${ref}" s="3" t="inlineStr"><is><t>${escapeXml(col.header)}</t></is></c>`;
     })
     .join("");
-  xmlRows.push(`<row r="${rowIndex}" ht="22" customHeight="1">${headerCells}</row>`);
+  xmlRows.push(`<row r="${rowIndex}" ht="28" customHeight="1">${headerCells}</row>`);
   rowIndex += 1;
 
   for (const row of options.rows) {
@@ -187,7 +188,7 @@ export function exportToExcel(options: ExportExcelOptions) {
         return `<c r="${ref}" s="4" t="inlineStr"><is><t>${escapeXml(text)}</t></is></c>`;
       })
       .join("");
-    xmlRows.push(`<row r="${rowIndex}" ht="19" customHeight="1">${cells}</row>`);
+    xmlRows.push(`<row r="${rowIndex}" ht="23" customHeight="1">${cells}</row>`);
     rowIndex += 1;
   }
 
@@ -200,6 +201,7 @@ export function exportToExcel(options: ExportExcelOptions) {
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetFormatPr defaultRowHeight="23" customHeight="1"/>
   <cols>${colsXml}</cols>
   <sheetData>${xmlRows.join("")}</sheetData>
 </worksheet>`;
