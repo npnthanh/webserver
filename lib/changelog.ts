@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.2",
+    date: "2026-12-14",
+    changes: [
+      improve("Biểu đồ mất cân bằng pha: mỗi nhóm chỉ còn một đường thể hiện mức mất cân bằng chung của 3 pha (lấy pha lệch nhiều nhất), thay cho 3 đường từng pha. Áp dụng cho dòng điện (I_unb), điện áp pha (U_unb_Pha) và điện áp dây (U_unb_Day)."),
+    ],
+  },
+  {
     version: "2.11.1",
     date: "2026-12-14",
     changes: [
