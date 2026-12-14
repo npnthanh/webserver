@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.5",
+    date: "2026-12-14",
+    changes: [
+      fix("Nguồn phát thải: hệ số phát thải được sao chép vào nguồn lúc chọn áp dụng. Sau đó sửa tên, sửa giá trị hoặc xóa hệ số trong thư viện không còn làm thay đổi nguồn đã áp dụng (cả số liệu tính tấn CO₂e). Muốn dùng giá trị mới thì chọn lại hệ số cho nguồn. Nguồn đã có từ trước được giữ cố định theo giá trị thư viện tại thời điểm cập nhật này."),
+    ],
+  },
+  {
     version: "2.11.4",
     date: "2026-12-14",
     changes: [

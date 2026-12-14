@@ -221,6 +221,10 @@ ALTER TABLE ghg_emission_sources
 ALTER TABLE ghg_emission_sources
   ADD COLUMN IF NOT EXISTS manual_entries_json LONGTEXT NULL AFTER variables_json;
 
+-- Bản sao hệ số phát thải lúc áp dụng ({"groupName": "...", "gases": [...]}): sửa / xóa thư viện không ảnh hưởng.
+ALTER TABLE ghg_emission_sources
+  ADD COLUMN IF NOT EXISTS factor_snapshot_json LONGTEXT NULL AFTER manual_entries_json;
+
 CREATE TABLE IF NOT EXISTS alert_recipients (
   id VARCHAR(64) NOT NULL,
   project_id VARCHAR(64) NOT NULL,

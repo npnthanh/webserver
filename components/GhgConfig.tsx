@@ -98,6 +98,27 @@ function groupIdFromFactor(factorId: string) {
   return index === -1 ? factorId : factorId.slice(0, index);
 }
 
+/** Bản sao độc lập của nhóm hệ số (không dùng chung tham chiếu với thư viện). */
+function copyFactorGroup(group: FactorGroup): FactorGroup {
+  return { ...group, gases: group.gases.map((gas) => ({ ...gas })) };
+}
+
+/** Hệ số đã áp dụng của nguồn: lấy bản sao lưu cùng nguồn; nguồn rất cũ chưa có bản sao thì tạm lấy thư viện. */
+function snapshotFromSource(source: EmissionSource, groups: FactorGroup[]): FactorGroup | null {
+  const groupId = groupIdFromFactor(source.factorId);
+  if (!groupId) return null;
+  const live = groups.find((group) => group.id === groupId);
+  if (source.gases?.length) {
+    return {
+      id: groupId,
+      name: source.factorGroupName || live?.name || "Hệ số đã áp dụng",
+      source: live?.source ?? "",
+      gases: source.gases.map((gas) => ({ key: gas.key, label: gas.label, value: gas.value, unit: gas.unit ?? "" })),
+    };
+  }
+  return live ? copyFactorGroup(live) : null;
+}
+
 function activityToken(method: InputMethod) {
   return method === "meter" ? "{Giá trị điểm đo}" : "{A}";
 }
@@ -154,7 +175,12 @@ export function GhgConfig({ projectId }: { projectId: string }) {
   const [manualUnit, setManualUnit] = useState("lít");
   /** Cột số liệu A, B, C… của nguồn nhập tay (chép từ công thức phát thải đã chọn). */
   const [variables, setVariables] = useState<GhgVariable[] | undefined>(undefined);
-  const [factorGroupId, setFactorGroupId] = useState("");
+  /**
+   * Hệ số phát thải đã áp dụng cho nguồn: bản SAO CHÉP từ thư viện lúc chọn (như dán vào).
+   * Sau đó sửa / đổi tên / xóa hệ số trong thư viện không làm đổi nguồn; muốn cập nhật thì chọn lại.
+   */
+  const [factorSnapshot, setFactorSnapshot] = useState<FactorGroup | null>(null);
+  const factorGroupId = factorSnapshot?.id ?? "";
   const [multipliers, setMultipliers] = useState<MultiplierDraft[]>([]);
   const [formula, setFormula] = useState(DEFAULT_METER_FORMULA);
   const [appliedAt, setAppliedAt] = useState(() => vietnamNow().date);
@@ -167,10 +193,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
     () => meters.find((meter) => meter.id === meterPointId),
     [meters, meterPointId],
   );
-  const selectedGroup = useMemo(
-    () => groups.find((group) => group.id === factorGroupId),
-    [groups, factorGroupId],
-  );
+  const selectedGroup = factorSnapshot ?? undefined;
   const factorHistoryRows = useMemo<FactorHistoryRow[]>(() => {
     if (!selectedGroup) return [];
     return selectedGroup.gases.map((gas) => ({
@@ -258,7 +281,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       setManualValue("");
       setManualUnit("lít");
       setVariables(undefined);
-      setFactorGroupId("");
+      setFactorSnapshot(null);
       setMultipliers([]);
       setFormula(DEFAULT_METER_FORMULA);
       setAppliedAt(vietnamNow().date);
@@ -289,7 +312,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
   const sourcePaging = usePagination(visibleSources, "ghg-sources", 20);
 
   function applyGroup(group: FactorGroup) {
-    setFactorGroupId(group.id);
+    setFactorSnapshot(copyFactorGroup(group));
     setFormula((current) => {
       const trimmed = current.trim();
       if (trimmed && trimmed !== DEFAULT_METER_FORMULA && trimmed !== DEFAULT_MANUAL_FORMULA) {
@@ -332,7 +355,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
     setManualValue("");
     setManualUnit("lít");
     setVariables(undefined);
-    setFactorGroupId("");
+    setFactorSnapshot(null);
     setMultipliers([]);
     setFormula(DEFAULT_METER_FORMULA);
     setAppliedAt(vietnamNow().date);
@@ -440,7 +463,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       method,
       factorId,
       factorValue,
-      gases: selectedGroup?.gases ?? existing?.gases,
+      gases: selectedGroup?.gases,
+      factorGroupName: selectedGroup?.name,
       multipliers: nextMultipliers,
       formula,
       appliedAt,
@@ -457,7 +481,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               manualValue: effectiveManualValue,
               factorId,
               factorValue,
-              gases: selectedGroup?.gases ?? existing?.gases,
+              gases: selectedGroup?.gases,
               multipliers: nextMultipliers,
               formula,
             })
@@ -484,7 +508,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
     );
     setManualUnit(source.manualUnit ?? "lít");
     setVariables(source.variables);
-    setFactorGroupId(groupIdFromFactor(source.factorId));
+    setFactorSnapshot(snapshotFromSource(source, groups));
     setMultipliers(draftsFromMultipliers(source.multipliers));
     setFormula(source.formula);
     setAppliedAt(source.appliedAt);
@@ -503,7 +527,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
     setManualUnit(template.unit);
     setVariables(template.variables.map((variable) => ({ ...variable })));
     setManualValue(template.defaultValue == null ? "" : formatAppNumber(template.defaultValue, { maxDecimals: 6 }));
-    setFactorGroupId(template.factorGroupId);
+    const templateGroup = groups.find((group) => group.id === template.factorGroupId);
+    setFactorSnapshot(templateGroup ? copyFactorGroup(templateGroup) : null);
     setMultipliers(draftsFromMultipliers(template.multipliers));
     setFormula(template.formula);
   }
@@ -774,12 +799,15 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     const nextId = e.target.value;
                     const group = groups.find((item) => item.id === nextId);
                     if (group) applyGroup(group);
-                    else setFactorGroupId("");
+                    else if (nextId !== factorSnapshot?.id) setFactorSnapshot(null);
                     if (formError) setFormError("");
                   }}
                   className="input appearance-none pr-9"
                 >
                   <option value="">Không dùng hệ số phát thải</option>
+                  {factorSnapshot && !groups.some((group) => group.id === factorSnapshot.id) ? (
+                    <option value={factorSnapshot.id}>{factorSnapshot.name} (đã áp dụng)</option>
+                  ) : null}
                   {groups.map((group) => (
                     <option key={group.id} value={group.id}>
                       {group.name}
@@ -790,7 +818,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               </div>
               {selectedGroup ? (
                 <div className="mt-2 rounded-lg bg-canvas px-3 py-2 text-xs">
-                  <span className="text-muted">Giá trị tự lấy từ thư viện hệ số</span>
+                  <span className="text-muted">Giá trị đã áp dụng (sao chép từ thư viện lúc chọn, sửa thư viện không ảnh hưởng)</span>
                   <ul className="mt-1.5 space-y-1">
                     {selectedGroup.gases.map((gas) => (
                       <li key={gas.key} className="flex items-center justify-between gap-3">
@@ -1101,7 +1129,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             <tbody>
               {sourcePaging.rows.map((source) => {
                 const MethodIcon = methodIcons[source.method];
-                const sourceGroup = groups.find((group) => group.id === groupIdFromFactor(source.factorId));
+                const sourceGases = source.gases ?? [];
                 return (
                   <tr
                     key={source.id}
@@ -1122,8 +1150,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       </span>
                     </td>
                     <td className="px-5 py-3.5 font-mono text-xs font-semibold text-ink">
-                      {sourceGroup
-                        ? sourceGroup.gases
+                      {sourceGases.length
+                        ? sourceGases
                             .map((gas) => `${plainGasLabel(gas)} ${formatFactorValue(gas.value)}`)
                             .join(" · ")
                         : source.multipliers?.length

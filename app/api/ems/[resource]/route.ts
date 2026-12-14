@@ -384,6 +384,8 @@ function ensureGhgColumns() {
         "ALTER TABLE ghg_emission_sources DROP FOREIGN KEY fk_ghg_sources_factor",
         "ALTER TABLE ghg_emission_sources MODIFY COLUMN factor_group_id VARCHAR(100) NULL",
         "ALTER TABLE ghg_emission_sources MODIFY COLUMN gas_key VARCHAR(10) NULL",
+        // Bản sao hệ số lúc áp dụng (tên nhóm + các khí): sửa / xóa hệ số trong thư viện không đổi nguồn đã áp dụng.
+        "ALTER TABLE ghg_emission_sources ADD COLUMN factor_snapshot_json LONGTEXT NULL",
       ];
       for (const sql of queries) {
         await emsDb.execute(sql).catch(() => undefined);
@@ -391,6 +393,23 @@ function ensureGhgColumns() {
     })();
   }
   return ghgColumnsReady;
+}
+
+type GhgFactorSnapshot = { groupName: string; gases: { key: string; label: string; value: number; unit: string }[] };
+
+/** Bản sao hệ số phát thải lưu cùng nguồn (null nếu không có khí nào). */
+function asFactorSnapshot(groupName: unknown, gases: unknown): GhgFactorSnapshot | null {
+  const list = Array.isArray(gases)
+    ? (gases as Row[])
+        .map((gas) => ({
+          key: asString(gas.key),
+          label: asString(gas.label),
+          value: asNumber(gas.value),
+          unit: asString(gas.unit),
+        }))
+        .filter((gas) => gas.key)
+    : [];
+  return list.length ? { groupName: asString(groupName), gases: list } : null;
 }
 
 /** Biến số liệu A, B, C… (ký hiệu 1 chữ cái in hoa). */
@@ -813,7 +832,7 @@ async function getResource(resource: string, request: NextRequest) {
   if (resource === "ghg-sources") {
     await ensureGhgColumns();
     await ensureEmissionFactorOrdering();
-    const [rows, gasRows] = await Promise.all([
+    const [rows, gasRows, groupRows] = await Promise.all([
       queryRows<Row>(
         `SELECT id, project_id AS projectId, scope_id AS scope, name,
                 meter_point_id AS meterPointId,
@@ -824,7 +843,7 @@ async function getResource(resource: string, request: NextRequest) {
                 manual_monthly_json AS manualMonthly,
                 variables_json AS variables, manual_entries_json AS manualEntries,
                 DATE_FORMAT(applied_at, '%Y-%m-%d') AS appliedAt,
-                tons_co2e AS tons
+                tons_co2e AS tons, factor_snapshot_json AS factorSnapshot
            FROM ghg_emission_sources ${projectId ? "WHERE project_id = ?" : ""}
           ORDER BY scope, id`,
         projectId ? [projectId] : [],
@@ -834,7 +853,9 @@ async function getResource(resource: string, request: NextRequest) {
                 factor_value AS value, unit
            FROM emission_factor_gases ORDER BY group_id, sort_order, CASE gas_key WHEN 'co2' THEN 0 WHEN 'ch4' THEN 1 WHEN 'n2o' THEN 2 ELSE 3 END, gas_key`,
       ).catch(() => [] as Row[]),
+      queryRows<Row>("SELECT id, name FROM emission_factor_groups").catch(() => [] as Row[]),
     ]);
+    const groupNames = new Map(groupRows.map((group) => [asString(group.id), asString(group.name)]));
     const gasesByGroup = new Map<string, { key: string; label: string; value: number; unit: string }[]>();
     for (const gas of gasRows) {
       const gid = asString(gas.groupId);
@@ -848,15 +869,36 @@ async function getResource(resource: string, request: NextRequest) {
       });
       gasesByGroup.set(gid, list);
     }
+    // Nguồn lưu trước khi có bản sao: chụp hệ số thư viện hiện tại một lần rồi giữ cố định từ đó.
+    const snapshots = new Map<string, GhgFactorSnapshot | null>();
+    for (const row of rows) {
+      const stored = jsonField<Row | null>(row.factorSnapshot, null);
+      let snapshot = stored ? asFactorSnapshot(stored.groupName, stored.gases) : null;
+      if (!snapshot && row.factorGroupId) {
+        const groupId = asString(row.factorGroupId);
+        snapshot = asFactorSnapshot(groupNames.get(groupId) ?? "", gasesByGroup.get(groupId));
+        if (snapshot) {
+          await emsDb
+            .execute("UPDATE ghg_emission_sources SET factor_snapshot_json = ? WHERE id = ? AND factor_snapshot_json IS NULL", [
+              JSON.stringify(snapshot),
+              row.id,
+            ])
+            .catch(() => undefined);
+        }
+      }
+      snapshots.set(asString(row.id), snapshot);
+    }
     return rows.map((row) => ({
       ...row,
+      factorSnapshot: undefined,
       scope: asNumber(row.scope),
       factorId:
         row.factorGroupId && row.gasKey
           ? `${row.factorGroupId}:${row.gasKey}`
           : "none:none",
       factorValue: asNumber(row.factorValue),
-      gases: row.factorGroupId ? (gasesByGroup.get(asString(row.factorGroupId)) ?? undefined) : undefined,
+      gases: snapshots.get(asString(row.id))?.gases,
+      factorGroupName: snapshots.get(asString(row.id))?.groupName || undefined,
       multipliers: asMultipliers(row.multipliers),
       manualValue: row.manualValue == null ? undefined : asNumber(row.manualValue),
       manualUnit: asString(row.manualUnit) || undefined,
@@ -1775,12 +1817,14 @@ async function saveResource(resource: string, body: Row) {
         const manualMonthly = asManualMonthly(source.manualMonthly);
         const variables = asGhgVariables(source.variables);
         const manualEntries = asManualEntries(source.manualEntries);
+        const snapshot = factorGroupId ? asFactorSnapshot(source.factorGroupName, source.gases) : null;
         await connection.execute(
           `INSERT INTO ghg_emission_sources
             (id, project_id, scope_id, name, input_method, factor_group_id, gas_key,
              factor_value, formula, multipliers_json, applied_at, meter_point_id,
-             manual_value, manual_unit, manual_monthly_json, variables_json, manual_entries_json, tons_co2e)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             manual_value, manual_unit, manual_monthly_json, variables_json, manual_entries_json, tons_co2e,
+             factor_snapshot_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [source.id, projectId, asNumber(source.scope), source.name, source.method,
             factorGroupId, gasKey, asNumber(source.factorValue),
             source.formula || "", multipliers.length ? JSON.stringify(multipliers) : null,
@@ -1790,7 +1834,8 @@ async function saveResource(resource: string, body: Row) {
             manualMonthly ? JSON.stringify(manualMonthly) : null,
             variables.length ? JSON.stringify(variables) : null,
             manualEntries && Object.keys(manualEntries).length ? JSON.stringify(manualEntries) : null,
-            source.tons == null ? null : asNumber(source.tons)],
+            source.tons == null ? null : asNumber(source.tons),
+            snapshot ? JSON.stringify(snapshot) : null],
         );
       }
     });

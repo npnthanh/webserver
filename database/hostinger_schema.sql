@@ -522,7 +522,8 @@ UNLOCK TABLES;
 ALTER TABLE `ghg_emission_sources`
   ADD COLUMN IF NOT EXISTS `manual_monthly_json` longtext DEFAULT NULL,
   ADD COLUMN IF NOT EXISTS `variables_json` longtext DEFAULT NULL,
-  ADD COLUMN IF NOT EXISTS `manual_entries_json` longtext DEFAULT NULL;
+  ADD COLUMN IF NOT EXISTS `manual_entries_json` longtext DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `factor_snapshot_json` longtext DEFAULT NULL;
 
 --
 -- Table structure for table `meter_points`

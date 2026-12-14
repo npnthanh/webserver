@@ -124,6 +124,8 @@ export type GhgEmissionSource = {
   factorValue: number;
   gases?: GhgGasFactor[];
   multipliers?: GhgMultiplier[];
+  /** Tên nhóm hệ số lúc áp dụng (bản sao cùng `gases`, không đổi theo thư viện). */
+  factorGroupName?: string;
   formula: string;
   appliedAt: string;
   meterPointId?: string;
@@ -140,12 +142,15 @@ export type GhgEmissionSource = {
 
 const sourcesByProject = new Map<string, GhgEmissionSource[]>();
 
-function factorUnitDivisor(factorId: string | undefined) {
+function factorUnitDivisor(factorId: string | undefined, gases?: GhgGasFactor[]) {
   if (!factorId || factorId.startsWith("none:")) return 1;
   const [groupId, gasKey] = factorId.split(":");
-  const unit = loadFactorGroups()
-    .find((group) => group.id === groupId)
-    ?.gases.find((gas) => gas.key === gasKey)?.unit;
+  // Ưu tiên bản sao hệ số lưu cùng nguồn; thư viện chỉ dùng cho nguồn cũ chưa có bản sao.
+  const unit = gases?.length
+    ? gases.find((gas) => gas.key === gasKey)?.unit
+    : loadFactorGroups()
+        .find((group) => group.id === groupId)
+        ?.gases.find((gas) => gas.key === gasKey)?.unit;
   if (!unit) return 1000;
   const normalized = unit.toLowerCase();
   if (normalized.startsWith("t") && normalized.includes("/mwh")) return 1000;
@@ -242,7 +247,8 @@ export function evaluateGhgFormula(
     if (gasKey && gasKey !== "none") {
       registerToken(gasKey, safeFactor);
     }
-    const groupFromStore = loadFactorGroups().find((g) => g.id === groupId);
+    // Thư viện chỉ dùng khi nguồn chưa có bản sao hệ số (dữ liệu cũ).
+    const groupFromStore = gases?.length ? undefined : loadFactorGroups().find((g) => g.id === groupId);
     if (groupFromStore?.gases) {
       for (const g of groupFromStore.gases) {
         const gVal = parseAppNumber(g.value, 0);
@@ -419,7 +425,7 @@ export function computeManualTons(
     if (fromFormula != null) return Number(fromFormula.toFixed(6));
   }
 
-  const divisor = factorUnitDivisor(source.factorId);
+  const divisor = factorUnitDivisor(source.factorId, source.gases);
   const tons = (val * factor) / divisor;
   return Number(tons.toFixed(6));
 }
@@ -471,7 +477,7 @@ export function computeVarsTons(source: GhgEmissionSource, vars: Record<string, 
     );
     if (fromFormula != null) return Number(fromFormula.toFixed(6));
   }
-  return Number(((a * factor) / factorUnitDivisor(source.factorId)).toFixed(6));
+  return Number(((a * factor) / factorUnitDivisor(source.factorId, source.gases)).toFixed(6));
 }
 
 /** Tấn CO₂e của nguồn nhập số liệu trong một tháng (month: 1..12). */
@@ -513,7 +519,7 @@ export function computeMeterSourceTons(
     (acc, item) => acc * (Number.isFinite(item.value) ? item.value : 1),
     1,
   );
-  const divisor = factorUnitDivisor(source.factorId);
+  const divisor = factorUnitDivisor(source.factorId, source.gases);
   return Number(((pointKwh * factor * mul) / divisor).toFixed(6));
 }
 
