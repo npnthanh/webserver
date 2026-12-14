@@ -8,15 +8,15 @@ import type { ChartParameterConfig } from "@/lib/chart-parameters";
 import type { ChartSample } from "@/lib/gateway-series";
 import type { TimeFilterValue } from "./TimeFilterBar";
 
-/** THD điện áp pha / điện áp dây / dòng điện: tích một hoặc nhiều nhóm. */
+/** THD điện áp pha / điện áp dây / dòng điện: chọn một nhóm. */
 const THD_SECTIONS = ["v_phase", "v_line", "i"];
 
 type HarmChannelGroup = "van" | "vll" | "curr";
 
 const ORDER_GROUPS: { id: HarmChannelGroup; label: string }[] = [
-  { id: "van", label: "Sóng hài Điện áp pha (Van, Vbn, Vcn)" },
-  { id: "vll", label: "Sóng hài Điện áp dây (Vab, Vbc, Vca)" },
-  { id: "curr", label: "Sóng hài Dòng điện (Ca, Cb, Cc)" },
+  { id: "van", label: "Sóng hài Điện áp pha" },
+  { id: "vll", label: "Sóng hài Điện áp dây" },
+  { id: "curr", label: "Sóng hài Dòng điện" },
 ];
 
 /** Màu theo nhóm (cùng thứ tự pha 1, 2, 3) để tích nhiều nhóm vẫn phân biệt được. */
@@ -31,22 +31,22 @@ function orderSeriesFor(group: HarmChannelGroup, order: number): TrendSeriesConf
   const [c1, c2, c3] = GROUP_COLORS[group];
   if (group === "van") {
     return [
-      { key: `${h}Van`, label: `${h}_Van (Pha A-N)`, color: c1, unit: "%", digits: 2 },
-      { key: `${h}Vbn`, label: `${h}_Vbn (Pha B-N)`, color: c2, unit: "%", digits: 2 },
-      { key: `${h}Vcn`, label: `${h}_Vcn (Pha C-N)`, color: c3, unit: "%", digits: 2 },
+      { key: `${h}Van`, label: `${h}_Van`, color: c1, unit: "%", digits: 2 },
+      { key: `${h}Vbn`, label: `${h}_Vbn`, color: c2, unit: "%", digits: 2 },
+      { key: `${h}Vcn`, label: `${h}_Vcn`, color: c3, unit: "%", digits: 2 },
     ];
   }
   if (group === "vll") {
     return [
-      { key: `${h}Vab`, label: `${h}_Vab (Dây A-B)`, color: c1, unit: "%", digits: 2 },
-      { key: `${h}Vbc`, label: `${h}_Vbc (Dây B-C)`, color: c2, unit: "%", digits: 2 },
-      { key: `${h}Vca`, label: `${h}_Vca (Dây C-A)`, color: c3, unit: "%", digits: 2 },
+      { key: `${h}Vab`, label: `${h}_Vab`, color: c1, unit: "%", digits: 2 },
+      { key: `${h}Vbc`, label: `${h}_Vbc`, color: c2, unit: "%", digits: 2 },
+      { key: `${h}Vca`, label: `${h}_Vca`, color: c3, unit: "%", digits: 2 },
     ];
   }
   return [
-    { key: `${h}Ca`, label: `${h}_Ca (Dòng pha A)`, color: c1, unit: "%", digits: 2 },
-    { key: `${h}Cb`, label: `${h}_Cb (Dòng pha B)`, color: c2, unit: "%", digits: 2 },
-    { key: `${h}Cc`, label: `${h}_Cc (Dòng pha C)`, color: c3, unit: "%", digits: 2 },
+    { key: `${h}Ca`, label: `${h}_Ca`, color: c1, unit: "%", digits: 2 },
+    { key: `${h}Cb`, label: `${h}_Cb`, color: c2, unit: "%", digits: 2 },
+    { key: `${h}Cc`, label: `${h}_Cc`, color: c3, unit: "%", digits: 2 },
   ];
 }
 
@@ -60,20 +60,15 @@ export function HarmonicsChart({
   onRefresh?: () => void;
   chartParams?: ChartParameterConfig;
 }) {
-  const thd = useSectionSeries("harm", THD_SECTIONS, chartParams);
-  const [orderGroups, setOrderGroups] = useState<HarmChannelGroup[]>(["van"]);
+  const thd = useSectionSeries("harm", THD_SECTIONS, chartParams, { single: true });
+  // Chỉ một nhóm sóng hài (áp pha / áp dây / dòng) trên đồ thị: tích nhóm này tự bỏ nhóm kia.
+  const [orderGroup, setOrderGroup] = useState<HarmChannelGroup>("van");
   const [selectedOrder, setSelectedOrder] = useState<number>(3);
 
   const orderSeries = useMemo<TrendSeriesConfig[]>(
-    () =>
-      ORDER_GROUPS.filter((group) => orderGroups.includes(group.id)).flatMap((group) =>
-        orderSeriesFor(group.id, selectedOrder),
-      ),
-    [orderGroups, selectedOrder],
+    () => orderSeriesFor(orderGroup, selectedOrder),
+    [orderGroup, selectedOrder],
   );
-
-  const toggleGroup = (id: HarmChannelGroup) =>
-    setOrderGroups((list) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]));
 
   return (
     <div className="space-y-4">
@@ -107,8 +102,8 @@ export function HarmonicsChart({
                 <label key={group.id} className="inline-flex cursor-pointer items-center gap-1.5">
                   <input
                     type="checkbox"
-                    checked={orderGroups.includes(group.id)}
-                    onChange={() => toggleGroup(group.id)}
+                    checked={orderGroup === group.id}
+                    onChange={() => setOrderGroup(group.id)}
                     className="accent-brand"
                   />
                   {group.label}

@@ -19,21 +19,26 @@ const EXTRA_PALETTES = [
 /**
  * Các nhóm tham số của một biểu đồ (VD Điện áp pha / Điện áp dây) hiển thị thành ô tích thay cho ô chọn:
  * tích nhiều nhóm cùng lúc hoặc bỏ hết. Mặc định tích nhóm đầu tiên (giống ô chọn trước đây).
+ * `single`: chỉ tích được một nhóm (tích nhóm này tự bỏ nhóm kia), dùng khi các nhóm khác đại lượng
+ * (P / Q / S, PF / DPF, THD áp / dòng) không nên vẽ chung một đồ thị.
  * `sectionIds` phải là hằng số cấp module (giữ tham chiếu ổn định).
  */
 export function useSectionSeries(
   tabId: ChartParamTabId,
   sectionIds: string[],
   chartParams: ChartParameterConfig | undefined,
+  { single = false }: { single?: boolean } = {},
 ) {
   const modes = useMemo(() => availableModes(tabId, sectionIds, chartParams), [tabId, sectionIds, chartParams]);
   const [picked, setPicked] = useState<string[] | null>(null);
   // Nhóm đã lưu (nút "Lưu lựa chọn"), bỏ nhóm không còn trong cấu hình tham số; mặc định tích nhóm đầu.
   const saved = useChartSelections()?.selections?.sections[tabId];
   const savedValid = saved?.filter((id) => modes.some((mode) => mode.section.id === id));
-  const selectedIds =
+  const resolvedIds =
     picked ??
     (saved && (savedValid?.length || saved.length === 0) ? savedValid ?? [] : modes.slice(0, 1).map((mode) => mode.section.id));
+  // Lựa chọn lưu từ trước (tích nhiều nhóm) chỉ giữ nhóm đầu khi biểu đồ chọn một nhóm.
+  const selectedIds = single ? resolvedIds.slice(0, 1) : resolvedIds;
   const selectedKey = selectedIds.join("|");
 
   // Tham chiếu ổn định theo nhóm đã tích: SampleTrendChart đặt lại trạng thái ẩn/hiện đường khi `series` đổi.
@@ -53,6 +58,7 @@ export function useSectionSeries(
 
   const toggle = (id: string) =>
     setPicked((current) => {
+      if (single) return [id];
       const base = current ?? selectedIds;
       return base.includes(id) ? base.filter((item) => item !== id) : [...base, id];
     });
@@ -81,7 +87,7 @@ export function SectionChecks({
             onChange={() => onToggle(mode.section.id)}
             className="accent-brand"
           />
-          {sectionOptionLabel(mode.section, mode.series)}
+          {sectionOptionLabel(mode.section)}
         </label>
       ))}
     </div>

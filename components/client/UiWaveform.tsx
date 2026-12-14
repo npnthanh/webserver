@@ -47,7 +47,7 @@ export function UiWaveform({
 
       {currentSeries.length ? (
         <SampleTrendChart
-          title={`Dòng điện (${currentSeries.map((item) => item.key).join(", ")})`}
+          title="Dòng điện"
           unitLabel="A"
           series={currentSeries}
           selectionKey="ui-current"

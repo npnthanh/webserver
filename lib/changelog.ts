@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.1",
+    date: "2026-12-14",
+    changes: [
+      improve("Biểu đồ: nhãn gọn hơn, bỏ phần mã thông số trong ngoặc ở ô tích chọn và chú thích đường (VD \"P_Ph1\" thay cho \"P_Ph1 (Papa)\"). Ô tích công suất ghi \"P (kW)\", \"Q (kVAr)\", \"S (kVA)\"; hệ số công suất ghi \"PF\", \"DPF\"; THD ghi \"THDu_Pha\", \"THDu_Day\", \"THDi\"."),
+      improve("Biểu đồ công suất, hệ số công suất, THD và sóng hài theo bậc: mỗi lần chỉ xem một nhóm, tích nhóm này sẽ tự bỏ tích nhóm kia (không vẽ chung các đại lượng khác nhau trên một đồ thị)."),
+    ],
+  },
+  {
     version: "2.11.0",
     date: "2026-12-14",
     changes: [

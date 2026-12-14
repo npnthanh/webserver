@@ -7,7 +7,7 @@ import type { ChartParameterConfig } from "@/lib/chart-parameters";
 import type { ChartSample } from "@/lib/gateway-series";
 import type { TimeFilterValue } from "./TimeFilterBar";
 
-/** Công suất tác dụng P / phản kháng Q / biểu kiến S: tích một hoặc nhiều nhóm. */
+/** Công suất tác dụng P / phản kháng Q / biểu kiến S: chọn một nhóm. */
 const POWER_SECTIONS = ["P", "Q", "S"];
 /** Hệ số công suất PF / hệ số công suất dịch pha DPF. */
 const FACTOR_SECTIONS = ["PF", "DPF"];
@@ -23,7 +23,7 @@ export function PowerFactorChart({
   onRefresh?: () => void;
   chartParams?: ChartParameterConfig;
 }) {
-  const factor = useSectionSeries("pf", FACTOR_SECTIONS, chartParams);
+  const factor = useSectionSeries("pf", FACTOR_SECTIONS, chartParams, { single: true });
   if (!factor.modes.length) return <ChartParamEmpty title="Hệ số công suất (PF / DPF)" />;
 
   return (
@@ -53,7 +53,7 @@ export function PowerChart({
   onRefresh?: () => void;
   chartParams?: ChartParameterConfig;
 }) {
-  const power = useSectionSeries("power", POWER_SECTIONS, chartParams);
+  const power = useSectionSeries("power", POWER_SECTIONS, chartParams, { single: true });
   if (!power.modes.length) return <ChartParamEmpty title="Công suất tức thời" />;
 
   return (
