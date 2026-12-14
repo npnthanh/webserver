@@ -400,8 +400,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
     [selectedRows, totalSelectedTons],
   );
 
-  /** Tỷ trọng chỉ có ý nghĩa khi so từ 2 mục trở lên. */
-  const showShare = selection.kind === "all" || selectedWithLocalShare.length > 1;
+  /** Cột Tỷ trọng chỉ có ý nghĩa khi bảng có từ 2 nguồn trở lên. */
+  const showShare = selectedWithLocalShare.length > 1;
 
   const scopeTotals = useMemo(() => {
     const total = computedRows.reduce((s, r) => s + r.tons, 0);
@@ -448,6 +448,9 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
       color: SOURCE_PALETTE[idx % SOURCE_PALETTE.length],
     }));
   }, [selection, scopeTotals, selectedWithLocalShare]);
+
+  /** Biểu đồ tròn / thanh tỷ trọng: chỉ 1 phần có phát thải thì luôn 100%, không có ý nghĩa nên ẩn. */
+  const showShareCharts = pieSlices.filter((slice) => slice.tons > 0).length > 1;
 
   const headerTitle = useMemo(() => {
     if (selection.kind === "all") return "Tổng quan phát thải khí nhà kính";
@@ -937,7 +940,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           {/* Một nguồn thì biểu đồ tròn luôn 100%, không có ý nghĩa: ẩn đi, bảng chi tiết kéo hết chiều ngang. */}
           <div
             className={
-              showShare
+              showShareCharts
                 ? "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
                 : "grid grid-cols-1 gap-6"
             }
@@ -970,8 +973,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 <table className="w-full min-w-[400px] table-fixed text-left text-xs">
                   <colgroup>
                     <col />
-                    <col className={showShare ? "w-[128px]" : "w-[34%]"} />
-                    <col className={showShare ? "w-[96px]" : "w-[22%]"} />
+                    <col className={showShareCharts ? "w-[128px]" : "w-[34%]"} />
+                    <col className={showShareCharts ? "w-[96px]" : "w-[22%]"} />
                     {showShare ? <col className="w-[76px]" /> : null}
                   </colgroup>
                   <thead>
@@ -1036,7 +1039,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               </div>
 
               {/* Thanh tỷ trọng trực quan: chỉ một nguồn thì tỷ trọng không có ý nghĩa. */}
-              {showShare ? (
+              {showShareCharts ? (
               <div className="mt-6 border-t border-line pt-5">
                 <h3 className="mb-4 text-xs font-bold tracking-wider text-ink uppercase">
                   Biểu đồ tỷ trọng phát thải
@@ -1078,7 +1081,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             </section>
 
             {/* Biểu đồ tròn */}
-            {showShare ? (
+            {showShareCharts ? (
             <section className="flex flex-col rounded-card border border-line bg-surface p-5 shadow-xs">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-xs font-bold tracking-wider text-ink uppercase">

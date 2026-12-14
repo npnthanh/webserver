@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.9",
+    date: "2026-12-14",
+    changes: [
+      fix("Khí nhà kính: trang tổng hợp của dự án chỉ có 1 nguồn (hoặc mọi phát thải dồn vào 1 phạm vi) cũng ẩn biểu đồ tròn, biểu đồ tỷ trọng và cột Tỷ trọng vì luôn là 100%."),
+    ],
+  },
+  {
     version: "2.11.8",
     date: "2026-12-14",
     changes: [
