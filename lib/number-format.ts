@@ -13,6 +13,21 @@ export type FormatNumberOptions = {
 /**
  * Định dạng số theo chuẩn: dấu cách ngăn cách hàng nghìn, dấu phẩy ngăn cách phần thập phân.
  */
+/**
+ * Làm tròn kiểu Excel: chữ số bỏ đi từ 5 trở lên thì làm tròn lên (xa số 0).
+ * Khử sai số nhị phân trước (VD 2,505 lưu thành 2,50499999…) để không bị làm tròn xuống.
+ */
+export function roundHalfUp(value: number, decimals: number): number {
+  if (!Number.isFinite(value)) return value;
+  const sign = value < 0 ? -1 : 1;
+  const clean = Number(Math.abs(value).toPrecision(15));
+  const text = String(clean);
+  const shifted = text.includes("e") ? clean * 10 ** decimals : Number(`${text}e${decimals}`);
+  const roundedInt = Math.round(shifted);
+  const result = text.includes("e") ? roundedInt / 10 ** decimals : Number(`${roundedInt}e-${decimals}`);
+  return sign * result;
+}
+
 export function formatAppNumber(
   value: number | null | undefined,
   options?: FormatNumberOptions | number,
@@ -30,8 +45,7 @@ export function formatAppNumber(
   const maxDecimals = Math.max(0, Math.min(12, opts.maxDecimals ?? 6));
   const minDecimals = Math.max(0, Math.min(maxDecimals, opts.minDecimals ?? 0));
 
-  const factor = 10 ** maxDecimals;
-  const rounded = Math.round((value + Number.EPSILON) * factor) / factor;
+  const rounded = roundHalfUp(value, maxDecimals);
   const normalized = Object.is(rounded, -0) ? 0 : rounded;
 
   const isNegative = normalized < 0;

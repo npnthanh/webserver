@@ -259,20 +259,21 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             sumAct += mAct;
             sumTons += computeSourceMonthTons(source, activeYearAndMonth.year, m);
           }
-          activityValue = Number(sumAct.toFixed(6));
-          rawTons = Number(sumTons.toFixed(6));
+          activityValue = sumAct;
+          rawTons = sumTons;
         } else {
           const mAct = getSourceMonthActivity(
             source,
             activeYearAndMonth.year,
             activeYearAndMonth.month,
           );
-          activityValue = Number(mAct.toFixed(6));
+          activityValue = mAct;
           rawTons = computeSourceMonthTons(source, activeYearAndMonth.year, activeYearAndMonth.month);
         }
       }
 
-      const tons = Number(rawTons.toFixed(6));
+      // Giữ đủ độ chính xác, chỉ làm tròn khi hiển thị (giống Excel).
+      const tons = rawTons;
       return { ...source, tons, activityValue };
     });
     const totalTons = withTons.reduce((sum, r) => sum + r.tons, 0) || 1;
@@ -372,18 +373,18 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
         id: g.id,
         label: g.label,
         color: g.color,
-        value: Number(Math.max(0, g.buckets[idx]).toFixed(6)),
+        value: Math.max(0, g.buckets[idx]),
       }));
       return {
         label: p.label,
-        value: Number(parts.reduce((s, part) => s + part.value, 0).toFixed(6)),
+        value: parts.reduce((s, part) => s + part.value, 0),
         parts,
       };
     });
   }, [selectedRows, selection.kind, effectiveTimeFilter, meterReadings, activeYearAndMonth.year]);
 
   const totalSelectedTons = useMemo(
-    () => Number(selectedRows.reduce((s, r) => s + r.tons, 0).toFixed(6)),
+    () => selectedRows.reduce((s, r) => s + r.tons, 0),
     [selectedRows],
   );
 
@@ -406,14 +407,14 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
     const total = computedRows.reduce((s, r) => s + r.tons, 0);
     return GHG_SCOPES.map((sc) => {
       const rows = computedRows.filter((r) => r.scope === sc.id);
-      const tons = Number(rows.reduce((s, r) => s + r.tons, 0).toFixed(6));
+      const tons = rows.reduce((s, r) => s + r.tons, 0);
       const share = total > 0 ? Number(((tons / total) * 100).toFixed(1)) : 0;
       return { ...sc, tons, share, count: rows.length };
     });
   }, [computedRows]);
 
   const grandTotalTons = useMemo(
-    () => Number(computedRows.reduce((s, r) => s + r.tons, 0).toFixed(6)),
+    () => computedRows.reduce((s, r) => s + r.tons, 0),
     [computedRows],
   );
 
@@ -702,7 +703,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
       } else {
         for (let m = 1; m <= 12; m += 1) tons += computeSourceMonthTons(updated, modalYear, m);
       }
-      return { ...updated, tons: Number(tons.toFixed(6)) };
+      return { ...updated, tons };
     });
     setRawSources(next);
     saveGhgSources(next, projectId);

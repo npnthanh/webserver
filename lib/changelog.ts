@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.7",
+    date: "2026-12-14",
+    changes: [
+      fix("Làm tròn số theo đúng cách Excel: chữ số bỏ đi từ 5 trở lên thì làm tròn lên (VD 2,505 → 2,51; 2,50111854 → 2,501119). Trước đây một số giá trị bị làm tròn xuống do sai số tính toán."),
+      fix("Khí nhà kính: không làm tròn ở từng bước trung gian (từng tháng, từng nguồn) nữa, chỉ làm tròn một lần khi hiển thị nên tổng khớp với tính bằng Excel."),
+    ],
+  },
+  {
     version: "2.11.6",
     date: "2026-12-14",
     changes: [

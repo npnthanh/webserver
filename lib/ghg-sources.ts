@@ -388,7 +388,7 @@ export function getSourceYearActivity(
   for (let m = 1; m <= 12; m += 1) {
     sum += getSourceMonthActivity(source, year, m);
   }
-  return Number(sum.toFixed(6));
+  return sum;
 }
 
 export function computeManualTons(
@@ -422,12 +422,12 @@ export function computeManualTons(
       source.gases,
       source.factorId,
     );
-    if (fromFormula != null) return Number(fromFormula.toFixed(6));
+    if (fromFormula != null) return fromFormula;
   }
 
   const divisor = factorUnitDivisor(source.factorId, source.gases);
   const tons = (val * factor) / divisor;
-  return Number(tons.toFixed(6));
+  return tons;
 }
 
 /** Tổng từng biến của một tháng (cộng các dòng nhập); dữ liệu cũ chỉ có 1 số/tháng = biến A. */
@@ -475,9 +475,9 @@ export function computeVarsTons(source: GhgEmissionSource, vars: Record<string, 
       source.factorId,
       vars,
     );
-    if (fromFormula != null) return Number(fromFormula.toFixed(6));
+    if (fromFormula != null) return fromFormula;
   }
-  return Number(((a * factor) / factorUnitDivisor(source.factorId, source.gases)).toFixed(6));
+  return ((a * factor) / factorUnitDivisor(source.factorId, source.gases));
 }
 
 /** Tấn CO₂e của nguồn nhập số liệu trong một tháng (month: 1..12). */
@@ -512,7 +512,7 @@ export function computeMeterSourceTons(
       source.gases,
       source.factorId,
     );
-    if (fromFormula != null) return Number(fromFormula.toFixed(6));
+    if (fromFormula != null) return fromFormula;
   }
 
   const mul = (source.multipliers ?? []).reduce(
@@ -520,7 +520,7 @@ export function computeMeterSourceTons(
     1,
   );
   const divisor = factorUnitDivisor(source.factorId, source.gases);
-  return Number(((pointKwh * factor * mul) / divisor).toFixed(6));
+  return ((pointKwh * factor * mul) / divisor);
 }
 
 export function computeSourceTons(
@@ -538,7 +538,7 @@ export function computeSourceTons(
       // Cộng tấn từng tháng (công thức nhiều biến không cộng số liệu cả năm rồi mới tính được).
       let sum = 0;
       for (let m = 1; m <= 12; m += 1) sum += computeSourceMonthTons(source, y, m);
-      return Number(sum.toFixed(6));
+      return sum;
     }
     if (period.month !== undefined) {
       const m =
