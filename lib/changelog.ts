@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.4",
+    date: "2026-12-14",
+    changes: [
+      improve("Khí nhà kính: bảng Chi tiết phát thải luôn thấy đủ Số liệu và Giá trị (tấn) mà không phải cuộn ngang; phạm vi hiển thị ngay dưới tên hạng mục."),
+      improve("Khí nhà kính: khi xem một nguồn, số liệu hiện thẳng trong bảng; nút \"+ Nhập số liệu\" chuyển lên góc trên bên phải."),
+      improve("Khí nhà kính: xem một nguồn thì ẩn cột và biểu đồ tỷ trọng (chỉ có ý nghĩa khi so từ 2 nguồn trở lên)."),
+    ],
+  },
+  {
     version: "2.11.3",
     date: "2026-12-14",
     changes: [

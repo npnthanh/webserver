@@ -399,6 +399,9 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
     [selectedRows, totalSelectedTons],
   );
 
+  /** Tỷ trọng chỉ có ý nghĩa khi so từ 2 mục trở lên. */
+  const showShare = selection.kind === "all" || selectedWithLocalShare.length > 1;
+
   const scopeTotals = useMemo(() => {
     const total = computedRows.reduce((s, r) => s + r.tons, 0);
     return GHG_SCOPES.map((sc) => {
@@ -848,25 +851,37 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
 
         {/* Khu vực chính */}
         <div className="space-y-6">
-          {/* Header ngữ cảnh + Bộ lọc thời gian */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-line bg-surface px-5 py-4 shadow-xs">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-ink">{headerTitle}</h1>
-                <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
-                  {formatTons(totalSelectedTons)} tấn CO₂e
-                </span>
-                <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-2">
-                  {getTimeFilterLabel(effectiveTimeFilter)}
-                </span>
+          {/* Header ngữ cảnh + Bộ lọc thời gian; nút Nhập số liệu luôn ở góc trên bên phải khi xem một nguồn nhập tay. */}
+          <div className="flex items-start gap-3 rounded-card border border-line bg-surface px-5 py-4 shadow-xs">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-base font-bold text-ink">{headerTitle}</h1>
+                  <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
+                    {formatTons(totalSelectedTons)} tấn CO₂e
+                  </span>
+                  <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-2">
+                    {getTimeFilterLabel(effectiveTimeFilter)}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted">{headerSubtitle}</p>
               </div>
-              <p className="mt-0.5 text-xs text-muted">{headerSubtitle}</p>
+              <TimeFilterBar
+                value={effectiveTimeFilter}
+                onChange={setTimeFilter}
+                allowedModes={allowedModes}
+              />
             </div>
-            <TimeFilterBar
-              value={effectiveTimeFilter}
-              onChange={setTimeFilter}
-              allowedModes={allowedModes}
-            />
+            {selectedRawSource && selectedRawSource.method !== "meter" && canEnterData ? (
+              <button
+                type="button"
+                onClick={() => openManualEdit(selectedRawSource)}
+                title="Nhập bảng số liệu 12 tháng hoặc import từ Excel"
+                className="inline-flex h-9 shrink-0 items-center rounded-xl bg-brand px-3.5 text-xs font-semibold whitespace-nowrap text-white shadow-xs hover:bg-brand-hover"
+              >
+                + Nhập số liệu
+              </button>
+            ) : null}
           </div>
 
           {/* 3 thẻ KPI Phạm vi 1, 2, 3 khi xem Tổng quan */}
@@ -943,32 +958,28 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] table-fixed text-left text-xs">
-                  {/* Cố định độ rộng cột để bảng không lệch giữa các phạm vi (nút "Nhập số liệu" rộng hơn "Từ điểm đo"). */}
+                {/* Phạm vi nằm dưới tên hạng mục để bảng đủ chỗ cho Số liệu và Giá trị, không phải cuộn ngang. */}
+                <table className="w-full min-w-[400px] table-fixed text-left text-xs">
                   <colgroup>
                     <col />
-                    <col className="w-[92px]" />
-                    <col className="w-[132px]" />
-                    <col className="w-[116px]" />
-                    <col className="w-[112px]" />
+                    <col className="w-[128px]" />
+                    <col className="w-[96px]" />
+                    {showShare ? <col className="w-[76px]" /> : null}
                   </colgroup>
                   <thead>
                     <tr className="border-b border-line text-xs font-semibold whitespace-nowrap text-muted uppercase">
                       <th className="pr-2 pb-2.5">Hạng mục</th>
-                      <th className="pr-2 pb-2.5">Phạm vi</th>
                       <th className="pr-2 pb-2.5">Số liệu</th>
                       <th className="pb-2.5 pl-2 text-right">
                         Giá trị <span className="normal-case">(tấn)</span>
                       </th>
-                      <th className="pb-2.5 pl-3 text-right">Tỷ trọng (%)</th>
+                      {showShare ? <th className="pb-2.5 pl-3 text-right">Tỷ trọng</th> : null}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
                     {selectedWithLocalShare.map((row) => {
                       const colors = SCOPE_COLORS[row.scope];
                       const fixedUnit = sourceVariables(row)[0]?.unit || "";
-                      // Tổng quan chỉ xem số liệu; nhập số liệu khi chọn phạm vi / nguồn ở cột trái.
-                      const editable = row.method !== "meter" && canEnterData && selection.kind !== "all";
                       return (
                         <tr
                           key={row.id}
@@ -979,10 +990,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                         >
                           <td className="py-3 pr-2 font-medium text-ink">
                             {row.name}
-                          </td>
-                          <td className="py-3 pr-2">
                             <span
-                              className="inline-flex rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
+                              className="mt-1 flex w-fit rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap"
                               style={{
                                 backgroundColor: colors.badgeBg,
                                 color: colors.badgeText,
@@ -991,45 +1000,26 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                               Phạm vi {row.scope}
                             </span>
                           </td>
-                          <td
-                            className="py-3 pr-2"
-                            onClick={(e) => {
-                              if (editable) {
-                                e.stopPropagation();
-                                openManualEdit(row);
-                              }
-                            }}
-                          >
+                          {/* Chỉ hiển thị số liệu; nhập số liệu bằng nút góc trên bên phải khi chọn nguồn. */}
+                          <td className="py-3 pr-2">
                             {row.method === "meter" ? (
                               <span className="text-xs text-muted">Từ điểm đo</span>
-                            ) : !editable ? (
+                            ) : (
                               <span className="text-xs font-medium text-ink-2">
                                 {row.activityValue != null && row.activityValue > 0
                                   ? `${formatNumber(row.activityValue)} ${fixedUnit}`
                                   : "Chưa có số liệu"}
                               </span>
-                            ) : (
-                              <button
-                                type="button"
-                                className="inline-flex max-w-full items-center gap-1 truncate rounded-md bg-brand-soft px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-brand hover:bg-emerald-100"
-                                title="Nhấn để nhập bảng số liệu 12 tháng hoặc import từ Excel"
-                              >
-                                {row.activityValue != null && row.activityValue > 0 ? (
-                                  <>
-                                    {formatNumber(row.activityValue)} {fixedUnit}
-                                  </>
-                                ) : (
-                                  "+ Nhập số liệu"
-                                )}
-                              </button>
                             )}
                           </td>
-                          <td className="py-3 text-right tabular-nums text-ink">
+                          <td className="py-3 text-right tabular-nums font-semibold text-ink">
                             {formatTons(row.tons)}
                           </td>
-                          <td className="py-3 text-right tabular-nums font-semibold text-ink">
-                            {formatNumber(row.localShare, 1)}%
-                          </td>
+                          {showShare ? (
+                            <td className="py-3 text-right tabular-nums text-ink-2">
+                              {formatNumber(row.localShare, 1)}%
+                            </td>
+                          ) : null}
                         </tr>
                       );
                     })}
@@ -1037,7 +1027,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 </table>
               </div>
 
-              {/* Thanh tỷ trọng trực quan */}
+              {/* Thanh tỷ trọng trực quan: chỉ một nguồn thì tỷ trọng không có ý nghĩa. */}
+              {showShare ? (
               <div className="mt-6 border-t border-line pt-5">
                 <h3 className="mb-4 text-xs font-bold tracking-wider text-ink uppercase">
                   Biểu đồ tỷ trọng phát thải
@@ -1075,6 +1066,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                   ))}
                 </div>
               </div>
+              ) : null}
             </section>
 
             {/* Biểu đồ tròn */}
