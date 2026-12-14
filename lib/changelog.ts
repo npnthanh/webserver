@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.3",
+    date: "2026-12-14",
+    changes: [
+      fix("Khí nhà kính: số liệu đã nhập giờ hiện ngay ở bảng Chi tiết phát thải (số liệu kèm đơn vị và giá trị tấn CO₂e). Trang mặc định xem theo Năm để thấy đủ các tháng đã nhập."),
+      improve("Khí nhà kính: bảng tổng quan chỉ để xem; nhập số liệu khi chọn phạm vi hoặc nguồn phát thải ở cột trái."),
+      improve("Khí nhà kính: số tấn CO₂e hiển thị thống nhất 2 chữ số sau dấu phẩy; ô nhập số liệu hiện đủ đơn vị (VD giờ/người/năm); cột \"Phát thải\" ghi đơn vị tấn CO₂e ở dòng dưới."),
+    ],
+  },
+  {
     version: "2.11.2",
     date: "2026-12-14",
     changes: [
