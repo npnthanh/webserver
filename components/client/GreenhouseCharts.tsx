@@ -934,7 +934,14 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           )}
 
           {/* Hàng trên: Bảng chi tiết + Biểu đồ tròn */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          {/* Một nguồn thì biểu đồ tròn luôn 100%, không có ý nghĩa: ẩn đi, bảng chi tiết kéo hết chiều ngang. */}
+          <div
+            className={
+              showShare
+                ? "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
+                : "grid grid-cols-1 gap-6"
+            }
+          >
             <section className="rounded-card border border-line bg-surface p-5 shadow-xs">
               <div className="mb-4 flex items-center justify-between">
                 <div>
@@ -963,8 +970,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 <table className="w-full min-w-[400px] table-fixed text-left text-xs">
                   <colgroup>
                     <col />
-                    <col className="w-[128px]" />
-                    <col className="w-[96px]" />
+                    <col className={showShare ? "w-[128px]" : "w-[34%]"} />
+                    <col className={showShare ? "w-[96px]" : "w-[22%]"} />
                     {showShare ? <col className="w-[76px]" /> : null}
                   </colgroup>
                   <thead>
@@ -1071,6 +1078,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
             </section>
 
             {/* Biểu đồ tròn */}
+            {showShare ? (
             <section className="flex flex-col rounded-card border border-line bg-surface p-5 shadow-xs">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-xs font-bold tracking-wider text-ink uppercase">
@@ -1084,6 +1092,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 <PieChart slices={pieSlices} total={totalSelectedTons} />
               </div>
             </section>
+            ) : null}
           </div>
 
           {/* Biểu đồ cột theo thời gian */}
