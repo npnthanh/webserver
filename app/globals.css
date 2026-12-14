@@ -360,6 +360,14 @@ body {
   display: none;
 }
 
+/* Ẩn thanh cuộn (vẫn cuộn được) cho thanh menu / thanh tab ngang. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* ---------- Sơ đồ đơn tuyến (components/client/SystemDiagram.tsx, diagram/nodes.tsx) ----------
  * Giao diện sáng: nền xám xanh nhạt, thẻ trắng. Giao diện tối: nền xanh dương "số hoá".
  * Dây: thanh cái / nguồn vàng nét chạy; nhánh vào điểm đo có dữ liệu xanh nét chạy; mất kết nối xám nét đứt đứng yên. */

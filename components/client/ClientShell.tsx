@@ -84,7 +84,7 @@ export function ClientShell({
 
           {/* Desktop/Tablet Nav */}
           <nav
-            className="hidden sm:flex items-center gap-1 overflow-x-auto py-2"
+            className="hidden sm:flex min-w-0 items-center gap-0.5 overflow-x-auto py-2 scrollbar-none xl:gap-1"
             aria-label="Điều hướng dự án"
           >
             {navItems.map((item) => {
@@ -100,14 +100,16 @@ export function ClientShell({
                   key={item.href || "home"}
                   href={href}
                   title={item.label}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-control px-3 py-2 text-sm whitespace-nowrap transition-colors ${
+                  aria-label={item.label}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-control px-2.5 py-2 text-sm whitespace-nowrap transition-colors 2xl:px-3 ${
                     active
                       ? "bg-brand-soft text-brand font-semibold"
                       : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
                   }`}
                 >
                   <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-muted"}`} />
-                  <span>{item.label}</span>
+                  {/* Màn hình dưới 1280px: mục đang xem hiện chữ, các mục khác chỉ biểu tượng (rê chuột xem tên). */}
+                  <span className={active ? "" : "hidden xl:inline"}>{item.label}</span>
                 </Link>
               );
             })}
@@ -123,8 +125,8 @@ export function ClientShell({
               className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-2 sm:px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:border-brand/30 hover:bg-brand-soft hover:text-brand"
             >
               <ArrowLeftIcon className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden lg:inline">Quay lại danh sách dự án</span>
-              <span className="hidden sm:inline lg:hidden">Dự án</span>
+              <span className="hidden 2xl:inline">Quay lại danh sách dự án</span>
+              <span className="hidden sm:inline 2xl:hidden">Dự án</span>
             </Link>
           ) : null}
 
@@ -136,7 +138,7 @@ export function ClientShell({
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-surface text-xs">
               {(session?.displayName ?? session?.username ?? resolved.customer).slice(0, 2).toUpperCase()}
             </div>
-            <div className="hidden text-left leading-tight md:block">
+            <div className="hidden text-left leading-tight 2xl:block">
               <p className="text-sm font-semibold text-ink truncate max-w-[150px]">
                 {session?.displayName ?? session?.username ?? resolved.customer}
               </p>
@@ -158,12 +160,12 @@ export function ClientShell({
               title="Đăng xuất"
               className="inline-flex h-9 min-w-9 items-center justify-center rounded-control border border-line-strong bg-surface px-2 text-[13px] font-medium text-ink-2 hover:bg-danger-soft hover:text-danger hover:border-danger/30 transition-colors sm:ml-0.5 sm:px-2.5"
             >
-              {/* Điện thoại: chỉ biểu tượng để tên dự án không bị che. */}
-              <svg className="h-4 w-4 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              {/* Dưới 1536px: chỉ biểu tượng để thanh menu đủ chỗ. */}
+              <svg className="h-4 w-4 2xl:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <path d="m16 17 5-5-5-5M21 12H9" />
               </svg>
-              <span className="sr-only sm:not-sr-only">Đăng xuất</span>
+              <span className="sr-only 2xl:not-sr-only">Đăng xuất</span>
             </button>
           </div>
         </div>

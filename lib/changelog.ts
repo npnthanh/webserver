@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.10.1",
+    date: "2026-12-14",
+    changes: [
+      fix("Thanh menu trên cùng của trang dự án không còn bị tràn và hiện thanh cuộn ngang trên màn hình nhỏ hoặc khi phóng to (laptop 1366px, màn hình đặt tỉ lệ 125–175%). Dưới 1280px các mục chỉ hiện biểu tượng, riêng mục đang xem có chữ; rê chuột vào biểu tượng để xem tên."),
+    ],
+  },
+  {
     version: "2.10.0",
     date: "2026-12-13",
     changes: [
