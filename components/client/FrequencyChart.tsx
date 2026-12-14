@@ -26,6 +26,7 @@ export function FrequencyChart({
       unitLabel="Hz"
       series={series}
       selectionKey="freq"
+      defaultYRange={[0, 60]}
       samples={samples}
       onRefresh={onRefresh}
       heightClass={TREND_FILL_HEIGHT}

@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.0",
+    date: "2026-12-14",
+    changes: [
+      add("Biểu đồ: chỉnh được trục tung từng biểu đồ (Tự động hoặc Cố định từ – đến), lưu lại bằng nút \"Lưu lựa chọn\". Biểu đồ tần số mặc định trục tung 0–60 Hz."),
+      fix("Biểu đồ công suất, hệ số công suất, tần số: chiều cao tự co theo màn hình để luôn thấy đủ trục tung và trục hoành, kể cả laptop màn hình thấp hoặc đặt tỉ lệ hiển thị lớn."),
+    ],
+  },
+  {
     version: "2.10.1",
     date: "2026-12-14",
     changes: [

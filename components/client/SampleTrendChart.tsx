@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useId, useMemo, useRef, useState } from "react";
 import { SaveSelectionButton, useChartSelections } from "@/components/client/ChartSelectionContext";
 import { useChartSize } from "@/components/client/useChartSize";
 import { useChartShowMarkers } from "@/lib/chart-display";
@@ -13,7 +13,19 @@ import { vietnamFromDate } from "@/lib/vietnam-time";
  * Chiều cao vùng vẽ cho tab chỉ có MỘT biểu đồ (Tần số, Công suất, Hệ số công suất): cao theo màn hình
  * để không thừa khoảng trống bên dưới; tối thiểu bằng chiều cao mặc định.
  */
-export const TREND_FILL_HEIGHT = "h-[360px] sm:h-[max(430px,calc(100dvh-420px))]";
+/** Cao theo màn hình để thấy đủ trục tung + trục hoành không phải cuộn (kể cả màn hình đặt tỉ lệ 125–175%). */
+export const TREND_FILL_HEIGHT = "h-[320px] sm:h-[max(280px,calc(100dvh-440px))]";
+
+/** Trục tung: tự động theo số liệu, hoặc cố định min–max (chuỗi để ô nhập sửa tự do). */
+type AxisSetting = { mode: "auto" } | { mode: "fixed"; min: string; max: string };
+
+function parseAxisSetting(raw: string[] | undefined): AxisSetting | null {
+  if (!raw?.length) return null;
+  if (raw[0] === "auto") return { mode: "auto" };
+  return raw.length >= 2 ? { mode: "fixed", min: raw[0], max: raw[1] } : null;
+}
+
+const toAxisNumber = (text: string) => Number(text.trim().replace(",", "."));
 
 export type TrendSeriesConfig = {
   key: string;
@@ -172,6 +184,7 @@ export function SampleTrendChart({
   gapMinutes = 15,
   selectionKey,
   selectedSections,
+  defaultYRange,
 }: {
   title: string;
   unitLabel: string;
@@ -187,6 +200,8 @@ export function SampleTrendChart({
   selectionKey?: string;
   /** Nhóm thông số đang tích (useSectionSeries) để lưu cùng các đường đang tắt. */
   selectedSections?: string[];
+  /** Trục tung cố định mặc định (VD tần số 0–60 Hz); người dùng vẫn đổi được sang Tự động / khoảng khác. */
+  defaultYRange?: [number, number];
 }) {
   // Dấu chấm tại từng điểm dữ liệu: bật / tắt ở Cấu hình → Tham số biểu đồ (mặc định ẩn).
   const showMarkers = useChartShowMarkers();
@@ -218,6 +233,16 @@ export function SampleTrendChart({
   const savedHidden = selectionKey ? chartSelections?.selections?.hidden[selectionKey] : undefined;
   /** null: chưa bấm chú thích lần nào, dùng lựa chọn đã lưu. */
   const [hiddenOverride, setHiddenOverride] = useState<string[] | null>(null);
+  const savedAxis = selectionKey ? chartSelections?.selections?.axis[selectionKey] : undefined;
+  const [axisOverride, setAxisOverride] = useState<AxisSetting | null>(null);
+  const axis: AxisSetting =
+    axisOverride ??
+    parseAxisSetting(savedAxis) ??
+    (defaultYRange ? { mode: "fixed", min: String(defaultYRange[0]), max: String(defaultYRange[1]) } : { mode: "auto" });
+  const fixedMin = axis.mode === "fixed" ? toAxisNumber(axis.min) : Number.NaN;
+  const fixedMax = axis.mode === "fixed" ? toAxisNumber(axis.max) : Number.NaN;
+  const fixedRange = Number.isFinite(fixedMin) && Number.isFinite(fixedMax) && fixedMax > fixedMin;
+  const clipId = `trend-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const hiddenKeys = useMemo(
     () => (hiddenOverride ?? savedHidden ?? []).filter((k) => series.some((s) => s.key === k)),
     [hiddenOverride, savedHidden, series],
@@ -346,6 +371,7 @@ export function SampleTrendChart({
   }, [parsedSamples, viewStartMs, viewEndMs]);
 
   const yDomain = useMemo<[number, number]>(() => {
+    if (fixedRange) return [fixedMin, fixedMax];
     // Quét toàn bộ mẫu (không lấy mẫu thưa) để không bỏ sót cực trị — nếu bỏ sót, đường vẽ sẽ vượt ra ngoài trục.
     const pool = visibleSamples.length > 0 ? visibleSamples : parsedSamples;
     let min = Number.POSITIVE_INFINITY;
@@ -370,7 +396,7 @@ export function SampleTrendChart({
     const low = startAtZero && min >= 0 ? 0 : min - span * 0.12;
     const high = max + span * 0.12;
     return [low, high];
-  }, [activeSeries, parsedSamples, startAtZero, visibleSamples]);
+  }, [activeSeries, parsedSamples, startAtZero, visibleSamples, fixedRange, fixedMin, fixedMax]);
 
   const yTicks = useMemo(() => {
     const [min, max] = yDomain;
@@ -854,12 +880,58 @@ export function SampleTrendChart({
               })}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <div className="inline-flex h-7 items-center gap-1 rounded border border-line bg-surface pr-1 pl-2 text-xs text-ink-2">
+                <label htmlFor={`${clipId}-mode`} className="hidden text-muted md:inline">
+                  Trục tung
+                </label>
+                <select
+                  id={`${clipId}-mode`}
+                  value={axis.mode}
+                  onChange={(event) => {
+                    if (event.target.value === "auto") {
+                      setAxisOverride({ mode: "auto" });
+                      return;
+                    }
+                    // Chuyển sang cố định: điền sẵn khoảng đang hiển thị.
+                    const round = (v: number) => String(Math.round(v * 100) / 100);
+                    setAxisOverride({ mode: "fixed", min: round(yDomain[0]), max: round(yDomain[1]) });
+                  }}
+                  className="h-6 rounded bg-transparent font-medium outline-none"
+                  aria-label="Trục tung"
+                >
+                  <option value="auto">Tự động</option>
+                  <option value="fixed">Cố định</option>
+                </select>
+                {axis.mode === "fixed" ? (
+                  <>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={axis.min}
+                      onChange={(event) => setAxisOverride({ mode: "fixed", min: event.target.value, max: axis.max })}
+                      className={`h-5 w-12 rounded border px-1 text-right tabular-nums outline-none focus:border-brand ${fixedRange ? "border-line" : "border-danger"}`}
+                      aria-label="Giá trị nhỏ nhất trục tung"
+                    />
+                    <span className="text-muted">–</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={axis.max}
+                      onChange={(event) => setAxisOverride({ mode: "fixed", min: axis.min, max: event.target.value })}
+                      className={`h-5 w-12 rounded border px-1 text-right tabular-nums outline-none focus:border-brand ${fixedRange ? "border-line" : "border-danger"}`}
+                      aria-label="Giá trị lớn nhất trục tung"
+                    />
+                    <span className="text-muted">{unitLabel}</span>
+                  </>
+                ) : null}
+              </div>
               {selectionKey && chartSelections ? (
                 <SaveSelectionButton
                   onSave={() =>
                     chartSelections.save({
                       hidden: { [selectionKey]: hiddenKeys },
+                      axis: { [selectionKey]: axis.mode === "auto" ? ["auto"] : [axis.min, axis.max] },
                       ...(selectedSections ? { sections: { [selectionKey]: selectedSections } } : {}),
                     })
                   }
@@ -1013,7 +1085,14 @@ export function SampleTrendChart({
                   </g>
                 ))}
 
+                {/* Trục tung cố định: phần đường vượt khoảng min–max bị cắt trong khung vẽ. */}
+                <defs>
+                  <clipPath id={clipId}>
+                    <rect x={pad.l} y={pad.t - 4} width={innerW} height={innerH + 8} />
+                  </clipPath>
+                </defs>
                 {/* Đường biểu diễn + Các chấm điểm dữ liệu (dots) + Ngắt nét khi mất dữ liệu */}
+                <g clipPath={`url(#${clipId})`}>
                 {activeSeries.map((s) => {
                   // Nếu số điểm đang hiển thị > 550, áp dụng Min-Max Bucket Decimation để giữ 100% đỉnh/đáy & khoảng mất mạng mà không gây lag DOM
                   const maxRenderPts = 550;
@@ -1115,6 +1194,7 @@ export function SampleTrendChart({
                     </g>
                   );
                 })}
+                </g>
 
                 {/* Hiệu ứng kéo quét chọn vùng Zoom trực tiếp trên biểu đồ */}
                 {boxSelect && Math.abs(boxSelect.currentX - boxSelect.startX) >= 6 ? (

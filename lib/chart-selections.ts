@@ -4,15 +4,17 @@ import { hydrateProjectSettings, saveProjectSettings } from "@/lib/project-setti
  * Lựa chọn đã lưu trên trang biểu đồ (nút "Lưu lựa chọn"), lưu chung cho dự án trong project_settings.chartSelections:
  * - sections: nhóm thông số đã tích theo biểu đồ (VD power → ["P", "Q"]);
  * - hidden: đường đã tắt trên chú thích theo biểu đồ;
- * - points: điểm đo đã tích theo trang + loại năng lượng (VD "energy:Điện", "cost:Điện").
+ * - points: điểm đo đã tích theo trang + loại năng lượng (VD "energy:Điện", "cost:Điện");
+ * - axis: trục tung theo biểu đồ: ["auto"] hoặc [min, max] (chuỗi số).
  */
 export type ChartSelections = {
   sections: Record<string, string[]>;
   hidden: Record<string, string[]>;
   points: Record<string, string[]>;
+  axis: Record<string, string[]>;
 };
 
-export const EMPTY_CHART_SELECTIONS: ChartSelections = { sections: {}, hidden: {}, points: {} };
+export const EMPTY_CHART_SELECTIONS: ChartSelections = { sections: {}, hidden: {}, points: {}, axis: {} };
 
 function readMap(raw: unknown): Record<string, string[]> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
@@ -25,9 +27,14 @@ function readMap(raw: unknown): Record<string, string[]> {
 
 export function readChartSelections(settings: Record<string, unknown> | undefined): ChartSelections {
   const raw = settings?.chartSelections;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { sections: {}, hidden: {}, points: {} };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { sections: {}, hidden: {}, points: {}, axis: {} };
   const row = raw as Record<string, unknown>;
-  return { sections: readMap(row.sections), hidden: readMap(row.hidden), points: readMap(row.points) };
+  return {
+    sections: readMap(row.sections),
+    hidden: readMap(row.hidden),
+    points: readMap(row.points),
+    axis: readMap(row.axis),
+  };
 }
 
 export type ChartSelectionsPatch = Partial<ChartSelections>;
@@ -39,6 +46,7 @@ export async function saveChartSelections(projectId: string, patch: ChartSelecti
     sections: { ...latest.sections, ...patch.sections },
     hidden: { ...latest.hidden, ...patch.hidden },
     points: { ...latest.points, ...patch.points },
+    axis: { ...latest.axis, ...patch.axis },
   };
   await saveProjectSettings(projectId, { chartSelections: next }, { silent: true });
   return next;
