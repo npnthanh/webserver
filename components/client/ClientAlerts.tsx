@@ -731,7 +731,17 @@ export function ClientAlerts({ project }: { project: Project }) {
         {/* Bảng đầy đủ trên Desktop / Tablet (≥ md) */}
         <div className="hidden md:block overflow-hidden rounded-card border border-line bg-surface shadow-xs">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] text-left text-xs">
+            {/* Độ rộng cột cố định theo lượng chữ: cột ngắn vừa đủ, Nội dung cảnh báo lấy phần còn lại. */}
+            <table className="w-full min-w-[1040px] table-fixed text-left text-xs">
+              <colgroup>
+                <col className="w-[150px]" />
+                <col className="w-[144px]" />
+                <col className="w-[160px]" />
+                <col className="w-[184px]" />
+                <col className="w-[150px]" />
+                <col />
+                <col className="w-[200px]" />
+              </colgroup>
               <thead>
                 <tr className="border-b border-line bg-canvas/80 text-xs font-bold tracking-wider text-muted uppercase">
                   <th className="px-4 py-3.5">Thời điểm phát sinh</th>
@@ -783,7 +793,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                       </td>
 
                       {/* Thông số vượt ngưỡng */}
-                      <td className="px-3 py-3.5 whitespace-nowrap">
+                      <td className="px-3 py-3.5">
                         <span className="rounded bg-subtle px-1.5 py-0.5 tabular-nums font-bold text-ink">
                           {item.parameter}
                         </span>
@@ -793,8 +803,8 @@ export function ClientAlerts({ project }: { project: Project }) {
                       </td>
 
                       {/* Giá trị thực tế / Ngưỡng */}
-                      <td className="px-3 py-3.5 whitespace-nowrap">
-                        <div className="flex items-baseline gap-1 tabular-nums">
+                      <td className="px-3 py-3.5">
+                        <div className="flex flex-wrap items-baseline gap-x-1 tabular-nums">
                           <span
                             className={`text-sm font-bold ${alertState(item) === "exceeded" ? "text-rose-600" : "text-brand"}`}
                           >
@@ -810,14 +820,14 @@ export function ClientAlerts({ project }: { project: Project }) {
                       </td>
 
                       {/* Nội dung cảnh báo */}
-                      <td className="max-w-[300px] px-3 py-3.5">
+                      <td className="px-3 py-3.5">
                         <p className="leading-relaxed text-ink-2">{item.message}</p>
                       </td>
 
                       {/* Trạng thái gửi thông báo qua Zalo / Telegram / Email */}
-                      <td className="px-4 py-3.5 whitespace-nowrap">
+                      <td className="px-4 py-3.5">
                         {item.deliveries.length === 0 ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-medium text-muted">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted">
                             Chưa cấu hình kênh gửi
                           </span>
                         ) : (
@@ -826,7 +836,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                               <span
                                 key={`${d.channel}-${d.recipient}-${index}`}
                                 title={`${d.channel}: ${d.recipient}${d.error ? ` – Lỗi: ${d.error}` : ""}`}
-                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${
                                   d.delivered
                                     ? d.channel === "Zalo"
                                       ? "border-blue-200 bg-blue-50 text-blue-700"

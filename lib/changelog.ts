@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.10",
+    date: "2026-12-15",
+    changes: [
+      improve("Cảnh báo: bảng nhật ký cảnh báo chia lại độ rộng cột theo lượng chữ. Cột ngắn (thời điểm, trạng thái, giá trị) vừa đủ, cột Nội dung cảnh báo rộng ra nên không còn bị dồn thành cột chữ hẹp và dài."),
+    ],
+  },
+  {
     version: "2.11.9",
     date: "2026-12-14",
     changes: [
