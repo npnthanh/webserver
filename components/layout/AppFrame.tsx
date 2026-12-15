@@ -36,7 +36,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <Header />
-            <main className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas">{children}</main>
+            <main className="flex-1 overflow-y-auto overflow-x-hidden bg-canvas [scrollbar-gutter:stable]">{children}</main>
             <Footer />
           </div>
         </div>

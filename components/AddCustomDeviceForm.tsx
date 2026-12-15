@@ -1,5 +1,7 @@
 "use client";
 
+import { BTN_ADD_SM } from "@/components/ui/buttons";
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { modalButton, modalStickyFooter } from "@/components/ui/FormModal";
@@ -238,29 +240,30 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
     finish(true);
   }
 
-  return (
+  // Trang riêng: khung trang chung bọc ngoài để tiêu đề thẳng hàng với các trang khác; form giới hạn 1100px.
+  const formEl = (
     <form
-      className={inModal ? "flex flex-col gap-5" : "mx-auto flex max-w-[1100px] flex-col gap-5 p-6 pb-28 lg:p-8"}
+      className={inModal ? "flex flex-col gap-5" : "flex max-w-[1100px] flex-col gap-5 pb-28"}
       onSubmit={(e) => {
         e.preventDefault();
         handleSubmit();
       }}
     >
       {inModal ? null : (
-      <div className="flex items-start gap-3">
-        <Link
-          href="/thiet-bi"
-          className="mt-0.5 flex h-9 w-9 items-center justify-center rounded-xl text-muted hover:bg-surface hover:text-brand transition-colors"
-          aria-label="Quay lại danh sách thiết bị"
-        >
-          <BackIcon className="h-5 w-5" />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">
-            {isEdit ? (locked ? "Thông tin đồng hồ" : "Cập nhật đồng hồ") : "Thêm đồng hồ"}
-          </h1>
-        </div>
-      </div>
+      <PageHeader
+        spacing="mb-1"
+        title={isEdit ? (locked ? "Thông tin đồng hồ" : "Cập nhật đồng hồ") : "Thêm đồng hồ"}
+        actions={
+          <Link
+            href="/thiet-bi"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-sm font-semibold text-ink-2 shadow-xs transition-colors hover:bg-canvas hover:text-brand"
+            aria-label="Quay lại danh sách thiết bị"
+          >
+            <BackIcon className="h-4 w-4" />
+            Quay lại
+          </Link>
+        }
+      />
       )}
 
       {locked ? (
@@ -298,9 +301,10 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
           <button
             type="button"
             onClick={addExtraField}
-            className="text-xs font-bold tracking-wide text-brand hover:text-brand hover:underline"
+            className={BTN_ADD_SM}
           >
-            + THÊM TRƯỜNG THÔNG TIN
+            <span className="text-sm leading-none font-bold">+</span>
+            Thêm trường thông tin
           </button>
         </div>
 
@@ -459,9 +463,10 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
           <button
             type="button"
             onClick={addRow}
-            className="text-xs font-bold tracking-wide text-brand hover:text-brand hover:underline"
+            className={BTN_ADD_SM}
           >
-            + THÊM DÒNG
+            <span className="text-sm leading-none font-bold">+</span>
+            Thêm dòng
           </button>
         </div>
 
@@ -476,9 +481,9 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
                 <th className="w-24 px-2 py-2 text-center" title="Chỉ số tích lũy (VD tổng m³): báo cáo dùng để tính sản lượng tiêu thụ theo kỳ">
                   CỘNG DỒN
                 </th>
-                <th className="px-2 py-2">KIỂU DỮ LIỆU</th>
-                <th className="px-2 py-2">HỆ SỐ NHÂN</th>
-                <th className="w-12 px-2 py-2 text-right">THAO TÁC</th>
+                <th className="w-32 px-2 py-2 whitespace-nowrap">KIỂU DỮ LIỆU</th>
+                <th className="w-28 px-2 py-2 whitespace-nowrap">HỆ SỐ NHÂN</th>
+                <th className="w-20 px-2 py-2 text-right whitespace-nowrap">THAO TÁC</th>
               </tr>
             </thead>
             <tbody>
@@ -569,7 +574,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
           </button>
         </div>
       ) : (
-      <div className="sticky bottom-0 -mx-6 mt-1 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-6 py-4 backdrop-blur lg:-mx-8 lg:px-8">
+      <div className="sticky bottom-0 -mx-4 mt-1 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <p className="flex items-center gap-2 text-xs text-muted">
           <ClockIcon className="h-4 w-4" />
           Chỉnh sửa lần cuối: {lastEdited}
@@ -621,6 +626,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
       />
     </form>
   );
+  return inModal ? formEl : <div className={PAGE_CONTAINER}>{formEl}</div>;
 }
 
 function Field({

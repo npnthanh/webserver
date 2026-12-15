@@ -13,7 +13,8 @@ export function EmissionTabs() {
   const pathname = usePathname();
   const current = pathname.startsWith("/he-so-phat-thai/cong-thuc") ? TABS[1].href : TABS[0].href;
   return (
-    <div className="mb-5 inline-flex rounded-xl border border-line bg-surface p-1 shadow-xs">
+    <div className="mb-6">
+    <div className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-xs">
       {TABS.map((tab) => {
         const active = tab.href === current;
         return (
@@ -29,6 +30,7 @@ export function EmissionTabs() {
           </Link>
         );
       })}
+    </div>
     </div>
   );
 }

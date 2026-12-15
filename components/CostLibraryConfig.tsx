@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CostPanel, tariffInputs, type Slot, type TouPriceInputs } from "@/components/client/ClientConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -206,8 +207,8 @@ export function CostLibraryConfig() {
     : tariffInputs(DEFAULT_VOLTAGE_LEVEL);
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Thư viện chi phí</h1>
+    <div className={`${PAGE_CONTAINER} space-y-5`}>
+      <PageHeader title="Thư viện chi phí" />
 
       {message ? (
         <p
@@ -351,20 +352,13 @@ export function CostLibraryConfig() {
                       </button>
                     )}
                   </div>
-                  <p className="w-full text-xs text-muted">
-                    {draft.id ? (
-                      <>
-                        {dirty ? (
-                          <span className="font-semibold text-amber-700">● Có thay đổi chưa lưu, bấm Lưu thay đổi. </span>
-                        ) : savedAt ? (
-                          <span className="font-semibold text-brand">✓ Đã lưu lúc {savedAt}. </span>
-                        ) : null}
-                        Dự án đã chọn mẫu này cần chọn lại mẫu để nhận biểu giá mới.
-                      </>
-                    ) : (
-                      "Đặt tên rồi bấm Tạo mẫu để lưu vào thư viện."
-                    )}
-                  </p>
+                  {!draft.id ? (
+                    <p className="w-full text-xs text-muted">Đặt tên rồi bấm Tạo mẫu để lưu vào thư viện.</p>
+                  ) : dirty ? (
+                    <p className="w-full text-xs font-semibold text-amber-700">● Có thay đổi chưa lưu, bấm Lưu thay đổi.</p>
+                  ) : savedAt ? (
+                    <p className="w-full text-xs font-semibold text-brand">✓ Đã lưu lúc {savedAt}.</p>
+                  ) : null}
                 </section>
 
                 <section className="rounded-card border border-line bg-surface p-4 sm:p-5">

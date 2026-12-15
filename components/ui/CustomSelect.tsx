@@ -12,6 +12,7 @@ import React, {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { SelectChevron } from "@/components/ui/SelectChevron";
 
 type ParsedOption = {
   value: string;
@@ -53,6 +54,9 @@ function collectOptions(children: ReactNode, out: ParsedOption[] = []): ParsedOp
   });
   return out;
 }
+
+/** Chiều cao tối đa của danh sách khi đủ chỗ (256px). */
+const MENU_MAX_HEIGHT = 256;
 
 export type CustomSelectProps = Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> & {
   /** Hiện ô tìm kiếm trong danh sách (dùng cho danh sách dài). Option giá trị rỗng luôn được giữ. */
@@ -99,6 +103,7 @@ export function CustomSelect({
     left: number;
     minWidth: number;
     maxWidth: number;
+    maxHeight: number;
     placeAbove: boolean;
   } | null>(null);
 
@@ -114,8 +119,13 @@ export function CustomSelect({
     const vw = window.innerWidth;
     const minWidth = Math.min(vw - 16, Math.max(rect.width, 150));
     const desiredMax = Math.min(vw - 16, Math.max(rect.width, 320));
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const placeAbove = spaceBelow < 220 && rect.top > 220;
+    // Khoảng trống thực tế trên/dưới ô chọn (trừ lề 6px + 8px mép màn hình).
+    const spaceBelow = window.innerHeight - rect.bottom - 14;
+    const spaceAbove = rect.top - 14;
+    // Không đủ chỗ cho cả danh sách ở dưới mà phía trên rộng hơn thì mở lên trên.
+    const placeAbove = spaceBelow < MENU_MAX_HEIGHT && spaceAbove > spaceBelow;
+    // Màn hình thấp: co chiều cao danh sách cho vừa, phần còn lại cuộn bên trong.
+    const maxHeight = Math.max(120, Math.min(MENU_MAX_HEIGHT, placeAbove ? spaceAbove : spaceBelow));
     const left = Math.max(8, Math.min(rect.left, vw - minWidth - 8));
     const maxWidth = Math.max(minWidth, Math.min(desiredMax, vw - left - 8));
     setCoords({
@@ -123,6 +133,7 @@ export function CustomSelect({
       left,
       minWidth,
       maxWidth,
+      maxHeight,
       placeAbove,
     });
   }, []);
@@ -209,20 +220,9 @@ export function CustomSelect({
       >
         <span className="truncate">{selectedOption ? selectedOption.label : ""}</span>
         {!hasExternalChevron ? (
-          <svg
-            className={`h-3.5 w-3.5 shrink-0 text-muted transition-transform duration-150 ${
-              open ? "rotate-180 text-emerald-600" : ""
-            }`}
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m5.5 7.5 4.5 4.5 4.5-4.5" />
-          </svg>
+          <SelectChevron
+            className={`text-muted transition-transform duration-150 ${open ? "rotate-180 text-brand" : ""}`}
+          />
         ) : null}
       </button>
 
@@ -237,9 +237,10 @@ export function CustomSelect({
                 left: coords.left,
                 minWidth: coords.minWidth,
                 maxWidth: coords.maxWidth,
+                maxHeight: coords.maxHeight,
                 transform: coords.placeAbove ? "translateY(-100%)" : undefined,
               }}
-              className="z-[9999] max-h-64 overflow-y-auto rounded-xl border border-line bg-surface p-1 font-sans shadow-pop"
+              className="z-[9999] overflow-y-auto rounded-xl border border-line bg-surface p-1 font-sans shadow-pop"
             >
               {searchable ? (
                 <div className="sticky top-0 z-10 -mx-1 -mt-1 mb-1 border-b border-line bg-surface p-1.5">

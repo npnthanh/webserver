@@ -195,6 +195,13 @@ function formatVnd(value: number) {
   return formatAppNumber(Math.round(value), { maxDecimals: 0 });
 }
 
+
+/** Cụm nút nhỏ "Chọn tất cả / Mặc định" (cùng kiểu cụm "Chọn tất cả / Bỏ chọn" ở trang Biểu đồ, Chi phí). */
+const SEG_GROUP =
+  "inline-flex h-7 shrink-0 items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5 text-xs font-medium whitespace-nowrap";
+const SEG_BTN =
+  "h-6 rounded-md px-2 text-ink-2 transition-colors hover:bg-surface hover:text-ink hover:shadow-xs focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
+
 export function ClientReports({
   initialId = "overview",
 }: {
@@ -1720,7 +1727,7 @@ export function ClientReports({
       {/* Thanh chọn 6 loại báo cáo & mẫu trên Mobile */}
       <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-surface px-3 py-2.5 md:hidden">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-ink">Danh Sách Báo Cáo</span>
+          <span className="text-xs font-bold text-ink">Danh sách báo cáo</span>
           <span className="max-w-[210px] truncate text-xs text-muted" title={templateLabel}>
             Mẫu: {templateLabel}
           </span>
@@ -1751,10 +1758,7 @@ export function ClientReports({
       {/* Sidebar Danh sách 6 loại báo cáo trên Desktop / Tablet */}
       <aside className="hidden md:flex w-[256px] shrink-0 flex-col border-r border-line bg-surface">
         <div className="border-b border-line px-5 py-4">
-          <h1 className="text-[16px] font-bold text-ink">Danh Sách Báo Cáo</h1>
-          <p className="mt-0.5 text-xs text-muted">
-            Chọn loại báo cáo & mẫu xuất file
-          </p>
+          <h1 className="text-base font-bold text-ink">Danh sách báo cáo</h1>
         </div>
         <div className="px-4 py-3">
           {/* Mẫu do quản trị viên chọn (Sửa dự án → Cấu hình báo cáo), đã chép vào cấu hình của dự án. */}
@@ -1813,7 +1817,6 @@ export function ClientReports({
                 Mã mẫu: {headerFooter.formCode}
               </span>
               <h2 className="mt-1 text-[20px] font-bold text-ink">{report.name}</h2>
-              <p className="mt-0.5 text-xs text-muted">{report.subtitle}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -1917,21 +1920,21 @@ export function ClientReports({
               </div>
             ) : null}
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
-                  Điểm đo đưa vào báo cáo ({selectedMeters.length}/{utilityMeters.length} điểm đo)
-                </p>
-                <p className="text-xs text-muted">Tích chọn các điểm đo cần đưa vào bản xem trước và file xuất</p>
+              <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
+                Điểm đo đưa vào báo cáo ({selectedMeters.length}/{utilityMeters.length} điểm đo)
+              </p>
+              <div className={SEG_GROUP}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedMeterIds((list) => Array.from(new Set([...list, ...utilityMeters.map((m) => m.id)])))
+                  }
+                  disabled={utilityMeters.length === 0 || selectedMeters.length >= utilityMeters.length}
+                  className={SEG_BTN}
+                >
+                  Chọn tất cả
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedMeterIds((list) => Array.from(new Set([...list, ...utilityMeters.map((m) => m.id)])))
-                }
-                className="text-xs font-semibold text-brand hover:underline"
-              >
-                Chọn tất cả
-              </button>
             </div>
             {utilityMeters.length === 0 ? (
               <p className="py-2 text-xs text-muted">Dự án chưa có điểm đo loại {reportUtility}.</p>
@@ -1968,41 +1971,39 @@ export function ClientReports({
           {/* Chọn các trường dữ liệu (cột) xuất vào file mẫu */}
           <div className="mt-4 rounded-xl border border-line p-4">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
-                  2. Chọn trường dữ liệu xuất vào mẫu báo cáo ({activeFields.filter((f) => selectedFieldKeys.includes(f.key)).length}/{activeFields.length} trường)
-                </p>
-                <p className="text-xs text-muted">
-                  Tích chọn các cột thông số cần đưa vào bản xem trước và file xuất (.pdf / .xlsx)
-                </p>
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <button
-                  type="button"
-                  onClick={selectAllFields}
-                  className="font-semibold text-brand hover:underline"
-                >
-                  Chọn tất cả
-                </button>
-                <button
-                  type="button"
-                  onClick={resetDefaultFields}
-                  className="font-medium text-muted hover:underline"
-                >
-                  Mặc định
-                </button>
+              <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
+                2. Chọn trường dữ liệu xuất vào mẫu báo cáo ({activeFields.filter((f) => selectedFieldKeys.includes(f.key)).length}/{activeFields.length} trường)
+              </p>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 {fieldsNotice ? (
                   <span className={`font-semibold ${fieldsNotice.ok ? "text-brand" : "text-rose-600"}`} role="status">
                     {fieldsNotice.text}
                   </span>
                 ) : null}
+                <div className={SEG_GROUP}>
+                  <button
+                    type="button"
+                    onClick={selectAllFields}
+                    disabled={activeFields.every((f) => selectedFieldKeys.includes(f.key))}
+                    className={SEG_BTN}
+                  >
+                    Chọn tất cả
+                  </button>
+                  <button type="button" onClick={resetDefaultFields} className={SEG_BTN}>
+                    Mặc định
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => void handleSaveFields()}
                   disabled={savingFields}
                   title="Lưu các trường đang tích để lần sau mở báo cáo không phải chọn lại"
-                  className="rounded-md bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-deep disabled:opacity-60"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand-soft px-2.5 font-semibold text-brand transition-colors hover:border-brand/60 hover:bg-brand/10 disabled:cursor-wait disabled:opacity-70"
                 >
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                    <path d="M5 4h11l3 3v13H5z" />
+                    <path d="M8 4v5h7V4M8 20v-6h8v6" />
+                  </svg>
                   {savingFields ? "Đang lưu..." : "Lưu lựa chọn"}
                 </button>
               </div>

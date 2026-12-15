@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertConfig } from "@/components/AlertConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -192,8 +193,8 @@ export function AlertLibraryConfig() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Thư viện cảnh báo</h1>
+    <div className={`${PAGE_CONTAINER} space-y-5`}>
+      <PageHeader title="Thư viện cảnh báo" />
 
       {message ? (
         <p

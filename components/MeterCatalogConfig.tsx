@@ -1,5 +1,7 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -201,10 +203,8 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-        {section === "types" ? "Cấu hình loại đồng hồ (MT)" : "Thư viện đồng hồ (MM)"}
-      </h1>
+    <div className={`${PAGE_CONTAINER} space-y-6`}>
+      <PageHeader title={section === "types" ? "Cấu hình loại đồng hồ (MT)" : "Thư viện đồng hồ (MM)"} />
 
       {/* ---------------- Loại điểm đo (dùng chung cho dự án và đồng hồ) ---------------- */}
       {section === "types" ? (
@@ -214,7 +214,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             "Loại điểm đo",
             <SortHeader key="mt" label="Mã nhận dạng (MT)" dir={typeSort} onChange={setTypeSort} />,
             "Mô tả",
-            "",
+            "Thao tác",
           ]}
         >
           {typePaging.rows.map((item) => (
@@ -281,12 +281,13 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
         <Table
           headers={[
             "Loại điểm đo",
-            "Thương hiệu / Nhà sản xuất",
+            "Thương hiệu",
             "Tên model",
-            <SortHeader key="mtmm" label="Mã nhận dạng (MT · MM)" dir={modelSort} onChange={setModelSort} />,
+            <SortHeader key="mtmm" label="Mã nhận dạng" dir={modelSort} onChange={setModelSort} />,
             "Protocol Version",
-            "",
+            "Thao tác",
           ]}
+          cols={["w-[14%]", "w-[17%]", "", "w-[19%]", "w-[19%]", "w-[104px]"]}
         >
           {models.length === 0 ? (
             <tr>
@@ -541,9 +542,9 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+      className={BTN_PRIMARY}
     >
-      <span className="text-base font-bold leading-none">+</span>
+      <span className="text-base leading-none font-bold">+</span>
       {label}
     </button>
   );
@@ -581,10 +582,29 @@ function FormButtons({
   );
 }
 
-function Table({ headers, children }: { headers: ReactNode[]; children: ReactNode }) {
+/** cols: độ rộng từng cột (class Tailwind, "" = tự co giãn) để cột không bị lệch khi màn hình hẹp. */
+function Table({
+  headers,
+  cols,
+  minWidth = "min-w-[720px]",
+  children,
+}: {
+  headers: ReactNode[];
+  cols?: string[];
+  /** Bề rộng tối thiểu: hẹp hơn thì bảng cuộn ngang thay vì tiêu đề cột xuống dòng. */
+  minWidth?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="overflow-x-auto rounded-xl border border-line">
-      <table className="w-full min-w-[720px] text-left text-xs">
+      <table className={`w-full ${minWidth} text-left text-xs ${cols ? "table-fixed" : ""}`}>
+        {cols ? (
+          <colgroup>
+            {cols.map((width, index) => (
+              <col key={index} className={width} />
+            ))}
+          </colgroup>
+        ) : null}
         <thead>
           <tr className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
             {headers.map((header, index) => (
@@ -636,7 +656,7 @@ function SortHeader({ label, dir, onChange }: { label: string; dir: SortDir; onC
       onClick={() => onChange(next)}
       title={title}
       aria-label={`${label}: ${title}`}
-      className={`inline-flex items-center gap-1 uppercase tracking-wider transition-colors ${
+      className={`inline-flex items-center gap-1 text-left uppercase tracking-wider transition-colors ${
         dir === "none" ? "hover:text-ink-2" : "text-brand"
       }`}
     >

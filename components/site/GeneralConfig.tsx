@@ -170,9 +170,7 @@ export function GeneralConfig() {
             <span className="font-medium text-rose-600">{problems[0]}</span>
           ) : dirty ? (
             <span className="font-medium text-amber-700">Có thay đổi chưa lưu.</span>
-          ) : (
-            "Đã lưu."
-          )}
+          ) : null}
         </p>
         <div className="flex gap-2">
           <button

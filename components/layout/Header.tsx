@@ -35,7 +35,7 @@ export function Header() {
           {collapsed ? <PanelOpenIcon className="h-[18px] w-[18px]" /> : <PanelCloseIcon className="h-[18px] w-[18px]" />}
         </button>
 
-        {/* Search Bar with Shortcut */}
+        {/* Ô tìm kiếm */}
         <div className="relative flex min-w-0 max-w-xs sm:max-w-[420px] flex-1 items-center">
           <span className="pointer-events-none absolute left-3 text-muted">
             <SearchIcon className="h-4 w-4" />
@@ -43,11 +43,8 @@ export function Header() {
           <input
             type="search"
             placeholder="Tìm kiếm dự án, mã PRJ..."
-            className="h-10 w-full rounded-[10px] border border-line bg-canvas pl-9 pr-3 sm:pr-14 text-base sm:text-sm text-ink outline-none placeholder:text-muted focus:bg-surface focus:border-brand focus:ring-3 focus:ring-brand/15 transition-all"
+            className="h-10 w-full rounded-[10px] border border-line bg-canvas pl-9 pr-3 text-base sm:text-sm text-ink outline-none placeholder:text-muted focus:bg-surface focus:border-brand focus:ring-3 focus:ring-brand/15 transition-all"
           />
-          <span className="pointer-events-none absolute right-2.5 hidden sm:inline-block rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs text-muted">
-            ⌘K
-          </span>
         </div>
       </div>
 

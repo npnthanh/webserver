@@ -517,8 +517,8 @@ export async function notifyAlertEvent(notice: AlertNotice) {
       ),
     ]);
     if (!recipients.length) return;
-    // Dự án "Tạm dừng": không gửi thông báo cảnh báo.
-    if (text(projectRows[0]?.status) === "paused") return;
+    // Dự án "Bảo trì" hoặc "Tạm dừng": không gửi thông báo cảnh báo.
+    if (["paused", "maintenance"].includes(text(projectRows[0]?.status))) return;
     const projectName = text(projectRows[0]?.name) || notice.projectId;
     const severity = SEVERITY_LABEL[notice.severity] ?? notice.severity.toUpperCase();
     const at = formatStoredVietnam(notice.occurredAt) ?? notice.occurredAt;

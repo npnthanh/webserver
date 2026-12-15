@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -145,14 +146,9 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
   }
 
   return (
-    <div className={inModal ? "font-sans" : "mx-auto max-w-[980px] p-6 lg:p-8 font-sans"}>
-      {inModal ? null : (
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">
-          {isEdit ? "Cập nhật hệ số phát thải" : "Thêm hệ số phát thải"}
-        </h1>
-      </div>
-      )}
+    <div className={inModal ? "font-sans" : PAGE_CONTAINER}>
+      {inModal ? null : <PageHeader title={isEdit ? "Cập nhật hệ số phát thải" : "Thêm hệ số phát thải"} />}
+      <div className={inModal ? "" : "max-w-[980px]"}>
 
       <form
         className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"}
@@ -333,6 +329,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
         }}
         onCancel={() => setRowToDelete(null)}
       />
+      </div>
     </div>
   );
 }

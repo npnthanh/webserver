@@ -1,5 +1,6 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
@@ -112,7 +113,7 @@ export function AccountList() {
           <button
             type="button"
             onClick={() => setFormTarget({ id: null })}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
+            className={BTN_PRIMARY}
           >
             <span className="text-base leading-none font-bold">+</span>
             Thêm tài khoản

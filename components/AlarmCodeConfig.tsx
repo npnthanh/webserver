@@ -1,6 +1,7 @@
 "use client";
 
-import { DeleteButton } from "@/components/ui/DeleteButton";
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -146,18 +147,10 @@ export function AlarmCodeConfig() {
   const td = "px-4 py-3";
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Mã cảnh báo gateway</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">
-          Cảnh báo tức thời firmware gửi trong <code className="rounded bg-subtle px-1 font-mono text-xs">VAL</code>:{" "}
-          <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_T</code> (loại),{" "}
-          <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_C</code> (mã cảnh báo),{" "}
-          <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_V</code> (giá trị),{" "}
-          <code className="rounded bg-subtle px-1 font-mono text-xs">Alarm_D</code> (thời điểm). Khai báo mã số tương ứng
-          với tên để hệ thống hiển thị cảnh báo, giống mã MT / MM. Đổi tên thì cảnh báo đã ghi cũng hiện theo tên mới.
-        </p>
-      </div>
+    <div className={`${PAGE_CONTAINER} space-y-6`}>
+      <PageHeader
+        title="Mã cảnh báo gateway"
+      />
 
       {message ? (
         <p
@@ -173,17 +166,16 @@ export function AlarmCodeConfig() {
         <>
           <Section
             title="Loại cảnh báo (Alarm_T)"
-            hint="Pickup: bắt đầu vượt ngưỡng (cảnh báo đang xảy ra). Dropout: hết vượt ngưỡng (cảnh báo được ghi nhận là đã kết thúc)."
             action={<AddButton label="Thêm loại" onClick={openNewType} />}
             data-alarm-types
           >
             <table className="w-full min-w-[560px] text-left text-sm">
               <thead className="bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                 <tr>
-                  <th className={`w-32 ${th}`}>Mã (Alarm_T)</th>
+                  <th className={`w-40 whitespace-nowrap ${th}`}>Mã (Alarm_T)</th>
                   <th className={th}>Tên hiển thị</th>
                   <th className={`w-64 ${th}`}>Ý nghĩa</th>
-                  <th className={`w-24 ${th}`} />
+                  <th className={`w-24 text-right whitespace-nowrap ${th}`}>Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -218,7 +210,6 @@ export function AlarmCodeConfig() {
 
           <Section
             title="Mã cảnh báo (Alarm_C)"
-            hint='Tên cảnh báo theo mã (VD vượt ngưỡng dòng điện, điện áp, công suất…) và đơn vị của giá trị Alarm_V. Mã chưa khai báo hiện là "Cảnh báo gateway #mã".'
             action={<AddButton label="Thêm mã cảnh báo" onClick={openNewCode} />}
             data-alarm-codes
             footer={
@@ -234,11 +225,11 @@ export function AlarmCodeConfig() {
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                 <tr>
-                  <th className={`w-32 ${th}`}>Mã (Alarm_C)</th>
+                  <th className={`w-40 whitespace-nowrap ${th}`}>Mã (Alarm_C)</th>
                   <th className={th}>Tên cảnh báo</th>
                   <th className={`w-28 ${th}`}>Đơn vị</th>
                   <th className={th}>Mô tả</th>
-                  <th className={`w-24 ${th}`} />
+                  <th className={`w-24 text-right whitespace-nowrap ${th}`}>Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -410,7 +401,7 @@ function Section({
   ...rest
 }: {
   title: string;
-  hint: string;
+  hint?: string;
   action: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -418,10 +409,10 @@ function Section({
 }) {
   return (
     <section className="space-y-3 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5" {...rest}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={`flex flex-wrap justify-between gap-3 ${hint ? "items-start" : "items-center"}`}>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-          <p className="mt-0.5 max-w-3xl text-xs text-muted">{hint}</p>
+          {hint ? <p className="mt-0.5 max-w-3xl text-xs text-muted">{hint}</p> : null}
         </div>
         {action}
       </div>
@@ -436,9 +427,9 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+      className={BTN_PRIMARY}
     >
-      <span className="text-base font-bold leading-none">+</span>
+      <span className="text-base leading-none font-bold">+</span>
       {label}
     </button>
   );
@@ -477,14 +468,24 @@ function RowActions({ label, onEdit, onDelete }: { label: string; onEdit: () => 
         onClick={onEdit}
         title={`Sửa ${label}`}
         aria-label={`Sửa ${label}`}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted transition-colors hover:bg-canvas hover:text-ink"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-canvas hover:text-ink"
       >
-        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
           <path d="m15 5 4 4" />
         </svg>
       </button>
-      <DeleteButton label={`Xóa ${label}`} onClick={onDelete} />
+      <button
+        type="button"
+        onClick={onDelete}
+        title={`Xóa ${label}`}
+        aria-label={`Xóa ${label}`}
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+      >
+        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+        </svg>
+      </button>
     </div>
   );
 }

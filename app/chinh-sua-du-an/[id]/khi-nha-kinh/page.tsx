@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PAGE_CONTAINER } from "@/components/ui/PageHeader";
 import { AddGhgSourceButton } from "@/components/AddGhgSourceButton";
 import { GhgConfig } from "@/components/GhgConfig";
 import { getProjectFromDb } from "@/lib/server-projects";
@@ -15,7 +16,7 @@ export default async function ProjectGhgConfigPage({
   const project = await getProjectFromDb(id);
   if (!project) notFound();
   return (
-    <div className="mx-auto max-w-[1400px] p-6 lg:p-8">
+    <div className={PAGE_CONTAINER}>
       <ProjectConfigHeader project={project} actions={<AddGhgSourceButton />} />
       <GhgConfig projectId={id} />
     </div>

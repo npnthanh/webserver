@@ -1,5 +1,6 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { useEffect, useState } from "react";
 
 export function AddGhgSourceButton() {
@@ -19,9 +20,9 @@ export function AddGhgSourceButton() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event("ems-ghg-open-form"))}
-      className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
+      className={BTN_PRIMARY}
     >
-      <span className="text-lg leading-none">+</span>
+      <span className="text-base leading-none font-bold">+</span>
       Thêm mới nguồn phát thải
     </button>
   );

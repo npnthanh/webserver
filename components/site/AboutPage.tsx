@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { BoltIcon, useSite } from "@/components/site/SiteProvider";
@@ -48,8 +49,8 @@ export function AboutPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-[900px] space-y-5 p-4 font-sans sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">About</h1>
+    <div className={`${PAGE_CONTAINER} space-y-5 *:max-w-[900px]`}>
+      <PageHeader title="About" />
 
       <section className="rounded-card border border-line bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-4">

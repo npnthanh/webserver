@@ -369,54 +369,33 @@ body {
 }
 
 /* ---------- Sơ đồ đơn tuyến (components/client/SystemDiagram.tsx, diagram/nodes.tsx) ----------
- * Giao diện sáng: nền xám xanh nhạt, thẻ trắng. Giao diện tối: nền xanh dương "số hoá".
- * Dây: thanh cái / nguồn vàng nét chạy; nhánh vào điểm đo có dữ liệu xanh nét chạy; mất kết nối xám nét đứt đứng yên. */
+ * Kiểu bản vẽ kỹ thuật nền tối (cả giao diện sáng lẫn tối): lưới kẻ ô, nguồn / máy biến áp / thanh cái màu hổ phách,
+ * nhánh vào điểm đo có dữ liệu xanh ngọc nét chạy, mất kết nối xám nét đứt đứng yên. */
 .sld {
-  --sld-bg: radial-gradient(ellipse 60% 50% at 50% 35%, rgba(80, 160, 230, 0.12), transparent 70%),
-    linear-gradient(180deg, #f6f9fc, #e4ecf5);
-  --sld-card: #ffffff;
-  --sld-card-live: #f3fff9;
-  --sld-card-border: #d3deea;
-  --sld-card-shadow: 0 6px 18px rgba(18, 70, 120, 0.08);
-  --sld-divider: #e3eaf2;
-  --sld-text: #12263d;
-  --sld-muted: #4f6580;
-  --sld-soft: #eaf0f7;
-  --sld-panel: rgba(255, 255, 255, 0.92);
-  --sld-panel-border: #d3deea;
-  --sld-amber: #ffc24d;
-  --sld-amber-deep: #e09a1a;
-  --sld-amber-text: #9a6200;
-  --sld-amber-icon: #c98a0b;
-  --sld-label-bg: #fff8e8;
-  --sld-green: #4be3a5;
-  --sld-green-text: #0b7a50;
-  --sld-green-icon: #12a26b;
-  --sld-red-text: #b3261e;
-  --sld-dead: #8a9bb0;
-  --sld-circuit: #6e9ccb;
-}
-.dark .sld {
-  --sld-bg: radial-gradient(ellipse 60% 50% at 50% 35%, rgba(120, 200, 255, 0.16), transparent 70%),
-    linear-gradient(180deg, #1a5280, #0f3456);
-  --sld-card: rgba(12, 42, 70, 0.9);
-  --sld-card-live: rgba(12, 52, 72, 0.94);
-  --sld-card-border: rgba(160, 205, 240, 0.3);
-  --sld-card-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.7);
-  --sld-divider: rgba(160, 205, 240, 0.2);
-  --sld-text: #f2f7fc;
-  --sld-muted: #c3d6ea;
-  --sld-soft: rgba(255, 255, 255, 0.08);
-  --sld-panel: rgba(10, 38, 64, 0.8);
-  --sld-panel-border: rgba(160, 205, 240, 0.25);
-  --sld-amber-text: #ffc24d;
-  --sld-amber-icon: #ffc24d;
-  --sld-label-bg: rgba(10, 38, 64, 0.65);
-  --sld-green-text: #a8f5d2;
-  --sld-green-icon: #4be3a5;
-  --sld-red-text: #ffc2c2;
-  --sld-dead: #9db1c6;
-  --sld-circuit: #8cc8f0;
+  --sld-bg: radial-gradient(ellipse 70% 55% at 50% 30%, rgba(56, 120, 170, 0.14), transparent 70%), #0b1824;
+  --sld-grid: rgba(120, 170, 210, 0.07);
+  --sld-grid-major: rgba(120, 170, 210, 0.13);
+  --sld-card: #102131;
+  --sld-card-live: #0f2730;
+  --sld-card-border: rgba(150, 190, 225, 0.2);
+  --sld-card-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.8);
+  --sld-divider: rgba(150, 190, 225, 0.12);
+  --sld-text: #e8f0f7;
+  --sld-muted: #93a9bd;
+  --sld-soft: rgba(255, 255, 255, 0.06);
+  --sld-panel: rgba(14, 30, 45, 0.92);
+  --sld-panel-border: rgba(150, 190, 225, 0.2);
+  --sld-amber: #f5b93a;
+  --sld-amber-deep: #c98a12;
+  --sld-amber-text: #f5b93a;
+  --sld-amber-icon: #f5b93a;
+  --sld-label-bg: rgba(14, 30, 45, 0.92);
+  --sld-green: #34d9a0;
+  --sld-green-text: #7ff0c4;
+  --sld-green-icon: #34d9a0;
+  --sld-red-text: #ffb4b4;
+  --sld-dead: #5f7489;
+  color-scheme: dark;
 }
 /* Dây trên sơ đồ (cạnh nối giữa các nút). */
 .diagram-flow .react-flow__edge-path.wire-live {
@@ -476,15 +455,17 @@ body {
     background-position: 28px 0;
   }
 }
-/* Tên sơ đồ dạng tab treo ở mép trên. */
-.sld-tab {
-  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%);
+/* Ký hiệu trên nhánh (máy cắt, biến dòng) và dây nguồn: nét chạy khi có dữ liệu. */
+.sld-dash {
+  stroke-dasharray: 8 8;
+  animation: sld-dash 1s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .diagram-flow .wire-flow,
   .sld-flow-v,
   .sld-flow-v-amber,
-  .sld-flow-x {
+  .sld-flow-x,
+  .sld-dash {
     animation: none;
   }
 }

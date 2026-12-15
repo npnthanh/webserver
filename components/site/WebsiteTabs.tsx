@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/useAuth";
@@ -75,11 +76,12 @@ function PageTabs({
   }, [dirty]);
 
   return (
-    <div className={`mx-auto ${maxWidth} p-4 font-sans sm:p-6 lg:p-8`}>
-      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">{title}</h1>
+    <div className={PAGE_CONTAINER}>
+      <PageHeader title={title} />
+      <div className={maxWidth}>
       <nav
         aria-label={title}
-        className="mt-4 mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]"
+        className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]"
       >
         {tabs.length > 1 ? tabs.map((tab) => {
           const active = pathname === tab.href;
@@ -105,6 +107,7 @@ function PageTabs({
         }) : null}
       </nav>
       <UnsavedContext.Provider value={setDirty}>{children}</UnsavedContext.Provider>
+      </div>
       <ConfirmDialog
         open={pending !== null}
         title="Bỏ thay đổi chưa lưu?"

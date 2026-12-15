@@ -8,6 +8,8 @@ import { exportToExcel } from "@/lib/excel-export";
 import type { ChartSample } from "@/lib/gateway-series";
 import { formatAppNumber } from "@/lib/number-format";
 import { vietnamFromDate } from "@/lib/vietnam-time";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { useRefreshing } from "@/components/client/RefreshFeedback";
 
 /**
  * Chiều cao vùng vẽ cho tab chỉ có MỘT biểu đồ (Tần số, Công suất, Hệ số công suất): cao theo màn hình
@@ -203,6 +205,7 @@ export function SampleTrendChart({
   /** Trục tung cố định mặc định (VD tần số 0–60 Hz); người dùng vẫn đổi được sang Tự động / khoảng khác. */
   defaultYRange?: [number, number];
 }) {
+  const refreshing = useRefreshing();
   // Dấu chấm tại từng điểm dữ liệu: bật / tắt ở Cấu hình → Tham số biểu đồ (mặc định ẩn).
   const showMarkers = useChartShowMarkers();
   // Gộp nhiều điểm đo: mỗi thông số thành một đường cho từng điểm đo, màu theo điểm đo.
@@ -885,7 +888,7 @@ export function SampleTrendChart({
                 <label htmlFor={`${clipId}-mode`} className="hidden text-muted md:inline">
                   Trục tung
                 </label>
-                <select
+                <CustomSelect
                   id={`${clipId}-mode`}
                   value={axis.mode}
                   onChange={(event) => {
@@ -897,12 +900,12 @@ export function SampleTrendChart({
                     const round = (v: number) => String(Math.round(v * 100) / 100);
                     setAxisOverride({ mode: "fixed", min: round(yDomain[0]), max: round(yDomain[1]) });
                   }}
-                  className="h-6 rounded bg-transparent font-medium outline-none"
+                  className="h-6 border-0 bg-transparent font-medium outline-none"
                   aria-label="Trục tung"
                 >
                   <option value="auto">Tự động</option>
                   <option value="fixed">Cố định</option>
-                </select>
+                </CustomSelect>
                 {axis.mode === "fixed" ? (
                   <>
                     <input
@@ -952,11 +955,16 @@ export function SampleTrendChart({
               {onRefresh ? (
                 <button
                   type="button"
-                  title="Làm mới dữ liệu"
+                  title={refreshing ? "Đang làm mới dữ liệu…" : "Làm mới dữ liệu"}
+                  aria-label={refreshing ? "Đang làm mới dữ liệu" : "Làm mới dữ liệu"}
+                  aria-busy={refreshing || undefined}
+                  disabled={refreshing}
                   onClick={onRefresh}
-                  className="inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas"
+                  className={`inline-flex h-7 w-7 items-center justify-center rounded border border-line bg-surface hover:border-line-strong hover:bg-canvas disabled:cursor-wait ${
+                    refreshing ? "text-brand" : "text-ink-2"
+                  }`}
                 >
-                  <ReloadIcon className="h-4 w-4" />
+                  <ReloadIcon className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
                 </button>
               ) : null}
             </div>

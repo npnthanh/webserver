@@ -49,6 +49,7 @@ export const DISPOSITION_LABEL: Record<string, string> = {
   format: "Bỏ qua: sai định dạng bản tin",
   too_large: "Bỏ qua: bản tin quá lớn",
   unknown_meter: "Bỏ qua: chưa có đồng hồ trùng serial và category",
+  project_paused: "Bỏ qua: đồng hồ thuộc dự án đang tạm dừng (không ghi số liệu)",
 };
 
 const CHECKSUM_KEYS = new Set(["checksum", "CRC", "crc", "HMAC", "hmac", "SIG", "signature", "MAC"]);

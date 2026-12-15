@@ -1,5 +1,6 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -7,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormModal } from "@/components/ui/FormModal";
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { AddProjectForm } from "@/components/AddProjectForm";
 import { customerPassword, ensureCustomerAccount, hydrateCustomerAccounts } from "@/lib/customer-accounts";
 import { canAccessAdminProject, hasPermission } from "@/lib/permissions";
@@ -16,6 +18,7 @@ import {
   type ProjectTelemetry,
 } from "@/lib/project-telemetry";
 import { hydrateProjects, loadProjects, removeProject, type Project, type ProjectStatus } from "@/lib/projects";
+import { SelectChevron } from "@/components/ui/SelectChevron";
 
 const statusMeta: Record<
   ProjectStatus,
@@ -138,28 +141,22 @@ export function ProjectList() {
   }
 
   return (
-    <div className="relative mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8 font-sans space-y-6 sm:space-y-8">
-      {/* 1. TOP HEADER & QUICK STATS BANNER */}
-      <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-ink">
-            Danh sách dự án
-          </h1>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          {canCreateProjects ? (
+    <div className={`relative ${PAGE_CONTAINER} space-y-6`}>
+      <PageHeader
+        title="Danh sách dự án"
+        actions={
+          canCreateProjects ? (
             <button
               type="button"
               onClick={() => setProjectForm({ project: null })}
-              className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-3.5 sm:px-4 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(11,122,85,.3)] hover:bg-brand-hover transition-colors"
+              className={BTN_PRIMARY}
             >
-              <span className="text-base font-bold leading-none">+</span>
+              <span className="text-base leading-none font-bold">+</span>
               Thêm Dự Án Mới
             </button>
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
 
       {/* 4. INDUSTRIAL PROJECT DIRECTORY TABLE WITH LIVE TELEMETRY */}
       <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
@@ -211,10 +208,6 @@ export function ProjectList() {
                 { value: "paused", label: "Trạng thái: Tạm dừng" },
               ]}
             />
-          </div>
-
-          <div className="text-xs text-muted">
-            Hiển thị: <strong className="text-ink font-semibold">{filtered.length}</strong> cơ sở
           </div>
         </div>
 
@@ -506,9 +499,7 @@ function FilterSelect({
           </option>
         ))}
       </CustomSelect>
-      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted text-xs">
-        ▾
-      </span>
+      <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
     </div>
   );
 }

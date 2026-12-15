@@ -1,5 +1,8 @@
 "use client";
 
+import { SelectChevron } from "@/components/ui/SelectChevron";
+
+import { BTN_ADD_SM, BTN_PRIMARY } from "@/components/ui/buttons";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import { useParams } from "next/navigation";
@@ -732,17 +735,17 @@ export function ClientConfig() {
     project: { title: "Thông tin dự án", hint: "Quản lý các thiết lập cơ bản cho dự án EMS" },
     meters: {
       title: "Cụm điểm đo",
-      hint: `Cấu hình phân cấp cây cha–con của các điểm đo trên Sơ đồ · Dự án ${projectId}`,
+      hint: "",
     },
-    cost: { title: "Cấu hình chi phí", hint: "Quản lý các thiết lập chi phí năng lượng cho nhà máy" },
+    cost: { title: "Cấu hình chi phí", hint: "" },
     alerts: {
       title: "Cấu hình cảnh báo người dùng",
-      hint: "Thiết lập mức độ phân loại cảnh báo (nghiêm trọng / cảnh báo / thông tin) và ngưỡng vận hành tiêu thụ của nhà máy.",
+      hint: "",
     },
-    accounts: { title: "Quản lý tài khoản", hint: "Quản lý các thiết lập cơ bản cho dự án EMS" },
+    accounts: { title: "Quản lý tài khoản", hint: "" },
     charts: {
       title: "Tham số biểu đồ",
-      hint: "Chọn các tham số gateway được vẽ trên từng biểu đồ của trang Biểu đồ.",
+      hint: "",
     },
   }[tab];
 
@@ -775,7 +778,7 @@ export function ClientConfig() {
       {/* Sidebar tĩnh trên Desktop / Tablet */}
       <aside className="hidden md:flex w-[248px] shrink-0 flex-col border-r border-line bg-surface">
         <div className="border-b border-line px-5 py-4">
-          <h1 className="text-[16px] font-bold text-ink">Danh Sách Cấu Hình</h1>
+          <h1 className="text-base font-bold text-ink">Danh sách cấu hình</h1>
         </div>
         <div className="px-3 py-3">
           <button
@@ -784,7 +787,7 @@ export function ClientConfig() {
             className="mb-2 flex w-full items-center justify-between px-2 text-xs font-semibold tracking-[0.08em] text-muted"
           >
             CẤU HÌNH THÔNG SỐ
-            <span className={`text-xs ${openParams ? "" : "-rotate-90"}`}>▾</span>
+            <SelectChevron className={`!h-4 !w-4 transition-transform ${openParams ? "" : "-rotate-90"}`} />
           </button>
           {openParams
             ? NAV.map((item) => (
@@ -808,8 +811,8 @@ export function ClientConfig() {
         <section className="rounded-lg border border-line bg-surface p-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-5 lg:p-6">
           {/* Chỉ còn nút "Lưu cấu hình" ở cuối khung (nút lưu nhỏ ở góc trên trùng chức năng nên đã bỏ). */}
           <div className="mb-4 sm:mb-5">
-            <h2 className="text-lg sm:text-[22px] font-bold text-ink">{meta.title}</h2>
-            <p className="mt-1 text-xs sm:text-sm text-muted">{meta.hint}</p>
+            <h2 className="text-xl font-bold text-ink">{meta.title}</h2>
+            {meta.hint ? <p className="mt-1 text-xs sm:text-sm text-muted">{meta.hint}</p> : null}
           </div>
 
           {tab !== "accounts" && !canEditConfig ? (
@@ -1270,25 +1273,18 @@ function MetersPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <UtilityTabs value={utility} options={utilities} onChange={onUtility} />
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand ring-1 ring-brand/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-            Kéo thả hoặc chọn điểm cha để phân cấp
-          </span>
           {onAddMeter ? (
             <button
               type="button"
               onClick={onAddMeter}
-              className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+              className={BTN_PRIMARY}
             >
-              + Thêm điểm đo
+              <span className="text-base leading-none font-bold">+</span>
+              Thêm điểm đo
             </button>
           ) : null}
         </div>
       </div>
-      <p className="mt-3 text-xs text-muted">
-        Kéo thả các hàng hoặc chọn trong cột <span className="font-semibold text-ink-2">ĐIỂM CHA</span> để thiết lập quan hệ cây phân cấp cha–con. Cấu trúc cây sẽ tự động đồng bộ và hiển thị trên <span className="font-semibold text-brand">Sơ đồ hệ thống</span>.
-      </p>
-
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[980px] table-fixed text-left text-[13px]">
           {/* Cố định độ rộng cột để tên dài / mã dài không tràn sang cột bên cạnh. */}
@@ -1527,16 +1523,29 @@ function MetersPanel({
                           </p>
                         ) : null}
                         {item.serialHistory && item.serialHistory.length > 1 ? (
-                          <div className="rounded border border-sky-200 bg-sky-50/70 px-2 py-1 text-xs text-sky-800">
-                            <span className="font-semibold">Lịch sử thay đồng hồ:</span>{" "}
-                            {item.serialHistory.map((h, idx) => (
-                              <span key={`${h.serialNumber}-${idx}`}>
-                                {idx > 0 ? " → " : ""}
-                                <span className="font-mono font-semibold">{h.serialNumber}</span>
-                                {h.validTo ? ` (đến ${h.validTo.slice(0, 16).replace("T", " ")})` : " (đang đo)"}
-                              </span>
-                            ))}
-                          </div>
+                          /* Gọn mặc định: chỉ một dòng "Lịch sử thay đồng hồ (N)", bấm để xem từng đồng hồ theo thứ tự. */
+                          <details className="group w-fit max-w-full text-xs">
+                            <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 font-medium text-muted select-none hover:bg-canvas hover:text-ink-2 [&::-webkit-details-marker]:hidden">
+                              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                                <path d="M3 3v5h5M12 7v5l3 2" />
+                              </svg>
+                              Lịch sử thay đồng hồ ({item.serialHistory.length})
+                              <SelectChevron className="!h-3.5 !w-3.5 transition-transform group-open:rotate-180" />
+                            </summary>
+                            <ol className="mt-1 space-y-1 border-l-2 border-line pl-3">
+                              {[...item.serialHistory]
+                                .sort((x, y) => (x.validTo ?? "9999").localeCompare(y.validTo ?? "9999"))
+                                .map((h, idx) => (
+                                <li key={`${h.serialNumber}-${idx}`} className="flex flex-wrap items-baseline gap-x-1.5 text-ink-2">
+                                  <span className="font-mono font-semibold">{h.serialNumber}</span>
+                                  <span className={h.validTo ? "text-muted" : "font-medium text-brand"}>
+                                    {h.validTo ? `đến ${h.validTo.slice(0, 16).replace("T", " ")}` : "đang đo"}
+                                  </span>
+                                </li>
+                              ))}
+                            </ol>
+                          </details>
                         ) : null}
                       </div>
                     </td>
@@ -1716,13 +1725,8 @@ export function CostPanel({
       {libraryMode ? null : <UtilityTabs value={utility} options={utilities} onChange={onUtility} />}
       {templatePicker}
       {libraryMode ? null : (
-      <div className="mt-5 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
-        <div>
-          <p className="text-[15px] font-semibold text-ink">Ngày bắt đầu áp dụng</p>
-          <p className="mt-1 text-xs text-muted">
-            Thời gian chi phí mới bắt đầu có hiệu lực trong hệ thống (dữ liệu trước ngày này vẫn giữ nguyên biểu giá cũ)
-          </p>
-        </div>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-5">
+        <p className="text-[15px] font-semibold text-ink">Ngày bắt đầu áp dụng</p>
         <DateInput value={applyDate} onChange={onApplyDate} />
       </div>
       )}
@@ -1802,7 +1806,7 @@ export function CostPanel({
       ) : (
         <div className="mt-5">
           <p className="text-[15px] font-semibold text-ink">{meta.title}</p>
-          <p className="mt-1 text-xs text-muted">{meta.hint}</p>
+          {meta.hint ? <p className="mt-1 text-xs text-muted">{meta.hint}</p> : null}
           {libraryMode ? (
             <div className="mt-4 max-w-xl rounded-md border border-line p-4">
               <p className="text-[13px] font-semibold text-ink">Chỉ số tính sản lượng</p>
@@ -1848,10 +1852,6 @@ export function CostPanel({
             </div>
           ) : (
           <>
-          <p className="mt-4 rounded-md bg-canvas px-3 py-2 text-xs text-muted">
-            Chia ngày thành các khung giờ, mỗi khung một đơn giá ({priceUnit}). Chỉ có một giá thì để một khung 00:00 – 24:00.
-            Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
-          </p>
           <div className="mt-4 overflow-x-auto rounded-md border border-line">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
@@ -1924,9 +1924,10 @@ export function CostPanel({
                   { id: `band-${Date.now()}`, label: `Khung ${bands.length + 1}`, from: "", to: "", price: "" },
                 ])
               }
-              className="text-xs font-bold tracking-wide text-brand hover:text-brand hover:underline"
+              className={BTN_ADD_SM}
             >
-              + THÊM KHUNG GIỜ
+              <span className="text-sm leading-none font-bold">+</span>
+              Thêm khung giờ
             </button>
           </div>
           </>
@@ -2086,39 +2087,43 @@ function ElectricSlotEditor({
     <div className="space-y-4" data-electric-slots>
       <div>
         <p className="text-[15px] font-semibold text-ink">Biểu giá điện theo khung giờ</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          Chia ngày thành các khung giờ, mỗi khung một đơn giá (đ/kWh). Đặt tên mẫu theo biểu giá áp dụng (VD &quot;Biểu giá
-          điện 2026 - Dưới 6 kV&quot;) rồi tự đặt khung giờ và đơn giá. Mỗi khung thuộc một nhóm (thêm / bớt / đổi tên
-          được) để thống kê sản lượng, chi phí theo nhóm. Khung qua đêm đặt giờ kết thúc nhỏ hơn giờ bắt đầu (VD 22:00 – 04:00).
-          {applyDate ? (
-            <>
-              {" "}
-              Áp dụng từ <strong>{formatIsoDate(applyDate)}</strong>.
-            </>
-          ) : null}
-        </p>
+        {applyDate ? (
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            Áp dụng từ <strong>{formatIsoDate(applyDate)}</strong>.
+          </p>
+        ) : null}
       </div>
 
       <SlotGroupEditor groups={groups} onGroups={onGroups} usedIds={[...new Set(rows.map(groupOf))]} />
 
-      <div className="overflow-x-auto rounded-md border border-line">
-        <table className="w-full min-w-[860px] text-left text-sm">
-          <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
+      <div className="@container overflow-x-auto rounded-md border border-line">
+        {/* Cột chia theo tỷ lệ, không đặt bề rộng tối thiểu: bảng luôn vừa khung, không có thanh cuộn ngang.
+            Khung hẹp (< 640px) thì mỗi khung giờ xếp thành một thẻ: Tên + nút xoá / Từ – Đến / Nhóm – Đơn giá. */}
+        <table className="w-full table-fixed text-left text-sm @max-[640px]:block" data-slot-table>
+          <colgroup className="@max-[640px]:hidden">
+            <col />
+            <col className="w-[20%]" />
+            <col className="w-[20%]" />
+            <col className="w-[18%]" />
+            <col className="w-[14%]" />
+            <col className="w-14" />
+          </colgroup>
+          <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted @max-[640px]:hidden">
             <tr>
-              <th className="min-w-[200px] px-3 py-2">TÊN KHUNG GIỜ</th>
-              <th className="w-36 px-3 py-2">TỪ (GIỜ : PHÚT)</th>
-              <th className="w-36 px-3 py-2">ĐẾN (GIỜ : PHÚT)</th>
-              <th className="w-36 px-3 py-2">NHÓM</th>
-              <th className="w-36 px-3 py-2">ĐƠN GIÁ (đ/kWh)</th>
-              <th className="w-12 px-3 py-2" />
+              <th className="px-2 py-2 first:pl-3">TÊN KHUNG GIỜ</th>
+              <th className="px-2 py-2">TỪ (GIỜ : PHÚT)</th>
+              <th className="px-2 py-2">ĐẾN (GIỜ : PHÚT)</th>
+              <th className="px-2 py-2">NHÓM</th>
+              <th className="px-2 py-2">ĐƠN GIÁ (đ/kWh)</th>
+              <th className="px-2 py-2 pr-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-line @max-[640px]:block">
             {rows.map((slot, index) => {
               const group = groupOf(slot);
               return (
-                <tr key={slot.id} data-slot-row>
-                  <td className="px-3 py-2">
+                <tr key={slot.id} data-slot-row className="@max-[640px]:grid @max-[640px]:grid-cols-[1fr_1fr_auto] @max-[640px]:gap-x-2 @max-[640px]:gap-y-2 @max-[640px]:p-3">
+                  <td className="py-2 pr-2 pl-3 @max-[640px]:col-span-2 @max-[640px]:block @max-[640px]:p-0">
                     <div className="flex items-center gap-2">
                       <span className="h-6 w-1 shrink-0 rounded-full" style={{ backgroundColor: colorOf(group) }} />
                       <input
@@ -2130,13 +2135,13 @@ function ElectricSlotEditor({
                       />
                     </div>
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label="Từ (giờ : phút)" className="px-2 py-2 @max-[640px]:col-start-1 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
                     <TimeSelect value={slot.from} onChange={(value) => patch(index, { from: value })} end={false} />
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label="Đến (giờ : phút)" className="px-2 py-2 @max-[640px]:col-start-2 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
                     <TimeSelect value={slot.to} onChange={(value) => patch(index, { to: value })} end />
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label="Nhóm" className="px-2 py-2 @max-[640px]:col-start-1 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
                     <CustomSelect
                       value={group}
                       aria-label="Nhóm khung giờ"
@@ -2153,7 +2158,7 @@ function ElectricSlotEditor({
                       ))}
                     </CustomSelect>
                   </td>
-                  <td className="px-3 py-2">
+                  <td data-label="Đơn giá (đ/kWh)" className="px-2 py-2 @max-[640px]:col-start-2 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
                     <input
                       value={slot.price}
                       aria-label="Đơn giá khung giờ"
@@ -2163,7 +2168,7 @@ function ElectricSlotEditor({
                       className="h-9 w-full rounded-md border border-line px-2.5 text-right text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-brand"
                     />
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="py-2 pr-3 pl-2 text-right @max-[640px]:col-start-3 @max-[640px]:row-start-1 @max-[640px]:block @max-[640px]:p-0">
                     {rows.length > 1 ? (
                       <DeleteButton
                         label="Xóa khung giờ"
@@ -2202,20 +2207,16 @@ function ElectricSlotEditor({
               },
             ])
           }
-          className="text-xs font-bold tracking-wide text-brand hover:text-brand hover:underline"
+          className={BTN_ADD_SM}
         >
-          + THÊM KHUNG GIỜ
+          <span className="text-sm leading-none font-bold">+</span>
+          Thêm khung giờ
         </button>
       </div>
 
       <div className="space-y-2" data-slot-schedule>
         <div>
           <p className="text-xs font-semibold tracking-wide text-muted">LỊCH ÁP DỤNG THEO NGÀY</p>
-          <p className="mt-0.5 text-xs text-muted">
-            Chọn mỗi ngày trong tuần dùng những khung giờ nào để tính tiền (VD Thứ 2 – Thứ 6 dùng 3 khung, Thứ 7 và Chủ
-            nhật dùng 2 khung). Giờ trong ngày không thuộc khung nào tính theo khung Bình thường
-            {normalRow ? ` (${normalRow.price} đ/kWh)` : ""}; các khung trùng giờ thì tính theo khung đứng trước.
-          </p>
         </div>
         <div className="overflow-x-auto rounded-md border border-line">
           <table className="w-full text-left text-sm" style={{ minWidth: `${260 + rows.length * 120}px` }}>
@@ -2305,10 +2306,6 @@ function ElectricSlotEditor({
               đ/kWh
             </span>
           </span>
-          <span className="mt-1.5 block text-xs leading-relaxed text-muted">
-            Điện năng tích lại khi mất dữ liệu (lỗi mạng, mất điện gateway…) kéo dài qua từ 2 khung giờ trở lên nên không
-            biết dùng vào khung nào. Bỏ trống thì tính theo khung Bình thường.
-          </span>
         </label>
         <label className="block rounded-md border border-dashed border-line p-3">
           <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
@@ -2332,10 +2329,6 @@ function ElectricSlotEditor({
               </option>
             ))}
           </CustomSelect>
-          <span className="mt-1.5 block text-xs leading-relaxed text-muted">
-            Ghi đè bảng khung giờ bằng lịch {INDUSTRIAL_SCHEDULE_DECISION} và đơn giá {INDUSTRIAL_TARIFF_DECISION} (chưa
-            VAT). Sau đó vẫn sửa được từng khung.
-          </span>
         </label>
       </div>
     </div>
@@ -2577,11 +2570,6 @@ function AlertsPanel({
             <option value="Mức độ phân loại lỗi">Mức độ phân loại cảnh báo theo danh mục</option>
           </CustomSelect>
         </div>
-        <div className="rounded-md border border-brand/15 bg-brand-soft/50 px-3 py-2 text-xs leading-relaxed text-brand">
-          Danh sách ngưỡng theo mẫu cảnh báo quản trị viên đã chọn cho dự án. Có thể sửa, thêm hoặc xoá ngưỡng: thay
-          đổi chỉ áp dụng cho dự án này, không ảnh hưởng mẫu gốc. Bật một ngưỡng để chọn điểm đo áp dụng và đặt ngưỡng
-          riêng cho từng điểm đo; để trống thì dùng ngưỡng mặc định.
-        </div>
       </div>
 
       {/* Loại điểm đo (mẫu cảnh báo do quản trị viên chọn ở trang quản trị: Sửa dự án → Cảnh báo) */}
@@ -2618,9 +2606,21 @@ function AlertsPanel({
           <button
             type="button"
             onClick={() => setShowSeverityDefaults((v) => !v)}
-            className="text-xs font-semibold text-brand hover:underline"
+            aria-expanded={showSeverityDefaults}
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              showSeverityDefaults
+                ? "border-brand/30 bg-brand-soft text-brand"
+                : "border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas"
+            }`}
           >
-            {showSeverityDefaults ? "Ẩn mức độ mặc định theo danh mục" : "Thiết lập mức độ mặc định theo danh mục"}
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
+              <circle cx="16" cy="6" r="2" />
+              <circle cx="10" cy="12" r="2" />
+              <circle cx="18" cy="18" r="2" />
+            </svg>
+            Mức độ mặc định theo danh mục
+            <SelectChevron className={`!h-3.5 !w-3.5 transition-transform ${showSeverityDefaults ? "rotate-180" : ""}`} />
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -2659,9 +2659,6 @@ function AlertsPanel({
             <p className="text-xs font-bold tracking-wide text-ink-2 uppercase">
               Mức độ cảnh báo mặc định theo danh mục lỗi
             </p>
-            <p className="text-xs text-muted">
-              Áp dụng phân loại mức độ (Nghiêm trọng / Cảnh báo / Thông tin) cho các cảnh báo chung thuộc từng danh mục.
-            </p>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {ALERT_CATEGORY_OPTIONS.map((option) => (
@@ -2697,15 +2694,9 @@ function AlertsPanel({
       {/* Danh sách ngưỡng của nhóm đang chọn (từ thư viện) */}
       <div className="rounded-xl border border-line bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas/70 px-4 py-3">
-          <div>
-            <h3 className="text-sm font-bold text-ink">
-              Danh sách ngưỡng cảnh báo · {activeCategory?.label ?? alertUtility}
-            </h3>
-            <p className="mt-0.5 text-xs text-muted">
-              Sửa tên, ngưỡng Min / Max mặc định; bật ngưỡng để chọn điểm đo áp dụng. Min / Max riêng của từng điểm đo để
-              trống thì dùng ngưỡng mặc định.
-            </p>
-          </div>
+          <h3 className="text-sm font-bold text-ink">
+            Danh sách ngưỡng cảnh báo · {activeCategory?.label ?? alertUtility}
+          </h3>
 
         </div>
 
@@ -2795,10 +2786,27 @@ function AlertsPanel({
                         <button
                           type="button"
                           onClick={() => toggleExpanded(rule.id)}
-                          className="mt-1.5 text-xs font-semibold text-brand hover:underline"
+                          aria-expanded={expanded}
+                          title={expanded ? "Thu gọn danh sách điểm đo" : "Xem / chỉnh điểm đo áp dụng ngưỡng này"}
+                          className={`mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                            expanded
+                              ? "border-brand/30 bg-brand-soft text-brand"
+                              : "border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas"
+                          }`}
                         >
-                          {expanded ? "▾" : "▸"} Áp dụng {appliedCount}/{ruleMeters.length} điểm đo
-                          {expanded ? "" : " — bấm để xem / chỉnh"}
+                          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
+                            <circle cx="12" cy="11" r="2.2" />
+                          </svg>
+                          Điểm đo áp dụng
+                          <span
+                            className={`rounded-md px-1.5 py-px text-[11px] tabular-nums ${
+                              appliedCount ? "bg-brand/10 text-brand" : "bg-subtle text-muted"
+                            }`}
+                          >
+                            {appliedCount}/{ruleMeters.length}
+                          </span>
+                          <SelectChevron className={`!h-3.5 !w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
                         </button>
                       ) : null}
                     </div>
@@ -3142,10 +3150,6 @@ function AccountsPanel({
     <div>
       <div className="mb-5 rounded-lg border border-line bg-canvas/60 p-4">
         <h3 className="text-[14px] font-semibold text-ink">Kỹ thuật phụ trách</h3>
-        <p className="mt-0.5 text-xs text-muted">
-          Tài khoản nội bộ được giao quản lý dự án (khác với tài khoản khách hàng bên dưới). Giao hoặc đổi người phụ
-          trách tại trang Sửa thông tin dự án.
-        </p>
         {technicians.length === 0 ? (
           <p className="mt-2 text-[13px] italic text-muted">Chưa phân công</p>
         ) : (
@@ -3168,10 +3172,10 @@ function AccountsPanel({
           <h3 className="text-[15px] font-semibold text-ink">
             Tài khoản khách hàng truy cập ứng dụng ({displayAccounts.length})
           </h3>
-          <p className="mt-0.5 text-xs text-muted">
-            Hệ thống khởi tạo tài khoản <strong>Admin</strong> ban đầu. Từ tài khoản Admin, khách hàng tạo các tài khoản nhánh với quyền <strong>Chỉ xem</strong> hoặc <strong>Xem và chỉnh sửa</strong> cấu hình thông số.
-            {myLevel === 2 ? " Bạn chỉ tạo và quản lý được tài khoản cùng cấp hoặc thấp hơn mình." : ""}
-          </p>
+          {/* Chỉ giữ lời nhắc giới hạn quyền cho tài khoản nhánh (bỏ đoạn giới thiệu chung). */}
+          {myLevel === 2 ? (
+            <p className="mt-0.5 text-xs text-muted">Bạn chỉ tạo và quản lý được tài khoản cùng cấp hoặc thấp hơn mình.</p>
+          ) : null}
         </div>
         {canManage ? (
           <button
@@ -3285,12 +3289,6 @@ function AccountsPanel({
               />
             </ModalField>
           </div>
-          {!isEditingPrimary ? (
-            <p className="text-xs text-muted">
-              • <strong>Chỉ xem:</strong> Chỉ được xem dữ liệu và thông số cấu hình. &nbsp;|&nbsp; •{" "}
-              <strong>Xem và chỉnh sửa:</strong> Được phép xem và chỉnh sửa các thông số trong phần Cấu hình (Dự án, Cụm điểm đo, Chi phí, Cảnh báo).
-            </p>
-          ) : null}
           <button type="submit" hidden aria-hidden />
         </form>
       </FormModal>
@@ -3450,17 +3448,16 @@ function formatIsoDate(value: string) {
  */
 function DateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="flex flex-col items-end gap-1">
-      <DatePicker
-        value={value}
-        onChange={onChange}
-        clearable
-        align="right"
-        ariaLabel="Ngày bắt đầu áp dụng"
-        triggerClassName="inline-flex h-10 min-w-[150px] cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none hover:border-line-strong focus:border-brand"
-      />
-      {!value ? <span className="text-xs text-muted">Bỏ trống = áp dụng từ hôm nay</span> : null}
-    </div>
+    // Để trống = áp dụng từ hôm nay: ô trống hiện sẵn chữ "Từ hôm nay" thay cho dòng giải thích.
+    <DatePicker
+      value={value}
+      onChange={onChange}
+      clearable
+      align="right"
+      placeholder="Từ hôm nay"
+      ariaLabel="Ngày bắt đầu áp dụng"
+      triggerClassName="inline-flex h-10 min-w-[150px] cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none hover:border-line-strong focus:border-brand"
+    />
   );
 }
 
@@ -3539,13 +3536,7 @@ function ChartParamsPanel({
   return (
     <div className="space-y-4">
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
-        <div className="min-w-0">
-          <h3 className="text-sm font-bold text-ink">Dấu chấm điểm dữ liệu</h3>
-          <p className="mt-0.5 text-xs text-muted">
-            Hiện dấu chấm tại từng lần đọc trên biểu đồ đường theo thời gian (Tần số, Chỉ số điện năng, Tất cả tham số...).
-            Khi tắt, biểu đồ chỉ còn đường; rê chuột vẫn hiện điểm và giá trị.
-          </p>
-        </div>
+        <h3 className="min-w-0 text-sm font-bold text-ink">Dấu chấm điểm dữ liệu</h3>
         <button
           type="button"
           role="switch"

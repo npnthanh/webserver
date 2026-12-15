@@ -1,5 +1,7 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { PAGE_CONTAINER } from "@/components/ui/PageHeader";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormModal } from "@/components/ui/FormModal";
@@ -307,16 +309,16 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
+    <div className={PAGE_CONTAINER}>
       <ProjectConfigHeader
         project={project}
         actions={
           <button
             type="button"
             onClick={() => setPointForm({ meter: null })}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
+            className={BTN_PRIMARY}
           >
-            <span className="text-lg leading-none">+</span>
+            <span className="text-base leading-none font-bold">+</span>
             Thêm mới điểm đo
           </button>
         }

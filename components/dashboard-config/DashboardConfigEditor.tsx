@@ -117,7 +117,7 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
         <p className="text-sm text-ink-2">
           Bấm vào một khối trong bản xem trước để chỉnh.{" "}
-          {saved === null ? <b className="text-amber-700">Đang dùng bố cục mặc định.</b> : dirty ? <b className="text-amber-700">Có thay đổi chưa lưu.</b> : "Đã lưu."}
+          {saved === null ? <b className="text-amber-700">Đang dùng bố cục mặc định.</b> : dirty ? <b className="text-amber-700">Có thay đổi chưa lưu.</b> : null}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Link

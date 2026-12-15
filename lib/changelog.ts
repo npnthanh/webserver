@@ -21,6 +21,19 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.13.0",
+    date: "2026-12-16",
+    changes: [
+      improve("Sơ đồ đơn tuyến đổi sang kiểu bản vẽ kỹ thuật nền tối: lưới kẻ ô, nguồn lưới, máy biến áp và thanh cái theo ký hiệu đơn tuyến, mỗi nhánh có ký hiệu máy cắt và biến dòng, thẻ điểm đo gọn hơn."),
+      add("Bấm Làm mới (trên sơ đồ, biểu đồ, chi phí) giờ có hiệu ứng đang tải và thông báo đã làm mới kèm giờ cập nhật."),
+      improve("Trang Biểu đồ và Chi phí dùng chung một kiểu danh sách điểm đo: cụm Chọn tất cả / Bỏ chọn, nút Lưu lựa chọn ở chân danh sách, danh sách không còn bị ép nhỏ trên màn hình thấp."),
+      improve("Gọn giao diện khách hàng: bỏ các dòng mô tả thừa ở Khí nhà kính, Cảnh báo, Báo cáo và các mục Cấu hình; lịch sử thay đồng hồ thu gọn, bấm để xem."),
+      improve("Bảng model đồng hồ, mã cảnh báo, khung giờ giá điện không còn thanh trượt ngang trên màn hình nhỏ; danh sách thả xuống tự mở lên trên khi gần đáy màn hình; thống nhất một kiểu mũi tên và nút xóa."),
+      improve("Hộp thoại tài khoản: chọn dự án có ô tìm kiếm và danh sách cuộn gọn khi có nhiều dự án."),
+      improve("Trạng thái dự án: Bảo trì vẫn ghi số liệu nhưng không sinh cảnh báo và không gửi thông báo; Tạm dừng không ghi số liệu mới và không cảnh báo."),
+    ],
+  },
+  {
     version: "2.12.0",
     date: "2026-12-15",
     changes: [

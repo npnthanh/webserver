@@ -48,6 +48,7 @@ import {
   type TimeFilterMode,
   type TimeFilterValue,
 } from "./TimeFilterBar";
+import { SelectChevron } from "@/components/ui/SelectChevron";
 
 /** Một dòng nhập trong hộp Nhập số liệu: ký hiệu biến (A, B…) → chuỗi số đang gõ. */
 type DraftRow = Record<string, string>;
@@ -464,7 +465,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
 
   const headerSubtitle = useMemo(() => {
     if (selection.kind === "all") {
-      return `Tổng hợp tất cả ${computedRows.length} nguồn phát thải thuộc 3 phạm vi (Scope 1, 2, 3)`;
+      return "";
     }
     if (selection.kind === "scope") {
       return `${selectedRows.length} nguồn phát thải trong Phạm vi ${selection.scope}`;
@@ -719,7 +720,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
         {/* Cột trái: Cây phân cấp phát thải */}
         <aside className="self-start rounded-card border border-line bg-surface p-4 shadow-xs lg:sticky lg:top-6">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-xs font-bold tracking-wider text-muted uppercase">
+            <h2 className="text-base font-bold text-ink">
               Danh mục nguồn phát thải
             </h2>
             <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">
@@ -859,16 +860,8 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           <div className="flex items-start gap-3 rounded-card border border-line bg-surface px-5 py-4 shadow-xs">
             <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-4">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-base font-bold text-ink">{headerTitle}</h1>
-                  <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
-                    {formatTons(totalSelectedTons)} tấn CO₂e
-                  </span>
-                  <span className="rounded-full bg-subtle px-2.5 py-0.5 text-xs font-medium text-ink-2">
-                    {getTimeFilterLabel(effectiveTimeFilter)}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-muted">{headerSubtitle}</p>
+                <h1 className="text-xl font-bold text-ink">{headerTitle}</h1>
+                {headerSubtitle ? <p className="mt-0.5 text-xs text-muted">{headerSubtitle}</p> : null}
               </div>
               <TimeFilterBar
                 value={effectiveTimeFilter}
@@ -898,6 +891,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                     key={sc.id}
                     type="button"
                     onClick={() => setSelection({ kind: "scope", scope: sc.id })}
+                    title={sc.desc}
                     className="group rounded-card border border-line bg-surface p-4 text-left shadow-xs transition-all hover:border-brand/40 hover:shadow-sm"
                   >
                     <div className="flex items-center justify-between">
@@ -929,7 +923,6 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                         {formatNumber(sc.share, 1)}%
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-muted">{sc.desc}</p>
                   </button>
                 );
               })}
@@ -947,16 +940,9 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           >
             <section className="rounded-card border border-line bg-surface p-5 shadow-xs">
               <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <h2 className="text-xs font-bold tracking-wider text-ink uppercase">
-                    Chi tiết phát thải <span className="normal-case">(tấn CO₂e)</span>
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {selection.kind === "all"
-                      ? `Tổng hợp ${selectedWithLocalShare.length} nguồn phát thải (${formatTons(totalSelectedTons)} tấn CO₂e)`
-                      : `Hiển thị ${selectedWithLocalShare.length} mục đã chọn`}
-                  </p>
-                </div>
+                <h2 className="text-xs font-bold tracking-wider text-ink uppercase">
+                  Chi tiết phát thải <span className="normal-case">(tấn CO₂e)</span>
+                </h2>
                 {selection.kind !== "all" && (
                   <button
                     type="button"
@@ -1169,9 +1155,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                       </option>
                     ))}
                   </CustomSelect>
-                  <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-brand">
-                    ▾
-                  </span>
+                  <SelectChevron className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-brand" />
                 </div>
               </div>
             </div>

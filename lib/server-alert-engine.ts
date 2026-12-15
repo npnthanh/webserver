@@ -114,13 +114,13 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
   try {
     await ensureProjectSettingsTable();
     await fixMisclassifiedAlertCategories();
-    // Dự án "Tạm dừng": không sinh cảnh báo mới (dữ liệu vẫn ghi bình thường). Bật lại "Hoạt động" là đánh giá tiếp.
+    // Dự án "Bảo trì" hoặc "Tạm dừng": không sinh cảnh báo mới. Bật lại "Hoạt động" là đánh giá tiếp.
     const projRows = await (targetProjectId
       ? queryRows<Row>("SELECT id, status FROM projects WHERE id = ? LIMIT 1", [targetProjectId])
       : queryRows<Row>("SELECT id, status FROM projects ORDER BY id LIMIT 500")
     ).catch(() => [] as Row[]);
     const projectIds = projRows
-      .filter((r) => asString(r.status) !== "paused")
+      .filter((r) => !["paused", "maintenance"].includes(asString(r.status)))
       .map((r) => asString(r.id))
       .filter(Boolean);
 

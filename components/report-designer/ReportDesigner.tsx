@@ -24,6 +24,7 @@ import {
 } from "@/lib/report-design";
 import { printReportHtml, renderReportHtml, type ReportRenderData } from "@/lib/report-render";
 import { toast } from "@/lib/toast";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const BLOCK_MIME = "application/x-ems-report-block";
 const MOVE_MIME = "application/x-ems-report-move";
@@ -274,7 +275,7 @@ export function ReportDesigner<Id extends string>({
         ) : name ? (
           <span className="text-sm text-muted">{name}</span>
         ) : null}
-        <select
+        <CustomSelect
           value={reportId}
           aria-label="Loại báo cáo"
           onChange={(event) => {
@@ -289,8 +290,8 @@ export function ReportDesigner<Id extends string>({
               {designs[item.id] ? " ●" : ""}
             </option>
           ))}
-        </select>
-        <select
+        </CustomSelect>
+        <CustomSelect
           value=""
           aria-label="Chọn mẫu gợi ý"
           onChange={(event) => {
@@ -314,7 +315,7 @@ export function ReportDesigner<Id extends string>({
               {item.label}
             </option>
           ))}
-        </select>
+        </CustomSelect>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {reports.length > 1 ? (
             <button
@@ -405,12 +406,12 @@ export function ReportDesigner<Id extends string>({
             <button type="button" className={tool} onClick={undo} disabled={!past.length} title="Hoàn tác (Ctrl+Z)">↶</button>
             <button type="button" className={tool} onClick={redo} disabled={!future.length} title="Làm lại (Ctrl+Y)">↷</button>
             <Sep />
-            <select
+            <CustomSelect
               value=""
               aria-label="Cỡ chữ"
               title="Cỡ chữ vùng đang chọn"
               onChange={(event) => format("fontSize", event.target.value)}
-              className="h-8 rounded-md border border-line bg-surface px-1 text-xs outline-none"
+              className="h-8 rounded-md border border-line bg-surface px-2 text-xs outline-none"
             >
               <option value="">Cỡ chữ</option>
               {[7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 36].map((size) => (
@@ -418,7 +419,7 @@ export function ReportDesigner<Id extends string>({
                   {size}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
             <button type="button" className={`${tool} font-bold`} onClick={() => format("bold")} title="Đậm">B</button>
             <button type="button" className={`${tool} italic`} onClick={() => format("italic")} title="Nghiêng">I</button>
             <button type="button" className={`${tool} underline`} onClick={() => format("underline")} title="Gạch chân">U</button>
@@ -572,7 +573,7 @@ export function ReportDesigner<Id extends string>({
             <span className="font-semibold text-ink">Xem trước mẫu in</span>
             <span className="hidden text-xs text-muted xl:inline">{previewNote}</span>
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              <select
+              <CustomSelect
                 value={design.paper}
                 aria-label="Khổ giấy"
                 onChange={(event) => patchDesign({ paper: event.target.value as PaperId })}
@@ -583,7 +584,7 @@ export function ReportDesigner<Id extends string>({
                     {PAPERS[id].label}
                   </option>
                 ))}
-              </select>
+              </CustomSelect>
               <div className="inline-flex overflow-hidden rounded-lg border border-line">
                 {(["portrait", "landscape"] as const).map((item) => (
                   <button

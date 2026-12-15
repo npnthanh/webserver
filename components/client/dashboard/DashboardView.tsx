@@ -198,8 +198,24 @@ function Title({ children, right }: { children: ReactNode; right?: ReactNode }) 
 
 function More({ href, children, label }: { href: string; children: ReactNode; label?: string }) {
   return (
-    <Link href={href} aria-label={label} className="shrink-0 text-[13px] font-semibold text-brand hover:underline">
+    <Link
+      href={href}
+      aria-label={label}
+      className="group -my-1 -mr-2.5 inline-flex h-8 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[13px] font-semibold text-brand transition-colors hover:bg-brand-soft focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+    >
       {children}
+      <svg
+        className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
     </Link>
   );
 }
@@ -502,7 +518,7 @@ function DonutBlock({ config, context, href }: { config: DashboardConfig; contex
   const pct = donut.compare ? percentChange(data.total.value, data.prev.value) : null;
   return (
     <>
-      <Title right={<More href={href}>Chi tiết →</More>}>{donutDisplayTitle(donut.title, donut.groupBy, data.slices)}</Title>
+      <Title right={<More href={href}>Chi tiết</More>}>{donutDisplayTitle(donut.title, donut.groupBy, data.slices)}</Title>
       {data.problem ? (
         <Empty>{data.problem}</Empty>
       ) : (
@@ -618,7 +634,7 @@ function GhgBlock({ config, context, href }: { config: DashboardConfig; context:
     <Title
       right={
         <More href={href} label="Xem chi tiết khí nhà kính">
-          →
+          Chi tiết
         </More>
       }
     >
@@ -786,7 +802,7 @@ function AlertBlock({ list, base, href }: { list: DashList; base: DashboardBase;
     .slice(0, 12);
   return (
     <>
-      <Title right={<More href={href}>Xem tất cả →</More>}>{list.title}</Title>
+      <Title right={<More href={href}>Xem tất cả</More>}>{list.title}</Title>
       <div className="flex flex-wrap gap-2">
         <label className="flex h-10 flex-[1_1_220px] items-center gap-2 rounded-[10px] border border-line px-3 focus-within:border-brand">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" aria-hidden>

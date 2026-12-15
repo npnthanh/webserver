@@ -258,10 +258,6 @@ export function ClientShell({
           © {vietnamNow().year} {resolved.customer} • {site.name}
           {site.tagline ? ` – ${site.tagline}` : ""}
         </p>
-        <p className="hidden shrink-0 items-center gap-1.5 sm:flex">
-          <span className="h-2 w-2 rounded-full bg-band-normal" />
-          Dữ liệu thời gian thực
-        </p>
       </footer>
     </div>
   );

@@ -1,11 +1,12 @@
 "use client";
 
-import { SaveSelectionButton } from "@/components/client/ChartSelectionContext";
+import { PointSelectionBar, SaveSelectionButton } from "@/components/client/ChartSelectionContext";
 import { readChartSelections, saveChartSelections } from "@/lib/chart-selections";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChartTimeline } from "@/components/client/ChartTimeline";
 import { ChartDataTable, type ChartViewMode } from "@/components/client/ChartViewToolbar";
+import { useRefreshFeedback } from "@/components/client/RefreshFeedback";
 import { useChartSize } from "@/components/client/useChartSize";
 import { exportToExcel } from "@/lib/excel-export";
 import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
@@ -220,6 +221,8 @@ export function CostCharts() {
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
   const [utilitySamples, setUtilitySamples] = useState<ProjectGatewaySample[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
+  const refresh = useRefreshFeedback(() => setReloadKey((value) => value + 1));
+  const refreshDone = refresh.done;
   const [pointsOpen, setPointsOpen] = useState(false);
   const [range, setRange] = useState({ start: 0, end: 30 });
   const monthAligned = useRef(false);
@@ -295,11 +298,13 @@ export function CostCharts() {
     const isSameFilter = lastFilterKeyRef.current === filterKey;
     lastFilterKeyRef.current = filterKey;
     let active = true;
+    const requestedAt = Date.now();
     void loadProjectGatewayEnergySlots(projectId, span.from, span.to).then((summary) => {
       if (!active) return;
       setSlots((prev) =>
         isSameFilter && summary.slots.length === 0 && prev.length > 0 ? prev : summary.slots,
       );
+      refreshDone(requestedAt);
       if (filterTouched.current) return;
       if (summary.slots.length > 0) {
         monthAligned.current = true;
@@ -324,7 +329,7 @@ export function CostCharts() {
     return () => {
       active = false;
     };
-  }, [projectId, timeFilter, reloadKey]);
+  }, [projectId, timeFilter, reloadKey, refreshDone]);
 
   const isElectric = energy === "Điện";
 
@@ -595,16 +600,12 @@ export function CostCharts() {
       <aside
         className={`${
           pointsOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
-        } w-[min(270px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[270px]`}
+        } w-[min(280px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[280px] overflow-y-auto`}
       >
-        <div className="border-b border-line px-5 py-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h1 className="text-[18px] font-bold text-ink">Biểu Đồ Chi Phí</h1>
-              <p className="mt-1 text-xs font-semibold tracking-[0.14em] text-muted">
-                ANALYSIS CATEGORIES
-              </p>
-            </div>
+        {/* Đầu ngăn kéo chỉ cần trên điện thoại (để có nút đóng), giống trang Biểu đồ. */}
+        <div className="border-b border-line px-5 py-3 md:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-ink">Điểm đo</h2>
             <button
               type="button"
               onClick={() => setPointsOpen(false)}
@@ -616,21 +617,18 @@ export function CostCharts() {
           </div>
         </div>
 
-        <div className="px-4 py-3">
+        <div className="px-4 pt-3 md:pt-4">
           <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">
             LOẠI CHI PHÍ
           </p>
-          <div className="rounded-md border border-line bg-canvas px-3 py-2.5 text-sm font-medium text-ink-2">
+          <div className="flex h-9 items-center rounded-md border border-line bg-canvas px-3 text-sm font-medium text-ink-2">
             {costLabel(energy)}
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col px-4 pb-3">
-          <p className="mb-1 text-xs font-semibold tracking-[0.08em] text-muted">
+        <div className="flex flex-1 flex-col px-4 pt-4 pb-3">
+          <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">
             DANH SÁCH ĐIỂM ĐO · {energy.toUpperCase()}
-          </p>
-          <p className="mb-2 text-xs leading-4 text-muted">
-            Tick chọn điểm đo cần hiển thị tham số trên biểu đồ
           </p>
           <label className="relative mb-2 block">
             <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
@@ -640,38 +638,17 @@ export function CostCharts() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm điểm đo..."
-              className="h-9 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand transition-colors"
+              className="h-9 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand transition-colors"
             />
           </label>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
-            <span>Đã chọn {selectedPoints.length}/{filteredPoints.length}</span>
-            <span className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={selectAllVisible}
-                className="font-semibold text-brand hover:underline"
-              >
-                Chọn tất cả
-              </button>
-              <button
-                type="button"
-                onClick={clearSelection}
-                className="font-medium text-muted hover:underline"
-              >
-                Bỏ chọn
-              </button>
-              <SaveSelectionButton
-                variant="link"
-                onSave={async () => {
-                  const next = await saveChartSelections(projectId, {
-                    points: { [`cost:${energy}`]: selectedPoints.map((p) => p.id) },
-                  });
-                  setSavedPoints(next.points);
-                }}
-              />
-            </span>
-          </div>
-          <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          <PointSelectionBar
+            selected={selectedPoints.length}
+            total={filteredPoints.length}
+            allSelected={filteredPoints.every((p) => selectedIds.includes(p.id))}
+            onSelectAll={selectAllVisible}
+            onClear={clearSelection}
+          />
+          <ul className="min-h-[176px] flex-1 space-y-1 overflow-y-auto">
             {filteredPoints.length === 0 ? (
               <li className="py-8 text-center text-sm text-muted">
                 Không có điểm đo loại {energy}
@@ -682,9 +659,9 @@ export function CostCharts() {
                 return (
                   <li key={point.id}>
                     <label
-                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2.5 transition-colors ${
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors ${
                         checked
-                          ? "bg-brand text-white shadow-xs font-medium"
+                          ? "bg-brand text-white shadow-sm"
                           : "text-ink-2 hover:bg-canvas"
                       }`}
                     >
@@ -700,8 +677,8 @@ export function CostCharts() {
                       />
                       <span className="min-w-0 flex-1">
                         <span
-                          className={`block truncate text-[13px] font-semibold ${
-                            checked ? "text-white" : "text-ink"
+                          className={`block truncate text-[13px] font-medium ${
+                            checked ? "text-white" : "text-ink-2"
                           }`}
                         >
                           {index + 1}. {point.name}
@@ -720,17 +697,19 @@ export function CostCharts() {
               })
             )}
           </ul>
-        </div>
-
-        <div className="p-4">
-          <button
-            type="button"
-            onClick={() => setReloadKey((value) => value + 1)}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand-soft text-[13px] font-semibold text-brand hover:bg-emerald-100 transition-colors shadow-xs"
-          >
-            <RefreshIcon className="h-4 w-4" />
-            Làm mới dữ liệu
-          </button>
+          {filteredPoints.length ? (
+            <div className="mt-2 border-t border-line pt-3">
+              <SaveSelectionButton
+                variant="block"
+                onSave={async () => {
+                  const next = await saveChartSelections(projectId, {
+                    points: { [`cost:${energy}`]: selectedPoints.map((p) => p.id) },
+                  });
+                  setSavedPoints(next.points);
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       </aside>
 
@@ -821,8 +800,8 @@ export function CostCharts() {
                 <IconBtn label="Xuất Excel (.xlsx)" onClick={exportCsv}>
                   <SaveIcon className="h-4 w-4" />
                 </IconBtn>
-                <IconBtn label="Làm mới" onClick={() => setReloadKey((value) => value + 1)}>
-                  <RefreshIcon className="h-4 w-4" />
+                <IconBtn label="Làm mới" onClick={refresh.start} busy={refresh.refreshing}>
+                  <RefreshIcon className={`h-4 w-4 ${refresh.refreshing ? "animate-spin" : ""}`} />
                 </IconBtn>
               </div>
             </div>
@@ -1259,19 +1238,25 @@ function IconBtn({
   label,
   onClick,
   active = false,
+  busy = false,
 }: {
   children: React.ReactNode;
   label: string;
   onClick?: () => void;
   active?: boolean;
+  /** Đang chạy (nút Làm mới đang tải): khoá nút, đổi chú thích. */
+  busy?: boolean;
 }) {
   return (
     <button
       type="button"
-      title={label}
+      title={busy ? "Đang làm mới dữ liệu…" : label}
+      aria-label={busy ? "Đang làm mới dữ liệu" : label}
+      aria-busy={busy || undefined}
+      disabled={busy}
       onClick={onClick}
-      className={`flex h-8 w-8 items-center justify-center rounded-md ${
-        active ? "bg-subtle text-ink-2" : "text-muted hover:bg-subtle hover:text-ink-2"
+      className={`flex h-8 w-8 items-center justify-center rounded-md disabled:cursor-wait ${
+        busy ? "bg-brand-soft text-brand" : active ? "bg-subtle text-ink-2" : "text-muted hover:bg-subtle hover:text-ink-2"
       }`}
     >
       {children}

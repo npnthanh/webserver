@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type ReactNode } from "react";
 import { AddProjectForm, MeterTypeIcon } from "@/components/AddProjectForm";
 import { FormModal } from "@/components/ui/FormModal";
@@ -61,20 +62,22 @@ export function ProjectInfoView({ project }: { project: Project }) {
   const history = managerState?.history ?? [];
 
   return (
-    <div className="mx-auto max-w-[980px] p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">Thông tin dự án</h1>
-        {canEdit ? (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
-          >
-            <EditIcon className="h-4 w-4" />
-            Sửa
-          </button>
-        ) : null}
-      </div>
+    <div className={`${PAGE_CONTAINER} *:max-w-[980px]`}>
+      <PageHeader
+        title="Thông tin dự án"
+        actions={
+            canEdit ? (
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
+              >
+                <EditIcon className="h-4 w-4" />
+                Sửa
+              </button>
+            ) : null
+        }
+      />
 
       <div className="space-y-5">
         <Card title="Thông tin khách hàng">

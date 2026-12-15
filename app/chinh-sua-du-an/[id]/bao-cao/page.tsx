@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { PAGE_CONTAINER } from "@/components/ui/PageHeader";
 import { ProjectConfigHeader } from "@/components/ProjectConfigHeader";
 import { ReportConfigEditor } from "@/components/ReportConfigEditor";
 import { getProjectFromDb } from "@/lib/server-projects";
@@ -14,7 +15,7 @@ export default async function ProjectReportConfigPage({
   const project = await getProjectFromDb(id);
   if (!project) notFound();
   return (
-    <div className="mx-auto max-w-[1400px] p-6 lg:p-8">
+    <div className={PAGE_CONTAINER}>
       <ProjectConfigHeader project={project} />
       <ReportConfigEditor projectId={id} />
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type ReactNode } from "react";
 import { hydrateProjects, loadProjects, type Project } from "@/lib/projects";
 
@@ -23,12 +24,6 @@ export function ProjectConfigHeader({
   }, [project]);
 
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <p className="text-xs font-semibold tracking-wide text-muted">CẤU HÌNH DỰ ÁN</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink">{resolved.name}</h1>
-      </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+    <PageHeader title={resolved.name} description="Cấu hình dự án" actions={actions} />
   );
 }

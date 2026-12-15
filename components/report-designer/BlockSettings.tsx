@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { richLine, type BlockBorder, type DesignBlock, type TableColumn } from "@/lib/report-design";
 import type { ReportFieldDef } from "@/lib/report-config";
 import { toast } from "@/lib/toast";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const inputClass =
   "h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand";
@@ -81,12 +82,12 @@ function ColorInput({
 
 function BorderSelect({ value, onChange }: { value: BlockBorder | undefined; onChange: (value: BlockBorder) => void }) {
   return (
-    <select value={value ?? "none"} onChange={(event) => onChange(event.target.value as BlockBorder)} className={inputClass}>
+    <CustomSelect value={value ?? "none"} onChange={(event) => onChange(event.target.value as BlockBorder)} className={inputClass}>
       <option value="none">Không viền</option>
       <option value="all">Viền khung</option>
       <option value="top">Kẻ trên</option>
       <option value="bottom">Kẻ dưới</option>
-    </select>
+    </CustomSelect>
   );
 }
 
@@ -187,16 +188,16 @@ function TableColumns({
                     aria-label={`Tên cột ${field?.label ?? col.key}`}
                     className={`${inputClass} min-w-0 flex-1`}
                   />
-                  <select
+                  <CustomSelect
                     value={col.align ?? field?.align ?? "left"}
                     onChange={(event) => patch({ align: event.target.value as TableColumn["align"] })}
                     aria-label="Canh lề cột"
-                    className={`${inputClass} w-16 px-1`}
+                    className={`${inputClass} w-20`}
                   >
                     <option value="left">Trái</option>
                     <option value="center">Giữa</option>
                     <option value="right">Phải</option>
-                  </select>
+                  </CustomSelect>
                   <button type="button" onClick={() => move(index, index - 1)} disabled={index === 0} title="Lên" className="px-0.5 text-muted disabled:opacity-30">
                     ↑
                   </button>
@@ -260,7 +261,7 @@ export function BlockSettings({
       {block.type === "columns" ? (
         <>
           <Setting label="Số cột">
-            <select
+            <CustomSelect
               value={block.cells.length}
               onChange={(event) => {
                 const count = Number(event.target.value);
@@ -277,7 +278,7 @@ export function BlockSettings({
                   {count}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </Setting>
           {block.cells.map((cell, index) => {
             const patch = (next: Partial<typeof cell>) =>
@@ -322,14 +323,14 @@ export function BlockSettings({
       {block.type === "table" ? (
         <>
           <Setting label="Dữ liệu">
-            <select
+            <CustomSelect
               value={block.source}
               onChange={(event) => onChange({ ...block, source: event.target.value === "detail" ? "detail" : "summary" })}
               className={inputClass}
             >
               <option value="summary">Bảng tổng hợp</option>
               <option value="detail">Bảng chi tiết</option>
-            </select>
+            </CustomSelect>
           </Setting>
           <Setting label="Tiêu đề">
             <input value={block.title} maxLength={200} onChange={(event) => onChange({ ...block, title: event.target.value })} className={`${inputClass} w-52`} />
@@ -353,7 +354,7 @@ export function BlockSettings({
       {block.type === "signatures" ? (
         <>
           <Setting label="Số ô ký">
-            <select
+            <CustomSelect
               value={block.items.length}
               onChange={(event) => {
                 const count = Number(event.target.value);
@@ -372,7 +373,7 @@ export function BlockSettings({
                   {count}
                 </option>
               ))}
-            </select>
+            </CustomSelect>
           </Setting>
           <Setting label="Chiều cao chỗ ký">
             <NumberInput value={block.height} min={0} max={200} onChange={(height) => onChange({ ...block, height })} />
@@ -401,18 +402,18 @@ export function BlockSettings({
             <NumberInput value={block.width} min={10} max={1000} onChange={(width) => onChange({ ...block, width })} />
           </Setting>
           <Setting label="Vị trí">
-            <select value={block.align} onChange={(event) => onChange({ ...block, align: event.target.value as "left" | "center" | "right" })} className={inputClass}>
+            <CustomSelect value={block.align} onChange={(event) => onChange({ ...block, align: event.target.value as "left" | "center" | "right" })} className={inputClass}>
               <option value="left">Trái</option>
               <option value="center">Giữa</option>
               <option value="right">Phải</option>
-            </select>
+            </CustomSelect>
           </Setting>
         </>
       ) : null}
       {block.type === "divider" ? (
         <>
           <Setting label="Kiểu">
-            <select
+            <CustomSelect
               value={block.style}
               onChange={(event) => onChange({ ...block, style: event.target.value as typeof block.style })}
               className={inputClass}
@@ -421,7 +422,7 @@ export function BlockSettings({
               <option value="dashed">Nét đứt</option>
               <option value="dotted">Chấm</option>
               <option value="double">Kẻ đôi</option>
-            </select>
+            </CustomSelect>
           </Setting>
           <Setting label="Dày">
             <NumberInput value={block.thickness} min={1} max={10} onChange={(thickness) => onChange({ ...block, thickness })} />

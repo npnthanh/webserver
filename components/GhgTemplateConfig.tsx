@@ -1,8 +1,11 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { EmissionTabs } from "@/components/EmissionTabs";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { DeleteButton } from "@/components/ui/DeleteButton";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormModal, modalButton } from "@/components/ui/FormModal";
 import {
@@ -222,20 +225,21 @@ export function GhgTemplateConfig() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
-      <div>
-        <EmissionTabs />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Công thức phát thải</h1>
-        <button
-          type="button"
-          onClick={openNew}
-          className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover"
-        >
-          + Thêm công thức
-        </button>
-      </div>
+    <div className={`${PAGE_CONTAINER} space-y-6`}>
+      <PageHeader
+        title="Công thức phát thải"
+        actions={
+          <button
+            type="button"
+            onClick={openNew}
+            className={BTN_PRIMARY}
+          >
+            <span className="text-base leading-none font-bold">+</span>
+            Thêm công thức
+          </button>
+        }
+      />
+      <EmissionTabs />
 
       <FormModal
         open={formOpen}
@@ -331,14 +335,10 @@ export function GhgTemplateConfig() {
                       </td>
                       <td className="px-3 py-2 text-right">
                         {variable.key !== "A" ? (
-                          <button
-                            type="button"
+                          <DeleteButton
+                            label={`Xóa cột ${variable.key}`}
                             onClick={() => patch({ variables: draft.variables.filter((item) => item.key !== variable.key) })}
-                            className="h-8 rounded-lg px-2 text-xs font-semibold text-rose-500 hover:bg-rose-50"
-                            aria-label={`Xóa cột ${variable.key}`}
-                          >
-                            Xóa
-                          </button>
+                          />
                         ) : null}
                       </td>
                     </tr>
@@ -411,14 +411,10 @@ export function GhgTemplateConfig() {
                         placeholder="43 215"
                       />
                       <input className="input h-9" value={row.unit} onChange={(e) => update({ unit: e.target.value })} placeholder="kJ/kg" />
-                      <button
-                        type="button"
+                      <DeleteButton
+                        label="Xóa hệ số nhân"
                         onClick={() => patch({ multipliers: draft.multipliers.filter((item) => item.id !== row.id) })}
-                        className="h-9 rounded-lg px-2 text-xs font-semibold text-rose-500 hover:bg-rose-50"
-                        aria-label="Xóa hệ số nhân"
-                      >
-                        Xóa
-                      </button>
+                      />
                     </div>
                   );
                 })}
@@ -520,16 +516,25 @@ export function GhgTemplateConfig() {
                         <button
                           type="button"
                           onClick={() => openEdit(template)}
-                          className="h-8 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
+                          title="Sửa"
+                          aria-label={`Sửa ${template.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-canvas hover:text-ink"
                         >
-                          Sửa
+                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                            <path d="m15 5 4 4" />
+                          </svg>
                         </button>
                         <button
                           type="button"
                           onClick={() => setToDelete(template)}
-                          className="h-8 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                          title="Xóa"
+                          aria-label={`Xóa ${template.name}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                         >
-                          Xóa
+                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                          </svg>
                         </button>
                       </div>
                     </td>

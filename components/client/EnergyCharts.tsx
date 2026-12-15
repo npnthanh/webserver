@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChartTimeline } from "@/components/client/ChartTimeline";
 import { ChartDataTable } from "@/components/client/ChartViewToolbar";
+import { RefreshingContext, useRefreshFeedback } from "@/components/client/RefreshFeedback";
 import { useChartSize } from "@/components/client/useChartSize";
 import {
   DEFAULT_TIME_FILTER,
@@ -17,7 +18,7 @@ import {
 import { FrequencyChart } from "@/components/client/FrequencyChart";
 import { HarmonicsChart } from "@/components/client/HarmonicsChart";
 import { PowerChart, PowerFactorChart } from "@/components/client/PowerChart";
-import { ChartSelectionContext, SaveSelectionButton, useChartSelections } from "@/components/client/ChartSelectionContext";
+import { ChartSelectionContext, PointSelectionBar, SaveSelectionButton, useChartSelections } from "@/components/client/ChartSelectionContext";
 import {
   readChartSelections,
   saveChartSelections,
@@ -596,10 +597,12 @@ export function EnergyCharts() {
   // Tự làm mới nhẹ: lần tải đầy đủ gần nhất + mẫu đang hiển thị (để chỉ xin phần mẫu mới).
   const lastFullLoadRef = useRef<{ key: string; at: number; reloadTick: number }>({ key: "", at: 0, reloadTick: -1 });
   const samplesRef = useRef<ProjectGatewaySample[]>([]);
-  const handleRefresh = () => {
+  const refresh = useRefreshFeedback(() => {
     setReloadTick((value) => value + 1);
     setLivePollTick((value) => value + 1);
-  };
+  });
+  const handleRefresh = refresh.start;
+  const refreshDone = refresh.done;
 
   useEffect(() => {
     const tick = () => {
@@ -668,6 +671,7 @@ export function EnergyCharts() {
     let active = true;
     const fullKey = `${filterKey}:${slotInterval}`;
     const now = Date.now();
+    const requestedAt = now;
     const sinceFull = now - lastFullLoadRef.current.at;
     const manualReload = lastFullLoadRef.current.reloadTick !== reloadTick;
     const autoRefresh = isSameFilter && lastFullLoadRef.current.key === fullKey && !manualReload;
@@ -720,6 +724,7 @@ export function EnergyCharts() {
             isSameFilter && slotSummary.slots.length === 0 && prev.length > 0 ? prev : slotSummary.slots,
           );
           if (!isSameFilter) setDailyRows([]);
+          refreshDone(requestedAt);
         },
       );
     } else {
@@ -740,6 +745,7 @@ export function EnergyCharts() {
         setEnergySlots((prev) =>
           isSameFilter && slotSummary.slots.length === 0 && prev.length > 0 ? prev : slotSummary.slots,
         );
+        refreshDone(requestedAt);
         if (filterTouched.current || gatewayMonthAligned.current || !summary.latest) return;
         const parts = vietnamFromStored(summary.latest.at);
         gatewayMonthAligned.current = true;
@@ -750,7 +756,7 @@ export function EnergyCharts() {
     return () => {
       active = false;
     };
-  }, [projectId, timeFilter, reloadTick, livePollTick, slotInterval]);
+  }, [projectId, timeFilter, reloadTick, livePollTick, slotInterval, refreshDone]);
 
   const pointsForEnergy = useMemo(
     () => allPoints.filter((p) => p.energy === energy),
@@ -1121,6 +1127,7 @@ export function EnergyCharts() {
   }
 
   return (
+    <RefreshingContext.Provider value={refresh.refreshing}>
     <ChartSelectionContext.Provider value={chartSelectionValue}>
       <div className="flex h-full min-h-0 bg-canvas">
         {pointsOpen ? (
@@ -1134,16 +1141,12 @@ export function EnergyCharts() {
         <aside
           className={`${
             pointsOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
-          } w-[min(280px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[280px]`}
+          } w-[min(280px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[280px] overflow-y-auto`}
         >
-          <div className="border-b border-line px-4 py-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">Điểm đo trên sơ đồ</h2>
-                <p className="mt-0.5 text-xs leading-4 text-muted">
-                  Tick chọn vị trí điểm đo (cùng danh sách Cấu hình / Sơ đồ) để hiển thị trên biểu đồ
-                </p>
-              </div>
+          {/* Đầu ngăn kéo chỉ cần trên điện thoại (để có nút đóng); màn rộng bắt đầu thẳng bằng danh sách. */}
+          <div className="border-b border-line px-5 py-3 md:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-ink">Điểm đo</h2>
               <button
                 type="button"
                 onClick={() => setPointsOpen(false)}
@@ -1154,7 +1157,7 @@ export function EnergyCharts() {
               </button>
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col px-4 py-3">
+          <div className="flex flex-1 flex-col px-4 py-3 md:pt-4">
             <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">
               DANH SÁCH ĐIỂM ĐO · {energy.toUpperCase()}
             </p>
@@ -1169,32 +1172,14 @@ export function EnergyCharts() {
                 className="h-9 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand"
               />
             </label>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
-              <span>
-                Đã chọn {selectedPoints.length}/{filteredPoints.length}
-              </span>
-              <span className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={selectAllVisible}
-                  className="font-medium text-brand hover:underline"
-                >
-                  Chọn tất cả
-                </button>
-                <button
-                  type="button"
-                  onClick={clearSelection}
-                  className="font-medium text-muted hover:underline"
-                >
-                  Bỏ chọn
-                </button>
-                <SaveSelectionButton
-                  variant="link"
-                  onSave={() => chartSelectionValue.save({ points: { [`energy:${energy}`]: selectedPoints.map((p) => p.id) } })}
-                />
-              </span>
-            </div>
-            <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+            <PointSelectionBar
+              selected={selectedPoints.length}
+              total={filteredPoints.length}
+              allSelected={filteredPoints.every((p) => selectedIds.includes(p.id))}
+              onSelectAll={selectAllVisible}
+              onClear={clearSelection}
+            />
+            <ul className="min-h-[176px] flex-1 space-y-1 overflow-y-auto">
               {filteredPoints.length === 0 ? (
                 <li className="py-8 text-center text-sm text-muted">
                   Không có điểm đo loại {energy}. Thêm tại Cấu hình → Cụm điểm đo.
@@ -1243,6 +1228,14 @@ export function EnergyCharts() {
                 })
               )}
             </ul>
+            {filteredPoints.length ? (
+              <div className="mt-2 border-t border-line pt-3">
+                <SaveSelectionButton
+                  variant="block"
+                  onSave={() => chartSelectionValue.save({ points: { [`energy:${energy}`]: selectedPoints.map((p) => p.id) } })}
+                />
+              </div>
+            ) : null}
           </div>
         </aside>
 
@@ -1433,8 +1426,8 @@ export function EnergyCharts() {
                       >
                         <TableIcon className="h-4 w-4" />
                       </IconBtn>
-                      <IconBtn label="Làm mới" onClick={handleRefresh}>
-                        <RefreshIcon className="h-4 w-4" />
+                      <IconBtn label="Làm mới" onClick={handleRefresh} busy={refresh.refreshing}>
+                        <RefreshIcon className={`h-4 w-4 ${refresh.refreshing ? "animate-spin" : ""}`} />
                       </IconBtn>
                       </div>
                     </div>
@@ -1618,8 +1611,8 @@ export function EnergyCharts() {
                   <IconBtn label="Bảng dữ liệu" active={view === "table"} onClick={() => setView("table")}>
                     <TableIcon className="h-4 w-4" />
                   </IconBtn>
-                  <IconBtn label="Làm mới" onClick={handleRefresh}>
-                    <RefreshIcon className="h-4 w-4" />
+                  <IconBtn label="Làm mới" onClick={handleRefresh} busy={refresh.refreshing}>
+                    <RefreshIcon className={`h-4 w-4 ${refresh.refreshing ? "animate-spin" : ""}`} />
                   </IconBtn>
                 </div>
               </div>
@@ -1735,6 +1728,7 @@ export function EnergyCharts() {
         </div>
       </div>
     </ChartSelectionContext.Provider>
+    </RefreshingContext.Provider>
   );
 }
 
@@ -2162,19 +2156,25 @@ function IconBtn({
   label,
   onClick,
   active = false,
+  busy = false,
 }: {
   children: React.ReactNode;
   label: string;
   onClick?: () => void;
   active?: boolean;
+  /** Đang chạy (nút Làm mới đang tải): khoá nút, đổi chú thích. */
+  busy?: boolean;
 }) {
   return (
     <button
       type="button"
-      title={label}
+      title={busy ? "Đang làm mới dữ liệu…" : label}
+      aria-label={busy ? "Đang làm mới dữ liệu" : label}
+      aria-busy={busy || undefined}
+      disabled={busy}
       onClick={onClick}
-      className={`flex h-8 w-8 items-center justify-center rounded-md ${
-        active ? "bg-subtle text-ink-2" : "text-muted hover:bg-subtle hover:text-ink-2"
+      className={`flex h-8 w-8 items-center justify-center rounded-md disabled:cursor-wait ${
+        busy ? "bg-brand-soft text-brand" : active ? "bg-subtle text-ink-2" : "text-muted hover:bg-subtle hover:text-ink-2"
       }`}
     >
       {children}

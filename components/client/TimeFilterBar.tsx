@@ -20,6 +20,7 @@ import {
   vietnamFromStored,
   vietnamNow,
 } from "@/lib/vietnam-time";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 
 export type TimeFilterMode = "day" | "month" | "year" | "custom_date";
 export type CustomDateMode = "single" | "range";
@@ -624,26 +625,26 @@ function TimePicker({
   onChange: (time: string) => void;
 }) {
   const selectClass =
-    "h-8 min-w-0 flex-1 cursor-pointer rounded-lg border border-line bg-surface px-1 text-center tabular-nums text-xs font-bold text-ink outline-none focus:border-brand";
+    "h-8 min-w-0 flex-1 cursor-pointer rounded-lg border border-line bg-surface px-2 tabular-nums text-xs font-bold text-ink outline-none focus:border-brand";
   return (
     <div>
       <span className="mb-1 block text-xs font-semibold tracking-wider text-muted uppercase">{label}</span>
       <div className="flex items-center gap-1">
-        <select value={hour} onChange={(e) => onChange(`${e.target.value}:${minute}`)} aria-label={`${label} - giờ`} className={selectClass}>
+        <CustomSelect value={hour} onChange={(e) => onChange(`${e.target.value}:${minute}`)} aria-label={`${label} - giờ`} className={selectClass}>
           {HOURS_24.map((h) => (
             <option key={h} value={h}>
               {h}
             </option>
           ))}
-        </select>
+        </CustomSelect>
         <span className="tabular-nums font-bold text-muted">:</span>
-        <select value={minute} onChange={(e) => onChange(`${hour}:${e.target.value}`)} aria-label={`${label} - phút`} className={selectClass}>
+        <CustomSelect value={minute} onChange={(e) => onChange(`${hour}:${e.target.value}`)} aria-label={`${label} - phút`} className={selectClass}>
           {MINUTES_60.map((m) => (
             <option key={m} value={m}>
               {m}
             </option>
           ))}
-        </select>
+        </CustomSelect>
       </div>
     </div>
   );

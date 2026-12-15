@@ -18,7 +18,7 @@ export function DeleteButton({
   size?: "md" | "sm";
 }) {
   const box = size === "sm" ? "h-7 w-7 rounded-md" : "h-9 w-9 rounded-control";
-  const icon = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4";
+  const icon = size === "sm" ? "h-3 w-3" : "h-3.5 w-3.5";
   return (
     <button
       type="button"
@@ -31,7 +31,7 @@ export function DeleteButton({
     >
       <svg viewBox="0 0 24 24" className={icon} fill="none" aria-hidden>
         <path
-          d="M5 7h14M10 11v6M14 11v6M9 7V5h6v2M7 7l1 12h8l1-12"
+          d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"
           stroke="currentColor"
           strokeWidth="1.8"
           strokeLinecap="round"

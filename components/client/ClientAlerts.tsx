@@ -14,11 +14,9 @@ import {
   type AlertEvent,
 } from "@/lib/alert-events";
 import {
-  DEFAULT_NOTIFICATION_CHANNELS,
   normalizeAlertConfig,
   resolveConfiguredSeverity,
   type AlertConfig,
-  type NotificationChannelsConfig,
   ruleThresholdsForPoint,
 } from "@/lib/alert-config";
 import { hydrateClientMeters, loadClientMeters } from "@/lib/client-meters";
@@ -160,9 +158,6 @@ function dbAlertToItem(event: AlertEvent, config: AlertConfig): AlertItem {
 
 export function ClientAlerts({ project }: { project: Project }) {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
-  const [notificationsConfig, setNotificationsConfig] = useState<NotificationChannelsConfig>(
-    DEFAULT_NOTIFICATION_CHANNELS,
-  );
   const [search, setSearch] = useState("");
   const [selectedMonth, setSelectedMonth] = useState<string>(() => vietnamNow().monthKey);
   const [monthAligned, setMonthAligned] = useState(false);
@@ -170,17 +165,16 @@ export function ClientAlerts({ project }: { project: Project }) {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedPoint, setSelectedPoint] = useState<string>("all");
   const [selectedDelivery, setSelectedDelivery] = useState<string>("all");
-  const [liveMode, setLiveMode] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
 
+  // Nhật ký luôn tự cập nhật mỗi 8 giây.
   useEffect(() => {
-    if (!liveMode) return;
     const timer = window.setInterval(() => {
       setReloadTick((v) => v + 1);
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [liveMode]);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -197,7 +191,6 @@ export function ClientAlerts({ project }: { project: Project }) {
           settingsRec.alertsConfig,
           settingsRec.alertConfig,
         );
-        setNotificationsConfig(userConfig.notifications);
         const source = events.length ? events : loadAlertEvents(project.id);
         const dbItems = source.map((event) => dbAlertToItem(event, userConfig));
 
@@ -380,7 +373,7 @@ export function ClientAlerts({ project }: { project: Project }) {
         { header: "Giá trị thực tế", width: 16 },
         { header: "Ngưỡng cài đặt", width: 18 },
         { header: "Đơn vị", width: 10 },
-        { header: "Trạng thái gửi (Zalo / Telegram)", width: 32 },
+        { header: "Trạng thái gửi", width: 32 },
         { header: "Nội dung cảnh báo", width: 42 },
       ],
       rows: filteredAlerts.map((a) => {
@@ -416,39 +409,16 @@ export function ClientAlerts({ project }: { project: Project }) {
               <AlertBellIcon className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-base font-bold tracking-tight text-ink sm:text-xl">
-                Nhật Ký Cảnh Báo<span className="hidden sm:inline"> Hệ Thống · {monthLabel}</span>
+              <h1 className="text-xl font-bold text-ink">
+                Nhật ký cảnh báo<span className="hidden sm:inline"> hệ thống · {monthLabel}</span>
               </h1>
-              <p className="mt-0.5 text-xs text-muted">
-                <span className="sm:hidden">{monthLabel}</span>
-                <span className="hidden sm:inline">
-                  Thời điểm phát sinh cảnh báo trong tháng và trạng thái gửi thông báo qua Zalo / Telegram
-                </span>
-              </p>
+              {/* Điện thoại: tiêu đề ngắn nên ghi tháng ở dòng dưới. */}
+              <p className="mt-0.5 text-xs text-muted sm:hidden">{monthLabel}</p>
             </div>
           </div>
 
-          {/* Điện thoại: 3 nút chia đều một hàng, chữ ngắn */}
-          <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>*]:min-w-0 [&>*]:justify-center">
-            {/* Live Mode Toggle */}
-            <button
-              type="button"
-              onClick={() => setLiveMode(!liveMode)}
-              className={`inline-flex h-9 items-center gap-2 rounded-xl border px-2.5 sm:px-3 text-xs font-semibold transition-all ${
-                liveMode
-                  ? "border-brand/30 bg-brand-soft/80 text-brand shadow-xs"
-                  : "border-line bg-surface text-ink-2 hover:bg-canvas"
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  liveMode ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
-                }`}
-              />
-              <span className="truncate sm:hidden">{liveMode ? "Tự cập nhật" : "Tạm dừng"}</span>
-              <span className="hidden sm:inline">{liveMode ? "Tự động cập nhật" : "Tạm dừng cập nhật"}</span>
-            </button>
-
+          {/* Điện thoại: 2 nút chia đều một hàng, chữ ngắn */}
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>*]:min-w-0 [&>*]:justify-center">
             {/* Nút Cấu hình ngưỡng & kênh gửi */}
             <Link
               href={`/du-an/${project.id}/cau-hinh?tab=alerts`}
@@ -611,30 +581,6 @@ export function ClientAlerts({ project }: { project: Project }) {
             </div>
           </div>
 
-          {/* Tóm tắt kênh nhận đang bật */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-            <span>Kênh nhận đang bật:</span>
-            {notificationsConfig.zaloEnabled ? (
-              <span className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 font-semibold text-blue-700">
-                Zalo ({notificationsConfig.zaloRecipient || "Zalo OA"})
-              </span>
-            ) : null}
-            {notificationsConfig.telegramEnabled ? (
-              <span className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 font-semibold text-sky-700">
-                Telegram ({notificationsConfig.telegramChatId || "@ems_alert_bot"})
-              </span>
-            ) : null}
-            {notificationsConfig.emailEnabled && notificationsConfig.emailRecipient ? (
-              <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800">
-                Email ({notificationsConfig.emailRecipient})
-              </span>
-            ) : null}
-            {!notificationsConfig.zaloEnabled &&
-            !notificationsConfig.telegramEnabled &&
-            !notificationsConfig.emailEnabled ? (
-              <span className="text-muted">Chưa bật kênh nhận</span>
-            ) : null}
-          </div>
         </div>
       </div>
 
@@ -750,7 +696,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                   <th className="px-3 py-3.5">Thông số vượt ngưỡng</th>
                   <th className="px-3 py-3.5">Giá trị đo / Ngưỡng</th>
                   <th className="px-3 py-3.5">Nội dung cảnh báo</th>
-                  <th className="px-4 py-3.5">Trạng thái gửi (Zalo / Telegram)</th>
+                  <th className="px-4 py-3.5">Trạng thái gửi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">

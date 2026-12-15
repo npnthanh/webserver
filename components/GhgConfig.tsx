@@ -39,6 +39,7 @@ import {
   loadClientMeters,
   type ClientMeter,
 } from "@/lib/client-meters";
+import { SelectChevron } from "@/components/ui/SelectChevron";
 
 type InputMethod = GhgInputMethod;
 type EmissionSource = GhgEmissionSource;
@@ -671,7 +672,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       </option>
                     ))}
                   </CustomSelect>
-                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                  <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
                 </div>
                 {selectedMeter ? (
                   <div className="mt-3 grid gap-2 rounded-xl border border-brand/15 bg-brand-soft/60 p-3 text-xs sm:grid-cols-3">
@@ -714,7 +715,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       </option>
                     ))}
                   </CustomSelect>
-                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                  <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
                 </div>
                 {templateId ? (
                   <div className="mt-3 grid gap-2 rounded-xl border border-brand/15 bg-brand-soft/60 p-3 text-xs sm:grid-cols-2">
@@ -804,7 +805,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     </option>
                   ))}
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
               </div>
               {selectedGroup ? (
                 <div className="mt-2 rounded-lg bg-canvas px-3 py-2 text-xs">
@@ -1278,26 +1279,6 @@ function UploadIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-
-function ChevronIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M7 10l5 5 5-5"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-
-
-
-
-
 
 function EditIcon({ className }: { className?: string }) {
   return (

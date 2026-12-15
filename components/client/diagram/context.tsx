@@ -4,7 +4,8 @@ import { createContext, useContext } from "react";
 
 type DiagramActions = {
   openSettings: (nodeId: string) => void;
-  refreshLive: () => void;
+  /** Tải lại số liệu mới nhất; trả true khi thành công (đã tự báo kết quả bằng thông báo). */
+  refreshLive: () => Promise<boolean>;
   /** Đổi nhãn nguồn cấp (chuỗi rỗng = về mặc định). */
   renameSource: (label: string) => void;
   /** Đổi nhãn thanh cái (chuỗi rỗng = về mặc định). */
@@ -13,7 +14,7 @@ type DiagramActions = {
 
 export const DiagramActionsContext = createContext<DiagramActions>({
   openSettings: () => {},
-  refreshLive: () => {},
+  refreshLive: async () => false,
   renameSource: () => {},
   renameBusbar: () => {},
 });

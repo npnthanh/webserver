@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -37,6 +38,7 @@ import {
   type MeterTypeDef,
   type MeterTypeIconId,
 } from "@/lib/meter-types";
+import { SelectChevron } from "@/components/ui/SelectChevron";
 
 function nextRecipient(): AlertRecipient {
   return {
@@ -267,14 +269,9 @@ export function AddProjectForm({
   }
 
   return (
-    <div className={inModal ? "" : "mx-auto max-w-[980px] p-4 sm:p-6 lg:p-8"}>
-      {inModal ? null : (
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">
-          {initialProject ? "Sửa thông tin dự án" : "Tạo dự án mới"}
-        </h1>
-      </div>
-      )}
+    <div className={inModal ? "" : PAGE_CONTAINER}>
+      {inModal ? null : <PageHeader title={initialProject ? "Sửa thông tin dự án" : "Tạo dự án mới"} />}
+      <div className={inModal ? "" : "max-w-[980px]"}>
 
       <form
         className="space-y-5"
@@ -324,7 +321,7 @@ export function AddProjectForm({
                     </option>
                   ))}
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
               </div>
               {managersError ? <p className="mt-1.5 text-xs text-red-500">{managersError}</p> : null}
               {managerState && managerState.accounts.length === 0 && canAssignManagers ? (
@@ -382,15 +379,8 @@ export function AddProjectForm({
                   <option value="maintenance">Bảo trì</option>
                   <option value="paused">Tạm dừng</option>
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
               </div>
-              <span className="mt-1 block text-xs text-muted">
-                {status === "paused"
-                  ? "Tạm dừng: vẫn ghi số liệu, nhưng không phát sinh cảnh báo mới và không gửi thông báo."
-                  : status === "maintenance"
-                    ? "Bảo trì: chỉ là nhãn hiển thị, dự án vẫn chạy và cảnh báo bình thường."
-                    : "Hoạt động: ghi số liệu, phát sinh cảnh báo và gửi thông báo bình thường."}
-              </span>
             </Field>
           </div>
 
@@ -419,7 +409,7 @@ export function AddProjectForm({
                   )}
                 </div>
                 <div className="min-w-[220px] flex-1">
-                  <label className="inline-flex h-9 cursor-pointer items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas">
+                  <label className="relative inline-flex h-9 cursor-pointer items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas">
                     Chọn logo công ty
                     <input
                       type="file"
@@ -680,6 +670,7 @@ export function AddProjectForm({
         }}
         onCancel={() => setRecipientToDelete(null)}
       />
+      </div>
     </div>
   );
 }
@@ -759,14 +750,6 @@ function CheckIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path d="M5 12.5 10 17.5 19 7.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ChevronIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

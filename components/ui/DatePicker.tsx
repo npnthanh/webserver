@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { formatCivilDate, vietnamNow } from "@/lib/vietnam-time";
 
 /**
@@ -13,14 +14,18 @@ export const PICKER_PANEL_CLASS = "rounded-xl border border-line bg-surface p-3 
 
 export const WEEKDAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
-/** Mở/đóng một bảng nổi: bấm ra ngoài hoặc Esc thì đóng. */
+/** Mở/đóng một bảng nổi: bấm ra ngoài hoặc Esc thì đóng. Bảng nổi vẽ ra ngoài (portal) thì gắn `panelRef`. */
 export function usePopover<T extends HTMLElement = HTMLDivElement>() {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<T>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      // Danh sách xổ của CustomSelect (vd chọn giờ/phút) được portal ra body: bấm vào đó không tính là bấm ra ngoài.
+      if (target instanceof Element && target.closest('[role="listbox"]')) return;
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -32,7 +37,7 @@ export function usePopover<T extends HTMLElement = HTMLDivElement>() {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  return { open, setOpen, rootRef };
+  return { open, setOpen, rootRef, panelRef };
 }
 
 function msToCivilDay(ms: number) {
@@ -81,6 +86,8 @@ export function CalendarSmallIcon({ className }: { className?: string }) {
     </svg>
   );
 }
+
+const PANEL_WIDTH = 268;
 
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
@@ -195,10 +202,44 @@ export function DatePicker({
   align?: "left" | "right" | "center";
   icon?: ReactNode;
 }) {
-  const { open, setOpen, rootRef } = usePopover();
+  const { open, setOpen, rootRef, panelRef } = usePopover();
   const day = value.slice(0, 10);
-  const position =
-    align === "right" ? "right-0" : align === "center" ? "left-1/2 -translate-x-1/2" : "left-0";
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+
+  // Lịch vẽ nổi trên cùng màn hình (portal, position fixed) để không bị khung cuộn của hộp thoại
+  // hay thanh nút cuối form che mất; thiếu chỗ phía dưới thì lật lên trên ô ngày.
+  const updatePosition = useCallback(() => {
+    const trigger = rootRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(PANEL_WIDTH, vw - 16);
+    const height = panelRef.current?.offsetHeight ?? 330;
+    const wanted =
+      align === "right" ? rect.right - width : align === "center" ? rect.left + rect.width / 2 - width / 2 : rect.left;
+    const left = Math.max(8, Math.min(wanted, vw - width - 8));
+    // Ưu tiên dưới ô ngày, rồi trên; cả hai không đủ chỗ (màn hình thấp) thì đẩy vào trong màn hình.
+    const below = rect.bottom + 6;
+    const aboveTop = rect.top - 6 - height;
+    const top =
+      below + height <= vh - 8 ? below : aboveTop >= 8 ? aboveTop : Math.max(8, vh - height - 8);
+    setCoords({ top, left });
+  }, [align, rootRef, panelRef]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePosition();
+    // Lần 2 sau khi lịch đã vẽ để dùng chiều cao thật.
+    const frame = requestAnimationFrame(updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    window.addEventListener("resize", updatePosition);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [open, updatePosition]);
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
@@ -228,8 +269,19 @@ export function DatePicker({
           className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
         />
       ) : null}
-      {open ? (
-        <div className={`absolute top-full z-50 mt-1.5 w-[268px] ${position} ${PICKER_PANEL_CLASS}`}>
+      {open && typeof document !== "undefined"
+        ? createPortal(
+        <div
+          ref={panelRef}
+          style={{
+            position: "fixed",
+            top: coords?.top ?? -9999,
+            left: coords?.left ?? -9999,
+            width: `min(${PANEL_WIDTH}px, calc(100vw - 16px))`,
+            visibility: coords ? undefined : "hidden",
+          }}
+          className={`z-[9999] font-sans ${PICKER_PANEL_CLASS}`}
+        >
           <DayCalendar
             value={day}
             min={min?.slice(0, 10)}
@@ -247,8 +299,10 @@ export function DatePicker({
                 : undefined
             }
           />
-        </div>
-      ) : null}
+        </div>,
+        document.body,
+      )
+        : null}
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { BTN_SOFT } from "@/components/ui/buttons";
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Pagination, usePageSize } from "@/components/ui/Pagination";
@@ -120,7 +122,7 @@ export function GatewayConsole() {
   const [configError, setConfigError] = useState("");
   const [savingConfig, setSavingConfig] = useState(false);
 
-  async function load(options?: { silent?: boolean }) {
+  async function load(options?: { silent?: boolean }): Promise<boolean> {
     if (!options?.silent) setState((current) => ({ ...current, loading: true, error: "" }));
     try {
       const { page, size } = rejectPaging.current;
@@ -130,14 +132,49 @@ export function GatewayConsole() {
       const payload = (await response.json()) as GatewayConsoleData & { error?: string };
       if (!response.ok) throw new Error(payload.error || "Không thể tải dữ liệu gateway.");
       setState({ data: payload, error: "", loading: false });
+      return true;
     } catch (error) {
       // Lần tự làm mới nền bị lỗi mạng tạm thời: giữ nguyên dữ liệu đang hiển thị.
-      if (options?.silent) return;
+      if (options?.silent) return false;
       setState({
         data: null,
         loading: false,
         error: error instanceof Error ? error.message : "Không thể tải dữ liệu gateway.",
       });
+      return false;
+    }
+  }
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  /** Nút "Làm mới trạng thái": giữ dữ liệu đang xem, quay biểu tượng khi đang tải, xong thì báo kết quả. */
+  async function refresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    const started = Date.now();
+    let ok = false;
+    let message = "";
+    try {
+      const { page, size } = rejectPaging.current;
+      const response = await fetch(`/api/gateway/console?rejects=1&rejectsPage=${page}&rejectsSize=${size}`, {
+        cache: "no-store",
+      });
+      const payload = (await response.json()) as GatewayConsoleData & { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Không thể tải dữ liệu gateway.");
+      setState({ data: payload, error: "", loading: false });
+      ok = true;
+    } catch (error) {
+      message = error instanceof Error ? error.message : "Không thể tải dữ liệu gateway.";
+    }
+    // Giữ hiệu ứng tối thiểu 0,6 giây để người dùng kịp thấy đang làm mới.
+    const wait = 600 - (Date.now() - started);
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    setRefreshing(false);
+    if (ok) {
+      const at = new Date().toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour12: false });
+      toast.success("Làm mới trạng thái thành công", `Cập nhật lúc ${at}`);
+    } else {
+      toast.error("Làm mới trạng thái thất bại", message);
     }
   }
 
@@ -225,19 +262,34 @@ export function GatewayConsole() {
   const data = state.data;
 
   return (
-    <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8 font-sans">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-          Quản lý Gateway
-        </h1>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-xs font-semibold text-ink-2 shadow-xs hover:bg-canvas transition-colors"
-        >
-          Làm mới trạng thái
-        </button>
-      </div>
+    <div className={PAGE_CONTAINER}>
+      <PageHeader
+        title="Quản lý Gateway"
+        actions={
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={refreshing}
+              aria-busy={refreshing}
+              className={BTN_SOFT}
+            >
+              <svg
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v6h-6" />
+              </svg>
+              {refreshing ? "Đang làm mới trạng thái…" : "Làm mới trạng thái"}
+            </button>
+        }
+      />
 
       {state.loading && <p className="mb-4 text-xs text-muted">Đang tải trạng thái Gateway...</p>}
       {state.error && <p className="mb-4 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{state.error}</p>}

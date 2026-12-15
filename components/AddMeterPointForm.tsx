@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormModal, modalButton, modalStickyFooter } from "@/components/ui/FormModal";
@@ -20,6 +21,7 @@ import {
   loadMeterTypeDefs,
   type MeterTypeDef,
 } from "@/lib/meter-types";
+import { SelectChevron } from "@/components/ui/SelectChevron";
 
 export function AddMeterPointForm({
   cancelHref = "/",
@@ -242,14 +244,9 @@ export function AddMeterPointForm({
   }
 
   return (
-    <div className={inModal ? "" : "mx-auto max-w-[980px] p-6 lg:p-8"}>
-      {inModal ? null : (
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">
-          {initialMeter ? "Chỉnh sửa điểm đo" : "Thêm mới điểm đo"}
-        </h1>
-      </div>
-      )}
+    <div className={inModal ? "" : PAGE_CONTAINER}>
+      {inModal ? null : <PageHeader title={initialMeter ? "Chỉnh sửa điểm đo" : "Thêm mới điểm đo"} />}
+      <div className={inModal ? "" : "max-w-[980px]"}>
 
       <div>
         <section className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"}>
@@ -350,7 +347,7 @@ export function AddMeterPointForm({
                       </option>
                     ))}
                   </CustomSelect>
-                  <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                  <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
                 </div>
                 <button
                   type="button"
@@ -381,7 +378,7 @@ export function AddMeterPointForm({
                     </option>
                   ))}
                 </CustomSelect>
-                <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
+                <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
               </div>
             </Field>
 
@@ -427,6 +424,7 @@ export function AddMeterPointForm({
           />
         ) : null}
       </FormModal>
+      </div>
     </div>
   );
 }
@@ -467,15 +465,5 @@ function Field({
     </label>
   );
 }
-
-
-function ChevronIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 
 

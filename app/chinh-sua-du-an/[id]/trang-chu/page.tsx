@@ -1,3 +1,4 @@
+import { PAGE_CONTAINER } from "@/components/ui/PageHeader";
 import { notFound } from "next/navigation";
 import { DashboardConfigEditor } from "@/components/dashboard-config/DashboardConfigEditor";
 import { ProjectConfigHeader } from "@/components/ProjectConfigHeader";
@@ -14,7 +15,7 @@ export default async function ProjectDashboardConfigPage({
   const project = await getProjectFromDb(id);
   if (!project) notFound();
   return (
-    <div className="mx-auto max-w-[1720px] p-4 sm:p-6">
+    <div className={PAGE_CONTAINER}>
       <ProjectConfigHeader project={project} />
       <DashboardConfigEditor project={project} />
     </div>

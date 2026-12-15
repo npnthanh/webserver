@@ -15,10 +15,35 @@ import type {
 
 /** Màu theo trạng thái điểm đo: chấm trạng thái, chữ trạng thái. */
 const STATUS_TONE: Record<MeterStatus, { dot: string; text: string }> = {
-  normal: { dot: "#4be3a5", text: "text-[var(--sld-green-text)]" },
-  warning: { dot: "#ffb020", text: "text-[var(--sld-amber-text)]" },
+  normal: { dot: "#34d9a0", text: "text-[var(--sld-green-text)]" },
+  warning: { dot: "#f5b93a", text: "text-[var(--sld-amber-text)]" },
   offline: { dot: "var(--sld-dead)", text: "text-[var(--sld-muted)]" },
 };
+
+/**
+ * Đoạn nhánh từ thanh cái xuống thẻ điểm đo, vẽ theo ký hiệu sơ đồ đơn tuyến: máy cắt (ô vuông) rồi biến dòng (vòng
+ * tròn trên dây). Gateway không gửi trạng thái đóng/cắt nên máy cắt chỉ vẽ viền, không tô. Có dữ liệu: xanh, nét chạy;
+ * mất kết nối: xám nét đứt.
+ */
+function FeederSymbols({ live, height }: { live: boolean; height: number }) {
+  const color = live ? "var(--sld-green)" : "var(--sld-dead)";
+  const wire = live ? undefined : "4 4";
+  const cbTop = 12;
+  const ctY = cbTop + 16 + 16;
+  return (
+    <svg width="28" height={height} viewBox={`0 0 28 ${height}`} fill="none" className="block overflow-visible" aria-hidden>
+      <g stroke={color} strokeWidth="2">
+        <path d={`M14 0V${cbTop}M14 ${cbTop + 16}V${ctY - 7}M14 ${ctY + 7}V${height}`} strokeDasharray={wire} />
+        <rect x="6" y={cbTop} width="16" height="16" rx="1.5" fill="var(--sld-card)" />
+        <circle cx="14" cy={ctY} r="7" fill="var(--sld-card)" />
+        <path d={`M14 ${ctY - 7}V${ctY + 7}`} />
+      </g>
+      {live ? (
+        <path d={`M14 0V${cbTop}M14 ${cbTop + 16}V${ctY - 7}M14 ${ctY + 7}V${height}`} stroke="var(--sld-green)" strokeWidth="2" className="sld-dash" opacity=".55" />
+      ) : null}
+    </svg>
+  );
+}
 
 /** Dây dẫn đứng: xanh nét chạy xuống khi có dữ liệu, xám nét đứt đứng yên khi mất kết nối. */
 function VLine({ live, height }: { live: boolean; height: number }) {
@@ -96,7 +121,7 @@ function EditableLabel({
       }}
       className={`nodrag nopan group relative block text-left ${
         variant === "card"
-          ? "rounded-xl border border-[var(--sld-amber)]/60 bg-[var(--sld-label-bg)] py-2 pr-9 pl-3.5 shadow-[0_6px_18px_-10px_rgba(0,0,0,0.4)] hover:border-[var(--sld-amber)]"
+          ? "rounded-lg border border-[var(--sld-amber)]/50 bg-[var(--sld-label-bg)] py-2 pr-9 pl-3.5 hover:border-[var(--sld-amber)]"
           : "rounded-md py-0.5 pr-6"
       }`}
       title="Bấm để sửa nhãn (được xuống dòng)"
@@ -131,20 +156,24 @@ function PencilIcon({ className }: { className?: string }) {
   );
 }
 
-/** Cột điện + máy biến áp (nguồn lưới). */
-function GridGlyph() {
+/**
+ * Nguồn lưới theo ký hiệu đơn tuyến: vòng tròn nguồn xoay chiều (~) ở trên, máy biến áp hai cuộn dây (hai vòng tròn
+ * lồng nhau) ở giữa, dây xuống tới thanh cái. Cao đúng 178px như bố cục cũ để thanh cái và các nhánh không lệch.
+ */
+const SOURCE_SYMBOL_H = 178;
+function SourceSymbols({ online }: { online: boolean }) {
+  const wire = "M28 40V78M28 134V178";
   return (
-    <span className="flex h-[72px] w-[136px] shrink-0 items-center justify-center gap-2 rounded-2xl border-[1.5px] border-[var(--sld-amber)] bg-[rgba(255,194,77,0.12)] shadow-[0_0_24px_rgba(255,194,77,0.25)]">
-      <svg width="36" height="48" viewBox="0 0 40 52" fill="none" stroke="var(--sld-amber-icon)" strokeWidth="2" strokeLinejoin="round" aria-hidden>
-        <path d="M20 2 8 50M20 2l12 48M4 14h32M8 24h24M12 14l16 10M28 14 12 24M10 38h20M9 38l22 10M31 38 9 48" />
-      </svg>
-      <svg width="36" height="50" viewBox="0 0 40 56" fill="none" stroke="var(--sld-amber-icon)" strokeWidth="2" aria-hidden>
-        <circle cx="20" cy="17" r="14" />
-        <circle cx="20" cy="39" r="14" />
-        <path d="M14 20l6-8 6 8z" />
-        <path d="M12 40c3-5 5-5 8 0s5 5 8 0" />
-      </svg>
-    </span>
+    <svg width="56" height={SOURCE_SYMBOL_H} viewBox={`0 0 56 ${SOURCE_SYMBOL_H}`} fill="none" className="block" aria-hidden>
+      <g stroke="var(--sld-amber)" strokeWidth="2.2">
+        <circle cx="28" cy="20" r="18" fill="rgba(245,185,58,0.08)" />
+        <path d="M18 20c3.3-6 6.7-6 10 0s6.7 6 10 0" strokeLinecap="round" />
+        <path d={wire} />
+        <circle cx="28" cy="96" r="18" fill="var(--sld-card)" />
+        <circle cx="28" cy="116" r="18" fill="var(--sld-card)" fillOpacity=".6" />
+      </g>
+      {online ? <path d={wire} stroke="var(--sld-amber-deep)" strokeWidth="2.2" className="sld-dash" /> : null}
+    </svg>
   );
 }
 
@@ -159,18 +188,13 @@ export function SourceNode({ data }: NodeProps<SourceFlowNode>) {
     <div className="flex flex-col items-center select-none" style={{ width: busWidth }}>
       {isElectric ? (
         <div className="flex flex-col items-center">
-          {/* Lưới điện trung thế: biểu tượng ở giữa (thẳng dây xuống thanh cái), nhãn nằm bên phải. */}
+          {/* Nguồn lưới + máy biến áp ở giữa (thẳng dây xuống thanh cái), nhãn nằm bên phải vòng nguồn. */}
           <div className="relative">
-            <GridGlyph />
-            <div className="absolute top-1/2 left-full ml-4 w-max max-w-[300px] -translate-y-1/2">
+            <SourceSymbols online={isOnline} />
+            <div className="absolute top-0 left-full ml-4 w-max max-w-[300px]">
               <EditableLabel value={data.gridLabel} ariaLabel="Nhãn nguồn cấp" onSave={renameSource} variant="card" />
             </div>
           </div>
-          {/* Đường dây từ nguồn xuống thanh cái (giữ chiều cao bố cục cũ). */}
-          <span
-            className={`block w-1 rounded-full ${isOnline ? "sld-flow-v-amber" : "bg-[var(--sld-amber)]"}`}
-            style={{ height: 106 }}
-          />
         </div>
       ) : null}
 
@@ -181,20 +205,20 @@ export function SourceNode({ data }: NodeProps<SourceFlowNode>) {
         </div>
         {/* Bộ đếm nằm nổi phía trên mép phải thanh cái. */}
         <div className="absolute right-0 bottom-full mb-2 flex items-center gap-1.5 text-[11.5px] font-medium whitespace-nowrap tabular-nums">
-          <span className="flex h-6 items-center gap-1.5 rounded-full border border-[#4be3a5]/45 bg-[#4be3a5]/15 px-2.5 text-[var(--sld-green-text)]" title="Điểm đo đang đo đếm">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#4be3a5]" /> {data.normalCount} đang đo
+          <span className="flex h-6 items-center gap-1.5 rounded-md border border-[var(--sld-green)]/35 bg-[var(--sld-green)]/10 px-2 text-[var(--sld-green-text)]" title="Điểm đo đang đo đếm">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--sld-green)]" /> {data.normalCount} đang đo
           </span>
-          <span className="flex h-6 items-center gap-1.5 rounded-full border border-[#ff7a7a]/45 bg-[#ff7a7a]/12 px-2.5 text-[var(--sld-red-text)]" title="Điểm đo cảnh báo / mất kết nối">
+          <span className="flex h-6 items-center gap-1.5 rounded-md border border-[#ff7a7a]/35 bg-[#ff7a7a]/10 px-2 text-[var(--sld-red-text)]" title="Điểm đo cảnh báo / mất kết nối">
             <span className="h-1.5 w-1.5 rounded-full bg-[#ff7a7a]" /> {data.warningCount} cảnh báo
           </span>
-          <span className="flex h-6 items-center gap-1.5 rounded-full border border-[var(--sld-panel-border)] bg-[var(--sld-soft)] px-2.5 text-[var(--sld-muted)]" title="Điểm đo ngoại tuyến / chưa gắn đồng hồ">
+          <span className="flex h-6 items-center gap-1.5 rounded-md border border-[var(--sld-panel-border)] bg-[var(--sld-soft)] px-2 text-[var(--sld-muted)]" title="Điểm đo ngoại tuyến / chưa gắn đồng hồ">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--sld-dead)]" /> {data.offlineCount} ngoại tuyến
           </span>
         </div>
-        <div className={`h-1.5 w-full rounded-full ${isOnline ? "sld-flow-x" : "bg-[var(--sld-amber)]"}`} />
+        <div className="h-1.5 w-full bg-[var(--sld-amber)] shadow-[0_0_12px_rgba(245,185,58,0.35)]" />
 
         {feeders.map((feeder) => (
-          <span key={`dot-${feeder.id}`} className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-[var(--sld-amber)] bg-[var(--sld-card)]" style={{ left: feeder.x }} />
+          <span key={`dot-${feeder.id}`} className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--sld-amber)] ring-2 ring-[#0b1824]" style={{ left: feeder.x }} />
         ))}
         {feeders.map((feeder) => (
           <Handle
@@ -213,6 +237,7 @@ export function SourceNode({ data }: NodeProps<SourceFlowNode>) {
 
 export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
   const { openSettings, refreshLive } = useDiagramActions();
+  const [refreshing, setRefreshing] = useState(false);
   const isOnline = data.status === "normal";
   const live = data.status !== "offline";
   const tone = STATUS_TONE[data.status];
@@ -230,24 +255,22 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
         title="Nối từ Thanh cái / Điểm cha"
       />
 
-      <VLine live={lineLive} height={62} />
+      <FeederSymbols live={lineLive} height={62} />
 
       {/* Thẻ điểm đo: biểu tượng + tên, trạng thái, thông số (tên trái / số phải), giờ cập nhật. */}
       <div
-        className={`diagram-card relative w-full overflow-hidden rounded-[14px] border text-left text-[var(--sld-text)] ${
-          selected ? "ring-2 ring-[var(--sld-amber)]" : ""
-        } ${isOnline ? "border-[1.5px] border-[#4be3a5] bg-[var(--sld-card-live)]" : "border-[var(--sld-card-border)] bg-[var(--sld-card)]"}`}
-        style={{
-          boxShadow: isOnline
-            ? "0 0 0 4px rgba(75,227,165,0.14), 0 0 28px -6px rgba(75,227,165,0.35)"
-            : "var(--sld-card-shadow)",
-        }}
+        className={`diagram-card relative w-full overflow-hidden rounded-[10px] border text-left text-[var(--sld-text)] ${
+          selected ? "ring-2 ring-[var(--sld-amber)] ring-offset-2 ring-offset-[#0b1824]" : ""
+        } ${isOnline ? "border-[var(--sld-green)]/70 bg-[var(--sld-card-live)]" : "border-[var(--sld-card-border)] bg-[var(--sld-card)]"}`}
+        style={{ boxShadow: isOnline ? "0 0 24px -8px rgba(52,217,160,0.45)" : "var(--sld-card-shadow)" }}
       >
+        {/* Vạch màu trạng thái ở mép trên thẻ. */}
+        <span className="absolute inset-x-0 top-0 h-[3px]" style={{ backgroundColor: tone.dot, opacity: noData ? 0.5 : 1 }} />
         <div className="flex items-center gap-3 px-3.5 pt-3.5 pb-3">
           <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg"
             style={{
-              backgroundColor: isOnline ? "rgba(75,227,165,0.18)" : "var(--sld-soft)",
+              backgroundColor: isOnline ? "rgba(52,217,160,0.14)" : "var(--sld-soft)",
               color: isOnline ? "var(--sld-green-icon)" : "var(--sld-muted)",
             }}
           >
@@ -263,8 +286,11 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
             </p>
             {data.subtitle ? <p className="truncate text-[12px] text-[var(--sld-muted)]">{data.subtitle}</p> : null}
             {!noData ? (
-              <p className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${tone.text}`}>
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone.dot }} />
+              <p
+                className={`mt-1.5 inline-flex h-5 items-center gap-1.5 rounded px-1.5 text-[11px] font-semibold ${tone.text}`}
+                style={{ backgroundColor: `color-mix(in srgb, ${tone.dot} 14%, transparent)` }}
+              >
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tone.dot }} />
                 {data.statusLabel ? sentenceCase(data.statusLabel) : "Đang đo đếm"}
               </p>
             ) : null}
@@ -272,15 +298,20 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
           <div className="absolute top-2 right-1.5 flex items-center gap-0.5 text-[var(--sld-muted)]">
             <button
               type="button"
-              className="rounded-md p-1 hover:bg-[var(--sld-soft)] hover:text-[var(--sld-amber-text)]"
-              aria-label="Làm mới số liệu"
-              title="Làm mới số liệu"
-              onClick={(event) => {
+              className={`nodrag rounded-md p-1 hover:bg-[var(--sld-soft)] hover:text-[var(--sld-amber-text)] disabled:cursor-wait ${
+                refreshing ? "text-[var(--sld-amber-text)]" : ""
+              }`}
+              aria-label={refreshing ? "Đang làm mới số liệu" : "Làm mới số liệu"}
+              title={refreshing ? "Đang làm mới số liệu…" : "Làm mới số liệu"}
+              disabled={refreshing}
+              onClick={async (event) => {
                 event.stopPropagation();
-                refreshLive();
+                setRefreshing(true);
+                await refreshLive();
+                setRefreshing(false);
               }}
             >
-              <RefreshIcon className="h-3.5 w-3.5" />
+              <RefreshIcon className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             </button>
             <button
               type="button"
@@ -298,7 +329,7 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
         </div>
 
         {noData ? (
-          <p className="mx-3.5 mb-3.5 flex items-center gap-2 rounded-[10px] bg-[var(--sld-soft)] px-3 py-2.5 text-[12.5px] text-[var(--sld-muted)]">
+          <p className="mx-3.5 mb-3.5 flex items-center gap-2 rounded-md border border-dashed border-[var(--sld-card-border)] px-3 py-2.5 text-[12.5px] text-[var(--sld-muted)]">
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: tone.dot }} />
             {data.statusLabel === "CHƯA GÁN ĐỒNG HỒ" ? "Chưa gán đồng hồ – chưa có số liệu" : "Chưa có bản tin từ đồng hồ"}
           </p>
@@ -307,7 +338,7 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
             {data.metrics.map((metric) => (
               <div key={metric.key ?? metric.label} className="flex items-baseline justify-between gap-3 py-1.5">
                 <dt className="truncate text-[12.5px] text-[var(--sld-muted)]">{metric.label}</dt>
-                <dd className={`text-[14.5px] font-semibold whitespace-nowrap ${isOnline ? "" : "text-[var(--sld-muted)]"}`}>
+                <dd className={`text-[14px] font-semibold whitespace-nowrap ${isOnline ? "" : "text-[var(--sld-muted)]"}`}>
                   {metric.value}
                 </dd>
               </div>

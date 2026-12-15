@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportDesigner } from "@/components/report-designer/ReportDesigner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -254,8 +255,8 @@ export function ReportLibraryConfig() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Thư viện báo cáo</h1>
+    <div className={`${PAGE_CONTAINER} space-y-5`}>
+      <PageHeader title="Thư viện báo cáo" />
 
       {message ? (
         <p

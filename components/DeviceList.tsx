@@ -1,5 +1,7 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -15,6 +17,7 @@ import {
   type CatalogDevice,
   type DeviceKind,
 } from "@/lib/devices";
+import { SelectChevron } from "@/components/ui/SelectChevron";
 
 
 export function DeviceList() {
@@ -91,23 +94,22 @@ export function DeviceList() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8 font-sans">
-      {/* Header */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-          Danh sách đồng hồ
-        </h1>
-        {canCreate ? (
-        <button
-          type="button"
-          onClick={() => setFormTarget({ id: null })}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
-        >
-          <span className="text-base leading-none font-bold">+</span>
-          Thêm đồng hồ
-        </button>
-        ) : null}
-      </div>
+    <div className={PAGE_CONTAINER}>
+      <PageHeader
+        title="Danh sách đồng hồ"
+        actions={
+          canCreate ? (
+            <button
+              type="button"
+              onClick={() => setFormTarget({ id: null })}
+              className={BTN_PRIMARY}
+            >
+              <span className="text-base leading-none font-bold">+</span>
+              Thêm đồng hồ
+            </button>
+          ) : null
+        }
+      />
 
       {/* KPI Cards */}
       <div className="mb-6 sm:mb-8 grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
@@ -425,9 +427,7 @@ function FilterSelect({
           </option>
         ))}
       </CustomSelect>
-      <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted text-xs">
-        ▾
-      </span>
+      <SelectChevron className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted" />
     </div>
   );
 }

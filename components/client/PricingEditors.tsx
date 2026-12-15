@@ -1,5 +1,6 @@
 "use client";
 
+import { BTN_ADD_SM } from "@/components/ui/buttons";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import {
   DEFAULT_SLOT_GROUPS,
@@ -46,6 +47,7 @@ export function PricingModeToggle({
             role="radio"
             aria-checked={active}
             data-pricing-option={option.id}
+            title={option.hint}
             onClick={() => onMode(option.id)}
             className={`rounded-md border px-3 py-2.5 text-left transition ${
               active ? "border-brand bg-brand-soft/60 ring-1 ring-brand" : "border-line hover:border-line-strong"
@@ -61,7 +63,6 @@ export function PricingModeToggle({
               </span>
               {option.title}
             </span>
-            <span className="mt-0.5 block pl-6 text-xs text-muted">{option.hint}</span>
           </button>
         );
       })}
@@ -88,11 +89,6 @@ export function TierEditor({
     onTiers(rows.map((tier, i) => (i === index ? { ...tier, ...change } : tier)));
   return (
     <div className="space-y-2" data-tier-editor>
-      <p className="rounded-md bg-canvas px-3 py-2 text-xs leading-relaxed text-muted">
-        Sản lượng trong tháng của <strong>từng điểm đo</strong> được chia theo bậc, mỗi bậc một đơn giá; sang tháng mới
-        đếm lại từ 0. VD bậc 1 đến 100 {unit}, bậc 2 đến 200 {unit}: điểm đo dùng 150 {unit} thì 100 {unit} tính giá bậc 1,
-        50 {unit} tính giá bậc 2. Bậc cuối cùng áp dụng cho phần trở lên.
-      </p>
       <div className="overflow-x-auto rounded-md border border-line">
         <table className="w-full min-w-[560px] text-left text-sm">
           <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
@@ -166,9 +162,10 @@ export function TierEditor({
             next.splice(Math.max(0, next.length - 1), 0, { id: `tier-${Date.now()}`, upTo: "", price: "" });
             onTiers(next);
           }}
-          className="text-xs font-bold tracking-wide text-brand hover:text-brand hover:underline"
+          className={BTN_ADD_SM}
         >
-          + THÊM BẬC
+          <span className="text-sm leading-none font-bold">+</span>
+          Thêm bậc
         </button>
       </div>
     </div>
@@ -191,9 +188,6 @@ export function SlotGroupEditor({
   return (
     <div className="rounded-md border border-line p-3" data-slot-groups>
       <p className="text-xs font-semibold tracking-wide text-muted">NHÓM KHUNG GIỜ (THỐNG KÊ)</p>
-      <p className="mt-0.5 text-xs text-muted">
-        Mỗi khung giờ thuộc một nhóm; biểu đồ, Chi phí, Báo cáo và Trang chủ thống kê sản lượng / chi phí theo các nhóm này.
-      </p>
       <div className="mt-2 flex flex-wrap gap-2">
         {groups.map((group) => {
           const used = usedIds.includes(group.id);
@@ -238,9 +232,10 @@ export function SlotGroupEditor({
               },
             ])
           }
-          className="rounded-md border border-dashed border-brand/40 px-3 text-xs font-bold tracking-wide text-brand hover:bg-brand-soft"
+          className={BTN_ADD_SM}
         >
-          + THÊM NHÓM
+          <span className="text-sm leading-none font-bold">+</span>
+          Thêm nhóm
         </button>
       </div>
     </div>

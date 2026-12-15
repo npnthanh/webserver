@@ -830,7 +830,7 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
     }
   }
 
-  const registered = await meterIsRegistered(packet);
+  let registered = await meterIsRegistered(packet);
   if (!registered) {
     notes.push({
       level: "log",
@@ -838,6 +838,16 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
     });
     if (disposition === "accepted") {
       disposition = "unknown_meter";
+      server = 4;
+    }
+  }
+  const hold = registered ? (await serialHolds()).get(bareSerial(packet.meterId)) : undefined;
+  if (hold === "paused") {
+    // Dự án "Tạm dừng": vẫn trả ACK cho gateway nhưng không ghi số liệu.
+    registered = false;
+    notes.push({ level: "log", reason: `Bỏ qua: đồng hồ serial "${packet.meterId}" thuộc dự án đang tạm dừng.` });
+    if (disposition === "accepted") {
+      disposition = "project_paused";
       server = 4;
     }
   }
@@ -971,7 +981,8 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
     packetId = Number(inserted.insertId);
     }
 
-    if (registered && disposition === "accepted") {
+    // Dự án "Bảo trì": vẫn ghi số liệu nhưng không ghi cảnh báo của thiết bị.
+    if (registered && disposition === "accepted" && hold !== "maintenance") {
       await insertAcceptedAlarms(connection, packet, packetId, receivedAt);
     }
 
@@ -1795,7 +1806,11 @@ type UpstreamSampleRow = {
 };
 
 /** Lưu mẫu lấy từ upstream, bỏ bản tin đồng hồ đã có cùng giờ đo (kể cả trùng nhau trong cùng lượt). */
-async function insertUpstreamSamples(rows: UpstreamSampleRow[]) {
+async function insertUpstreamSamples(input: UpstreamSampleRow[]) {
+  if (input.length === 0) return 0;
+  // Dự án "Tạm dừng": không ghi số liệu mới đồng bộ về.
+  const holds = await serialHolds();
+  const rows = holds.size ? input.filter((row) => holds.get(bareSerial(String(row.meterId))) !== "paused") : input;
   if (rows.length === 0) return 0;
   const known = await existingReadings(rows.map((row) => [row.meterId, row.sampledUnix, row.receivedSql]));
   const fresh: UpstreamSampleRow[] = [];
@@ -3106,6 +3121,45 @@ export async function getProjectGatewayEnergySlots(
     }
   }
   return setCachedQuery(cacheKey, { slots, latest, swaps }, 8000);
+}
+
+function bareSerial(value: string) {
+  return value.trim().replace(/^SN:\s*/i, "").trim();
+}
+
+type SerialHold = "paused" | "maintenance";
+let serialHoldCache: { at: number; holds: Map<string, SerialHold> } | null = null;
+
+/**
+ * Trạng thái dự án áp lên từng serial đồng hồ (lấy mức nhẹ nhất nếu serial gắn ở nhiều dự án):
+ * - "paused" (Tạm dừng): không ghi số liệu mới, không cảnh báo.
+ * - "maintenance" (Bảo trì): vẫn ghi số liệu, không ghi cảnh báo của thiết bị.
+ * Serial còn gắn ở một dự án đang Hoạt động thì không bị giữ. Cache 15 giây để không truy vấn mỗi bản tin.
+ */
+async function serialHolds(): Promise<Map<string, SerialHold>> {
+  if (serialHoldCache && Date.now() - serialHoldCache.at < 15_000) return serialHoldCache.holds;
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT COALESCE(NULLIF(TRIM(mp.serial_number), ''), TRIM(d.serial_number)) AS serial, p.status AS status
+       FROM meter_points mp
+       JOIN projects p ON p.id = mp.project_id
+       LEFT JOIN devices d ON d.id = mp.device_id`,
+  ).catch(() => [] as RowDataPacket[]);
+  const rank = { active: 0, maintenance: 1, paused: 2 } as const;
+  const level = new Map<string, number>();
+  for (const row of rows) {
+    const serial = bareSerial(String(row.serial ?? ""));
+    if (!serial) continue;
+    const status = String(row.status ?? "");
+    const r = status === "paused" ? rank.paused : status === "maintenance" ? rank.maintenance : rank.active;
+    level.set(serial, Math.min(level.get(serial) ?? r, r));
+  }
+  const holds = new Map<string, SerialHold>();
+  for (const [serial, r] of level) {
+    if (r === rank.paused) holds.set(serial, "paused");
+    else if (r === rank.maintenance) holds.set(serial, "maintenance");
+  }
+  serialHoldCache = { at: Date.now(), holds };
+  return holds;
 }
 
 async function meterIsRegistered(packet: NormalizedPacket) {

@@ -210,11 +210,6 @@ export function RolePermissionConfig() {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-muted">
-        Tạo vai trò và tích quyền Xem / Thêm / Sửa / Xoá cho từng chức năng. Admin luôn có toàn quyền nên không hiện ở đây.
-        Vai trò khác Admin chỉ thấy các dự án được giao.
-      </p>
-
       {notice ? (
         <p
           className={`rounded-lg px-3 py-2 text-xs font-medium ${
@@ -295,16 +290,11 @@ export function RolePermissionConfig() {
                 </label>
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-muted">
-                  {dirty ? (
-                    <span className="font-medium text-amber-700">● Có thay đổi chưa lưu — bấm Lưu vai trò.</span>
-                  ) : current ? (
-                    `${current.accountCount} tài khoản đang mang vai trò này.`
-                  ) : (
-                    "Vai trò mới: đặt tên, tích quyền rồi bấm Lưu vai trò."
-                  )}
-                </p>
-                <div className="flex flex-wrap gap-2">
+                {/* Chỉ báo khi có thay đổi chưa lưu; lưu xong đã có thông báo riêng. */}
+                {dirty ? (
+                  <p className="text-xs font-medium text-amber-700">● Có thay đổi chưa lưu, bấm Lưu vai trò.</p>
+                ) : null}
+                <div className="ml-auto flex flex-wrap gap-2">
                   {draft.id ? (
                     <button
                       type="button"
@@ -406,9 +396,6 @@ export function RolePermissionConfig() {
                   </tbody>
                 </table>
               </div>
-              <p className="border-t border-line px-4 py-3 text-xs text-muted">
-                Tích Thêm / Sửa / Xoá thì tự có quyền Xem của chức năng đó; bỏ Xem thì bỏ hết quyền của chức năng.
-              </p>
             </section>
           </div>
         ) : (
