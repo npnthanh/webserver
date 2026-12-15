@@ -3,6 +3,7 @@
 import { DatePicker } from "@/components/ui/DatePicker";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormModal, modalButton, modalStickyFooter } from "@/components/ui/FormModal";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import {
   formatFactorValue,
@@ -160,11 +161,6 @@ export function GhgConfig({ projectId }: { projectId: string }) {
   const metersLoading = metersProjectId !== projectId;
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const editFormRef = useRef<HTMLElement>(null);
-  // Khung sửa nằm phía trên bảng: bấm "Sửa" ở một dòng thì cuộn lên khung sửa (sau khi khung đã hiện ra).
-  useEffect(() => {
-    if (editingId) editFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [editingId]);
   const [dropHover, setDropHover] = useState(false);
   const formulaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -535,8 +531,13 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-5">
-      {formOpen ? (
-      <>
+      <FormModal
+        open={formOpen}
+        title={editingId ? "Chỉnh sửa nguồn phát thải" : "Thêm mới nguồn phát thải"}
+        size="full"
+        onClose={handleCancel}
+      >
+      <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         {SCOPES.map((scope) => {
           const active = activeScope === scope.id;
@@ -565,7 +566,6 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 
       <div className="grid items-start gap-5">
         <section
-          ref={editFormRef}
           id="them-nguon-phat-thai"
           onDragOver={(e) => {
             e.preventDefault();
@@ -580,18 +580,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             const group = groups.find((item) => item.id === id);
             if (group) applyGroup(group);
           }}
-          className={`scroll-mt-20 rounded-xl border bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors ${
-            dropHover ? "border-brand ring-2 ring-brand/15" : "border-line"
-          }`}
+          className={`rounded-xl transition-colors ${dropHover ? "ring-2 ring-brand/15" : ""}`}
         >
-          <div className="mb-5 flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand shadow-xs">
-              <LeafIcon className="h-4 w-4" />
-            </span>
-            <h2 className="text-[15px] font-semibold text-ink">
-              {editingId ? "Chỉnh sửa nguồn phát thải" : "Thêm mới nguồn phát thải"}
-            </h2>
-          </div>
 
           <form
             className="space-y-5"
@@ -1066,28 +1056,21 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 
             {formError ? <p className="text-sm font-medium text-red-500">{formError}</p> : null}
 
-            <div className="flex items-center gap-3 pt-1">
-              <button
-                type="submit"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
-              >
-                <SaveIcon className="h-4 w-4" />
-                Lưu
+            <div className={modalStickyFooter}>
+              <button type="button" onClick={handleCancel} className={modalButton.secondary}>
+                Hủy bỏ
               </button>
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
-              >
-                Hủy
+              <button type="submit" className={modalButton.primary}>
+                {editingId ? "Lưu thay đổi" : "Thêm nguồn phát thải"}
               </button>
             </div>
           </form>
         </section>
 
       </div>
-      </>
-      ) : (
+      </div>
+      </FormModal>
+
       <section className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 className="text-[15px] font-semibold text-ink">
@@ -1207,7 +1190,6 @@ export function GhgConfig({ projectId }: { projectId: string }) {
           />
         ) : null}
       </section>
-      )}
     </div>
   );
 }
@@ -1254,18 +1236,6 @@ const methodIcons: Record<InputMethod, (props: { className?: string }) => ReactN
 };
 
 
-function LeafIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M4 18c2.5-1 4-3.2 4-6 0-2.2-1.2-3.8-2-4 1.8.2 4.5 1.8 4.5 5.2 0 1.7-.6 3-1.4 4.1C10.8 13.8 13 11 13 8c0-2-.8-3.5-1.6-4.2 2.4.6 5.6 3 5.6 7.4 0 4.4-3.4 7.8-8.8 8.8H4v-2Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function GaugeIcon({ className }: { className?: string }) {
   return (
@@ -1328,19 +1298,6 @@ function ChevronIcon({ className }: { className?: string }) {
 
 
 
-function SaveIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path
-        d="M5 5h11l3 3v11H5V5Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path d="M8 5v5h8V5M8 19v-5h8v5" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
-}
 
 function EditIcon({ className }: { className?: string }) {
   return (

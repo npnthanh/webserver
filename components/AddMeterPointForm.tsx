@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormModal, modalButton, modalStickyFooter } from "@/components/ui/FormModal";
+import { DeviceForm } from "@/components/AddCustomDeviceForm";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
@@ -24,13 +26,20 @@ export function AddMeterPointForm({
   projectId,
   configuredMeterTypes,
   initialMeter,
+  onClose,
 }: {
   cancelHref?: string;
   projectId?: string;
   configuredMeterTypes?: string[];
   initialMeter?: ClientMeter;
+  /** Có thì form chạy trong hộp thoại (FormModal): lưu xong / Hủy gọi onClose thay vì chuyển trang. */
+  onClose?: (saved: boolean) => void;
 }) {
   const router = useRouter();
+  const inModal = Boolean(onClose);
+  const finish = (saved: boolean) => (onClose ? onClose(saved) : router.push(cancelHref));
+  /** Hộp thoại khai báo đồng hồ mới ngay trong form (không mở trang Thiết bị). */
+  const [addingDevice, setAddingDevice] = useState(false);
   const [energyTypes, setEnergyTypes] = useState<MeterTypeDef[]>(loadMeterTypeDefs);
   const [energy, setEnergy] = useState(
     initialMeter?.utility ?? (configuredMeterTypes ? configuredMeterTypes.find(Boolean) ?? "" : "Điện"),
@@ -202,7 +211,7 @@ export function AddMeterPointForm({
       return;
     }
     if (!projectId) {
-      router.push(cancelHref);
+      finish(false);
       return;
     }
 
@@ -226,26 +235,28 @@ export function AddMeterPointForm({
         throw new Error("Không tìm thấy điểm đo cần cập nhật trong dự án.");
       }
       await saveClientMeters(projectId, updated);
-      router.push(cancelHref);
+      finish(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể lưu điểm đo.");
     }
   }
 
   return (
-    <div className="mx-auto max-w-[980px] p-6 lg:p-8">
+    <div className={inModal ? "" : "mx-auto max-w-[980px] p-6 lg:p-8"}>
+      {inModal ? null : (
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-ink">
           {initialMeter ? "Chỉnh sửa điểm đo" : "Thêm mới điểm đo"}
         </h1>
       </div>
+      )}
 
       <div>
-        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-          <h2 className="text-[15px] font-semibold text-ink">Thông số cơ bản</h2>
+        <section className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"}>
+          {inModal ? null : <h2 className="text-[15px] font-semibold text-ink">Thông số cơ bản</h2>}
 
           <form
-            className="mt-4 space-y-4"
+            className={inModal ? "space-y-4" : "mt-4 space-y-4"}
             onSubmit={(e) => {
               e.preventDefault();
               handleSubmit();
@@ -288,12 +299,14 @@ export function AddMeterPointForm({
                   <p className="mt-1 text-xs text-amber-700">
                     Hãy quay lại cấu hình dự án để thêm Điện, Hơi hoặc loại năng lượng phù hợp.
                   </p>
+                  {inModal ? null : (
                   <Link
                     href={cancelHref}
                     className="mt-2 inline-flex text-xs font-semibold text-brand hover:underline"
                   >
                     Mở cấu hình dự án
                   </Link>
+                  )}
                 </div>
               )}
             </Field>
@@ -339,15 +352,15 @@ export function AddMeterPointForm({
                   </CustomSelect>
                   <ChevronIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-muted" />
                 </div>
-                <Link
-                  href="/thiet-bi/them-moi"
-                  target="_blank"
+                <button
+                  type="button"
+                  onClick={() => setAddingDevice(true)}
                   className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink-2 shadow-xs transition-colors hover:border-line-strong hover:bg-canvas"
-                  title="Khai báo đồng hồ mới ở trang Thiết bị (mở tab mới)"
+                  title="Khai báo đồng hồ mới (lưu vào Danh sách đồng hồ)"
                 >
                   <span className="text-lg leading-none text-brand">+</span>
                   Thêm đồng hồ
-                </Link>
+                </button>
               </div>
               {!deviceOptions.length ? (
                 <p className="mt-1.5 text-xs text-muted">Chưa có đồng hồ loại {energy || "này"} ở trang Thiết bị.</p>
@@ -374,6 +387,16 @@ export function AddMeterPointForm({
 
             {error ? <p className="text-sm font-medium text-red-500">{error}</p> : null}
 
+            {inModal ? (
+              <div className={modalStickyFooter}>
+                <button type="button" onClick={() => finish(false)} className={modalButton.secondary}>
+                  Hủy bỏ
+                </button>
+                <button type="submit" className={modalButton.primary}>
+                  {initialMeter ? "Lưu thay đổi" : "Thêm điểm đo"}
+                </button>
+              </div>
+            ) : (
             <div className="flex justify-end gap-3 pt-4">
               <Link
                 href={cancelHref}
@@ -388,10 +411,22 @@ export function AddMeterPointForm({
                 {initialMeter ? "Lưu thay đổi" : "Thêm điểm đo"}
               </button>
             </div>
+            )}
           </form>
         </section>
 
       </div>
+
+      <FormModal open={addingDevice} title="Thêm đồng hồ" size="full" onClose={() => setAddingDevice(false)}>
+        {addingDevice ? (
+          <DeviceForm
+            onClose={(saved) => {
+              setAddingDevice(false);
+              if (saved) void hydrateDevices().then(setDevices).catch(() => undefined);
+            }}
+          />
+        ) : null}
+      </FormModal>
     </div>
   );
 }

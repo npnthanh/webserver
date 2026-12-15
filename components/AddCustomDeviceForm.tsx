@@ -2,6 +2,7 @@
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { modalButton, modalStickyFooter } from "@/components/ui/FormModal";
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -47,10 +48,21 @@ function emptyRegisterRows(): RegisterRow[] {
   ];
 }
 
+/** Trang /thiet-bi/them-moi (đường dẫn cũ): đọc ?id= để sửa. */
 export function AddCustomDeviceForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const editingId = searchParams.get("id");
+  return <DeviceForm editId={searchParams.get("id")} />;
+}
+
+/**
+ * Form thêm / sửa đồng hồ. Có `onClose` thì chạy trong hộp thoại (FormModal): không có tiêu đề trang,
+ * lưu xong / Hủy gọi onClose thay vì chuyển trang.
+ */
+export function DeviceForm({ editId, onClose }: { editId?: string | null; onClose?: (saved: boolean) => void }) {
+  const router = useRouter();
+  const editingId = editId ?? null;
+  const inModal = Boolean(onClose);
+  const finish = (saved: boolean) => (onClose ? onClose(saved) : router.push("/thiet-bi"));
 
   // Loại đồng hồ → Thương hiệu → Tên model: lấy từ trang Thư viện đồng hồ.
   const [meterTypes, setMeterTypes] = useState<MeterTypeDef[]>([]);
@@ -183,7 +195,7 @@ export function AddCustomDeviceForm() {
         setError("Không lưu được hàm nhận dữ liệu. Hãy thử lại.");
         return;
       }
-      router.push("/thiet-bi");
+      finish(true);
       return;
     }
     const serialNumber = serial.trim();
@@ -223,17 +235,18 @@ export function AddCustomDeviceForm() {
       return;
     }
 
-    router.push("/thiet-bi");
+    finish(true);
   }
 
   return (
     <form
-      className="mx-auto flex max-w-[1100px] flex-col gap-5 p-6 pb-28 lg:p-8"
+      className={inModal ? "flex flex-col gap-5" : "mx-auto flex max-w-[1100px] flex-col gap-5 p-6 pb-28 lg:p-8"}
       onSubmit={(e) => {
         e.preventDefault();
         handleSubmit();
       }}
     >
+      {inModal ? null : (
       <div className="flex items-start gap-3">
         <Link
           href="/thiet-bi"
@@ -248,6 +261,7 @@ export function AddCustomDeviceForm() {
           </h1>
         </div>
       </div>
+      )}
 
       {locked ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -544,6 +558,17 @@ export function AddCustomDeviceForm() {
         </div>
       </section>
 
+      {inModal ? (
+        <div className={modalStickyFooter}>
+          {error ? <p className="mr-auto text-sm font-medium text-red-500">{error}</p> : null}
+          <button type="button" onClick={() => finish(false)} className={modalButton.secondary}>
+            Hủy bỏ
+          </button>
+          <button type="submit" className={modalButton.primary}>
+            {locked ? "Lưu hàm nhận dữ liệu" : isEdit ? "Cập nhật đồng hồ" : "Lưu đồng hồ"}
+          </button>
+        </div>
+      ) : (
       <div className="sticky bottom-0 -mx-6 mt-1 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-6 py-4 backdrop-blur lg:-mx-8 lg:px-8">
         <p className="flex items-center gap-2 text-xs text-muted">
           <ClockIcon className="h-4 w-4" />
@@ -565,6 +590,7 @@ export function AddCustomDeviceForm() {
           </button>
         </div>
       </div>
+      )}
 
       <ConfirmDialog
         open={Boolean(fieldToDelete)}

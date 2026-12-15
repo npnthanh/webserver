@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportDesigner } from "@/components/report-designer/ReportDesigner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal, modalButton } from "@/components/ui/FormModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { toast } from "@/lib/toast";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
@@ -58,6 +59,8 @@ export function ReportLibraryConfig() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Hộp thoại đặt tên khi Thêm mẫu / Nhân bản; `base` = mẫu gốc để chép cấu hình (null = mẫu trống). */
+  const [nameForm, setNameForm] = useState<{ name: string; base: ReportTemplate | null; error: string } | null>(null);
   /** Trình thiết kế kéo thả của mẫu đang mở. */
   const [designing, setDesigning] = useState(false);
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
@@ -207,6 +210,29 @@ export function ReportLibraryConfig() {
     }
   }
 
+  /** Tạo mẫu từ hộp thoại đặt tên (mẫu trống hoặc bản sao), lưu luôn rồi mở mẫu vừa tạo. */
+  async function createFromForm() {
+    if (!nameForm) return;
+    const name = nameForm.name.trim();
+    if (!name) return setNameForm({ ...nameForm, error: "Vui lòng nhập tên mẫu báo cáo." });
+    if (templates.some((item) => item.meterType === activeType && item.name.trim().toLowerCase() === name.toLowerCase())) {
+      return setNameForm({ ...nameForm, error: `Loại ${activeType} đã có mẫu tên "${name}".` });
+    }
+    const base = nameForm.base ?? blankTemplate(activeType, configuredParamsForType(devices, activeType, paramSources));
+    setSaving(true);
+    try {
+      const list = await saveReportTemplate({ ...base, id: "", name, meterType: activeType });
+      setTemplates(list);
+      setNameForm(null);
+      openTemplate(list.find((item) => item.meterType === activeType && item.name === name) ?? null);
+      flash("ok", "Đã tạo mẫu báo cáo.");
+    } catch (error) {
+      setNameForm({ ...nameForm, error: error instanceof Error ? error.message : "Không tạo được mẫu báo cáo." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function remove() {
     if (!draft?.id) return;
     setConfirmDelete(false);
@@ -301,7 +327,7 @@ export function ReportLibraryConfig() {
               )}
               <button
                 type="button"
-                onClick={() => openTemplate(blankTemplate(activeType, configuredParamsForType(devices, activeType, paramSources)))}
+                onClick={() => setNameForm({ name: "", base: null, error: "" })}
                 disabled={!activeType}
                 className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand disabled:opacity-50"
               >
@@ -333,7 +359,7 @@ export function ReportLibraryConfig() {
                       <>
                         <button
                           type="button"
-                          onClick={() => setDraft({ ...draft, id: "", name: `${draft.name} (bản sao)` })}
+                          onClick={() => setNameForm({ name: `${draft.name} (bản sao)`, base: draft, error: "" })}
                           className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas"
                         >
                           Nhân bản
@@ -505,6 +531,45 @@ export function ReportLibraryConfig() {
           }}
         />
       ) : null}
+
+      <FormModal
+        open={nameForm !== null}
+        title={nameForm?.base ? "Nhân bản mẫu báo cáo" : "Thêm mẫu báo cáo"}
+        description={`Loại điểm đo: ${activeType}. Tạo xong mẫu được mở để chọn loại báo cáo, trường dữ liệu.`}
+        size="sm"
+        onClose={() => setNameForm(null)}
+        footer={
+          <>
+            <button type="button" onClick={() => setNameForm(null)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="button" onClick={() => void createFromForm()} disabled={saving} className={modalButton.primary}>
+              {saving ? "Đang tạo..." : "Tạo mẫu"}
+            </button>
+          </>
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void createFromForm();
+          }}
+        >
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU BÁO CÁO</span>
+            <input
+              autoFocus
+              className="input"
+              value={nameForm?.name ?? ""}
+              onChange={(e) => nameForm && setNameForm({ ...nameForm, name: e.target.value, error: "" })}
+              placeholder={`VD: ${activeType} - báo cáo tháng`}
+            />
+          </label>
+          {nameForm?.error ? (
+            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{nameForm.error}</p>
+          ) : null}
+        </form>
+      </FormModal>
 
       <ConfirmDialog
         open={confirmDelete}

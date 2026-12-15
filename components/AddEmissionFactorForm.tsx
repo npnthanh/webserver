@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { modalButton, modalStickyFooter } from "@/components/ui/FormModal";
 import {
   formatFactorValue,
   hydrateFactorGroups,
@@ -50,10 +51,18 @@ function rowsFromGroup(group: FactorGroup): GasRow[] {
   }));
 }
 
+/** Trang /he-so-phat-thai/them-moi (đường dẫn cũ): đọc ?id= để sửa. */
 export function AddEmissionFactorForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const editingId = searchParams.get("id");
+  return <EmissionFactorForm editId={searchParams.get("id")} />;
+}
+
+/** Form thêm / sửa nhóm hệ số phát thải. Có `onClose` thì chạy trong hộp thoại (FormModal). */
+export function EmissionFactorForm({ editId, onClose }: { editId?: string | null; onClose?: (saved: boolean) => void }) {
+  const router = useRouter();
+  const editingId = editId ?? null;
+  const inModal = Boolean(onClose);
+  const finish = (saved: boolean) => (onClose ? onClose(saved) : router.push("/he-so-phat-thai"));
 
   const [name, setName] = useState("");
   const [source, setSource] = useState("");
@@ -132,29 +141,33 @@ export function AddEmissionFactorForm() {
         };
       }),
     });
-    router.push("/he-so-phat-thai");
+    finish(true);
   }
 
   return (
-    <div className="mx-auto max-w-[980px] p-6 lg:p-8 font-sans">
+    <div className={inModal ? "font-sans" : "mx-auto max-w-[980px] p-6 lg:p-8 font-sans"}>
+      {inModal ? null : (
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-ink">
           {isEdit ? "Cập nhật hệ số phát thải" : "Thêm hệ số phát thải"}
         </h1>
       </div>
+      )}
 
       <form
-        className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"
+        className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"}
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
         }}
       >
+        {inModal ? null : (
         <div className="mb-6">
           <h2 className="text-[15px] font-semibold text-ink">
             {isEdit ? "Cập nhật hệ số phát thải" : "Thêm hệ số phát thải mới"}
           </h2>
         </div>
+        )}
 
         <div className="space-y-4">
           <Field label="TÊN HỆ SỐ PHÁT THẢI">
@@ -280,6 +293,16 @@ export function AddEmissionFactorForm() {
 
         </div>
 
+        {inModal ? (
+          <div className={modalStickyFooter}>
+            <button type="button" onClick={() => finish(false)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="submit" className={modalButton.primary}>
+              {isEdit ? "Cập nhật hệ số" : "Lưu hệ số"}
+            </button>
+          </div>
+        ) : (
         <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Link
             href="/he-so-phat-thai"
@@ -294,6 +317,7 @@ export function AddEmissionFactorForm() {
             {isEdit ? "Cập nhật hệ số" : "Lưu hệ số"}
           </button>
         </div>
+        )}
       </form>
 
       <ConfirmDialog

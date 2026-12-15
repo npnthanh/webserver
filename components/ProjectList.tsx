@@ -6,6 +6,8 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal } from "@/components/ui/FormModal";
+import { AddProjectForm } from "@/components/AddProjectForm";
 import { customerPassword, ensureCustomerAccount, hydrateCustomerAccounts } from "@/lib/customer-accounts";
 import { canAccessAdminProject, hasPermission } from "@/lib/permissions";
 import {
@@ -50,6 +52,8 @@ export function ProjectList() {
   const [status, setStatus] = useState<"all" | ProjectStatus>("all");
   const [copiedId, setCopiedId] = useState("");
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  /** Hộp thoại Tạo (project = null) / Sửa thông tin dự án. */
+  const [projectForm, setProjectForm] = useState<{ project: Project | null } | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [requestNotice, setRequestNotice] = useState("");
 
@@ -145,13 +149,14 @@ export function ProjectList() {
 
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           {canCreateProjects ? (
-            <Link
-              href="/tao-du-an"
+            <button
+              type="button"
+              onClick={() => setProjectForm({ project: null })}
               className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-3.5 sm:px-4 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(11,122,85,.3)] hover:bg-brand-hover transition-colors"
             >
               <span className="text-base font-bold leading-none">+</span>
               Thêm Dự Án Mới
-            </Link>
+            </button>
           ) : null}
         </div>
       </div>
@@ -272,13 +277,24 @@ export function ProjectList() {
                             )}
                           </span>
                           <div>
-                            <Link
-                              href={canEditProjects ? `/sua-du-an/${project.id}/chinh-sua` : `/du-an/${project.id}`}
-                              title={canEditProjects ? "Sửa thông tin dự án" : "Xem dự án"}
-                              className="font-bold text-ink group-hover:text-brand transition-colors text-[13px]"
-                            >
-                              {project.name}
-                            </Link>
+                            {canEditProjects ? (
+                              <button
+                                type="button"
+                                onClick={() => setProjectForm({ project })}
+                                title="Sửa thông tin dự án"
+                                className="text-left font-bold text-ink group-hover:text-brand transition-colors text-[13px]"
+                              >
+                                {project.name}
+                              </button>
+                            ) : (
+                              <Link
+                                href={`/du-an/${project.id}`}
+                                title="Xem dự án"
+                                className="font-bold text-ink group-hover:text-brand transition-colors text-[13px]"
+                              >
+                                {project.name}
+                              </Link>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -356,13 +372,14 @@ export function ProjectList() {
                             <EyeSmallIcon className="h-4 w-4" />
                           </Link>
                           {canEditProjects ? (
-                          <Link
-                            href={`/sua-du-an/${project.id}/chinh-sua`}
+                          <button
+                            type="button"
+                            onClick={() => setProjectForm({ project })}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
                             title="Sửa thông tin dự án"
                           >
                             <EditIcon className="h-3.5 w-3.5" />
-                          </Link>
+                          </button>
                           ) : null}
                           {canDeleteProjects ? (
                           <button
@@ -399,6 +416,24 @@ export function ProjectList() {
             className="border-t border-line bg-surface px-5 py-3.5"
           />
       </section>
+
+      <FormModal
+        open={projectForm !== null}
+        title={projectForm?.project ? "Sửa thông tin dự án" : "Tạo dự án mới"}
+        size="xl"
+        onClose={() => setProjectForm(null)}
+      >
+        {projectForm ? (
+          <AddProjectForm
+            key={projectForm.project?.id ?? "new"}
+            initialProject={projectForm.project ?? undefined}
+            onClose={(saved) => {
+              setProjectForm(null);
+              if (saved) void hydrateProjects().then(setItems);
+            }}
+          />
+        ) : null}
+      </FormModal>
 
       <ConfirmDialog
         open={Boolean(projectToDelete)}

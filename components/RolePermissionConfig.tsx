@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { useUnsaved } from "@/components/site/WebsiteTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal, modalButton } from "@/components/ui/FormModal";
 import {
   PERMISSION_ACTIONS,
   PERMISSION_MODULES,
@@ -17,7 +18,6 @@ import { deleteRole, hydrateRoles, saveRole, type RoleDefinition } from "@/lib/r
 /** Vai trò đang sửa (id rỗng = vai trò mới chưa lưu). */
 type Draft = { id: string; name: string; description: string; permissions: Permission[] };
 
-const EMPTY_DRAFT: Draft = { id: "", name: "", description: "", permissions: [] };
 
 function draftOf(role: RoleDefinition): Draft {
   return { id: role.id, name: role.name, description: role.description, permissions: [...role.permissions] };
@@ -47,6 +47,8 @@ export function RolePermissionConfig() {
   /** Việc chờ xác nhận bỏ thay đổi chưa lưu (đổi vai trò / thêm vai trò). */
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Hộp thoại Thêm vai trò (tên + mô tả); tạo xong mở vai trò để tích quyền. */
+  const [newRole, setNewRole] = useState<{ name: string; description: string; error: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -122,6 +124,25 @@ export function RolePermissionConfig() {
       return;
     }
     setPermissions([...draft.permissions, ...keys]);
+  }
+
+  async function createRole() {
+    if (!newRole) return;
+    const name = newRole.name.trim();
+    if (!name) return setNewRole({ ...newRole, error: "Vui lòng nhập tên vai trò." });
+    setSaving(true);
+    try {
+      const list = await saveRole({ name, description: newRole.description.trim(), permissions: [] });
+      setRoles(list);
+      const saved = list.find((item) => item.name.toLowerCase() === name.toLowerCase()) ?? null;
+      setNewRole(null);
+      open(saved ? draftOf(saved) : null);
+      setNotice({ ok: true, text: `Đã tạo vai trò "${name}". Tích các quyền rồi bấm Lưu vai trò.` });
+    } catch (error) {
+      setNewRole({ ...newRole, error: error instanceof Error ? error.message : "Không tạo được vai trò." });
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function save() {
@@ -234,7 +255,7 @@ export function RolePermissionConfig() {
               {roles.length === 0 ? <p className="px-1 py-2 text-sm text-muted">Chưa có vai trò nào.</p> : null}
               <button
                 type="button"
-                onClick={() => guard(() => open({ ...EMPTY_DRAFT }))}
+                onClick={() => guard(() => setNewRole({ name: "", description: "", error: "" }))}
                 className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
               >
                 <span className="text-brand">+</span> Thêm vai trò
@@ -396,6 +417,58 @@ export function RolePermissionConfig() {
           </section>
         )}
       </div>
+
+      <FormModal
+        open={newRole !== null}
+        title="Thêm vai trò"
+        description="Tạo xong vai trò được mở để tích các quyền."
+        size="md"
+        onClose={() => setNewRole(null)}
+        footer={
+          <>
+            <button type="button" onClick={() => setNewRole(null)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="button" onClick={() => void createRole()} disabled={saving} className={modalButton.primary}>
+              {saving ? "Đang tạo..." : "Tạo vai trò"}
+            </button>
+          </>
+        }
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void createRole();
+          }}
+        >
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">Tên vai trò</span>
+            <input
+              autoFocus
+              value={newRole?.name ?? ""}
+              onChange={(e) => newRole && setNewRole({ ...newRole, name: e.target.value, error: "" })}
+              placeholder="VD: Kỹ thuật viên, Kế toán"
+              maxLength={120}
+              className="input"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">Mô tả</span>
+            <input
+              value={newRole?.description ?? ""}
+              onChange={(e) => newRole && setNewRole({ ...newRole, description: e.target.value })}
+              placeholder="VD: Chỉ xem dự án và đồng hồ"
+              maxLength={255}
+              className="input"
+            />
+          </label>
+          {newRole?.error ? (
+            <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{newRole.error}</p>
+          ) : null}
+          <button type="submit" hidden aria-hidden />
+        </form>
+      </FormModal>
 
       <ConfirmDialog
         open={confirmDelete}

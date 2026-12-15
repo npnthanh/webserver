@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { modalButton, modalStickyFooter } from "@/components/ui/FormModal";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth/useAuth";
@@ -19,11 +20,19 @@ import { canManageAccountRole, hasPermission, isAdminRole } from "@/lib/permissi
 import { hydrateProjects, loadProjects, type Project } from "@/lib/projects";
 import { hydrateRoles, type RoleDefinition } from "@/lib/roles";
 
+/** Trang /tai-khoan/them-moi (đường dẫn cũ): đọc ?id= để sửa. */
 export function AddAccountForm() {
+  const searchParams = useSearchParams();
+  return <AccountForm editId={searchParams.get("id")} />;
+}
+
+/** Form thêm / sửa tài khoản. Có `onClose` thì chạy trong hộp thoại (FormModal) thay vì trang riêng. */
+export function AccountForm({ editId, onClose }: { editId?: string | null; onClose?: (saved: boolean) => void }) {
   const router = useRouter();
   const { session } = useAuth();
-  const searchParams = useSearchParams();
-  const editingId = searchParams.get("id");
+  const editingId = editId ?? null;
+  const inModal = Boolean(onClose);
+  const finish = (saved: boolean) => (onClose ? onClose(saved) : router.push("/tai-khoan"));
   // Tạo mới cần quyền Thêm, sửa tài khoản có sẵn cần quyền Sửa (Cấu hình phân quyền → Quản trị người dùng).
   const canManage = hasPermission(session, editingId ? "users.update" : "users.create");
 
@@ -195,7 +204,7 @@ export function AddAccountForm() {
         currentPassword: changingPassword && !resetMode ? currentPassword : undefined,
         resetPassword: changingPassword && resetMode ? true : undefined,
       });
-      router.push("/tai-khoan");
+      finish(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể lưu tài khoản.");
     } finally {
@@ -205,7 +214,7 @@ export function AddAccountForm() {
 
   if (!canManage) {
     return (
-      <div className="mx-auto max-w-[640px] p-6 lg:p-8">
+      <div className={inModal ? "" : "mx-auto max-w-[640px] p-6 lg:p-8"}>
         <div className="rounded-card border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
           Vai trò của bạn không có quyền {editingId ? "sửa" : "thêm"} tài khoản người dùng.
           <div className="mt-4">
@@ -219,25 +228,29 @@ export function AddAccountForm() {
   }
 
   return (
-    <div className="mx-auto max-w-[980px] p-6 lg:p-8">
+    <div className={inModal ? "" : "mx-auto max-w-[980px] p-6 lg:p-8"}>
+      {inModal ? null : (
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-ink">
           {isEdit ? "Cập nhật tài khoản" : "Thêm tài khoản"}
         </h1>
       </div>
+      )}
 
       <form
-        className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"
+        className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"}
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
         }}
       >
+        {inModal ? null : (
         <div className="mb-6">
           <h2 className="text-[15px] font-semibold text-ink">
             {isEdit ? "Thông tin tài khoản nội bộ" : "Thêm tài khoản nội bộ mới"}
           </h2>
         </div>
+        )}
 
         {error ? (
           <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
@@ -498,6 +511,16 @@ export function AddAccountForm() {
           )}
         </div>
 
+        {inModal ? (
+          <div className={modalStickyFooter}>
+            <button type="button" onClick={() => finish(false)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="submit" disabled={saving} className={modalButton.primary}>
+              {saving ? "Đang lưu..." : isEdit ? "Cập nhật tài khoản" : "Lưu tài khoản"}
+            </button>
+          </div>
+        ) : (
         <div className="mt-8 flex flex-wrap justify-end gap-3">
           <Link
             href="/tai-khoan"
@@ -513,6 +536,7 @@ export function AddAccountForm() {
             {saving ? "Đang lưu..." : isEdit ? "Cập nhật tài khoản" : "Lưu tài khoản"}
           </button>
         </div>
+        )}
       </form>
     </div>
   );

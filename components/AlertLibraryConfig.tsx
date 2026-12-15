@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertConfig } from "@/components/AlertConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal, modalButton } from "@/components/ui/FormModal";
 import { loadAlertTemplates, saveAlertTemplates, type AlertTemplate } from "@/lib/alert-library";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
 
@@ -27,6 +28,8 @@ export function AlertLibraryConfig() {
   const [savedAt, setSavedAt] = useState("");
   /** Thao tác chờ xác nhận bỏ thay đổi chưa lưu (đổi mẫu / đổi loại). */
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  /** Hộp thoại đặt tên khi Thêm mẫu / Nhân bản; `base` = mẫu gốc để chép ngưỡng (null = mẫu trống). */
+  const [nameForm, setNameForm] = useState<{ name: string; base: AlertTemplate | null; error: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -135,6 +138,26 @@ export function AlertLibraryConfig() {
     if (saved) setDraft(saved.find((item) => item.id === created.id) ?? created);
   }
 
+  /** Tạo mẫu từ hộp thoại đặt tên (mẫu trống hoặc bản sao), lưu luôn rồi mở mẫu vừa tạo. */
+  async function createFromForm() {
+    if (!nameForm) return;
+    const name = nameForm.name.trim();
+    if (!name) return setNameForm({ ...nameForm, error: "Vui lòng nhập tên mẫu cảnh báo." });
+    if (nameTaken(name, "")) return setNameForm({ ...nameForm, error: `Loại ${activeType} đã có mẫu tên "${name}".` });
+    setSaving(true);
+    const created: AlertTemplate = {
+      id: `atpl-${Date.now()}`,
+      name,
+      meterType: activeType,
+      alarmsByCategory: nameForm.base ? nameForm.base.alarmsByCategory : {},
+    };
+    const saved = await persist([...templates, created], "Đã tạo mẫu cảnh báo.");
+    setSaving(false);
+    if (!saved) return;
+    setNameForm(null);
+    open(saved.find((item) => item.id === created.id) ?? created);
+  }
+
   function rename(name: string) {
     if (!draft) return;
     setDraft({ ...draft, name });
@@ -165,7 +188,7 @@ export function AlertLibraryConfig() {
 
   function duplicate() {
     if (!draft) return;
-    open({ ...draft, id: "", name: `${draft.name} (bản sao)` });
+    guard(() => setNameForm({ name: `${draft.name} (bản sao)`, base: draft, error: "" }));
   }
 
   return (
@@ -247,7 +270,7 @@ export function AlertLibraryConfig() {
               )}
               <button
                 type="button"
-                onClick={() => guard(() => open({ id: "", name: "", meterType: activeType, alarmsByCategory: {} }))}
+                onClick={() => guard(() => setNameForm({ name: "", base: null, error: "" }))}
                 className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
               >
                 <span className="text-brand">+</span> Thêm mẫu
@@ -347,6 +370,45 @@ export function AlertLibraryConfig() {
         }}
         onCancel={() => setPendingLeave(null)}
       />
+
+      <FormModal
+        open={nameForm !== null}
+        title={nameForm?.base ? "Nhân bản mẫu cảnh báo" : "Thêm mẫu cảnh báo"}
+        description={`Loại điểm đo: ${activeType}. Tạo xong mẫu được mở để cài ngưỡng.`}
+        size="sm"
+        onClose={() => setNameForm(null)}
+        footer={
+          <>
+            <button type="button" onClick={() => setNameForm(null)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="button" onClick={() => void createFromForm()} disabled={saving} className={modalButton.primary}>
+              {saving ? "Đang tạo..." : "Tạo mẫu"}
+            </button>
+          </>
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void createFromForm();
+          }}
+        >
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CẢNH BÁO</span>
+            <input
+              autoFocus
+              className="input"
+              value={nameForm?.name ?? ""}
+              onChange={(e) => nameForm && setNameForm({ ...nameForm, name: e.target.value, error: "" })}
+              placeholder={`VD: ${activeType} - tiêu chuẩn nhà máy`}
+            />
+          </label>
+          {nameForm?.error ? (
+            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{nameForm.error}</p>
+          ) : null}
+        </form>
+      </FormModal>
 
       <ConfirmDialog
         open={confirmDelete}

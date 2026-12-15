@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.12.0",
+    date: "2026-12-15",
+    changes: [
+      improve("Thêm mới và chỉnh sửa ở mọi trang quản trị (dự án, thiết bị, điểm đo, tài khoản, hệ số phát thải, nguồn khí nhà kính, model đồng hồ, mã cảnh báo, thư viện mẫu, vai trò...) giờ mở trong hộp thoại ngay trên trang, không chuyển sang trang mới hay hiện khung nhập trên đầu nữa."),
+      add("Trong hộp thoại thêm điểm đo có thể thêm đồng hồ mới ngay tại chỗ; trong hộp thoại dự án có thể thêm tài khoản quản lý ngay tại chỗ."),
+      fix("Nút xóa ở trang hệ số phát thải đã hoạt động (có hỏi xác nhận trước khi xóa)."),
+    ],
+  },
+  {
     version: "2.11.11",
     date: "2026-12-15",
     changes: [

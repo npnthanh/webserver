@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormModal, modalButton } from "@/components/ui/FormModal";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import {
   hydrateMeterModels,
@@ -45,9 +46,9 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
   const [modelError, setModelError] = useState("");
   const [savingModel, setSavingModel] = useState(false);
 
-  // Khung sửa nằm phía trên bảng: bấm "Sửa" ở một dòng thì cuộn lên khung sửa cho người dùng thấy ngay.
-  const typeFormRef = useRef<HTMLDivElement>(null);
-  const modelFormRef = useRef<HTMLDivElement>(null);
+  // Thêm / sửa mở trong hộp thoại.
+  const [typeFormOpen, setTypeFormOpen] = useState(false);
+  const [modelFormOpen, setModelFormOpen] = useState(false);
 
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [deleteError, setDeleteError] = useState("");
@@ -105,12 +106,28 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
     setTypeDraft(EMPTY_TYPE);
     setEditingType(null);
     setTypeError("");
+    setTypeFormOpen(false);
   }
 
   function resetModel() {
     setModelDraft({ ...EMPTY_MODEL, meterType: modelDraft.meterType, protocol: protocolVersions[0] ?? "" });
     setEditingModel(null);
     setModelError("");
+    setModelFormOpen(false);
+  }
+
+  function openNewType() {
+    setTypeDraft(EMPTY_TYPE);
+    setEditingType(null);
+    setTypeError("");
+    setTypeFormOpen(true);
+  }
+
+  function openNewModel() {
+    setModelDraft({ ...EMPTY_MODEL, meterType: modelDraft.meterType, protocol: protocolVersions[0] ?? "" });
+    setEditingModel(null);
+    setModelError("");
+    setModelFormOpen(true);
   }
 
   async function submitType() {
@@ -183,16 +200,6 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
     }
   }
 
-  /** Cuộn lên khung sửa và đặt con trỏ vào ô nhập đầu tiên còn sửa được. */
-  function revealForm(form: HTMLDivElement | null) {
-    if (!form) return;
-    form.scrollIntoView({ behavior: "smooth", block: "start" });
-    // Chỉ tự đặt con trỏ trên máy tính: trên điện thoại sẽ bật bàn phím che mất khung sửa.
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    const input = form.querySelector<HTMLInputElement>("input:not([disabled])");
-    input?.focus({ preventScroll: true });
-  }
-
   return (
     <div className="mx-auto max-w-[1400px] space-y-6 p-4 font-sans sm:p-6 lg:p-8">
       <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
@@ -201,45 +208,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
 
       {/* ---------------- Loại điểm đo (dùng chung cho dự án và đồng hồ) ---------------- */}
       {section === "types" ? (
-      <Section title="Danh sách loại điểm đo">
-        <div ref={typeFormRef} className="grid scroll-mt-20 gap-3 sm:grid-cols-[1.2fr_0.7fr_2fr_auto] sm:items-end">
-          <Field label="Tên loại điểm đo">
-            <input
-              className="input"
-              value={typeDraft.name}
-              disabled={Boolean(editingTypeDef?.builtin) || typeLocked}
-              onChange={(e) => setTypeDraft({ ...typeDraft, name: e.target.value })}
-              placeholder="VD: Khí nén"
-            />
-          </Field>
-          <Field label="Mã nhận dạng (MT)">
-            <input
-              className="input"
-              inputMode="numeric"
-              value={typeDraft.code}
-              disabled={typeLocked}
-              onChange={(e) => setTypeDraft({ ...typeDraft, code: e.target.value })}
-              placeholder="1–9"
-            />
-          </Field>
-          <Field label="Mô tả">
-            <input
-              className="input"
-              value={typeDraft.description}
-              onChange={(e) => setTypeDraft({ ...typeDraft, description: e.target.value })}
-              placeholder="VD: Lưu lượng và áp suất khí nén"
-            />
-          </Field>
-          <FormButtons editing={Boolean(editingType)} saving={savingType} onSubmit={submitType} onCancel={resetType} />
-        </div>
-        {typeLocked ? (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            Loại <strong>{editingType}</strong> đang được dùng trong {editingTypeProjects.length} dự án (
-            {editingTypeProjects.join(", ")}) nên không đổi được tên và mã nhận dạng (MT), chỉ sửa được mô tả.
-          </p>
-        ) : null}
-        {typeError ? <ErrorText text={typeError} /> : null}
-
+      <Section title="Danh sách loại điểm đo" action={<AddButton label="Thêm loại điểm đo" onClick={openNewType} />}>
         <Table
           headers={[
             "Loại điểm đo",
@@ -275,7 +244,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                       code: item.gatewayCode == null ? "" : String(item.gatewayCode),
                       description: item.description,
                     });
-                    revealForm(typeFormRef.current);
+                    setTypeFormOpen(true);
                   }}
                   onDelete={() => {
                     setDeleteError("");
@@ -308,74 +277,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
 
       {/* ---------------- Model đồng hồ ---------------- */}
       {section === "models" ? (
-      <Section title="Model đồng hồ">
-        <div ref={modelFormRef} className="grid scroll-mt-20 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_1.2fr_0.7fr_1fr_auto] lg:items-end">
-          <Field label="Loại điểm đo">
-            <CustomSelect
-              className="input"
-              value={modelDraft.meterType}
-              onChange={(e) => setModelDraft({ ...modelDraft, meterType: e.target.value })}
-            >
-              <option value="">Chọn loại điểm đo</option>
-              {types.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.gatewayCode != null ? `${item.name} (MT ${item.gatewayCode})` : item.name}
-                </option>
-              ))}
-            </CustomSelect>
-          </Field>
-          <Field label="Thương hiệu / Nhà sản xuất">
-            <input
-              className="input"
-              list="meter-brand-options"
-              value={modelDraft.brand}
-              onChange={(e) => setModelDraft({ ...modelDraft, brand: e.target.value })}
-              placeholder="VD: Schneider Electric"
-            />
-            <datalist id="meter-brand-options">
-              {brandOptions.map((brand) => (
-                <option key={brand} value={brand} />
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Tên model">
-            <input
-              className="input"
-              value={modelDraft.modelName}
-              onChange={(e) => setModelDraft({ ...modelDraft, modelName: e.target.value })}
-              placeholder="VD: PM2230"
-            />
-          </Field>
-          <Field label="Mã nhận dạng model (MM)">
-            <input
-              className="input"
-              inputMode="numeric"
-              value={modelDraft.code}
-              onChange={(e) => setModelDraft({ ...modelDraft, code: e.target.value })}
-              placeholder="0–255"
-            />
-          </Field>
-          <Field label="Giao thức (Protocol Version)">
-            <CustomSelect
-              className="input"
-              value={modelDraft.protocol}
-              onChange={(e) => setModelDraft({ ...modelDraft, protocol: e.target.value })}
-            >
-              {protocolVersions.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-              {/* Model cũ lưu tên giao thức (VD "Modbus TCP"): vẫn hiện để không mất khi sửa. */}
-              {modelDraft.protocol && !protocolVersions.includes(modelDraft.protocol) ? (
-                <option value={modelDraft.protocol}>{modelDraft.protocol}</option>
-              ) : null}
-            </CustomSelect>
-          </Field>
-          <FormButtons editing={Boolean(editingModel)} saving={savingModel} onSubmit={submitModel} onCancel={resetModel} />
-        </div>
-        {modelError ? <ErrorText text={modelError} /> : null}
-
+      <Section title="Model đồng hồ" action={<AddButton label="Thêm model" onClick={openNewModel} />}>
         <Table
           headers={[
             "Loại điểm đo",
@@ -427,7 +329,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                         code: item.modelCode == null ? "" : String(item.modelCode),
                         protocol: item.protocol || protocolVersions[0] || "",
                       });
-                      revealForm(modelFormRef.current);
+                      setModelFormOpen(true);
                     }}
                     onDelete={() => {
                       setDeleteError("");
@@ -464,6 +366,143 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
       </Section>
       ) : null}
 
+      <FormModal
+        open={typeFormOpen}
+        title={editingType ? "Sửa loại điểm đo" : "Thêm loại điểm đo"}
+        size="md"
+        onClose={resetType}
+        footer={<FormButtons editing={Boolean(editingType)} saving={savingType} onSubmit={submitType} onCancel={resetType} />}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitType();
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+            <Field label="Tên loại điểm đo">
+              <input
+                className="input"
+                value={typeDraft.name}
+                disabled={Boolean(editingTypeDef?.builtin) || typeLocked}
+                onChange={(e) => setTypeDraft({ ...typeDraft, name: e.target.value })}
+                placeholder="VD: Khí nén"
+              />
+            </Field>
+            <Field label="Mã nhận dạng (MT)">
+              <input
+                className="input"
+                inputMode="numeric"
+                value={typeDraft.code}
+                disabled={typeLocked}
+                onChange={(e) => setTypeDraft({ ...typeDraft, code: e.target.value })}
+                placeholder="1–9"
+              />
+            </Field>
+            <Field label="Mô tả" wide>
+              <input
+                className="input"
+                value={typeDraft.description}
+                onChange={(e) => setTypeDraft({ ...typeDraft, description: e.target.value })}
+                placeholder="VD: Lưu lượng và áp suất khí nén"
+              />
+            </Field>
+          </div>
+          {typeLocked ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Loại <strong>{editingType}</strong> đang được dùng trong {editingTypeProjects.length} dự án (
+              {editingTypeProjects.join(", ")}) nên không đổi được tên và mã nhận dạng (MT), chỉ sửa được mô tả.
+            </p>
+          ) : null}
+          {typeError ? <ErrorText text={typeError} /> : null}
+          <button type="submit" hidden aria-hidden />
+        </form>
+      </FormModal>
+
+      <FormModal
+        open={modelFormOpen}
+        title={editingModel ? "Sửa model đồng hồ" : "Thêm model đồng hồ"}
+        size="lg"
+        onClose={resetModel}
+        footer={<FormButtons editing={Boolean(editingModel)} saving={savingModel} onSubmit={submitModel} onCancel={resetModel} />}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitModel();
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Loại điểm đo">
+              <CustomSelect
+                className="input"
+                value={modelDraft.meterType}
+                onChange={(e) => setModelDraft({ ...modelDraft, meterType: e.target.value })}
+              >
+                <option value="">Chọn loại điểm đo</option>
+                {types.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.gatewayCode != null ? `${item.name} (MT ${item.gatewayCode})` : item.name}
+                  </option>
+                ))}
+              </CustomSelect>
+            </Field>
+            <Field label="Thương hiệu / Nhà sản xuất">
+              <input
+                className="input"
+                list="meter-brand-options"
+                value={modelDraft.brand}
+                onChange={(e) => setModelDraft({ ...modelDraft, brand: e.target.value })}
+                placeholder="VD: Schneider Electric"
+              />
+              <datalist id="meter-brand-options">
+                {brandOptions.map((brand) => (
+                  <option key={brand} value={brand} />
+                ))}
+              </datalist>
+            </Field>
+            <Field label="Tên model">
+              <input
+                className="input"
+                value={modelDraft.modelName}
+                onChange={(e) => setModelDraft({ ...modelDraft, modelName: e.target.value })}
+                placeholder="VD: PM2230"
+              />
+            </Field>
+            <Field label="Mã nhận dạng model (MM)">
+              <input
+                className="input"
+                inputMode="numeric"
+                value={modelDraft.code}
+                onChange={(e) => setModelDraft({ ...modelDraft, code: e.target.value })}
+                placeholder="0–255"
+              />
+            </Field>
+            <Field label="Giao thức (Protocol Version)">
+              <CustomSelect
+                className="input"
+                value={modelDraft.protocol}
+                onChange={(e) => setModelDraft({ ...modelDraft, protocol: e.target.value })}
+              >
+                {protocolVersions.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+                {/* Model cũ lưu tên giao thức (VD "Modbus TCP"): vẫn hiện để không mất khi sửa. */}
+                {modelDraft.protocol && !protocolVersions.includes(modelDraft.protocol) ? (
+                  <option value={modelDraft.protocol}>{modelDraft.protocol}</option>
+                ) : null}
+              </CustomSelect>
+            </Field>
+          </div>
+          {modelError ? <ErrorText text={modelError} /> : null}
+          <button type="submit" hidden aria-hidden />
+        </form>
+      </FormModal>
+
       <ConfirmDialog
         open={Boolean(pendingDelete)}
         title={pendingDelete?.kind === "type" ? "Xóa loại điểm đo" : "Xóa model đồng hồ"}
@@ -485,18 +524,34 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <div className="block min-w-0">
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
+    >
+      <span className="text-base font-bold leading-none">+</span>
+      {label}
+    </button>
+  );
+}
+
+function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={`block min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
       <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
       {children}
     </div>
@@ -515,25 +570,14 @@ function FormButtons({
   onCancel: () => void;
 }) {
   return (
-    <div className="flex gap-2">
-      {editing ? (
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-10 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
-        >
-          Hủy
-        </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={onSubmit}
-        disabled={saving}
-        className="h-10 whitespace-nowrap rounded-lg bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover disabled:opacity-60"
-      >
-        {saving ? "Đang lưu..." : editing ? "Lưu thay đổi" : "+ Thêm"}
+    <>
+      <button type="button" onClick={onCancel} className={modalButton.secondary}>
+        Hủy bỏ
       </button>
-    </div>
+      <button type="button" onClick={onSubmit} disabled={saving} className={modalButton.primary}>
+        {saving ? "Đang lưu..." : editing ? "Lưu thay đổi" : "Thêm"}
+      </button>
+    </>
   );
 }
 

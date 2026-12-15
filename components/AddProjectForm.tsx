@@ -3,6 +3,8 @@
 import { DatePicker } from "@/components/ui/DatePicker";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormModal, modalButton, modalStickyFooter } from "@/components/ui/FormModal";
+import { AccountForm } from "@/components/AddAccountForm";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -75,8 +77,18 @@ function toInputDate(value?: string) {
   return match ? `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}` : todayIso();
 }
 
-export function AddProjectForm({ initialProject }: { initialProject?: Project }) {
+export function AddProjectForm({
+  initialProject,
+  onClose,
+}: {
+  initialProject?: Project;
+  /** Có thì form chạy trong hộp thoại (FormModal): lưu xong / Hủy gọi onClose thay vì chuyển trang. */
+  onClose?: (saved: boolean) => void;
+}) {
   const router = useRouter();
+  const inModal = Boolean(onClose);
+  /** Hộp thoại thêm tài khoản Manage ngay trong form (khi chưa có ai để giao dự án). */
+  const [addingAccount, setAddingAccount] = useState(false);
 
   const [code, setCode] = useState(() => initialProject?.id ?? nextProjectId());
   const [name, setName] = useState(() => initialProject?.name ?? "");
@@ -240,7 +252,10 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
       ) {
         await saveProjectManager(projectCode, managerId || null, startDate);
       }
-      if (initialProject) {
+      if (onClose) {
+        onClose(true);
+        if (initialProject) router.refresh();
+      } else if (initialProject) {
         router.push(`/sua-du-an/${encodeURIComponent(initialProject.id)}`);
         router.refresh();
       } else {
@@ -252,12 +267,14 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
   }
 
   return (
-    <div className="mx-auto max-w-[980px] p-4 sm:p-6 lg:p-8">
+    <div className={inModal ? "" : "mx-auto max-w-[980px] p-4 sm:p-6 lg:p-8"}>
+      {inModal ? null : (
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-ink">
           {initialProject ? "Sửa thông tin dự án" : "Tạo dự án mới"}
         </h1>
       </div>
+      )}
 
       <form
         className="space-y-5"
@@ -313,9 +330,13 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
               {managerState && managerState.accounts.length === 0 && canAssignManagers ? (
                 <p className="mt-1.5 text-xs text-muted">
                   Chưa có tài khoản Manage nào.{" "}
-                  <Link href="/tai-khoan/them-moi" className="font-semibold text-brand hover:underline">
+                  <button
+                    type="button"
+                    onClick={() => setAddingAccount(true)}
+                    className="font-semibold text-brand hover:underline"
+                  >
                     Thêm tài khoản
-                  </Link>
+                  </button>
                 </p>
               ) : null}
               {handoverInFuture ? (
@@ -603,6 +624,16 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
 
         {error ? <p className="text-sm font-medium text-red-500">{error}</p> : null}
 
+        {inModal ? (
+          <div className={modalStickyFooter}>
+            <button type="button" onClick={() => onClose?.(false)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="submit" className={modalButton.primary}>
+              {initialProject ? "Lưu thay đổi" : "Tạo dự án"}
+            </button>
+          </div>
+        ) : (
         <div className="flex flex-wrap justify-end gap-3">
           <Link
             href={initialProject ? `/sua-du-an/${encodeURIComponent(initialProject.id)}` : "/"}
@@ -617,7 +648,22 @@ export function AddProjectForm({ initialProject }: { initialProject?: Project })
             {initialProject ? "Lưu thay đổi" : "Tạo dự án"}
           </button>
         </div>
+        )}
       </form>
+
+      <FormModal open={addingAccount} title="Thêm tài khoản" size="lg" onClose={() => setAddingAccount(false)}>
+        {addingAccount ? (
+          <AccountForm
+            onClose={(saved) => {
+              setAddingAccount(false);
+              if (!saved) return;
+              void loadProjectManagers(editingProjectId ?? "__new__")
+                .then((state) => setManagerState(state))
+                .catch(() => undefined);
+            }}
+          />
+        ) : null}
+      </FormModal>
 
       <ConfirmDialog
         open={Boolean(recipientToDelete)}

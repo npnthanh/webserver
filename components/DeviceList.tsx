@@ -1,10 +1,11 @@
 "use client";
 
 import { Pagination, usePagination } from "@/components/ui/Pagination";
-import Link from "next/link";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal } from "@/components/ui/FormModal";
+import { DeviceForm } from "@/components/AddCustomDeviceForm";
 import { useAuth } from "@/components/auth/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import {
@@ -30,6 +31,8 @@ export function DeviceList() {
   const [devices, setDevices] = useState<CatalogDevice[]>([]);
   const [deviceToDelete, setDeviceToDelete] = useState<CatalogDevice | null>(null);
   const [deleteError, setDeleteError] = useState("");
+  /** Hộp thoại Thêm (id = null) / Sửa đồng hồ. */
+  const [formTarget, setFormTarget] = useState<{ id: string | null } | null>(null);
 
   useEffect(() => {
     setDevices(loadDevices());
@@ -95,13 +98,14 @@ export function DeviceList() {
           Danh sách đồng hồ
         </h1>
         {canCreate ? (
-        <Link
-          href="/thiet-bi/them-moi"
+        <button
+          type="button"
+          onClick={() => setFormTarget({ id: null })}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
         >
           <span className="text-base leading-none font-bold">+</span>
           Thêm đồng hồ
-        </Link>
+        </button>
         ) : null}
       </div>
 
@@ -245,13 +249,14 @@ export function DeviceList() {
                         <td className="px-5 py-3.5 text-right">
                           <div className="flex justify-end gap-1">
                             {canEdit ? (
-                            <Link
-                              href={`/thiet-bi/them-moi?id=${device.id}`}
+                            <button
+                              type="button"
+                              onClick={() => setFormTarget({ id: device.id })}
                               className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
                               title="Sửa đồng hồ"
                             >
                               <EditIcon className="h-3.5 w-3.5" />
-                            </Link>
+                            </button>
                             ) : null}
                             {canDelete ? (
                             <button
@@ -324,6 +329,24 @@ export function DeviceList() {
             className="border-t border-line bg-surface px-5 py-3.5"
           />
       </section>
+
+      <FormModal
+        open={formTarget !== null}
+        title={formTarget?.id ? "Sửa đồng hồ" : "Thêm đồng hồ"}
+        size="full"
+        onClose={() => setFormTarget(null)}
+      >
+        {formTarget ? (
+          <DeviceForm
+            key={formTarget.id ?? "new"}
+            editId={formTarget.id}
+            onClose={(saved) => {
+              setFormTarget(null);
+              if (saved) void hydrateDevices().then(setDevices);
+            }}
+          />
+        ) : null}
+      </FormModal>
 
       <ConfirmDialog
         open={Boolean(deviceToDelete)}

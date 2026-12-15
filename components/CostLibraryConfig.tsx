@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CostPanel, tariffInputs, type Slot, type TouPriceInputs } from "@/components/client/ClientConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal, modalButton } from "@/components/ui/FormModal";
 import { loadCostTemplates, saveCostTemplates, type CostTemplate } from "@/lib/cost-library";
 import { DEFAULT_VOLTAGE_LEVEL, evnTouSlots, type VoltageLevelId } from "@/lib/industrial-electricity";
 import { DEFAULT_SLOT_GROUPS } from "@/lib/price-tiers";
@@ -48,6 +49,8 @@ export function CostLibraryConfig() {
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState("");
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  /** Hộp thoại đặt tên khi Thêm mẫu / Nhân bản; `base` = mẫu gốc để chép biểu giá (null = mẫu trống). */
+  const [nameForm, setNameForm] = useState<{ name: string; base: CostTemplate | null; error: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -154,6 +157,21 @@ export function CostLibraryConfig() {
     const created = { ...draft, id: `ctpl-${Date.now()}`, name };
     const saved = await persist([...templates, created], "Đã tạo mẫu chi phí.");
     if (saved) setDraft(saved.find((item) => item.id === created.id) ?? created);
+  }
+
+  /** Tạo mẫu từ hộp thoại đặt tên (mẫu trống hoặc bản sao), lưu luôn rồi mở mẫu vừa tạo. */
+  async function createFromForm() {
+    if (!nameForm) return;
+    const name = nameForm.name.trim();
+    if (!name) return setNameForm({ ...nameForm, error: "Vui lòng nhập tên mẫu chi phí." });
+    if (nameTaken(name, "")) return setNameForm({ ...nameForm, error: `Loại ${activeType} đã có mẫu tên "${name}".` });
+    setSaving(true);
+    const created: CostTemplate = { ...(nameForm.base ?? blankTemplate(activeType)), id: `ctpl-${Date.now()}`, name };
+    const saved = await persist([...templates, created], "Đã tạo mẫu chi phí.");
+    setSaving(false);
+    if (!saved) return;
+    setNameForm(null);
+    open(saved.find((item) => item.id === created.id) ?? created);
   }
 
   /** Lưu tên + biểu giá của mẫu đang sửa. */
@@ -268,7 +286,7 @@ export function CostLibraryConfig() {
               )}
               <button
                 type="button"
-                onClick={() => guard(() => open(blankTemplate(activeType)))}
+                onClick={() => guard(() => setNameForm({ name: "", base: null, error: "" }))}
                 className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
               >
                 <span className="text-brand">+</span> Thêm mẫu
@@ -292,7 +310,7 @@ export function CostLibraryConfig() {
                       <>
                         <button
                           type="button"
-                          onClick={() => guard(() => open({ ...draft, id: "", name: `${draft.name} (bản sao)` }))}
+                          onClick={() => guard(() => setNameForm({ name: `${draft.name} (bản sao)`, base: draft, error: "" }))}
                           className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas"
                         >
                           Nhân bản
@@ -399,6 +417,45 @@ export function CostLibraryConfig() {
           </div>
         </>
       )}
+
+      <FormModal
+        open={nameForm !== null}
+        title={nameForm?.base ? "Nhân bản mẫu chi phí" : "Thêm mẫu chi phí"}
+        description={`Loại điểm đo: ${activeType}. Tạo xong mẫu được mở để cài biểu giá.`}
+        size="sm"
+        onClose={() => setNameForm(null)}
+        footer={
+          <>
+            <button type="button" onClick={() => setNameForm(null)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="button" onClick={() => void createFromForm()} disabled={saving} className={modalButton.primary}>
+              {saving ? "Đang tạo..." : "Tạo mẫu"}
+            </button>
+          </>
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void createFromForm();
+          }}
+        >
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CHI PHÍ</span>
+            <input
+              autoFocus
+              className="input"
+              value={nameForm?.name ?? ""}
+              onChange={(e) => nameForm && setNameForm({ ...nameForm, name: e.target.value, error: "" })}
+              placeholder={`VD: ${activeType} - giá điện sản xuất`}
+            />
+          </label>
+          {nameForm?.error ? (
+            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{nameForm.error}</p>
+          ) : null}
+        </form>
+      </FormModal>
 
       <ConfirmDialog
         open={Boolean(pendingLeave)}

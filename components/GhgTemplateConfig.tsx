@@ -4,6 +4,7 @@ import { EmissionTabs } from "@/components/EmissionTabs";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormModal, modalButton } from "@/components/ui/FormModal";
 import {
   formatFactorValue,
   hydrateFactorGroups,
@@ -227,22 +228,32 @@ export function GhgTemplateConfig() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Công thức phát thải</h1>
-        {!formOpen ? (
-          <button
-            type="button"
-            onClick={openNew}
-            className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover"
-          >
-            + Thêm công thức
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={openNew}
+          className="h-10 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover"
+        >
+          + Thêm công thức
+        </button>
       </div>
 
-      {formOpen ? (
-        <section className="space-y-5 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-6">
-          <h2 className="text-[15px] font-semibold text-ink">
-            {draft.id ? "Sửa công thức phát thải" : "Thêm công thức phát thải"}
-          </h2>
+      <FormModal
+        open={formOpen}
+        title={draft.id ? "Sửa công thức phát thải" : "Thêm công thức phát thải"}
+        size="xl"
+        onClose={() => setFormOpen(false)}
+        footer={
+          <>
+            <button type="button" onClick={() => setFormOpen(false)} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="button" onClick={() => void submit()} disabled={saving} className={modalButton.primary}>
+              {saving ? "Đang lưu..." : draft.id ? "Lưu thay đổi" : "Thêm công thức"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-5">
           <Field label="TÊN NGUỒN PHÁT THẢI">
             <input
               className="input"
@@ -469,25 +480,8 @@ export function GhgTemplateConfig() {
           </Field>
 
           {error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p> : null}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => void submit()}
-              disabled={saving}
-              className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
-            >
-              {saving ? "Đang lưu..." : "Lưu"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setFormOpen(false)}
-              className="h-10 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas"
-            >
-              Hủy
-            </button>
-          </div>
-        </section>
-      ) : null}
+        </div>
+      </FormModal>
 
       <section className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
         <div className="overflow-x-auto">

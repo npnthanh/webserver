@@ -1,12 +1,12 @@
 "use client";
 
 import { Pagination, usePagination } from "@/components/ui/Pagination";
-import Link from "next/link";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal } from "@/components/ui/FormModal";
+import { AddMeterPointForm } from "@/components/AddMeterPointForm";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ProjectConfigHeader } from "@/components/ProjectConfigHeader";
 import { resolveMeterTypes, type MeterType, type Project } from "@/lib/projects";
-import { projectConfigPath } from "@/lib/project-config";
 import { hydrateClientMeters, orderMetersByTree, saveClientMeters, type ClientMeter } from "@/lib/client-meters";
 import { hydrateDevices, type CatalogDevice } from "@/lib/devices";
 import { hydrateAlertEvents } from "@/lib/alert-events";
@@ -123,6 +123,8 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
   const [latestSamples, setLatestSamples] = useState<ProjectGatewaySample[]>([]);
   const [replacements, setReplacements] = useState<MeterReplacementState>({ replacements: [], suspects: [] });
   const [replacing, setReplacing] = useState<{ point: MeterPoint; suspect: MeterResetSuspect | null } | null>(null);
+  /** Hộp thoại Thêm (meter = null) / Sửa điểm đo. */
+  const [pointForm, setPointForm] = useState<{ meter: ClientMeter | null } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -309,13 +311,14 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
       <ProjectConfigHeader
         project={project}
         actions={
-          <Link
-            href={projectConfigPath(project.id, "add-meter")}
+          <button
+            type="button"
+            onClick={() => setPointForm({ meter: null })}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             <span className="text-lg leading-none">+</span>
             Thêm mới điểm đo
-          </Link>
+          </button>
         }
       />
           <div className="mb-5 grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-3">
@@ -401,9 +404,12 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                     return (
                       <DeviceRows
                         key={point.id}
-                        projectId={project.id}
                         point={point}
                         depth={0}
+                        onEdit={(target) => {
+                          const meter = rawMeters.find((item) => item.id === target.id);
+                          if (meter) setPointForm({ meter });
+                        }}
                         hasChildren={hasChildren}
                         isOpen={isOpen}
                         onToggle={() => toggleExpand(point.id)}
@@ -433,6 +439,26 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
             className="px-5 py-4"
           />
           </section>
+
+      <FormModal
+        open={pointForm !== null}
+        title={pointForm?.meter ? "Chỉnh sửa điểm đo" : "Thêm mới điểm đo"}
+        size="lg"
+        onClose={() => setPointForm(null)}
+      >
+        {pointForm ? (
+          <AddMeterPointForm
+            key={pointForm.meter?.id ?? "new"}
+            projectId={project.id}
+            configuredMeterTypes={project.meterTypes ?? []}
+            initialMeter={pointForm.meter ?? undefined}
+            onClose={(saved) => {
+              setPointForm(null);
+              if (saved) setReloadTick((tick) => tick + 1);
+            }}
+          />
+        ) : null}
+      </FormModal>
 
       {replacing ? (
         <MeterReplacementDialog
@@ -519,7 +545,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
 }
 
 function DeviceRows({
-  projectId,
+  onEdit,
   point,
   depth,
   hasChildren,
@@ -529,7 +555,7 @@ function DeviceRows({
   suspectByPoint,
   onReplace,
 }: {
-  projectId: string;
+  onEdit: (point: MeterPoint) => void;
   point: MeterPoint;
   depth: number;
   hasChildren: boolean;
@@ -611,14 +637,15 @@ function DeviceRows({
                 <SwapIcon className="h-4 w-4" />
               </button>
             ) : null}
-            <Link
-              href={`/chinh-sua-du-an/${encodeURIComponent(projectId)}/diem-do/${encodeURIComponent(point.id)}`}
+            <button
+              type="button"
+              onClick={() => onEdit(point)}
               className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-brand"
               aria-label="Chỉnh sửa điểm đo"
               title="Chỉnh sửa điểm đo"
             >
               <EditIcon className="h-4 w-4" />
-            </Link>
+            </button>
             <button
               type="button"
               onClick={() => onDelete(point)}
@@ -636,7 +663,7 @@ function DeviceRows({
         point.children?.map((child) => (
           <DeviceRows
             key={child.id}
-            projectId={projectId}
+            onEdit={onEdit}
             point={child}
             depth={depth + 1}
             hasChildren={Boolean(child.children?.length)}

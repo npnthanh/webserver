@@ -1,10 +1,11 @@
 "use client";
 
 import { Pagination, usePagination } from "@/components/ui/Pagination";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { FormModal } from "@/components/ui/FormModal";
+import { AccountForm } from "@/components/AddAccountForm";
 import {
   hydrateAccounts,
   loadAccounts,
@@ -34,6 +35,8 @@ export function AccountList() {
   const [query, setQuery] = useState("");
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
   const [deleteError, setDeleteError] = useState("");
+  /** Hộp thoại Thêm (id = null) / Sửa tài khoản. */
+  const [formTarget, setFormTarget] = useState<{ id: string | null } | null>(null);
 
   useEffect(() => {
     setAccounts(loadAccounts());
@@ -106,13 +109,14 @@ export function AccountList() {
         />
       </div>
         {canCreate ? (
-          <Link
-            href="/tai-khoan/them-moi"
+          <button
+            type="button"
+            onClick={() => setFormTarget({ id: null })}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-hover transition-colors shrink-0"
           >
             <span className="text-base leading-none font-bold">+</span>
             Thêm tài khoản
-          </Link>
+          </button>
         ) : null}
       </div>
 
@@ -188,13 +192,14 @@ export function AccountList() {
                     {canEdit || canDelete ? (
                       <div className="flex justify-end gap-1">
                         {canEdit ? (
-                        <Link
-                          href={`/tai-khoan/them-moi?id=${account.id}`}
+                        <button
+                          type="button"
+                          onClick={() => setFormTarget({ id: account.id })}
                           className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
                           title={`Sửa tài khoản ${account.username}`}
                         >
                           <EditIcon className="h-3.5 w-3.5" />
-                        </Link>
+                        </button>
                         ) : null}
                         {canDelete ? (
                         <button
@@ -245,6 +250,24 @@ export function AccountList() {
       </section>
 
       {isAdminRole(session) ? <LoginGuardPanel /> : null}
+
+      <FormModal
+        open={formTarget !== null}
+        title={formTarget?.id ? "Cập nhật tài khoản" : "Thêm tài khoản"}
+        size="lg"
+        onClose={() => setFormTarget(null)}
+      >
+        {formTarget ? (
+          <AccountForm
+            key={formTarget.id ?? "new"}
+            editId={formTarget.id}
+            onClose={(saved) => {
+              setFormTarget(null);
+              if (saved) void hydrateAccounts().then(setAccounts);
+            }}
+          />
+        ) : null}
+      </FormModal>
 
       <ConfirmDialog
         open={Boolean(accountToDelete)}

@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { MeterTypeIcon } from "@/components/AddProjectForm";
+import { AddProjectForm, MeterTypeIcon } from "@/components/AddProjectForm";
+import { FormModal } from "@/components/ui/FormModal";
 import { useAuth } from "@/components/auth/useAuth";
 import { hasPermission } from "@/lib/permissions";
 import { resolveMeterTypes, type Project, type ProjectStatus } from "@/lib/projects";
@@ -27,6 +27,9 @@ export function ProjectInfoView({ project }: { project: Project }) {
   const [managerState, setManagerState] = useState<ProjectManagerState | null>(null);
   const [meterCatalog, setMeterCatalog] = useState<MeterTypeDef[]>(loadMeterTypeDefs);
   const adminUserId = session?.portal === "admin" ? session.userId : null;
+  /** Hộp thoại sửa thông tin dự án; lưu xong tải lại người phụ trách (thông tin dự án do router.refresh nạp lại). */
+  const [editing, setEditing] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     void hydrateMeterTypeDefs().then(setMeterCatalog);
@@ -43,7 +46,7 @@ export function ProjectInfoView({ project }: { project: Project }) {
     return () => {
       active = false;
     };
-  }, [adminUserId, project.id]);
+  }, [adminUserId, project.id, reloadTick]);
 
   const currentManager = managerState?.accounts.find((item) => item.id === managerState.currentId) ?? null;
   const pendingManager = managerState?.pending
@@ -62,13 +65,14 @@ export function ProjectInfoView({ project }: { project: Project }) {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight text-ink">Thông tin dự án</h1>
         {canEdit ? (
-          <Link
-            href={`/sua-du-an/${encodeURIComponent(project.id)}/chinh-sua`}
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
             className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
           >
             <EditIcon className="h-4 w-4" />
             Sửa
-          </Link>
+          </button>
         ) : null}
       </div>
 
@@ -231,6 +235,18 @@ export function ProjectInfoView({ project }: { project: Project }) {
           )}
         </Card>
       </div>
+
+      <FormModal open={editing} title="Sửa thông tin dự án" size="xl" onClose={() => setEditing(false)}>
+        {editing ? (
+          <AddProjectForm
+            initialProject={project}
+            onClose={(saved) => {
+              setEditing(false);
+              if (saved) setReloadTick((tick) => tick + 1);
+            }}
+          />
+        ) : null}
+      </FormModal>
     </div>
   );
 }

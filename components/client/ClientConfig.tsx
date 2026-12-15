@@ -2,11 +2,13 @@
 
 import { DatePicker } from "@/components/ui/DatePicker";
 import { DeleteButton } from "@/components/ui/DeleteButton";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormModal, modalButton } from "@/components/ui/FormModal";
+import { DeviceForm } from "@/components/AddCustomDeviceForm";
+import { AddMeterPointForm } from "@/components/AddMeterPointForm";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import {
   buildMeterDepthMap,
   hydrateClientMeters,
@@ -328,13 +330,9 @@ export function ClientConfig() {
     [session, projectId],
   );
 
-  /** Thêm điểm đo dùng form quản trị: chỉ hiện với tài khoản quản trị có quyền quản lý dự án. */
-  const addMeterHref = useMemo(() => {
-    if (!hasPermission(session, "projects.update")) return undefined;
-    const id = encodeURIComponent(projectId);
-    const returnTo = `/du-an/${id}/cau-hinh?tab=meters`;
-    return `/chinh-sua-du-an/${id}/them-diem-do?returnTo=${encodeURIComponent(returnTo)}`;
-  }, [session, projectId]);
+  /** Thêm điểm đo dùng form quản trị (hộp thoại): chỉ hiện với tài khoản quản trị có quyền quản lý dự án. */
+  const canAddMeter = hasPermission(session, "projects.update");
+  const [addingMeter, setAddingMeter] = useState(false);
 
   const [classify, setClassify] = useState("Thông tin chung (Info)");
   const [startTime, setStartTime] = useState("");
@@ -853,7 +851,7 @@ export function ClientConfig() {
                 allMeters={meters}
                 projectId={projectId}
                 devices={devices}
-                addMeterHref={addMeterHref}
+                onAddMeter={canAddMeter ? () => setAddingMeter(true) : undefined}
                 canRemoveDevice={canEditConfig && isAdminRole(session)}
                 onMetersChange={(nextVisible) => {
                   if (!canEditConfig) return;
@@ -864,6 +862,19 @@ export function ClientConfig() {
                 }}
               />
             ) : null}
+
+            <FormModal open={addingMeter} title="Thêm mới điểm đo" size="lg" onClose={() => setAddingMeter(false)}>
+              {addingMeter ? (
+                <AddMeterPointForm
+                  projectId={projectId}
+                  configuredMeterTypes={utilities}
+                  onClose={(saved) => {
+                    setAddingMeter(false);
+                    if (saved) void hydrateClientMeters(projectId).then(setMeters).catch(() => undefined);
+                  }}
+                />
+              ) : null}
+            </FormModal>
 
             {tab === "cost" ? (
               <CostPanel
@@ -1155,7 +1166,7 @@ function MetersPanel({
   allMeters,
   projectId,
   devices,
-  addMeterHref,
+  onAddMeter,
   canRemoveDevice,
   onMetersChange,
 }: {
@@ -1167,7 +1178,8 @@ function MetersPanel({
   allMeters: Meter[];
   projectId: string;
   devices: CatalogDevice[];
-  addMeterHref?: string;
+  /** Mở hộp thoại thêm điểm đo (chỉ tài khoản quản trị có quyền sửa dự án). */
+  onAddMeter?: () => void;
   /** Chỉ Admin: được gỡ đồng hồ khỏi điểm đo (server cũng chặn tài khoản khác). */
   canRemoveDevice: boolean;
   onMetersChange: (rows: Meter[]) => void;
@@ -1262,13 +1274,14 @@ function MetersPanel({
             <span className="h-1.5 w-1.5 rounded-full bg-brand" />
             Kéo thả hoặc chọn điểm cha để phân cấp
           </span>
-          {addMeterHref ? (
-            <Link
-              href={addMeterHref}
+          {onAddMeter ? (
+            <button
+              type="button"
+              onClick={onAddMeter}
               className="inline-flex h-8 items-center gap-1 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-hover"
             >
               + Thêm điểm đo
-            </Link>
+            </button>
           ) : null}
         </div>
       </div>
@@ -1656,6 +1669,8 @@ export function CostPanel({
   const setMode = (mode: PricingState["mode"]) =>
     onPricing?.({ ...pricing, mode, tiers: mode === "tiered" && !pricing.tiers.length ? defaultTiers() : pricing.tiers });
   const [indexError, setIndexError] = useState("");
+  /** Đồng hồ đang mở hộp thoại khai báo Hàm nhận dữ liệu. */
+  const [deviceEditId, setDeviceEditId] = useState<string | null>(null);
   const unitMeta: Record<string, { title: string; hint: string; unit: string; defaultPrice: string }> = {
     Điện: {
       title: "Giá điện sản xuất theo khung giờ",
@@ -1954,12 +1969,13 @@ export function CostPanel({
                       ) : registers.length === 0 ? (
                         <p className="text-xs text-amber-700">
                           Đồng hồ chưa khai báo Hàm nhận dữ liệu.{" "}
-                          <Link
-                            href={`/thiet-bi/them-moi?id=${encodeURIComponent(device.id)}`}
+                          <button
+                            type="button"
+                            onClick={() => setDeviceEditId(device.id)}
                             className="font-semibold underline-offset-2 hover:underline"
                           >
                             Khai báo
-                          </Link>
+                          </button>
                         </p>
                       ) : (
                         <CustomSelect
@@ -1991,6 +2007,11 @@ export function CostPanel({
           )}
         </div>
       )}
+      <FormModal open={deviceEditId !== null} title="Khai báo đồng hồ" size="full" onClose={() => setDeviceEditId(null)}>
+        {deviceEditId ? (
+          <DeviceForm key={deviceEditId} editId={deviceEditId} onClose={() => setDeviceEditId(null)} />
+        ) : null}
+      </FormModal>
     </div>
   );
 }
@@ -2896,41 +2917,44 @@ function AlertsPanel({
           </div>
         )}
         <div className="border-t border-line p-3">
-          {addingParam ? (
-            <div className="flex flex-wrap items-center gap-2" data-add-rule>
-              <CustomSelect
-                value=""
-                searchable
-                onChange={(e) => addRule(e.target.value)}
-                className="h-10 w-full rounded-lg border border-brand/40 bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand sm:w-[420px]"
-              >
-                <option value="">
-                  {paramOptions.length ? "-- Chọn tham số cần cảnh báo --" : `Chưa có tham số nào cho loại ${alertUtility}`}
-                </option>
-                {paramOptions.map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {option.key} — {option.label}
-                    {option.unit ? ` (${option.unit})` : ""}
-                  </option>
-                ))}
-              </CustomSelect>
-              <button
-                type="button"
-                onClick={() => setAddingParam(false)}
-                className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink-2 hover:bg-canvas"
-              >
+          <button
+            type="button"
+            onClick={() => setAddingParam(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong py-3 text-sm font-semibold text-ink-2 transition-colors hover:border-brand hover:bg-brand-soft/30 hover:text-brand"
+          >
+            <span className="text-base leading-none text-brand">+</span> Thêm ngưỡng cảnh báo
+          </button>
+          <FormModal
+            open={addingParam}
+            title="Thêm ngưỡng cảnh báo"
+            description={`Chọn tham số cần cảnh báo (loại ${alertUtility}). Thêm xong đặt giá trị ngưỡng ngay trong danh sách.`}
+            size="md"
+            onClose={() => setAddingParam(false)}
+            footer={
+              <button type="button" onClick={() => setAddingParam(false)} className={modalButton.secondary}>
                 Đóng
               </button>
+            }
+          >
+            <div data-add-rule>
+                <CustomSelect
+                  value=""
+                  searchable
+                  onChange={(e) => addRule(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-brand/40 bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
+                >
+                  <option value="">
+                    {paramOptions.length ? "-- Chọn tham số cần cảnh báo --" : `Chưa có tham số nào cho loại ${alertUtility}`}
+                  </option>
+                  {paramOptions.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.key} — {option.label}
+                      {option.unit ? ` (${option.unit})` : ""}
+                    </option>
+                  ))}
+                </CustomSelect>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setAddingParam(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong py-3 text-sm font-semibold text-ink-2 transition-colors hover:border-brand hover:bg-brand-soft/30 hover:text-brand"
-            >
-              <span className="text-base leading-none text-brand">+</span> Thêm ngưỡng cảnh báo
-            </button>
-          )}
+          </FormModal>
         </div>
       </div>
 
@@ -3009,11 +3033,6 @@ function AccountsPanel({
   const levelOf = (row: CustomerAccount) => customerAccountLevel(row.role, row.id === `cus-${projectId}`);
   /** Vai trò được gán: không cao hơn cấp của mình. */
   const roleOptions = CUSTOMER_BRANCH_ROLES.filter((item) => customerAccountLevel(item.value) <= myLevel);
-  const editFormRef = useRef<HTMLDivElement>(null);
-  // Khung sửa nằm phía trên bảng: bấm "Sửa" ở một dòng thì cuộn lên khung sửa (sau khi khung đã hiện ra).
-  useEffect(() => {
-    if (editingId) editFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [editingId]);
   const [draft, setDraft] = useState<{
     username: string;
     displayName: string;
@@ -3091,6 +3110,34 @@ function AccountsPanel({
     onAdding(false);
   }
 
+  async function submitAccount() {
+    const username = draft.username.trim();
+    const email = draft.email.trim() || `${username.toLowerCase()}@ems.local`;
+    if (!username) return;
+    setSubmitting(true);
+    try {
+      await onSaveAccount({
+        id: editingId ?? `cus-${projectId}-${Date.now()}`,
+        username,
+        displayName: draft.displayName.trim() || username,
+        role: isEditingPrimary ? "Admin" : draft.role,
+        email,
+        projectId,
+        password: editingId ? draft.password.trim() : draft.password.trim() || "123456",
+      });
+      setEditingId(null);
+      setDraft({
+        username: "",
+        displayName: "",
+        role: "Chỉ xem",
+        email: "",
+        password: "",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <div>
       <div className="mb-5 rounded-lg border border-line bg-canvas/60 p-4">
@@ -3148,119 +3195,105 @@ function AccountsPanel({
         </div>
       ) : null}
 
-      {adding && canManage ? (
-        <div ref={editFormRef} className="mb-4 scroll-mt-20 rounded-lg border border-line bg-canvas p-4">
-          <div className="mb-2.5 flex items-center justify-between">
-            <p className="text-[13px] font-semibold text-ink">
-              {editingId
-                ? isEditingPrimary
-                  ? "Cập nhật tài khoản Admin ban đầu"
-                  : "Cập nhật tài khoản nhánh"
-                : "Tạo tài khoản nhánh mới"}
-            </p>
-            <span className="text-xs text-muted">
-              {editingId
-                ? "Để trống mật khẩu nếu giữ nguyên mật khẩu hiện tại"
-                : "Mật khẩu mặc định là 123456 nếu để trống"}
-            </span>
-          </div>
-          <div className="grid gap-2.5 md:grid-cols-6">
-            <input
-              value={draft.username}
-              onChange={(e) => setDraft({ ...draft, username: e.target.value })}
-              placeholder="Tên đăng nhập (VD: vanhanh_ca1)"
-              className="h-9 rounded-md border border-line bg-surface px-2.5 text-sm"
-            />
-            <input
-              value={draft.displayName}
-              onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
-              placeholder="Họ tên / Bộ phận"
-              className="h-9 rounded-md border border-line bg-surface px-2.5 text-sm"
-            />
-            <input
-              value={draft.email}
-              onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-              placeholder="Email đăng nhập"
-              className="h-9 rounded-md border border-line bg-surface px-2.5 text-sm"
-            />
-            {isEditingPrimary ? (
-              <input
-                value="Admin (Tài khoản ban đầu)"
-                disabled
-                className="h-9 rounded-md border border-line bg-subtle px-2.5 text-sm font-medium text-ink-2"
-              />
-            ) : (
-              <CustomSelect
-                value={draft.role}
-                onChange={(e) => setDraft({ ...draft, role: e.target.value as CustomerBranchRole })}
-                className="h-9 rounded-md border border-line bg-surface px-2.5 text-sm text-ink-2"
-              >
-                {roleOptions.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </CustomSelect>
-            )}
-            <input
-              type="password"
-              value={draft.password}
-              onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-              placeholder={editingId ? "Mật khẩu mới (tùy chọn)" : "Mật khẩu (mặc định 123456)"}
-              className="h-9 rounded-md border border-line bg-surface px-2.5 text-sm"
-            />
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  const username = draft.username.trim();
-                  const email = draft.email.trim() || `${username.toLowerCase()}@ems.local`;
-                  if (!username) return;
-                  setSubmitting(true);
-                  try {
-                    await onSaveAccount({
-                      id: editingId ?? `cus-${projectId}-${Date.now()}`,
-                      username,
-                      displayName: draft.displayName.trim() || username,
-                      role: isEditingPrimary ? "Admin" : draft.role,
-                      email,
-                      projectId,
-                      password: editingId ? draft.password.trim() : draft.password.trim() || "123456",
-                    });
-                    setEditingId(null);
-                    setDraft({
-                      username: "",
-                      displayName: "",
-                      role: "Chỉ xem",
-                      email: "",
-                      password: "",
-                    });
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-                className="h-9 rounded-md bg-brand px-3 text-sm font-medium text-white hover:bg-brand-hover shadow-xs transition-colors disabled:opacity-60"
-              >
-                {submitting ? "Đang lưu..." : editingId ? "Lưu" : "Thêm"}
-              </button>
-              <button
-                type="button"
-                onClick={cancelForm}
-                className="h-9 rounded-md border border-line bg-surface px-3 text-sm text-ink-2 hover:bg-canvas"
-              >
-                Hủy
-              </button>
+      <FormModal
+        open={adding && canManage}
+        title={
+          editingId
+            ? isEditingPrimary
+              ? "Cập nhật tài khoản Admin ban đầu"
+              : "Cập nhật tài khoản nhánh"
+            : "Tạo tài khoản nhánh mới"
+        }
+        description={
+          editingId ? "Để trống mật khẩu nếu giữ nguyên mật khẩu hiện tại." : "Mật khẩu mặc định là 123456 nếu để trống."
+        }
+        size="md"
+        onClose={cancelForm}
+        footer={
+          <>
+            <button type="button" onClick={cancelForm} className={modalButton.secondary}>
+              Hủy bỏ
+            </button>
+            <button type="button" disabled={submitting} onClick={() => void submitAccount()} className={modalButton.primary}>
+              {submitting ? "Đang lưu..." : editingId ? "Lưu thay đổi" : "Thêm tài khoản"}
+            </button>
+          </>
+        }
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitAccount();
+          }}
+        >
+          {errorMessage ? (
+            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+              {errorMessage}
             </div>
+          ) : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ModalField label="TÊN ĐĂNG NHẬP">
+              <input
+                autoFocus
+                value={draft.username}
+                onChange={(e) => setDraft({ ...draft, username: e.target.value })}
+                placeholder="VD: vanhanh_ca1"
+                className="input"
+              />
+            </ModalField>
+            <ModalField label="HỌ TÊN / BỘ PHẬN">
+              <input
+                value={draft.displayName}
+                onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
+                placeholder="Họ tên / Bộ phận"
+                className="input"
+              />
+            </ModalField>
+            <ModalField label="EMAIL ĐĂNG NHẬP">
+              <input
+                value={draft.email}
+                onChange={(e) => setDraft({ ...draft, email: e.target.value })}
+                placeholder="Email đăng nhập"
+                className="input"
+              />
+            </ModalField>
+            <ModalField label="QUYỀN">
+              {isEditingPrimary ? (
+                <input value="Admin (Tài khoản ban đầu)" disabled className="input bg-subtle font-medium text-ink-2" />
+              ) : (
+                <CustomSelect
+                  value={draft.role}
+                  onChange={(e) => setDraft({ ...draft, role: e.target.value as CustomerBranchRole })}
+                  className="input"
+                >
+                  {roleOptions.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </CustomSelect>
+              )}
+            </ModalField>
+            <ModalField label={editingId ? "MẬT KHẨU MỚI (TÙY CHỌN)" : "MẬT KHẨU"} wide>
+              <input
+                type="password"
+                value={draft.password}
+                onChange={(e) => setDraft({ ...draft, password: e.target.value })}
+                placeholder={editingId ? "Để trống nếu giữ nguyên" : "Mặc định 123456"}
+                className="input"
+              />
+            </ModalField>
           </div>
           {!isEditingPrimary ? (
-            <p className="mt-2 text-xs text-muted">
+            <p className="text-xs text-muted">
               • <strong>Chỉ xem:</strong> Chỉ được xem dữ liệu và thông số cấu hình. &nbsp;|&nbsp; •{" "}
               <strong>Xem và chỉnh sửa:</strong> Được phép xem và chỉnh sửa các thông số trong phần Cấu hình (Dự án, Cụm điểm đo, Chi phí, Cảnh báo).
             </p>
           ) : null}
-        </div>
-      ) : null}
+          <button type="submit" hidden aria-hidden />
+        </form>
+      </FormModal>
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-[13px]">
@@ -3798,3 +3831,12 @@ function UserPlusIcon() {
   );
 }
 
+/** Ô nhập có nhãn trong hộp thoại (FormModal). */
+function ModalField({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <label className={`block min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
+      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
