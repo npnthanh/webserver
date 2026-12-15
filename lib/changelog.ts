@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.11.11",
+    date: "2026-12-15",
+    changes: [
+      improve("Cảnh báo: cả trang cuộn chung. Phần tiêu đề, thống kê và bộ lọc không còn đứng cố định chiếm nửa màn hình, kéo xuống là bảng cảnh báo hiện được nhiều dòng."),
+    ],
+  },
+  {
     version: "2.11.10",
     date: "2026-12-15",
     changes: [

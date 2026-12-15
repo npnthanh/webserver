@@ -407,7 +407,7 @@ export function ClientAlerts({ project }: { project: Project }) {
   };
 
   return (
-    <div className="flex min-h-full flex-col bg-canvas md:h-full md:min-h-0 md:overflow-hidden">
+    <div className="flex min-h-full flex-col bg-canvas">
       {/* Top Banner Header */}
       <div className="shrink-0 border-b border-line bg-surface px-3.5 py-3.5 sm:px-5 sm:py-4 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
@@ -639,7 +639,7 @@ export function ClientAlerts({ project }: { project: Project }) {
       </div>
 
       {/* Bảng / Thẻ danh sách thời điểm cảnh báo & trạng thái gửi Zalo/Telegram */}
-      <div className="min-h-0 flex-1 md:overflow-y-auto px-3.5 py-3.5 sm:px-5 sm:py-4 lg:px-8">
+      <div className="flex-1 px-3.5 py-3.5 sm:px-5 sm:py-4 lg:px-8">
         {/* Danh sách thẻ dễ đọc trên Mobile (< md) */}
         <div className="space-y-2.5 md:hidden">
           {filteredAlerts.length === 0 ? (
