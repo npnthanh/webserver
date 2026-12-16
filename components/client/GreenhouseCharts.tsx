@@ -1106,12 +1106,9 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
       {editingSource && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-3 sm:p-4 backdrop-blur-[1px]"
-          onClick={() => setEditingSource(null)}
         >
-          <div
-            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-card border border-line bg-surface shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
+          {/* Không đóng khi bấm ra nền để không mất số liệu đang nhập; đóng bằng nút Hủy / X. */}
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-card border border-line bg-surface shadow-xl">
             {/* Header Modal: Tiêu đề bên trái + Chọn năm ở góc trên bên phải */}
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
               <div>

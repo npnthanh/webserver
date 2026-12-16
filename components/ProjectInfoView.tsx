@@ -63,7 +63,7 @@ export function ProjectInfoView({ project }: { project: Project }) {
   const history = managerState?.history ?? [];
 
   return (
-    <div className={`${PAGE_CONTAINER} *:max-w-[980px]`}>
+    <div className={PAGE_CONTAINER}>
       <PageHeader
         title="Thông tin dự án"
         actions={
@@ -80,7 +80,8 @@ export function ProjectInfoView({ project }: { project: Project }) {
         }
       />
 
-      <div className="space-y-5">
+      {/* Hai cột trên màn hình rộng để dùng hết bề ngang như các trang khác. */}
+      <div className="grid items-start gap-5 xl:grid-cols-2">
         <Card title="Thông tin khách hàng">
           <div className="mb-5 flex items-center gap-4">
             <div
@@ -269,7 +270,16 @@ function Item({ label, value, extra }: { label: string; value?: string; extra?: 
     <div className="min-w-0">
       <dt className="text-xs font-semibold tracking-wide text-muted">{label}</dt>
       <dd className="mt-1 break-words text-sm font-medium text-ink">
-        {value || <span className="text-muted">—</span>}
+        {/* Email dài: cho xuống dòng ở "@" thay vì cắt giữa chữ. */}
+        {value && value.includes("@") ? (
+          <>
+            {value.slice(0, value.indexOf("@"))}
+            <wbr />
+            {value.slice(value.indexOf("@"))}
+          </>
+        ) : (
+          value || <span className="text-muted">—</span>
+        )}
         {extra}
       </dd>
     </div>

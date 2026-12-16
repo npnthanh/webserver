@@ -49,8 +49,11 @@ export function AboutPage() {
   ];
 
   return (
-    <div className={`${PAGE_CONTAINER} space-y-5 *:max-w-[900px]`}>
+    <div className={PAGE_CONTAINER}>
       <PageHeader title="About" />
+
+      {/* Cùng độ rộng các trang khác: thông tin bên trái, lịch sử cập nhật bên phải (màn hình rộng). */}
+      <div className={`grid items-start gap-5 ${admin && history ? "xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]" : ""}`}>
 
       <section className="rounded-card border border-line bg-surface p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-4">
@@ -68,7 +71,7 @@ export function AboutPage() {
           <span className="rounded-full bg-ink px-3 py-1 text-sm font-semibold text-surface tabular-nums">v{APP_VERSION}</span>
         </div>
         {site.description ? <p className="mt-4 text-sm leading-relaxed text-ink-2">{site.description}</p> : null}
-        <dl className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
+        <dl className={`mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3 ${admin && history ? "xl:grid-cols-2" : ""}`}>
           {info.map((item) => (
             <div key={item.label} className="min-w-0">
               <dt className="text-xs font-semibold text-muted">{item.label}</dt>
@@ -120,6 +123,7 @@ export function AboutPage() {
         ) : null}
       </section>
       ) : null}
+      </div>
     </div>
   );
 }

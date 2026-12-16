@@ -9,7 +9,7 @@ import { FormModal } from "@/components/ui/FormModal";
 import { EmissionFactorForm } from "@/components/AddEmissionFactorForm";
 import { useAuth } from "@/components/auth/useAuth";
 import { hasPermission } from "@/lib/permissions";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   formatFactorValue,
   hydrateFactorGroups,
@@ -33,6 +33,16 @@ function normalizeGasName(value: string) {
     .replace(/₄/g, "4")
     .replace(/\s+/g, "")
     .toLowerCase();
+}
+
+/** Mã cột của một khí: theo tên đang hiển thị (CO₂ → co2), khí lạ theo tên viết thường. */
+function gasColumnId(gas: { key: string; label?: string }) {
+  return normalizeGasName(gasDisplayLabel(gas));
+}
+
+function gasDisplayLabel(gas: { key: string; label?: string }) {
+  const metaTable = GAS_META as Record<string, { label: string }>;
+  return gas.label?.trim() || metaTable[gas.key]?.label || String(gas.key || "GAS").toUpperCase();
 }
 
 export function EmissionFactors() {
@@ -64,10 +74,28 @@ export function EmissionFactors() {
   const paging = usePagination(filtered, "emission-factors", 10);
   const { rows: pageRows, setPage } = paging;
 
+  /** Cột khí: luôn có CO₂ / CH₄ / N₂O, khí khác (nếu có nhóm dùng) thêm cột ở sau. */
+  const gasColumns = useMemo(() => {
+    const cols: { id: string; label: string; className: string }[] = (["co2", "ch4", "n2o"] as GasKey[]).map((key) => ({
+      id: key,
+      label: GAS_META[key].label,
+      className: GAS_META[key].className,
+    }));
+    for (const group of groups) {
+      for (const gas of group.gases) {
+        const id = gasColumnId(gas);
+        if (!cols.some((col) => col.id === id)) {
+          cols.push({ id, label: gasDisplayLabel(gas), className: "bg-canvas text-ink-2 border-line" });
+        }
+      }
+    }
+    return cols;
+  }, [groups]);
+
   return (
     <div className={PAGE_CONTAINER}>
       <PageHeader
-        title="Quản lý hệ số phát thải"
+        title="Hệ số phát thải"
         actions={
           canCreate ? (
             <button
@@ -81,120 +109,105 @@ export function EmissionFactors() {
           ) : null
         }
       />
-      <EmissionTabs />
+      <EmissionTabs
+        right={
+          <div className="relative w-full sm:w-80">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
+              <SearchIcon className="h-4 w-4" />
+            </span>
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm theo tên nguồn hoặc căn cứ..."
+              aria-label="Tìm hệ số phát thải"
+              className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-1 focus:ring-brand transition-all shadow-xs"
+            />
+          </div>
+        }
+      />
 
-      {/* Search Bar */}
-      <div className="relative mb-6 max-w-md">
-        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
-          <SearchIcon className="h-4 w-4" />
-        </span>
-        <input
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Tìm kiếm theo tên nguồn hoặc xuất xứ..."
-          className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-xs text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-1 focus:ring-brand transition-all shadow-xs"
-        />
-      </div>
-
-      {/* Main Table */}
+      {/* Bảng gọn: mỗi nhóm hệ số một dòng, mỗi loại khí một cột. */}
       <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] text-left text-xs">
+          <table className="w-full min-w-[960px] text-left text-sm">
             <thead>
               <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
-                <th className="px-5 py-3">Nguồn / Loại nhiên liệu</th>
-                <th className="px-5 py-3">Loại khí & Giá trị</th>
-                <th className="px-5 py-3">Đơn vị đo</th>
-                <th className="px-5 py-3">Nguồn tham chiếu / Căn cứ</th>
-                <th className="px-5 py-3 text-right">Thao tác</th>
+                <th className="w-12 px-4 py-3 text-right">#</th>
+                <th className="px-4 py-3">Nguồn / Loại nhiên liệu</th>
+                {gasColumns.map((col) => (
+                  <th key={col.id} className="w-[150px] px-4 py-3 text-right">
+                    <span
+                      className={`inline-flex min-w-11 justify-center rounded-full border px-2 py-0.5 text-xs font-bold normal-case tracking-normal ${col.className}`}
+                    >
+                      {col.label}
+                    </span>
+                  </th>
+                ))}
+                <th className="px-4 py-3">Căn cứ</th>
+                <th className="w-[96px] px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {pageRows.map((group) =>
-                group.gases.map((gas, index) => {
-                  const first = index === 0;
-                  const last = index === group.gases.length - 1;
-                  // Hiển thị đúng tên khí đã lưu (VD đổi CO2 → H2O); mã khí (gas.key) giữ nguyên vì nguồn phát thải tham chiếu theo mã.
-                  // Màu chip chọn theo tên đang hiển thị, khí lạ dùng màu trung tính.
-                  const metaTable = GAS_META as Record<string, { label: string; className: string }>;
-                  const savedLabel = gas.label?.trim() || metaTable[gas.key]?.label || String(gas.key || "GAS").toUpperCase();
-                  const knownMeta = metaTable[normalizeGasName(savedLabel)];
-                  const gasMeta = {
-                    label: knownMeta?.label ?? savedLabel,
-                    className: knownMeta?.className ?? "bg-canvas text-ink-2 border-line",
-                  };
-                  return (
-                    <tr
-                      key={`${group.id}-${gas.key}`}
-                      className={`hover:bg-canvas/80 transition-colors ${
-                        last ? "border-b border-line" : ""
-                      }`}
-                    >
-                      {first && (
-                        <td
-                          rowSpan={group.gases.length}
-                          className="max-w-[320px] px-5 py-4 align-middle font-semibold text-ink border-r border-line"
-                        >
-                          {group.name}
-                        </td>
-                      )}
-                      <td className="px-5 py-3">
-                        <div className="inline-flex items-center gap-3">
-                          <span
-                            className={`inline-flex min-w-11 justify-center rounded-full border px-2 py-0.5 text-xs font-bold ${gasMeta.className}`}
-                          >
-                            {gasMeta.label}
-                          </span>
-                          <span className="font-mono font-semibold text-ink text-xs">
-                            {formatFactorValue(gas.value)}
-                          </span>
-                        </div>
+              {pageRows.map((group, index) => (
+                <tr key={group.id} className="align-top transition-colors hover:bg-canvas/80">
+                  <td className="px-4 py-2.5 text-right text-xs font-medium text-muted tabular-nums">
+                    {(paging.page - 1) * paging.size + index + 1}
+                  </td>
+                  <td className="px-4 py-2.5 font-semibold text-ink">{group.name}</td>
+                  {gasColumns.map((col) => {
+                    const gas = group.gases.find((item) => gasColumnId(item) === col.id);
+                    return (
+                      <td key={col.id} className="px-4 py-2.5 text-right">
+                        {gas ? (
+                          <>
+                            <span className="block font-mono text-sm font-semibold text-ink tabular-nums">
+                              {formatFactorValue(gas.value)}
+                            </span>
+                            <span className="block font-mono text-xs text-muted">{gas.unit}</span>
+                          </>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
                       </td>
-                      <td className="px-5 py-3 text-ink-2 font-mono text-xs">{gas.unit}</td>
-                      {first && (
-                        <>
-                          <td
-                            rowSpan={group.gases.length}
-                            className="max-w-[280px] px-5 py-4 align-middle text-xs leading-relaxed text-muted border-l border-line"
-                          >
-                            {group.source}
-                          </td>
-                          <td rowSpan={group.gases.length} className="px-5 py-4 align-middle text-right">
-                            <div className="flex justify-end gap-1">
-                              {canEdit ? (
-                              <button
-                                type="button"
-                                onClick={() => setFormTarget({ id: group.id })}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
-                                title={`Chỉnh sửa ${group.name}`}
-                              >
-                                <EditIcon className="h-3.5 w-3.5" />
-                              </button>
-                              ) : null}
-                              {canDelete ? (
-                              <button
-                                type="button"
-                                onClick={() => setGroupToDelete(group)}
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors"
-                                title={`Xóa ${group.name}`}
-                              >
-                                <TrashIcon className="h-3.5 w-3.5" />
-                              </button>
-                              ) : null}
-                            </div>
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  );
-                }),
-              )}
+                    );
+                  })}
+                  <td className="max-w-[320px] px-4 py-2.5 text-xs leading-relaxed text-muted">
+                    <span className="line-clamp-2" title={group.source}>
+                      {group.source}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2 text-right">
+                    <div className="flex justify-end gap-1">
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => setFormTarget({ id: group.id })}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
+                          title={`Chỉnh sửa ${group.name}`}
+                        >
+                          <EditIcon className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                      {canDelete ? (
+                        <button
+                          type="button"
+                          onClick={() => setGroupToDelete(group)}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors"
+                          title={`Xóa ${group.name}`}
+                        >
+                          <TrashIcon className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
               {pageRows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-5 py-12 text-center text-xs text-muted">
+                  <td colSpan={gasColumns.length + 4} className="px-5 py-12 text-center text-xs text-muted">
                     Không tìm thấy hệ số phát thải nào phù hợp.
                   </td>
                 </tr>
@@ -203,7 +216,6 @@ export function EmissionFactors() {
           </table>
         </div>
 
-        {/* Pagination */}
         <Pagination
             page={paging.page}
             total={paging.total}

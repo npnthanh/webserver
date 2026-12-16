@@ -18,6 +18,9 @@ import {
   type ProjectTelemetry,
 } from "@/lib/project-telemetry";
 import { hydrateProjects, loadProjects, removeProject, type Project, type ProjectStatus } from "@/lib/projects";
+import { decideProjectDeletion } from "@/lib/notifications";
+import { normalizeAccountRole } from "@/lib/accounts";
+import { modalButton } from "@/components/ui/FormModal";
 import { SelectChevron } from "@/components/ui/SelectChevron";
 
 const statusMeta: Record<
@@ -59,6 +62,14 @@ export function ProjectList() {
   const [projectForm, setProjectForm] = useState<{ project: Project | null } | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [requestNotice, setRequestNotice] = useState("");
+  /** Dự án đang chờ duyệt xoá được mở để duyệt / từ chối / huỷ yêu cầu. */
+  const [reviewing, setReviewing] = useState<Project | null>(null);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState("");
+  const isAdmin = normalizeAccountRole(session?.role) === "Admin";
+  /** Người đang đăng nhập có phải người gửi yêu cầu xoá dự án này không. */
+  const isRequesterOf = (project: Project) =>
+    Boolean(session && project.pendingDeletion?.requestedBy === session.userId);
 
   // Dự án bị xoá / yêu cầu xoá thay đổi (duyệt từ chuông thông báo): tải lại danh sách.
   useEffect(() => {
@@ -137,6 +148,22 @@ export function ProjectList() {
       setProjectToDelete(null);
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : "Không xóa được dự án.");
+    }
+  }
+
+  async function decideReview(decision: "approve" | "reject" | "cancel") {
+    const request = reviewing?.pendingDeletion;
+    if (!reviewing || !request) return;
+    setReviewBusy(true);
+    setReviewError("");
+    try {
+      await decideProjectDeletion(request.requestId, decision);
+      setItems(await hydrateProjects());
+      setReviewing(null);
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : "Không xử lý được yêu cầu xoá.");
+    } finally {
+      setReviewBusy(false);
     }
   }
 
@@ -347,12 +374,30 @@ export function ProjectList() {
                           {statusMeta[project.status].label}
                         </span>
                         {project.pendingDeletion ? (
-                          <span
-                            className="mt-1 block text-xs font-semibold text-rose-600"
-                            title={`${project.pendingDeletion.requestedByName} đã yêu cầu xoá, đang chờ Admin khác duyệt`}
-                          >
-                            Chờ duyệt xoá
-                          </span>
+                          isAdmin || isRequesterOf(project) ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewError("");
+                                setReviewing(project);
+                              }}
+                              className="mt-1 block text-xs font-semibold text-rose-600 underline decoration-rose-300 decoration-dotted underline-offset-2 hover:text-rose-700 hover:decoration-solid"
+                              title={
+                                isRequesterOf(project)
+                                  ? "Bạn đã yêu cầu xoá dự án này. Bấm để xem hoặc huỷ yêu cầu."
+                                  : `${project.pendingDeletion.requestedByName} đã yêu cầu xoá. Bấm để duyệt hoặc từ chối.`
+                              }
+                            >
+                              Chờ duyệt xoá
+                            </button>
+                          ) : (
+                            <span
+                              className="mt-1 block text-xs font-semibold text-rose-600"
+                              title={`${project.pendingDeletion.requestedByName} đã yêu cầu xoá, đang chờ Admin duyệt`}
+                            >
+                              Chờ duyệt xoá
+                            </span>
+                          )
                         ) : null}
                       </td>
 
@@ -380,12 +425,26 @@ export function ProjectList() {
                           <button
                             type="button"
                             onClick={() => {
+                              if (project.pendingDeletion) {
+                                setReviewError("");
+                                setReviewing(project);
+                                return;
+                              }
                               setDeleteError("");
                               setProjectToDelete(project);
                             }}
-                            disabled={Boolean(project.pendingDeletion)}
+                            // Đang chờ duyệt: Admin khác bấm để duyệt / từ chối, người gửi bấm để huỷ yêu cầu.
+                            disabled={Boolean(project.pendingDeletion) && !isAdmin && !isRequesterOf(project)}
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted disabled:hover:border-line"
-                            title={project.pendingDeletion ? "Đã có yêu cầu xoá, đang chờ Admin khác duyệt" : "Gửi yêu cầu xoá dự án"}
+                            title={
+                              project.pendingDeletion
+                                ? isRequesterOf(project)
+                                  ? "Đang chờ Admin khác duyệt. Bấm để xem hoặc huỷ yêu cầu."
+                                  : isAdmin
+                                    ? "Duyệt hoặc từ chối yêu cầu xoá dự án"
+                                    : "Đã có yêu cầu xoá, đang chờ Admin duyệt"
+                                : "Gửi yêu cầu xoá dự án"
+                            }
                           >
                             <TrashIcon className="h-3.5 w-3.5" />
                           </button>
@@ -444,6 +503,68 @@ export function ProjectList() {
           setDeleteError("");
         }}
       />
+
+      <FormModal
+        open={Boolean(reviewing)}
+        size="sm"
+        title={reviewing && isRequesterOf(reviewing) ? "Yêu cầu xoá đang chờ duyệt" : "Duyệt xoá dự án"}
+        onClose={() => setReviewing(null)}
+        footer={
+          reviewing ? (
+            isRequesterOf(reviewing) ? (
+              <>
+                <button type="button" className={modalButton.secondary} onClick={() => setReviewing(null)}>
+                  Đóng
+                </button>
+                <button
+                  type="button"
+                  disabled={reviewBusy}
+                  className={modalButton.primary}
+                  onClick={() => void decideReview("cancel")}
+                >
+                  Huỷ yêu cầu xoá
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={reviewBusy}
+                  className={modalButton.secondary}
+                  onClick={() => void decideReview("reject")}
+                >
+                  Từ chối
+                </button>
+                <button
+                  type="button"
+                  disabled={reviewBusy}
+                  onClick={() => void decideReview("approve")}
+                  className="inline-flex h-10 items-center justify-center rounded-control bg-[#D92D20] px-5 text-sm font-semibold text-white transition-colors hover:bg-danger disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Duyệt xoá
+                </button>
+              </>
+            )
+          ) : null
+        }
+      >
+        {reviewing?.pendingDeletion ? (
+          <div className="space-y-3 text-sm text-ink-2">
+            <p>
+              <strong className="text-ink">{reviewing.pendingDeletion.requestedByName}</strong> đã yêu cầu xoá dự án{" "}
+              <strong className="text-ink">{reviewing.name}</strong> ({reviewing.id}).
+            </p>
+            {isRequesterOf(reviewing) ? (
+              <p className="text-muted">Dự án chỉ bị xoá khi một Admin khác duyệt. Bạn có thể huỷ yêu cầu nếu đổi ý.</p>
+            ) : (
+              <p className="rounded-lg border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
+                Duyệt xoá sẽ xoá dự án cùng điểm đo và cấu hình của dự án. Không hoàn tác được.
+              </p>
+            )}
+            {reviewError ? <p className="text-xs font-medium text-danger">{reviewError}</p> : null}
+          </div>
+        ) : null}
+      </FormModal>
 
       {requestNotice ? (
         <div className="fixed bottom-8 right-8 z-50 max-w-sm rounded-xl bg-ink px-4 py-3 text-xs font-medium text-surface shadow-2xl">

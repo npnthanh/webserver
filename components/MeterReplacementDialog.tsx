@@ -124,7 +124,8 @@ export function MeterReplacementDialog({
 
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4">
-      <div className="fixed inset-0 bg-ink/50 backdrop-blur-xs" onClick={() => !busy && onClose()} />
+      {/* Không đóng khi bấm ra nền để không mất dữ liệu đang nhập; đóng bằng nút Hủy. */}
+      <div className="fixed inset-0 bg-ink/50 backdrop-blur-xs" />
       <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-card border border-line bg-surface shadow-2xl">
         <div className="border-b border-line px-5 py-4">
           <h3 className="text-base font-bold text-ink">Thay đồng hồ</h3>

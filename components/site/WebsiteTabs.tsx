@@ -34,7 +34,7 @@ export function useUnsaved(dirty: boolean) {
 /** Khung trang Cấu hình website: mỗi tab một đường dẫn, chỉ hiện tab mà vai trò được vào. */
 export function WebsiteTabs({ children }: { children: ReactNode }) {
   return (
-    <PageTabs title="Cấu hình website" tabs={TABS} maxWidth="max-w-[1200px]">
+    <PageTabs title="Cấu hình website" tabs={TABS} maxWidth="">
       {children}
     </PageTabs>
   );
@@ -43,7 +43,7 @@ export function WebsiteTabs({ children }: { children: ReactNode }) {
 /** Khung trang Quản trị người dùng (tab Tài khoản / Phân quyền). */
 export function UserAdminTabs({ children }: { children: ReactNode }) {
   return (
-    <PageTabs title="Quản trị người dùng" tabs={USER_ADMIN_TABS} maxWidth="max-w-[1400px]">
+    <PageTabs title="Quản trị người dùng" tabs={USER_ADMIN_TABS} maxWidth="">
       {children}
     </PageTabs>
   );

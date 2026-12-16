@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormModal, modalButton } from "@/components/ui/FormModal";
 import { loadAlertTemplates, saveAlertTemplates, type AlertTemplate } from "@/lib/alert-library";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
+import { toast } from "@/lib/toast";
 
 /**
  * Trang Cấu hình → Thư viện cảnh báo: nhiều mẫu ngưỡng có tên cho từng loại điểm đo (Điện, Nước, …).
@@ -20,7 +21,6 @@ export function AlertLibraryConfig() {
   const [draft, setDraft] = useState<AlertTemplate | null>(null);
   /** Đổi khi mở mẫu khác: tạo lại khung ngưỡng với dữ liệu của mẫu đó. */
   const [editorKey, setEditorKey] = useState(0);
-  const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** Ngưỡng của mẫu ngay khi mở (đã chuẩn hóa) — so với bản đang sửa để biết còn thay đổi chưa lưu. */
@@ -54,9 +54,9 @@ export function AlertLibraryConfig() {
 
   const typeTemplates = useMemo(() => templates.filter((item) => item.meterType === activeType), [templates, activeType]);
 
-  function flash(kind: "ok" | "error", text: string) {
-    setMessage({ kind, text });
-    window.setTimeout(() => setMessage(null), 3000);
+  /** Lỗi kiểm tra dữ liệu hiện bằng thông báo nổi chung (kết quả lưu đã do dbFetch báo), không chèn khung vào trang để bố cục không bị đẩy. */
+  function flash(text: string) {
+    toast.error(text);
   }
 
   const savedTemplate = draft?.id ? templates.find((item) => item.id === draft.id) : undefined;
@@ -97,14 +97,12 @@ export function AlertLibraryConfig() {
   }
 
   /** Lưu cả danh sách mẫu. */
-  const persist = useCallback(async (next: AlertTemplate[], notice?: string) => {
+  const persist = useCallback(async (next: AlertTemplate[]) => {
     try {
       const saved = await saveAlertTemplates(next);
       setTemplates(saved);
-      if (notice) flash("ok", notice);
       return saved;
-    } catch (err) {
-      flash("error", err instanceof Error ? err.message : "Không lưu được thư viện cảnh báo.");
+    } catch {
       return null;
     }
   }, []);
@@ -132,10 +130,10 @@ export function AlertLibraryConfig() {
   async function create() {
     if (!draft) return;
     const name = draft.name.trim();
-    if (!name) return flash("error", "Vui lòng nhập tên mẫu cảnh báo.");
-    if (nameTaken(name, "")) return flash("error", `Loại ${activeType} đã có mẫu tên "${name}".`);
+    if (!name) return flash("Vui lòng nhập tên mẫu cảnh báo.");
+    if (nameTaken(name, "")) return flash(`Loại ${activeType} đã có mẫu tên "${name}".`);
     const created: AlertTemplate = { ...draft, id: `atpl-${Date.now()}`, name };
-    const saved = await persist([...templates, created], "Đã tạo mẫu cảnh báo.");
+    const saved = await persist([...templates, created]);
     if (saved) setDraft(saved.find((item) => item.id === created.id) ?? created);
   }
 
@@ -152,7 +150,7 @@ export function AlertLibraryConfig() {
       meterType: activeType,
       alarmsByCategory: nameForm.base ? nameForm.base.alarmsByCategory : {},
     };
-    const saved = await persist([...templates, created], "Đã tạo mẫu cảnh báo.");
+    const saved = await persist([...templates, created]);
     setSaving(false);
     if (!saved) return;
     setNameForm(null);
@@ -168,11 +166,11 @@ export function AlertLibraryConfig() {
   async function saveDraft() {
     if (!draft?.id) return;
     const name = draft.name.trim();
-    if (!name) return flash("error", "Vui lòng nhập tên mẫu cảnh báo.");
-    if (nameTaken(name, draft.id)) return flash("error", `Loại ${activeType} đã có mẫu tên "${name}".`);
+    if (!name) return flash("Vui lòng nhập tên mẫu cảnh báo.");
+    if (nameTaken(name, draft.id)) return flash(`Loại ${activeType} đã có mẫu tên "${name}".`);
     setSaving(true);
     const next = { ...draft, name };
-    const saved = await persist(templates.map((item) => (item.id === draft.id ? next : item)), "Đã lưu mẫu cảnh báo.");
+    const saved = await persist(templates.map((item) => (item.id === draft.id ? next : item)));
     setSaving(false);
     if (!saved) return;
     setDraft(next);
@@ -183,7 +181,7 @@ export function AlertLibraryConfig() {
   async function remove() {
     if (!draft?.id) return;
     setConfirmDelete(false);
-    const saved = await persist(templates.filter((item) => item.id !== draft.id), "Đã xoá mẫu cảnh báo.");
+    const saved = await persist(templates.filter((item) => item.id !== draft.id));
     if (saved) open(saved.find((item) => item.meterType === activeType) ?? null);
   }
 
@@ -196,15 +194,6 @@ export function AlertLibraryConfig() {
     <div className={`${PAGE_CONTAINER} space-y-5`}>
       <PageHeader title="Thư viện cảnh báo" />
 
-      {message ? (
-        <p
-          className={`rounded-xl border px-4 py-2.5 text-sm font-medium ${
-            message.kind === "ok" ? "border-brand/30 bg-brand-soft text-brand" : "border-rose-200 bg-rose-50 text-rose-700"
-          }`}
-        >
-          {message.text}
-        </p>
-      ) : null}
 
       {error ? (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>

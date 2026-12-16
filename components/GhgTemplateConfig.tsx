@@ -227,7 +227,7 @@ export function GhgTemplateConfig() {
   return (
     <div className={`${PAGE_CONTAINER} space-y-6`}>
       <PageHeader
-        title="Công thức phát thải"
+        title="Hệ số phát thải"
         actions={
           <button
             type="button"

@@ -21,6 +21,19 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.15.0",
+    date: "2026-12-16",
+    changes: [
+      add("Danh sách dự án: bấm Chờ duyệt xoá (hoặc nút xoá) để mở hộp thoại duyệt: Admin khác chọn Duyệt xoá hoặc Từ chối, người gửi yêu cầu có thể huỷ yêu cầu."),
+      improve("Hệ số phát thải: bảng gọn mỗi nguồn một dòng, các khí CO₂ / CH₄ / N₂O nằm cạnh nhau, xem hết trên một màn hình; ô tìm kiếm chuyển lên cạnh tab và tiêu đề trang không đổi khi chuyển tab."),
+      improve("Thêm dòng cảnh báo (Thư viện cảnh báo và Cấu hình cảnh báo của dự án) mở trong hộp thoại chọn tham số, tên và ngưỡng."),
+      improve("Hộp thoại thêm / sửa không còn đóng khi bấm ra ngoài; bấm Esc khi đang nhập sẽ hỏi lại trước khi bỏ thay đổi."),
+      improve("Trang About, Cấu hình website và Thông tin dự án dùng cùng độ rộng với các trang quản trị khác."),
+      fix("Thư viện cảnh báo: khung không còn bị đẩy xuống khi lưu hoặc chuyển mẫu; thông báo hiện ở góc màn hình."),
+      fix("Thông tin dự án: email dài xuống dòng tại dấu @ thay vì cắt giữa chữ."),
+    ],
+  },
+  {
     version: "2.14.0",
     date: "2026-12-16",
     changes: [

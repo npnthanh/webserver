@@ -164,7 +164,7 @@ export function GeneralConfig() {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-xs">
+      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-xs">
         <p className="text-sm text-ink-2">
           {problems.length ? (
             <span className="font-medium text-rose-600">{problems[0]}</span>

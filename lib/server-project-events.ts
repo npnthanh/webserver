@@ -278,16 +278,20 @@ export async function decideProjectDeletion(
 /** Yêu cầu xoá đang chờ, theo dự án (để danh sách dự án gắn nhãn "Chờ duyệt xoá"). */
 export async function pendingDeletionsByProject(projectIds: string[]) {
   await ensureProjectEventsSchema();
-  const map = new Map<string, { requestId: number; requestedByName: string }>();
+  const map = new Map<string, { requestId: number; requestedBy: string; requestedByName: string }>();
   if (!projectIds.length) return map;
   const rows = await queryRows<RowDataPacket>(
-    `SELECT id, project_id AS projectId, requested_by_name AS requestedByName
+    `SELECT id, project_id AS projectId, requested_by AS requestedBy, requested_by_name AS requestedByName
        FROM project_deletion_requests
       WHERE status = 'pending' AND project_id IN (${projectIds.map(() => "?").join(",")})`,
     projectIds,
   );
   for (const row of rows) {
-    map.set(String(row.projectId), { requestId: Number(row.id), requestedByName: String(row.requestedByName) });
+    map.set(String(row.projectId), {
+      requestId: Number(row.id),
+      requestedBy: String(row.requestedBy),
+      requestedByName: String(row.requestedByName),
+    });
   }
   return map;
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 const SIZES = {
   sm: "max-w-md",
@@ -26,13 +27,17 @@ export interface FormModalProps {
 
 /**
  * Hộp thoại chứa form Thêm / Sửa: nền mờ, tiêu đề + nút đóng, thân cuộn riêng, thanh nút dính đáy.
- * Esc hoặc bấm nền để đóng; khoá cuộn trang phía sau khi mở.
+ * Chỉ đóng bằng nút X / Hủy (hoặc Esc). Bấm ra nền ngoài không đóng để không mất dữ liệu đang nhập;
+ * Esc khi đã nhập gì đó thì hỏi lại trước khi đóng. Khoá cuộn trang phía sau khi mở.
  */
 export function FormModal({ open, title, description, size = "md", onClose, footer, children }: FormModalProps) {
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
   });
+  /** Người dùng đã gõ / chọn gì trong form chưa (để Esc hỏi lại thay vì đóng luôn). */
+  const dirtyRef = useRef(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -42,8 +47,10 @@ export function FormModal({ open, title, description, size = "md", onClose, foot
       const dialogs = document.querySelectorAll('[role="dialog"]');
       const top = dialogs[dialogs.length - 1];
       if (top && !top.hasAttribute("data-form-modal")) return;
-      closeRef.current();
+      if (dirtyRef.current) setConfirmDiscard(true);
+      else closeRef.current();
     };
+    dirtyRef.current = false;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
@@ -63,8 +70,14 @@ export function FormModal({ open, title, description, size = "md", onClose, foot
       data-form-modal=""
       className="fixed inset-0 z-[9000] flex items-start justify-center overflow-y-auto p-3 sm:items-center sm:p-6"
     >
-      <div className="fixed inset-0 bg-ink/45 backdrop-blur-xs animate-fadeIn" onClick={onClose} />
+      <div className="fixed inset-0 bg-ink/45 backdrop-blur-xs animate-fadeIn" />
       <div
+        onInputCapture={() => {
+          dirtyRef.current = true;
+        }}
+        onChangeCapture={() => {
+          dirtyRef.current = true;
+        }}
         className={`relative flex max-h-[calc(100dvh-1.5rem)] w-full ${SIZES[size]} flex-col overflow-clip rounded-card border border-line bg-surface shadow-2xl animate-scaleUp sm:max-h-[calc(100dvh-3rem)]`}
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4">
@@ -92,6 +105,19 @@ export function FormModal({ open, title, description, size = "md", onClose, foot
           </div>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={confirmDiscard}
+        danger={false}
+        title="Đóng mà không lưu?"
+        description="Những gì bạn vừa nhập trong form sẽ bị bỏ."
+        confirmText="Đóng, bỏ thay đổi"
+        cancelText="Tiếp tục nhập"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          onClose();
+        }}
+      />
     </div>,
     document.body,
   );
