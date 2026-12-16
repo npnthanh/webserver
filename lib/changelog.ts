@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.15.1",
+    date: "2026-12-16",
+    changes: [
+      improve("Bảng ngưỡng cảnh báo (Thư viện cảnh báo và Cấu hình cảnh báo của dự án) sửa hoàn toàn trực tiếp: nút Thêm dòng lại thêm một dòng ngay trong bảng thay vì mở hộp thoại."),
+    ],
+  },
+  {
     version: "2.15.0",
     date: "2026-12-16",
     changes: [

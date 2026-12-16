@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "@/lib/toast";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { FormModal, modalButton } from "@/components/ui/FormModal";
 import { loadAlertTemplates, type AlertTemplate } from "@/lib/alert-library";
 import { DEFAULT_USER_ALERT_RULES } from "@/lib/alert-config";
 import { alarmUnitHint } from "@/lib/gateway-protocol";
@@ -398,9 +397,6 @@ export function AlertConfig({
   const [settingsReady, setSettingsReady] = useState(false);
   /** Mẫu thư viện chờ xác nhận áp dụng (trang cảnh báo của dự án). */
   const [pendingTemplate, setPendingTemplate] = useState<AlertTemplate | null>(null);
-  /** Hộp thoại Thêm cảnh báo (null = đóng). */
-  const [addDraft, setAddDraft] = useState<{ key: string; name: string; min: string; max: string } | null>(null);
-  const [addError, setAddError] = useState("");
   const [templates, setTemplates] = useState<AlertTemplate[]>([]);
   /** Mẫu đang áp dụng cho từng loại điểm đo của dự án. */
   const [templateByUtility, setTemplateByUtility] = useState<Record<string, string>>({});
@@ -816,59 +812,32 @@ export function AlertConfig({
     }
   }
 
-  /** Hộp thoại Thêm cảnh báo: chọn tham số + nhập ngưỡng rồi mới thêm dòng vào danh sách. */
-  function openAddAlarm() {
-    const chosen = utilityParameters.find((p) => !alarms.some((a) => a.parameterKey === p.key)) ?? utilityParameters[0];
-    setAddError("");
-    setAddDraft({ key: chosen?.key ?? "", name: "", min: "", max: "" });
-  }
-
-  function submitAddAlarm() {
-    if (!addDraft) return;
-    const key = addDraft.key;
-    if (!key) return setAddError("Vui lòng chọn tham số gateway bắn về.");
-    if (!addDraft.min.trim() && !addDraft.max.trim()) {
-      return setAddError("Nhập ít nhất một ngưỡng (Min hoặc Max).");
-    }
-    const categoryId = categoryForParameter(key);
+  function addAlarmForParameter(param?: MeterParameter) {
+    const chosen =
+      param ??
+      utilityParameters.find((p) => !alarms.some((a) => a.parameterKey === p.key)) ??
+      utilityParameters[0];
+    const categoryId = categoryForParameter(chosen?.key);
     const existing = alarmsByCategory[categoryId] ?? [];
-    let row: Alarm;
-    if (key.startsWith("IDAlarm:")) {
-      const idNum = Number(key.split(":")[1]);
-      const def = alarmCodeDef(alarmCodes, idNum);
-      row = {
-        id: newAlarmId(categoryId),
-        parameterKey: key,
-        alarmId: String(idNum),
-        name: addDraft.name.trim() || def?.name || `Cảnh báo gateway #${idNum}`,
-        description: `Mã cảnh báo (Alarm_C)=${idNum} do firmware gateway bắn trực tiếp`,
-        minValue: addDraft.min.trim(),
-        threshold: addDraft.max.trim(),
-        unit: def?.unit || alarmUnitHint(null, categoryId),
-        current: "",
-      };
-    } else {
-      const chosen = findParameter(key);
-      const live = latestValuesMap.get(key);
-      row = {
-        id: newAlarmId(categoryId),
-        parameterKey: key,
-        alarmId: String(chosen?.id ?? existing.length + 1),
-        name: addDraft.name.trim() || (chosen ? `Cảnh báo ${chosen.name}` : ""),
-        description: chosen
-          ? `Tham số gateway: ${chosen.key} (${chosen.group})`
-          : "So sánh trực tiếp với giá trị tức thời gateway bắn về",
-        minValue: addDraft.min.trim(),
-        threshold: addDraft.max.trim(),
-        unit: chosen?.unit || defaultUnitForCategory(categoryId),
-        current: live != null ? String(live.value) : "",
-      };
-    }
+
+    const live = chosen ? latestValuesMap.get(chosen.key) : undefined;
+    const row: Alarm = {
+      id: newAlarmId(categoryId),
+      parameterKey: chosen?.key ?? "",
+      alarmId: String(chosen?.id ?? existing.length + 1),
+      name: chosen ? `Cảnh báo ${chosen.name}` : "",
+      description: chosen
+        ? `Tham số gateway: ${chosen.key} (${chosen.group})`
+        : "So sánh trực tiếp với giá trị tức thời gateway bắn về",
+      minValue: "",
+      threshold: "",
+      unit: chosen?.unit || defaultUnitForCategory(categoryId),
+      current: live != null ? String(live.value) : "",
+    };
     setAlarmsByCategory((current) => ({
       ...current,
       [categoryId]: [...(current[categoryId] ?? []), row],
     }));
-    setAddDraft(null);
   }
 
   /** Chép ngưỡng của thư viện chung (loại điểm đo đang chọn) vào thư viện cảnh báo của dự án. */
@@ -1243,7 +1212,14 @@ export function AlertConfig({
 
             <button
               type="button"
-              onClick={openAddAlarm}
+              onClick={() =>
+                isLibrary
+                  ? setAlarmsByCategory((current) => ({
+                      ...current,
+                      [fallbackCategoryId]: [...(current[fallbackCategoryId] ?? []), blankAlarm(fallbackCategoryId)],
+                    }))
+                  : addAlarmForParameter()
+              }
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong bg-canvas py-3.5 text-sm font-semibold text-ink-2 transition-colors hover:border-brand hover:bg-brand-soft/30 hover:text-brand"
             >
               <span className="text-base leading-none text-brand">+</span>
@@ -1325,96 +1301,6 @@ export function AlertConfig({
           </section>
           )}
       </>
-
-      <FormModal
-        open={Boolean(addDraft)}
-        title={isLibrary ? "Thêm dòng cảnh báo" : "Thêm cảnh báo tức thời"}
-        description={`Loại điểm đo: ${activeUtility}`}
-        size="md"
-        onClose={() => setAddDraft(null)}
-        footer={
-          <>
-            <button type="button" className={modalButton.secondary} onClick={() => setAddDraft(null)}>
-              Hủy bỏ
-            </button>
-            <button type="button" className={modalButton.primary} onClick={submitAddAlarm}>
-              Thêm cảnh báo
-            </button>
-          </>
-        }
-      >
-        {addDraft ? (
-          <form
-            className="grid gap-4 sm:grid-cols-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitAddAlarm();
-            }}
-          >
-            <label className="block sm:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-2">Tham số gateway bắn về</span>
-              <CustomSelect
-                value={addDraft.key}
-                onChange={(e) => setAddDraft({ ...addDraft, key: e.target.value })}
-                className="input"
-              >
-                <option value="">-- Chọn tham số từ Gateway --</option>
-                {utilityParameters.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.key} — {p.name} ({p.unit || "—"})
-                  </option>
-                ))}
-                {electric
-                  ? alarmCodes.codes.map((item) => (
-                      <option key={`alarm-${item.code}`} value={`IDAlarm:${item.code}`}>
-                        Mã cảnh báo #{item.code} — {item.name}
-                        {item.unit ? ` (${item.unit})` : ""}
-                      </option>
-                    ))
-                  : null}
-              </CustomSelect>
-            </label>
-            <label className="block sm:col-span-2">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-2">Tên cảnh báo</span>
-              <input
-                className="input"
-                value={addDraft.name}
-                onChange={(e) => setAddDraft({ ...addDraft, name: e.target.value })}
-                placeholder={(() => {
-                  const p = findParameter(addDraft.key);
-                  return p ? `Cảnh báo ${p.name}` : "Nhập tên cảnh báo";
-                })()}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-2">
-                Ngưỡng Min{findParameter(addDraft.key)?.unit ? ` (${findParameter(addDraft.key)?.unit})` : ""}
-              </span>
-              <input
-                className="input"
-                inputMode="decimal"
-                value={addDraft.min}
-                onChange={(e) => setAddDraft({ ...addDraft, min: e.target.value })}
-                placeholder="Bỏ trống"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-2">
-                Ngưỡng Max{findParameter(addDraft.key)?.unit ? ` (${findParameter(addDraft.key)?.unit})` : ""}
-              </span>
-              <input
-                className="input"
-                inputMode="decimal"
-                value={addDraft.max}
-                onChange={(e) => setAddDraft({ ...addDraft, max: e.target.value })}
-                placeholder="Bỏ trống"
-              />
-            </label>
-            {addError ? <p className="text-xs font-medium text-danger sm:col-span-2">{addError}</p> : null}
-            <button type="submit" hidden aria-hidden />
-          </form>
-        ) : null}
-      </FormModal>
 
       <ConfirmDialog
         open={Boolean(pendingTemplate)}
