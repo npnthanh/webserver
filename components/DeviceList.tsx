@@ -15,9 +15,11 @@ import {
   loadDevices,
   removeDevice as removeStoredDevice,
   type CatalogDevice,
-  type DeviceKind,
 } from "@/lib/devices";
 import { SelectChevron } from "@/components/ui/SelectChevron";
+import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
+import { hydrateMeterTypeDefs, loadMeterTypeDefs, type MeterTypeDef } from "@/lib/meter-types";
+import { inferMeterTypeIcon, meterTypeTintStyle } from "@/lib/meter-type-style";
 
 
 export function DeviceList() {
@@ -47,6 +49,25 @@ export function DeviceList() {
       active = false;
     };
   }, []);
+
+  // Icon + màu theo cấu hình loại điểm đo (trang Cấu hình loại đồng hồ).
+  const [meterTypes, setMeterTypes] = useState<MeterTypeDef[]>([]);
+  useEffect(() => {
+    const sync = () => setMeterTypes(loadMeterTypeDefs());
+    void hydrateMeterTypeDefs().then(setMeterTypes);
+    window.addEventListener("ems-meter-types-changed", sync);
+    return () => window.removeEventListener("ems-meter-types-changed", sync);
+  }, []);
+  const typeLook = useMemo(() => {
+    const byName = new Map(meterTypes.map((item) => [item.name, item]));
+    return (typeName: string) => {
+      const def = byName.get(typeName);
+      return {
+        icon: def?.icon ?? inferMeterTypeIcon(typeName),
+        tint: meterTypeTintStyle(def?.color, typeName),
+      };
+    };
+  }, [meterTypes]);
 
   const brands = useMemo(
     () => Array.from(new Set(devices.map((d) => d.brand))).sort(),
@@ -96,7 +117,17 @@ export function DeviceList() {
   return (
     <div className={PAGE_CONTAINER}>
       <PageHeader
-        title="Danh sách đồng hồ"
+        title={
+          <span className="inline-flex items-center gap-3">
+            Danh sách đồng hồ
+            <span
+              className="inline-flex h-7 items-center rounded-full border border-line bg-surface px-2.5 text-sm font-semibold tabular-nums text-ink-2"
+              title={isFiltering ? `Theo bộ lọc: ${filtered.length} trên tổng ${devices.length} đồng hồ` : "Tổng đồng hồ"}
+            >
+              {isFiltering ? `${filtered.length}/${devices.length}` : devices.length}
+            </span>
+          </span>
+        }
         actions={
           canCreate ? (
             <button
@@ -110,17 +141,6 @@ export function DeviceList() {
           ) : null
         }
       />
-
-      {/* KPI Cards */}
-      <div className="mb-6 sm:mb-8 grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="TỔNG ĐỒNG HỒ"
-          value={String(filtered.length)}
-          hint={isFiltering ? `Theo bộ lọc · trên tổng ${devices.length} đồng hồ` : undefined}
-          icon={<BoxIcon className="h-5 w-5 text-ink-2" />}
-          iconWrap="bg-subtle"
-        />
-      </div>
 
       {/* Main Table / Grid Section */}
       <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
@@ -206,7 +226,7 @@ export function DeviceList() {
                   </tr>
                 ) : (
                   rows.map((device) => {
-                    const Icon = getKindIcon(device.kind);
+                    const look = typeLook(device.type || "");
                     const linked = device.projects ?? [];
                     return (
                       <tr
@@ -215,11 +235,14 @@ export function DeviceList() {
                       >
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 shrink-0 overflow-hidden items-center justify-center rounded-xl bg-subtle text-ink-2 border border-line">
+                            <span
+                              className="mt-tint flex h-9 w-9 shrink-0 overflow-hidden items-center justify-center rounded-xl border"
+                              style={look.tint}
+                            >
                               {device.image ? (
                                 <img src={device.image} alt="" className="h-9 w-9 object-cover" />
                               ) : (
-                                <Icon className="h-4 w-4" />
+                                <MeterTypeIcon type={look.icon} className="h-4 w-4" />
                               )}
                             </span>
                             <span className="block font-semibold text-ink">
@@ -244,7 +267,10 @@ export function DeviceList() {
                           {device.brand}
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="inline-flex rounded-full bg-subtle px-2.5 py-0.5 text-xs font-semibold text-ink-2 border border-line">
+                          <span
+                            className="mt-tint inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                            style={look.tint}
+                          >
                             {device.type}
                           </span>
                         </td>
@@ -287,18 +313,21 @@ export function DeviceList() {
         ) : (
           <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((device) => {
-              const Icon = getKindIcon(device.kind);
+              const look = typeLook(device.type || "");
               return (
                 <article
                   key={device.id}
                   className="rounded-xl border border-line bg-surface p-4 shadow-xs hover:border-brand/40 transition-colors"
                 >
                   <div className="flex items-start gap-3">
-                    <span className="flex h-11 w-11 shrink-0 overflow-hidden items-center justify-center rounded-xl bg-subtle text-ink-2 border border-line">
+                    <span
+                      className="mt-tint flex h-11 w-11 shrink-0 overflow-hidden items-center justify-center rounded-xl border"
+                      style={look.tint}
+                    >
                       {device.image ? (
                         <img src={device.image} alt="" className="h-11 w-11 object-cover" />
                       ) : (
-                        <Icon className="h-5 w-5" />
+                        <MeterTypeIcon type={look.icon} className="h-5 w-5" />
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -308,7 +337,7 @@ export function DeviceList() {
                       <p className="text-xs text-muted">{device.brand}</p>
                       <p className="font-mono text-xs font-semibold text-ink-2">SN: {device.sn || "—"}</p>
                       <div className="mt-2.5 border-t border-line pt-2 text-xs">
-                        <span className="rounded-full bg-subtle px-2 py-0.5 font-medium text-ink-2">
+                        <span className="mt-tint rounded-full border px-2 py-0.5 font-medium" style={look.tint}>
                           {device.type}
                         </span>
                       </div>
@@ -372,38 +401,6 @@ export function DeviceList() {
 
 // ---------------- Helpers & Icons ----------------
 
-function StatCard({
-  label,
-  value,
-  hint,
-  icon,
-  iconWrap,
-  valueClass = "text-ink",
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: ReactNode;
-  iconWrap: string;
-  valueClass?: string;
-}) {
-  return (
-    <article className="flex items-start justify-between rounded-card border border-line bg-surface p-5 shadow-xs">
-      <div>
-        <p className="text-xs font-bold tracking-wider uppercase text-muted">
-          {label}
-        </p>
-        <p className={`mt-2 text-3xl font-bold tracking-tight ${valueClass}`}>
-          {value}
-        </p>
-        {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
-      </div>
-      <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${iconWrap}`}>
-        {icon}
-      </span>
-    </article>
-  );
-}
 
 function FilterSelect({
   value,
@@ -458,31 +455,6 @@ function ToolbarButton({
 }
 
 
-function getKindIcon(kind?: string) {
-  switch (kind) {
-    case "power":
-      return BoltIcon;
-    case "flow":
-      return DropletIcon;
-    case "temp":
-      return HeatIcon;
-    case "steam":
-      return FlameIcon;
-    default:
-      return BoxIcon;
-  }
-}
-
-function BoxIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m7.5 4.27 9 5.15" />
-      <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-      <path d="m3.3 7 8.7 5 8.7-5" />
-      <path d="M12 22V12" />
-    </svg>
-  );
-}
 
 function FilterIcon({ className }: { className?: string }) {
   return (
@@ -528,29 +500,8 @@ function TrashIcon({ className }: { className?: string }) {
   );
 }
 
-function BoltIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-    </svg>
-  );
-}
 
-function DropletIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" />
-    </svg>
-  );
-}
 
-function FlameIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-    </svg>
-  );
-}
 
 function SunIcon({ className }: { className?: string }) {
   return (
@@ -561,10 +512,3 @@ function SunIcon({ className }: { className?: string }) {
   );
 }
 
-function HeatIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z" />
-    </svg>
-  );
-}

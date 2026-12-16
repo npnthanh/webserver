@@ -568,3 +568,15 @@ body {
 .rd-token-x:hover {
   color: #e11d48;
 }
+
+/* Màu theo loại điểm đo (MT): biến --mt-* do lib/meter-type-style.ts gán inline. */
+.mt-tint {
+  color: var(--mt-light);
+  background-color: var(--mt-bg-light);
+  border-color: var(--mt-line-light);
+}
+.dark .mt-tint {
+  color: var(--mt-dark);
+  background-color: var(--mt-bg-dark);
+  border-color: var(--mt-line-dark);
+}

@@ -297,15 +297,17 @@ export function ProjectList() {
                         {(() => {
                           const managers = project.managers ?? [];
                           return (
-                            <div className="flex items-center gap-2.5">
-                              <div className="min-w-0 space-y-1">
+                            <div className="flex w-full max-w-[260px] items-center justify-between gap-2.5">
+                              <div className="min-w-0 flex-1 space-y-1">
                                 {managers.length === 0 ? (
                                   <span className="text-xs italic text-muted">Chưa phân công</span>
                                 ) : (
                                   managers.map((m) => (
                                     <div key={m.id} className="min-w-0">
-                                      <span className="block text-xs font-bold text-ink">{m.fullName || m.username}</span>
-                                      <span className="block font-mono text-xs text-muted truncate max-w-[220px]">
+                                      <span className="block truncate text-xs font-bold text-ink" title={m.fullName || m.username}>
+                                        {m.fullName || m.username}
+                                      </span>
+                                      <span className="block truncate font-mono text-xs text-muted" title={m.email}>
                                         {m.email}
                                       </span>
                                     </div>

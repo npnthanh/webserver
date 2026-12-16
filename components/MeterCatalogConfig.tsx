@@ -23,11 +23,22 @@ import {
   saveMeterTypeConfig,
   type MeterTypeDef,
 } from "@/lib/meter-types";
+import {
+  METER_TYPE_COLORS,
+  METER_TYPE_ICON_IDS,
+  METER_TYPE_ICON_LABELS,
+  inferMeterTypeColor,
+  inferMeterTypeIcon,
+  meterTypeTintStyle,
+  type MeterTypeIconId,
+} from "@/lib/meter-type-style";
+import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
 
-type TypeDraft = { name: string; code: string; description: string };
+/** icon / color rỗng = tự chọn theo tên loại (cho đến khi quản trị viên tự chọn). */
+type TypeDraft = { name: string; code: string; description: string; icon: MeterTypeIconId | ""; color: string };
 type ModelDraft = { meterType: string; brand: string; modelName: string; code: string; protocol: string };
 
-const EMPTY_TYPE: TypeDraft = { name: "", code: "", description: "" };
+const EMPTY_TYPE: TypeDraft = { name: "", code: "", description: "", icon: "", color: "" };
 const EMPTY_MODEL: ModelDraft = { meterType: "", brand: "", modelName: "", code: "", protocol: "" };
 
 type PendingDelete = { kind: "type"; name: string } | { kind: "model"; model: MeterModelDef };
@@ -103,6 +114,8 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
   /** Loại đang sửa đã được dự án dùng: khóa tên và mã MT (chỉ sửa mô tả). */
   const editingTypeProjects = editingTypeDef?.projects ?? [];
   const typeLocked = editingTypeProjects.length > 0;
+  const draftIcon: MeterTypeIconId = typeDraft.icon || inferMeterTypeIcon(typeDraft.name);
+  const draftColor = typeDraft.color || inferMeterTypeColor(typeDraft.name);
 
   function resetType() {
     setTypeDraft(EMPTY_TYPE);
@@ -146,6 +159,8 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           name: typeDraft.name,
           description: typeDraft.description,
           gatewayCode: code,
+          icon: draftIcon,
+          color: draftColor,
           previousName: editingType ?? undefined,
         }),
       );
@@ -220,15 +235,25 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           {typePaging.rows.map((item) => (
             <tr key={item.name} className={editingType === item.name ? "bg-brand-soft/50" : "hover:bg-canvas/80"}>
               <td className="px-4 py-3">
-                <span className="font-semibold text-ink">{item.name}</span>
-                {item.projects?.length ? (
+                <div className="flex items-center gap-3">
                   <span
-                    className="mt-0.5 block max-w-[240px] truncate text-xs text-muted"
-                    title={item.projects.join(", ")}
+                    className="mt-tint flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                    style={meterTypeTintStyle(item.color, item.name)}
                   >
-                    Đang dùng: {item.projects.length} dự án
+                    <MeterTypeIcon type={item.icon} className="h-4 w-4" />
                   </span>
-                ) : null}
+                  <div className="min-w-0">
+                    <span className="font-semibold text-ink">{item.name}</span>
+                    {item.projects?.length ? (
+                      <span
+                        className="mt-0.5 block max-w-[240px] truncate text-xs text-muted"
+                        title={item.projects.join(", ")}
+                      >
+                        Đang dùng: {item.projects.length} dự án
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
               </td>
               <td className="px-4 py-3">
                 <CodeBadge code={item.gatewayCode} />
@@ -243,6 +268,8 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                       name: item.name,
                       code: item.gatewayCode == null ? "" : String(item.gatewayCode),
                       description: item.description,
+                      icon: item.icon,
+                      color: item.color ?? "",
                     });
                     setTypeFormOpen(true);
                   }}
@@ -410,10 +437,17 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
               />
             </Field>
           </div>
+          <TypeAppearancePicker
+            name={typeDraft.name}
+            icon={draftIcon}
+            color={draftColor}
+            onIcon={(icon) => setTypeDraft({ ...typeDraft, icon })}
+            onColor={(color) => setTypeDraft({ ...typeDraft, color })}
+          />
           {typeLocked ? (
             <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
               Loại <strong>{editingType}</strong> đang được dùng trong {editingTypeProjects.length} dự án (
-              {editingTypeProjects.join(", ")}) nên không đổi được tên và mã nhận dạng (MT), chỉ sửa được mô tả.
+              {editingTypeProjects.join(", ")}) nên không đổi được tên và mã nhận dạng (MT), chỉ sửa được mô tả, biểu tượng và màu.
             </p>
           ) : null}
           {typeError ? <ErrorText text={typeError} /> : null}
@@ -521,6 +555,88 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           setDeleteError("");
         }}
       />
+    </div>
+  );
+}
+
+/** Chọn biểu tượng + màu cho loại điểm đo, kèm xem trước như ở Danh sách đồng hồ. */
+function TypeAppearancePicker({
+  name,
+  icon,
+  color,
+  onIcon,
+  onColor,
+}: {
+  name: string;
+  icon: MeterTypeIconId;
+  color: string;
+  onIcon: (icon: MeterTypeIconId) => void;
+  onColor: (color: string) => void;
+}) {
+  const tint = meterTypeTintStyle(color, name);
+  return (
+    <div className="space-y-4 rounded-xl border border-line bg-canvas/60 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold text-ink-2">Biểu tượng & màu</span>
+        <span className="flex items-center gap-2" aria-label="Xem trước">
+          <span className="mt-tint flex h-9 w-9 items-center justify-center rounded-lg" style={tint}>
+            <MeterTypeIcon type={icon} className="h-4 w-4" />
+          </span>
+          <span className="mt-tint rounded-full border px-2.5 py-0.5 text-xs font-semibold" style={tint}>
+            {name.trim() || "Tên loại"}
+          </span>
+        </span>
+      </div>
+
+      <div role="radiogroup" aria-label="Biểu tượng" className="flex flex-wrap gap-2">
+        {METER_TYPE_ICON_IDS.map((id) => {
+          const active = id === icon;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              title={METER_TYPE_ICON_LABELS[id]}
+              aria-label={METER_TYPE_ICON_LABELS[id]}
+              onClick={() => onIcon(id)}
+              style={active ? tint : undefined}
+              className={`flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                active ? "mt-tint" : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink"
+              }`}
+            >
+              <MeterTypeIcon type={id} className="h-[18px] w-[18px]" />
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="radiogroup" aria-label="Màu" className="flex flex-wrap gap-2.5">
+        {METER_TYPE_COLORS.map((item) => {
+          const active = item.id === color;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              title={item.label}
+              aria-label={item.label}
+              onClick={() => onColor(item.id)}
+              className={`relative h-7 w-7 rounded-full transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+                active ? "ring-2 ring-ink/70 ring-offset-2 ring-offset-surface" : ""
+              }`}
+              style={{ backgroundColor: item.light }}
+            >
+              {active ? (
+                <svg className="absolute inset-0 m-auto h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path d="M5 12.5 10 17.5 19 7.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

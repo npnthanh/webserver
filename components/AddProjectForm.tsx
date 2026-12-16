@@ -36,8 +36,8 @@ import {
   loadMeterTypeDefs,
   hydrateMeterTypeDefs,
   type MeterTypeDef,
-  type MeterTypeIconId,
 } from "@/lib/meter-types";
+import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
 import { SelectChevron } from "@/components/ui/SelectChevron";
 
 function nextRecipient(): AlertRecipient {
@@ -685,66 +685,6 @@ function Field({ label, children }: { label?: string; children: ReactNode }) {
     </label>
   );
 }
-
-export function MeterTypeIcon({
-  type,
-  className,
-}: {
-  type: MeterTypeIconId;
-  className?: string;
-}) {
-  if (type === "drop") {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path
-          d="M12 3s6 7 6 11a6 6 0 1 1-12 0c0-4 6-11 6-11Z"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  if (type === "thermo") {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M10 14.5V6.5a2 2 0 1 1 4 0v8a3.5 3.5 0 1 1-4 0Z" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M12 9v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (type === "steam") {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M5 17h14M7 14h10M9 11h6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M8 8c0-2 1.5-3.5 4-3.5S16 6 16 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (type === "air") {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M4 9h11a3 3 0 1 0 0-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M4 13h14a3 3 0 1 1 0 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M4 17h7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (type === "generic") {
-    return (
-      <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-        <circle cx="12" cy="12" r="7.5" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M12 8v4l2.5 1.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M13 2 4.5 13.5h6.2L9.2 22 19.5 10h-6.2L13 2Z" />
-    </svg>
-  );
-}
-
 
 function CheckIcon({ className }: { className?: string }) {
   return (

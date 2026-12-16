@@ -21,6 +21,18 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.14.0",
+    date: "2026-12-16",
+    changes: [
+      add("Loại đồng hồ có biểu tượng và màu riêng: quản trị viên chọn trong hộp thoại Thêm / Sửa loại điểm đo (9 biểu tượng, 10 màu, có xem trước). Danh sách đồng hồ tô biểu tượng và cột Phân loại theo màu của loại; loại mới tự gợi ý biểu tượng và màu theo tên thay vì luôn hiện tia sét."),
+      fix("Danh sách đồng hồ: biểu tượng hiển thị đúng theo loại hiện tại của thiết bị (trước đây thiết bị đổi loại vẫn giữ biểu tượng cũ)."),
+      fix("Danh sách dự án: nút sao chép link cho khách hàng thẳng hàng ở mọi dòng; tên và email kỹ thuật dài được rút gọn, rê chuột để xem đầy đủ."),
+      improve("Danh sách đồng hồ: tổng số đồng hồ hiện cạnh tiêu đề thay cho thẻ thống kê đứng riêng."),
+      improve("Đổi tên Máy chủ Gateway thành Danh sách Gateway (menu, tiêu đề trang, phân quyền); bỏ dòng tiêu đề thừa trong trang."),
+      improve("Mã cảnh báo gateway: cột và ô chọn Ý nghĩa chỉ còn Bắt đầu cảnh báo / Kết thúc cảnh báo."),
+    ],
+  },
+  {
     version: "2.13.0",
     date: "2026-12-16",
     changes: [

@@ -32,12 +32,15 @@ function codeOrNull(value: unknown): number | null {
 /**
  * Bảng danh mục đồng hồ (tự tạo khi chạy):
  * - meter_types.gateway_code: mã nhận dạng loại (MT) gateway gửi lên.
+ * - meter_types.color: màu hiển thị do quản trị viên chọn.
  * - meter_models: thương hiệu, tên model, mã model (MM), giao thức, thuộc một loại đồng hồ.
  * - devices.model_id: đồng hồ thật (có serial) tham chiếu tới model.
  */
 export function ensureMeterCatalogSchema() {
   catalogReady ??= (async () => {
     await emsDb.query("ALTER TABLE meter_types ADD COLUMN gateway_code SMALLINT NULL").catch(() => undefined);
+    // Màu hiển thị của loại (mã trong METER_TYPE_COLORS); NULL = màu mặc định theo tên.
+    await emsDb.query("ALTER TABLE meter_types ADD COLUMN color VARCHAR(20) NULL").catch(() => undefined);
     await emsDb.query(
       `CREATE TABLE IF NOT EXISTS meter_models (
         id VARCHAR(64) NOT NULL,

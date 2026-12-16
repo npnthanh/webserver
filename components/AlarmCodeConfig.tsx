@@ -189,7 +189,7 @@ export function AlarmCodeConfig() {
                       </td>
                       <td className={`${td} font-semibold text-ink`}>{row.name}</td>
                       <td className={`${td} text-ink-2`}>
-                        {row.kind === "dropout" ? "Kết thúc cảnh báo (dropout)" : "Bắt đầu cảnh báo (pickup)"}
+                        {row.kind === "dropout" ? "Kết thúc cảnh báo" : "Bắt đầu cảnh báo"}
                       </td>
                       <td className={td}>
                         <RowActions
@@ -324,8 +324,8 @@ export function AlarmCodeConfig() {
                     })
                   }
                 >
-                  <option value="pickup">Bắt đầu cảnh báo (pickup)</option>
-                  <option value="dropout">Kết thúc cảnh báo (dropout)</option>
+                  <option value="pickup">Bắt đầu cảnh báo</option>
+                  <option value="dropout">Kết thúc cảnh báo</option>
                 </CustomSelect>
               </Field>
             </>

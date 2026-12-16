@@ -264,7 +264,7 @@ export function GatewayConsole() {
   return (
     <div className={PAGE_CONTAINER}>
       <PageHeader
-        title="Quản lý Gateway"
+        title="Danh sách Gateway"
         actions={
             <button
               type="button"
@@ -308,8 +308,6 @@ export function GatewayConsole() {
 
           <section className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
-              <h2 className="mb-4 text-sm font-bold text-ink">Danh sách thiết bị Gateway</h2>
-
               {data.gateways.length === 0 ? (
                 <Empty text="Chưa có thiết bị Gateway nào kết nối lên hệ thống." />
               ) : (

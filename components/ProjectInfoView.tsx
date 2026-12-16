@@ -2,7 +2,8 @@
 
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type ReactNode } from "react";
-import { AddProjectForm, MeterTypeIcon } from "@/components/AddProjectForm";
+import { AddProjectForm } from "@/components/AddProjectForm";
+import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
 import { FormModal } from "@/components/ui/FormModal";
 import { useAuth } from "@/components/auth/useAuth";
 import { hasPermission } from "@/lib/permissions";

@@ -1,11 +1,14 @@
 import { dbFetch, emitDbChange } from "@/lib/db-client";
+import { inferMeterTypeIcon, type MeterTypeIconId } from "@/lib/meter-type-style";
 
-export type MeterTypeIconId = "bolt" | "drop" | "thermo" | "steam" | "air" | "generic";
+export { inferMeterTypeIcon, type MeterTypeIconId };
 
 export type MeterTypeDef = {
   name: string;
   description: string;
   icon: MeterTypeIconId;
+  /** Mã màu trong METER_TYPE_COLORS (lib/meter-type-style.ts); trống = màu mặc định theo tên. */
+  color?: string | null;
   builtin: boolean;
   /** Mã nhận dạng loại (MT) gateway gửi lên, cấu hình ở trang Thư viện đồng hồ. */
   gatewayCode?: number | null;
@@ -42,16 +45,6 @@ export const DEFAULT_METER_TYPE_DEFS: MeterTypeDef[] = [
     builtin: true,
   },
 ];
-
-export function inferMeterTypeIcon(name: string): MeterTypeIconId {
-  const value = name.trim().toLowerCase();
-  if (value.includes("điện") || value.includes("dien")) return "bolt";
-  if (value.includes("nước") || value.includes("nuoc")) return "drop";
-  if (value.includes("nhiệt") || value.includes("nhiet")) return "thermo";
-  if (value.includes("hơi") || value.includes("hoi")) return "steam";
-  if (value.includes("khí") || value.includes("khi") || value.includes("air")) return "air";
-  return "generic";
-}
 
 export function loadMeterTypeDefs(): MeterTypeDef[] {
   return meterTypeCache.length ? meterTypeCache : DEFAULT_METER_TYPE_DEFS;
@@ -110,7 +103,7 @@ export function upsertMeterTypeDef(input: { name: string; description: string },
             ...item,
             name: current.builtin ? item.name : name,
             description: description || item.description,
-            icon: current.builtin ? item.icon : inferMeterTypeIcon(name),
+            icon: item.icon,
           }
         : item,
     );
@@ -146,6 +139,8 @@ export async function saveMeterTypeConfig(input: {
   name: string;
   description: string;
   gatewayCode: number | null;
+  icon?: MeterTypeIconId;
+  color?: string | null;
   previousName?: string;
 }) {
   const name = input.name.trim();
@@ -157,7 +152,8 @@ export async function saveMeterTypeConfig(input: {
       name,
       previousName: input.previousName && input.previousName !== name ? input.previousName : undefined,
       description: input.description.trim() || existing?.description || "Loại đồng hồ tùy chỉnh",
-      icon: existing?.icon ?? inferMeterTypeIcon(name),
+      icon: input.icon ?? existing?.icon ?? inferMeterTypeIcon(name),
+      color: input.color !== undefined ? input.color : (existing?.color ?? null),
       builtin: existing?.builtin ?? false,
       gatewayCode: input.gatewayCode,
     }),

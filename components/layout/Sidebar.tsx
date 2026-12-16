@@ -32,7 +32,7 @@ const navGroups: {
       },
       {
         href: "/gateway",
-        label: "Máy chủ Gateway",
+        label: "Danh sách Gateway",
         icon: GatewayIcon,
         permission: "gateway.view",
       },

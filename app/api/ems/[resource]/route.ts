@@ -94,6 +94,7 @@ import {
   processDataPurges,
   requestDataPurge,
 } from "@/lib/server-data-purge";
+import { isMeterTypeColor, isMeterTypeIcon } from "@/lib/meter-type-style";
 
 type Params = { params: Promise<{ resource: string }> };
 type Row = Record<string, any>;
@@ -742,7 +743,7 @@ async function getResource(resource: string, request: NextRequest) {
   if (resource === "meter-types") {
     await ensureMeterCatalogSchema();
     const rows = await queryRows<Row>(
-      "SELECT name, description, icon, builtin, gateway_code AS gatewayCode FROM meter_types ORDER BY builtin DESC, name",
+      "SELECT name, description, icon, color, builtin, gateway_code AS gatewayCode FROM meter_types ORDER BY builtin DESC, name",
     );
     const usage = await meterTypeProjectUsage().catch(() => new Map<string, string[]>());
     return rows.map((row) => ({
@@ -1546,11 +1547,19 @@ async function saveResource(resource: string, body: Row) {
         await connection.execute(
           `INSERT INTO meter_types (name, description, icon, builtin) VALUES (?, ?, ?, ?)
            ON DUPLICATE KEY UPDATE description=VALUES(description), icon=VALUES(icon), builtin=VALUES(builtin)`,
-          [name, body.description || "Loại điểm đo tùy chỉnh", body.icon || "generic", body.builtin ? 1 : 0],
+          [name, body.description || "Loại điểm đo tùy chỉnh", isMeterTypeIcon(body.icon) ? body.icon : "generic", body.builtin ? 1 : 0],
         );
       }
       if (hasGatewayCode) {
         await connection.execute("UPDATE meter_types SET gateway_code = ? WHERE name = ?", [gatewayCode, name]);
+      }
+      // Icon / màu do quản trị viên chọn (chỉ nhận giá trị trong danh sách có sẵn).
+      if (isMeterTypeIcon(body.icon)) {
+        await connection.execute("UPDATE meter_types SET icon = ? WHERE name = ?", [body.icon, name]);
+      }
+      if (Object.prototype.hasOwnProperty.call(body, "color")) {
+        const color = isMeterTypeColor(body.color) ? body.color : null;
+        await connection.execute("UPDATE meter_types SET color = ? WHERE name = ?", [color, name]);
       }
     });
     invalidateCatalogCache();

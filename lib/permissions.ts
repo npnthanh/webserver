@@ -30,7 +30,7 @@ export const PERMISSION_MODULES = [
   },
   {
     id: "gateway",
-    label: "Máy chủ Gateway",
+    label: "Danh sách Gateway",
     description: "Theo dõi gateway, gói tin, ngưỡng đồng bộ xuống gateway",
     actions: ["view", "update"],
   },
