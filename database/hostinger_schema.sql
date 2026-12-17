@@ -1193,6 +1193,18 @@ CREATE TABLE IF NOT EXISTS report_templates (
   KEY idx_report_templates_type (meter_type, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Tệp mẫu tải lên Thư viện báo cáo (name = 'ghg-word': mẫu Word báo cáo kiểm kê khí nhà kính).
+-- Ứng dụng tự tạo bảng này khi chạy (lib/server-ghg-report.ts).
+CREATE TABLE IF NOT EXISTS report_files (
+  name VARCHAR(40) NOT NULL,
+  file_name VARCHAR(255) NOT NULL,
+  size INT UNSIGNED NOT NULL,
+  uploaded_at DATETIME NOT NULL,
+  uploaded_by VARCHAR(150) NOT NULL DEFAULT '',
+  data MEDIUMBLOB NOT NULL,
+  PRIMARY KEY (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 -- Cấu hình chung của gateway (khoá + chế độ kiểm MAC). Web cũng tự tạo khi chạy (lib/gateway-mac.ts).
 -- Khoá MAC chỉ nhập trên trang Gateway, không ghi vào file này.

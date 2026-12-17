@@ -4,6 +4,7 @@ import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ReportDesigner } from "@/components/report-designer/ReportDesigner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { GhgWordTemplateCard } from "@/components/GhgWordTemplateCard";
 import { FormModal, modalButton } from "@/components/ui/FormModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { toast } from "@/lib/toast";
@@ -257,6 +258,8 @@ export function ReportLibraryConfig() {
   return (
     <div className={`${PAGE_CONTAINER} space-y-5`}>
       <PageHeader title="Thư viện báo cáo" />
+
+      <GhgWordTemplateCard />
 
       {message ? (
         <p

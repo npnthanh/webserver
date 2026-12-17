@@ -49,6 +49,8 @@ import {
   type TimeFilterValue,
 } from "./TimeFilterBar";
 import { SelectChevron } from "@/components/ui/SelectChevron";
+import { downloadGhgWordReport, ghgWordTemplateAvailable } from "@/lib/ghg-report-client";
+import { toast } from "@/lib/toast";
 
 /** Một dòng nhập trong hộp Nhập số liệu: ký hiệu biến (A, B…) → chuỗi số đang gõ. */
 type DraftRow = Record<string, string>;
@@ -155,6 +157,16 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
   const [draftEntries, setDraftEntries] = useState<DraftEntries>({});
   const [importNotice, setImportNotice] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [wordAvailable, setWordAvailable] = useState(false);
+  const [exportingWord, setExportingWord] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void ghgWordTemplateAvailable().then((available) => active && setWordAvailable(available));
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const syncSources = () => setRawSources(loadGhgSources(projectId));
@@ -480,6 +492,18 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
           : "Import Excel / File"
     }`;
   }, [selection, computedRows, selectedRows.length]);
+
+  async function exportWord() {
+    setExportingWord(true);
+    try {
+      await downloadGhgWordReport(projectId, rawSources, activeYearAndMonth.year);
+      toast.success(`Đã xuất báo cáo Word năm ${activeYearAndMonth.year}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không tạo được báo cáo Word.");
+    } finally {
+      setExportingWord(false);
+    }
+  }
 
   function toggleScopeExpand(scope: ScopeId) {
     setExpandedScopes((prev) => ({ ...prev, [scope]: !prev[scope] }));
@@ -877,6 +901,21 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                 className="inline-flex h-9 shrink-0 items-center rounded-xl bg-brand px-3.5 text-xs font-semibold whitespace-nowrap text-white shadow-xs hover:bg-brand-hover"
               >
                 + Nhập số liệu
+              </button>
+            ) : null}
+            {selection.kind === "all" ? (
+              <button
+                type="button"
+                onClick={() => void exportWord()}
+                disabled={!wordAvailable || exportingWord || rawSources.length === 0}
+                title={
+                  wordAvailable
+                    ? `Xuất báo cáo kiểm kê khí nhà kính năm ${activeYearAndMonth.year} ra Word`
+                    : "Chưa có mẫu Word. Quản trị viên tải mẫu ở Thư viện báo cáo."
+                }
+                className="inline-flex h-9 shrink-0 items-center rounded-xl border border-line bg-surface px-3.5 text-xs font-semibold whitespace-nowrap text-ink-2 shadow-xs hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line disabled:hover:text-ink-2"
+              >
+                {exportingWord ? "Đang xuất..." : `Xuất báo cáo Word ${activeYearAndMonth.year}`}
               </button>
             ) : null}
           </div>

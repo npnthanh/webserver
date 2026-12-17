@@ -38,14 +38,6 @@ export function canWriteProject(session: AuthSession | null, projectId: string) 
   return canEditCustomerConfig(session, projectId);
 }
 
-/** Khách hàng có vai trò Admin của dự án (được quản lý tài khoản phụ). */
-function isCustomerAdmin(session: AuthSession) {
-  return (
-    session.portal === "customer" &&
-    normalizeCustomerRole(session.role, session.userId === `cus-${session.projectId}`) === "Admin"
-  );
-}
-
 async function one(sql: string, params: string[]) {
   return (await queryRows<Row>(sql, params))[0];
 }
@@ -70,6 +62,7 @@ async function customerAccountWrite(
   id: string,
   projectId: string | null,
   role?: unknown,
+  remove = false,
 ): Promise<boolean> {
   const existing = id
     ? await one("SELECT project_id AS projectId, role FROM customer_accounts WHERE id = ? LIMIT 1", [id])
@@ -79,18 +72,23 @@ async function customerAccountWrite(
   if (!scopes.length) return false;
   if (session.portal === "admin") return scopes.every((scope) => canWriteProject(session, scope));
   if (scopes.some((scope) => scope !== session.projectId)) return false;
-  // Tài khoản gốc của dự án đúng bằng mã cus-<dự án>: chỉ chính nó được sửa. Tài khoản nhánh có mã cus-<dự án>-<số>
-  // (cùng tiền tố "cus-") nên không được coi là tài khoản gốc, nếu không khách không tạo / xoá được tài khoản nhánh.
-  if (id === `cus-${session.projectId}`) return isCustomerAdmin(session) && Boolean(existing) && id === session.userId;
-  // Tạo mới: chỉ mã thuộc dự án của mình, không chiếm trước mã gốc của dự án khác.
-  if (!existing && !id.startsWith(`cus-${session.projectId}-`)) return false;
-  // Khách hàng chỉ thêm / sửa / xoá tài khoản cùng cấp hoặc thấp hơn mình (Chỉ xem không quản lý tài khoản),
-  // và không nâng tài khoản lên cao hơn cấp của mình.
   const mine = sessionCustomerLevel(session);
-  if (mine < 2) return false;
   const scope = session.projectId ?? "";
-  if (existing && customerLevel(existing.role, id, scope) > mine) return false;
-  if (role !== undefined && customerLevel(role, id, scope) > mine) return false;
+  // Tài khoản của chính mình: được sửa (tên, email, mật khẩu) nhưng không tự đổi quyền, không tự xoá.
+  if (id === session.userId) {
+    if (remove || !existing) return false;
+    return role === undefined || customerLevel(role, id, scope) === customerLevel(existing.role, id, scope);
+  }
+  // Tài khoản gốc của dự án đúng bằng mã cus-<dự án>: chỉ chính nó sửa được. Tài khoản nhánh có mã cus-<dự án>-<số>
+  // (cùng tiền tố "cus-") nên không được coi là tài khoản gốc, nếu không khách không tạo / xoá được tài khoản nhánh.
+  if (id === `cus-${scope}`) return false;
+  // Tạo mới: chỉ mã thuộc dự án của mình, không chiếm trước mã gốc của dự án khác.
+  if (!existing && !id.startsWith(`cus-${scope}-`)) return false;
+  // Tài khoản khác: chỉ thêm / sửa / xoá tài khoản cấp THẤP hơn mình (không đụng người cùng cấp hoặc cấp trên)
+  // và chỉ gán quyền thấp hơn mình. Chỉ xem không quản lý tài khoản khác.
+  if (mine < 2) return false;
+  if (existing && customerLevel(existing.role, id, scope) >= mine) return false;
+  if (role !== undefined && customerLevel(role, id, scope) >= mine) return false;
   return true;
 }
 
@@ -232,7 +230,7 @@ async function allowed(
     // Xoá tài khoản gốc của dự án (cus-<dự án>): chỉ nhân viên quản trị. Tài khoản nhánh: theo cấp như khi sửa.
     const row = await one("SELECT project_id AS projectId FROM customer_accounts WHERE id = ? LIMIT 1", [id]);
     if (row && id === `cus-${text(row.projectId)}`) return staff && customerAccountWrite(session, id, null);
-    return customerAccountWrite(session, id, null);
+    return customerAccountWrite(session, id, null, undefined, true);
   }
   return (
     staff &&

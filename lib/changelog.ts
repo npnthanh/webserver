@@ -21,6 +21,16 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.16.0",
+    date: "2026-12-17",
+    changes: [
+      add("Khí nhà kính: nút Xuất báo cáo Word điền số liệu của năm đang xem và năm trước (bảng tóm tắt nguồn phát thải, bảng nguồn theo phạm vi, tổng phát thải, tên và địa chỉ công ty) vào mẫu báo cáo kiểm kê."),
+      add("Thư viện báo cáo: tải lên, thay, tải về và xoá mẫu Word báo cáo kiểm kê khí nhà kính."),
+      improve("Quản lý tài khoản khách hàng: hỏi xác nhận trước khi xoá tài khoản."),
+      improve("Quản lý tài khoản khách hàng: chỉ sửa được tài khoản của mình (không tự đổi quyền, không tự xoá) và sửa, xoá tài khoản cấp dưới; không sửa, xoá tài khoản cùng cấp."),
+    ],
+  },
+  {
     version: "2.15.2",
     date: "2026-12-17",
     changes: [

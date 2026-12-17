@@ -8,6 +8,7 @@ import { DeleteButton } from "@/components/ui/DeleteButton";
 import { useParams } from "next/navigation";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormModal, modalButton } from "@/components/ui/FormModal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DeviceForm } from "@/components/AddCustomDeviceForm";
 import { AddMeterPointForm } from "@/components/AddMeterPointForm";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
@@ -974,6 +975,7 @@ export function ClientConfig() {
               projectId={projectId}
               accounts={accounts}
               myLevel={myAccountLevel}
+              myId={session?.portal === "admin" ? null : (session?.userId ?? null)}
               errorMessage={accountActionError}
               adding={adding}
               onAdding={(v) => {
@@ -3020,6 +3022,7 @@ function AccountsPanel({
   projectId,
   accounts,
   myLevel,
+  myId,
   errorMessage,
   adding,
   onAdding,
@@ -3030,6 +3033,8 @@ function AccountsPanel({
   accounts: CustomerAccount[];
   /** Cấp của người đang đăng nhập (3 Admin, 2 Xem và chỉnh sửa, 1 Chỉ xem). */
   myLevel: number;
+  /** Mã tài khoản khách hàng đang đăng nhập; null = nhân viên quản trị (quản lý được mọi tài khoản của dự án). */
+  myId: string | null;
   errorMessage?: string;
   adding: boolean;
   onAdding: (v: boolean) => void;
@@ -3037,10 +3042,20 @@ function AccountsPanel({
   onRemove: (id: string) => Promise<void> | void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
-  const canManage = myLevel >= 2;
+  const isStaff = myId === null;
+  const canManage = isStaff || myLevel >= 2;
   const levelOf = (row: CustomerAccount) => customerAccountLevel(row.role, row.id === `cus-${projectId}`);
-  /** Vai trò được gán: không cao hơn cấp của mình. */
-  const roleOptions = CUSTOMER_BRANCH_ROLES.filter((item) => customerAccountLevel(item.value) <= myLevel);
+  /**
+   * Khách hàng: tài khoản của mình chỉ được sửa (không tự xoá, không tự đổi quyền); tài khoản khác chỉ sửa / xoá
+   * khi cấp thấp hơn mình. Nhân viên quản trị: sửa mọi tài khoản, xoá mọi tài khoản nhánh.
+   */
+  const canEditRow = (row: CustomerAccount) =>
+    isStaff || row.id === myId || (myLevel >= 2 && levelOf(row) < myLevel);
+  const canDeleteRow = (row: CustomerAccount) =>
+    row.id !== `cus-${projectId}` && row.id !== myId && (isStaff || (myLevel >= 2 && levelOf(row) < myLevel));
+  /** Vai trò được gán cho tài khoản khác: thấp hơn cấp của mình (nhân viên quản trị: mọi vai trò nhánh). */
+  const roleOptions = CUSTOMER_BRANCH_ROLES.filter((item) => isStaff || customerAccountLevel(item.value) < myLevel);
+  const [pendingDelete, setPendingDelete] = useState<CustomerAccount | null>(null);
   const [draft, setDraft] = useState<{
     username: string;
     displayName: string;
@@ -3086,13 +3101,14 @@ function AccountsPanel({
   const accountPaging = usePagination(displayAccounts, "client-accounts", 10);
 
   const isEditingPrimary = editingId === `cus-${projectId}`;
+  const isEditingSelf = editingId !== null && editingId === myId;
 
   function startCreate() {
     setEditingId(null);
     setDraft({
       username: "",
       displayName: "",
-      role: "Chỉ xem",
+      role: roleOptions[0]?.value ?? "Chỉ xem",
       email: "",
       password: "",
     });
@@ -3174,7 +3190,7 @@ function AccountsPanel({
           </h3>
           {/* Chỉ giữ lời nhắc giới hạn quyền cho tài khoản nhánh (bỏ đoạn giới thiệu chung). */}
           {myLevel === 2 ? (
-            <p className="mt-0.5 text-xs text-muted">Bạn chỉ tạo và quản lý được tài khoản cùng cấp hoặc thấp hơn mình.</p>
+            <p className="mt-0.5 text-xs text-muted">Bạn chỉ tạo và quản lý được tài khoản cấp thấp hơn mình.</p>
           ) : null}
         </div>
         {canManage ? (
@@ -3200,7 +3216,7 @@ function AccountsPanel({
       ) : null}
 
       <FormModal
-        open={adding && canManage}
+        open={adding && (canManage || isEditingSelf)}
         title={
           editingId
             ? isEditingPrimary
@@ -3265,6 +3281,8 @@ function AccountsPanel({
             <ModalField label="QUYỀN">
               {isEditingPrimary ? (
                 <input value="Admin (Tài khoản ban đầu)" disabled className="input bg-subtle font-medium text-ink-2" />
+              ) : isEditingSelf ? (
+                <input value={`${draft.role} (không tự đổi quyền)`} disabled className="input bg-subtle font-medium text-ink-2" />
               ) : (
                 <CustomSelect
                   value={draft.role}
@@ -3352,13 +3370,15 @@ function AccountsPanel({
                     </span>
                   </td>
                   <td className="py-3 text-right">
-                    {canManage && levelOf(row) <= myLevel ? (
+                    {canEditRow(row) || canDeleteRow(row) ? (
                       <span className="inline-flex justify-end gap-1 text-muted">
-                        <IconBtn label="Sửa tài khoản" onClick={() => startEdit(row)}>
-                          <PencilIcon />
-                        </IconBtn>
-                        {!isPrimaryAdmin ? (
-                          <IconBtn label="Xóa tài khoản nhánh" onClick={() => void onRemove(row.id)}>
+                        {canEditRow(row) ? (
+                          <IconBtn label="Sửa tài khoản" onClick={() => startEdit(row)}>
+                            <PencilIcon />
+                          </IconBtn>
+                        ) : null}
+                        {canDeleteRow(row) ? (
+                          <IconBtn label="Xóa tài khoản nhánh" onClick={() => setPendingDelete(row)}>
                             <TrashIcon />
                           </IconBtn>
                         ) : null}
@@ -3381,6 +3401,18 @@ function AccountsPanel({
         onSize={accountPaging.setSize}
         unit="tài khoản"
         className="mt-3 border-t border-line pt-3"
+      />
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Xoá tài khoản"
+        description={`Xoá tài khoản "${pendingDelete?.username ?? ""}"? Người dùng này sẽ bị đăng xuất và không đăng nhập lại được. Không thể hoàn tác.`}
+        confirmText="Xoá tài khoản"
+        onConfirm={() => {
+          const target = pendingDelete;
+          setPendingDelete(null);
+          if (target) void onRemove(target.id);
+        }}
+        onCancel={() => setPendingDelete(null)}
       />
     </div>
   );
