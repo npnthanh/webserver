@@ -2830,15 +2830,7 @@ function AlertsPanel({
                         <option value="info">Thông tin</option>
                       </CustomSelect>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => removeRule(rule.id)}
-                        title="Xoá ngưỡng này khỏi dự án"
-                        aria-label="Xoá ngưỡng"
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
-                      >
-                        <TrashIcon />
-                      </button>
+                      <DeleteButton label="Xoá ngưỡng" title="Xoá ngưỡng này khỏi dự án" onClick={() => removeRule(rule.id)} />
                     </div>
                   </div>
 
@@ -3371,14 +3363,14 @@ function AccountsPanel({
                   </td>
                   <td className="py-3 text-right">
                     {canEditRow(row) || canDeleteRow(row) ? (
-                      <span className="inline-flex justify-end gap-1 text-muted">
+                      <span className="inline-flex justify-end gap-1">
                         {canEditRow(row) ? (
                           <IconBtn label="Sửa tài khoản" onClick={() => startEdit(row)}>
                             <PencilIcon />
                           </IconBtn>
                         ) : null}
                         {canDeleteRow(row) ? (
-                          <IconBtn label="Xóa tài khoản nhánh" onClick={() => setPendingDelete(row)}>
+                          <IconBtn label="Xóa tài khoản nhánh" danger onClick={() => setPendingDelete(row)}>
                             <TrashIcon />
                           </IconBtn>
                         ) : null}
@@ -3513,17 +3505,24 @@ function IconBtn({
   children,
   label,
   onClick,
+  danger = false,
 }: {
   children: React.ReactNode;
   label: string;
   onClick?: () => void;
+  /** Nút xoá: đỏ khi rê chuột. */
+  danger?: boolean;
 }) {
+  // Cùng kiểu nút sửa / xoá ở các bảng quản trị (Danh sách dự án, Danh sách đồng hồ…).
   return (
     <button
       type="button"
       title={label}
+      aria-label={label}
       onClick={onClick}
-      className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-subtle hover:text-ink-2"
+      className={`flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors ${
+        danger ? "hover:border-danger/30 hover:bg-danger-soft hover:text-danger" : "hover:bg-canvas hover:text-ink"
+      }`}
     >
       {children}
     </button>
@@ -3808,14 +3807,8 @@ function DragHandle() {
 
 function TrashIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
-      <path
-        d="M5 7h14M10 11v6M14 11v6M9 7V5h6v2M7 7l1 12h8l1-12"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
     </svg>
   );
 }
@@ -3839,8 +3832,9 @@ function ListIcon() {
 
 function PencilIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
-      <path d="M4 20h4l11-11-4-4L4 16v4Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
     </svg>
   );
 }
