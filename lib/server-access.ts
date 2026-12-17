@@ -79,8 +79,11 @@ async function customerAccountWrite(
   if (!scopes.length) return false;
   if (session.portal === "admin") return scopes.every((scope) => canWriteProject(session, scope));
   if (scopes.some((scope) => scope !== session.projectId)) return false;
-  // Tài khoản gốc của dự án (cus-…): chỉ chính nó được sửa, không tạo được mã dạng này.
-  if (id.startsWith("cus-")) return isCustomerAdmin(session) && Boolean(existing) && id === session.userId;
+  // Tài khoản gốc của dự án đúng bằng mã cus-<dự án>: chỉ chính nó được sửa. Tài khoản nhánh có mã cus-<dự án>-<số>
+  // (cùng tiền tố "cus-") nên không được coi là tài khoản gốc, nếu không khách không tạo / xoá được tài khoản nhánh.
+  if (id === `cus-${session.projectId}`) return isCustomerAdmin(session) && Boolean(existing) && id === session.userId;
+  // Tạo mới: chỉ mã thuộc dự án của mình, không chiếm trước mã gốc của dự án khác.
+  if (!existing && !id.startsWith(`cus-${session.projectId}-`)) return false;
   // Khách hàng chỉ thêm / sửa / xoá tài khoản cùng cấp hoặc thấp hơn mình (Chỉ xem không quản lý tài khoản),
   // và không nâng tài khoản lên cao hơn cấp của mình.
   const mine = sessionCustomerLevel(session);
@@ -226,7 +229,9 @@ async function allowed(
     return canWriteProject(session, text(row?.projectId));
   }
   if (resource === "customer-accounts") {
-    if (id.startsWith("cus-")) return staff && customerAccountWrite(session, id, null);
+    // Xoá tài khoản gốc của dự án (cus-<dự án>): chỉ nhân viên quản trị. Tài khoản nhánh: theo cấp như khi sửa.
+    const row = await one("SELECT project_id AS projectId FROM customer_accounts WHERE id = ? LIMIT 1", [id]);
+    if (row && id === `cus-${text(row.projectId)}`) return staff && customerAccountWrite(session, id, null);
     return customerAccountWrite(session, id, null);
   }
   return (
