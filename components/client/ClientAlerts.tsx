@@ -602,6 +602,7 @@ export function ClientAlerts({ project }: { project: Project }) {
             alertPaging.rows.map((item) => (
               <article
                 key={item.id}
+                title={item.message}
                 className="rounded-xl border border-line bg-surface p-3.5 shadow-xs space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -636,8 +637,6 @@ export function ClientAlerts({ project }: { project: Project }) {
                     <span className="text-xs font-medium text-muted">{item.unit}</span>
                   </div>
                 </div>
-
-                <p className="text-xs leading-relaxed text-ink-2">{item.message}</p>
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   {item.deliveries.length === 0 ? (
@@ -677,16 +676,16 @@ export function ClientAlerts({ project }: { project: Project }) {
         {/* Bảng đầy đủ trên Desktop / Tablet (≥ md) */}
         <div className="hidden md:block overflow-hidden rounded-card border border-line bg-surface shadow-xs">
           <div className="overflow-x-auto">
-            {/* Độ rộng cột cố định theo lượng chữ: cột ngắn vừa đủ, Nội dung cảnh báo lấy phần còn lại. */}
-            <table className="w-full min-w-[1040px] table-fixed text-left text-xs">
+            {/* Độ rộng cột theo lượng chữ: cột ngắn vừa đủ, Điểm đo / Thông số / Giá trị chia phần còn lại.
+                Không có cột Nội dung cảnh báo: nội dung đã có ở các cột này (rê chuột vào dòng để xem nguyên văn). */}
+            <table className="w-full min-w-[900px] table-fixed text-left text-xs">
               <colgroup>
                 <col className="w-[150px]" />
-                <col className="w-[144px]" />
-                <col className="w-[160px]" />
-                <col className="w-[184px]" />
-                <col className="w-[150px]" />
-                <col />
-                <col className="w-[200px]" />
+                <col className="w-[136px]" />
+                <col className="w-[26%]" />
+                <col className="w-[24%]" />
+                <col className="w-[18%]" />
+                <col className="w-[190px]" />
               </colgroup>
               <thead>
                 <tr className="border-b border-line bg-canvas/80 text-xs font-bold tracking-wider text-muted uppercase">
@@ -695,14 +694,13 @@ export function ClientAlerts({ project }: { project: Project }) {
                   <th className="px-3 py-3.5">Điểm đo</th>
                   <th className="px-3 py-3.5">Thông số vượt ngưỡng</th>
                   <th className="px-3 py-3.5">Giá trị đo / Ngưỡng</th>
-                  <th className="px-3 py-3.5">Nội dung cảnh báo</th>
                   <th className="px-4 py-3.5">Trạng thái gửi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {filteredAlerts.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-16 text-center text-muted">
+                    <td colSpan={6} className="py-16 text-center text-muted">
                       <div className="flex flex-col items-center justify-center">
                         <CheckCircleIcon className="mb-2 h-10 w-10 text-emerald-500 opacity-80" />
                         <p className="text-sm font-semibold text-ink-2">
@@ -716,7 +714,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                   </tr>
                 ) : (
                   alertPaging.rows.map((item) => (
-                    <tr key={item.id} className="transition-colors hover:bg-canvas/80">
+                    <tr key={item.id} title={item.message} className="transition-colors hover:bg-canvas/80">
                       {/* Thời điểm phát sinh */}
                       <td className="px-4 py-3.5 tabular-nums text-xs font-semibold whitespace-nowrap text-ink">
                         {item.timestamp}
@@ -763,11 +761,6 @@ export function ClientAlerts({ project }: { project: Project }) {
                             {item.unit}
                           </span>
                         </div>
-                      </td>
-
-                      {/* Nội dung cảnh báo */}
-                      <td className="px-3 py-3.5">
-                        <p className="leading-relaxed text-ink-2">{item.message}</p>
                       </td>
 
                       {/* Trạng thái gửi thông báo qua Zalo / Telegram / Email */}

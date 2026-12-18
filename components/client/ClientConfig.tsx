@@ -13,6 +13,7 @@ import { DeviceForm } from "@/components/AddCustomDeviceForm";
 import { AddMeterPointForm } from "@/components/AddMeterPointForm";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   buildMeterDepthMap,
   hydrateClientMeters,
@@ -63,7 +64,7 @@ import {
 } from "@/lib/price-tiers";
 import { readUtilityPricing, type UtilityPricing } from "@/lib/tariff-engine";
 import { hasPermission, isAdminRole } from "@/lib/permissions";
-import { hydrateProjects, loadProjects, resolveMeterTypes, type Project } from "@/lib/projects";
+import { hydrateProjects, loadProjects, resolveMeterTypes } from "@/lib/projects";
 import {
   DEFAULT_VOLTAGE_LEVEL,
   SLOT_GROUP_COLORS,
@@ -319,6 +320,7 @@ export function ClientConfig() {
   );
   const [adding, setAdding] = useState(false);
   const [accountActionError, setAccountActionError] = useState("");
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
 
   /**
    * Cấp của người đang đăng nhập với tài khoản khách hàng: quản trị nội bộ / Admin = 3, Xem và chỉnh sửa = 2,
@@ -811,9 +813,13 @@ export function ClientConfig() {
       <div className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
         <section className="rounded-lg border border-line bg-surface p-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-5 lg:p-6">
           {/* Chỉ còn nút "Lưu cấu hình" ở cuối khung (nút lưu nhỏ ở góc trên trùng chức năng nên đã bỏ). */}
-          <div className="mb-4 sm:mb-5">
-            <h2 className="text-xl font-bold text-ink">{meta.title}</h2>
-            {meta.hint ? <p className="mt-1 text-xs sm:text-sm text-muted">{meta.hint}</p> : null}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-ink">{meta.title}</h2>
+              {meta.hint ? <p className="mt-1 text-xs sm:text-sm text-muted">{meta.hint}</p> : null}
+            </div>
+            {/* Chỗ đặt nút thao tác của từng mục (VD Thêm mới tài khoản), cùng hàng với tiêu đề. */}
+            <div ref={setHeaderSlot} className="empty:hidden" />
           </div>
 
           {tab !== "accounts" && !canEditConfig ? (
@@ -976,6 +982,7 @@ export function ClientConfig() {
               accounts={accounts}
               myLevel={myAccountLevel}
               myId={session?.portal === "admin" ? null : (session?.userId ?? null)}
+              headerSlot={headerSlot}
               errorMessage={accountActionError}
               adding={adding}
               onAdding={(v) => {
@@ -3015,6 +3022,7 @@ function AccountsPanel({
   accounts,
   myLevel,
   myId,
+  headerSlot,
   errorMessage,
   adding,
   onAdding,
@@ -3027,6 +3035,8 @@ function AccountsPanel({
   myLevel: number;
   /** Mã tài khoản khách hàng đang đăng nhập; null = nhân viên quản trị (quản lý được mọi tài khoản của dự án). */
   myId: string | null;
+  /** Ô ở hàng tiêu đề mục cấu hình: nút Thêm mới tài khoản hiện ở đó. */
+  headerSlot: HTMLElement | null;
   errorMessage?: string;
   adding: boolean;
   onAdding: (v: boolean) => void;
@@ -3062,22 +3072,6 @@ function AccountsPanel({
     password: "",
   });
   const [submitting, setSubmitting] = useState(false);
-  /** Kỹ thuật phụ trách = tài khoản NỘI BỘ (Manage) được giao dự án; khác tài khoản khách hàng bên dưới. */
-  const [technicians, setTechnicians] = useState<NonNullable<Project["managers"]>>(
-    () => loadProjects().find((item) => item.id === projectId)?.managers ?? [],
-  );
-  useEffect(() => {
-    let active = true;
-    void hydrateProjects()
-      .then((projects) => {
-        if (active) setTechnicians(projects.find((item) => item.id === projectId)?.managers ?? []);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [projectId]);
-
   const displayAccounts = useMemo(() => {
     // Không thấy tài khoản cấp cao hơn mình (VD Xem và chỉnh sửa không thấy Admin).
     const visible = accounts.filter((row) => customerAccountLevel(row.role, row.id === `cus-${projectId}`) <= myLevel);
@@ -3156,50 +3150,26 @@ function AccountsPanel({
 
   return (
     <div>
-      <div className="mb-5 rounded-lg border border-line bg-canvas/60 p-4">
-        <h3 className="text-[14px] font-semibold text-ink">Kỹ thuật phụ trách</h3>
-        {technicians.length === 0 ? (
-          <p className="mt-2 text-[13px] italic text-muted">Chưa phân công</p>
-        ) : (
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {technicians.map((item) => (
-              <li key={item.id} className="rounded-md border border-line bg-surface px-3 py-2 text-xs">
-                <span className="block font-semibold text-ink">{item.fullName || item.username}</span>
-                <span className="block text-muted">
-                  {item.email}
-                  {item.phone ? ` · ${item.phone}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-[15px] font-semibold text-ink">
-            Tài khoản khách hàng truy cập ứng dụng ({displayAccounts.length})
-          </h3>
-          {/* Chỉ giữ lời nhắc giới hạn quyền cho tài khoản nhánh (bỏ đoạn giới thiệu chung). */}
-          {myLevel === 2 ? (
-            <p className="mt-0.5 text-xs text-muted">Bạn chỉ tạo và quản lý được tài khoản cấp thấp hơn mình.</p>
-          ) : null}
-        </div>
-        {canManage ? (
-          <button
-            type="button"
-            onClick={startCreate}
-            className="inline-flex h-10 items-center gap-1.5 rounded-md bg-brand px-3.5 text-sm font-medium text-white hover:bg-brand-hover shadow-xs transition-colors"
-          >
-            <UserPlusIcon />
-            Thêm mới tài khoản
-          </button>
-        ) : (
-          <span className="rounded-md bg-subtle px-3 py-1.5 text-xs font-medium text-muted">
-            Tài khoản Chỉ xem không quản lý được tài khoản nhánh
-          </span>
-        )}
-      </div>
+      {/* Nút thao tác nằm cùng hàng tiêu đề mục; tổng số tài khoản đã có ở dòng phân trang. */}
+      {headerSlot
+        ? createPortal(
+            canManage ? (
+              <button
+                type="button"
+                onClick={startCreate}
+                className="inline-flex h-10 items-center gap-1.5 rounded-md bg-brand px-3.5 text-sm font-medium text-white hover:bg-brand-hover shadow-xs transition-colors"
+              >
+                <UserPlusIcon />
+                Thêm mới tài khoản
+              </button>
+            ) : (
+              <span className="rounded-md bg-subtle px-3 py-1.5 text-xs font-medium text-muted">
+                Tài khoản Chỉ xem không quản lý được tài khoản nhánh
+              </span>
+            ),
+            headerSlot,
+          )
+        : null}
 
       {errorMessage ? (
         <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">

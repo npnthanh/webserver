@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.16.2",
+    date: "2026-12-18",
+    changes: [
+      improve("Cấu hình dự án → Quản lý tài khoản: bỏ khung Kỹ thuật phụ trách và dòng tiêu đề thừa, nút Thêm mới tài khoản nằm cùng hàng tiêu đề."),
+      improve("Nhật ký cảnh báo: bỏ cột Nội dung cảnh báo (trùng với các cột khác, rê chuột vào dòng để xem), chia lại độ rộng cột cho bảng gọn hơn."),
+    ],
+  },
+  {
     version: "2.16.1",
     date: "2026-12-17",
     changes: [
