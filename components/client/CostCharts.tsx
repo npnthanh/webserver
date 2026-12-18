@@ -902,9 +902,9 @@ export function CostCharts() {
                   <thead className="text-muted">
                     <tr>
                       <th className="py-1 font-semibold">{tiered ? "Bậc" : "Khung giờ"}</th>
-                      <th className="py-1 text-right font-semibold">{amountUnit}</th>
-                      <th className="py-1 text-right font-semibold">Đơn giá</th>
-                      <th className="py-1 text-right font-semibold">Thành tiền</th>
+                      <th className="py-1 pl-3 text-right font-semibold whitespace-nowrap">{amountUnit}</th>
+                      <th className="py-1 pl-3 text-right font-semibold whitespace-nowrap">Đơn giá</th>
+                      <th className="py-1 pl-3 text-right font-semibold whitespace-nowrap">Thành tiền</th>
                     </tr>
                   </thead>
                   <tbody className="text-ink-2">
@@ -915,23 +915,20 @@ export function CostCharts() {
                           <td className="py-1.5">
                             <span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: row.color }} />
                             {row.label}
-                            {row.id === "none" && isElectric ? (
-                              <span className="block text-xs text-muted">Mất dữ liệu vắt qua nhiều khung giờ</span>
-                            ) : null}
                           </td>
-                          <td className="py-1.5 text-right tabular-nums">{formatKwh(amount)}</td>
-                          <td className="py-1.5 text-right tabular-nums">
+                          <td className="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap">{formatKwh(amount)}</td>
+                          <td className="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap">
                             {amount > 0 ? formatTariffPrice((tou[row.id] ?? 0) / amount) : "—"}
                           </td>
-                          <td className="py-1.5 text-right tabular-nums">{formatVnd(tou[row.id] ?? 0)}</td>
+                          <td className="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap">{formatVnd(tou[row.id] ?? 0)}</td>
                         </tr>
                       );
                     })}
                     <tr className="border-t border-line font-semibold text-ink">
                       <td className="py-1.5">Tổng</td>
-                      <td className="py-1.5 text-right tabular-nums">{formatKwh(totalAmount)}</td>
+                      <td className="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap">{formatKwh(totalAmount)}</td>
                       <td />
-                      <td className="py-1.5 text-right tabular-nums" data-band-total>{formatVnd(sumValues(tou))}</td>
+                      <td className="py-1.5 pl-3 text-right tabular-nums whitespace-nowrap" data-band-total>{formatVnd(sumValues(tou))}</td>
                     </tr>
                   </tbody>
                 </table>

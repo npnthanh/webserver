@@ -136,9 +136,10 @@ export function EmissionFactors() {
             <thead>
               <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
                 <th className="w-12 px-4 py-3 text-right">#</th>
-                <th className="px-4 py-3">Nguồn / Loại nhiên liệu</th>
+                {/* Cột tên dài nhất: giữ đủ rộng, các cột số chỉ vừa con số (bảng cuộn ngang trên điện thoại). */}
+                <th className="min-w-[260px] px-4 py-3">Nguồn / Loại nhiên liệu</th>
                 {gasColumns.map((col) => (
-                  <th key={col.id} className="w-[150px] px-4 py-3 text-right">
+                  <th key={col.id} className="w-[120px] px-4 py-3 text-right whitespace-nowrap">
                     <span
                       className={`inline-flex min-w-11 justify-center rounded-full border px-2 py-0.5 text-xs font-bold normal-case tracking-normal ${col.className}`}
                     >
@@ -146,7 +147,7 @@ export function EmissionFactors() {
                     </span>
                   </th>
                 ))}
-                <th className="px-4 py-3">Căn cứ</th>
+                <th className="min-w-[220px] px-4 py-3">Căn cứ</th>
                 <th className="w-[96px] px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
@@ -160,7 +161,7 @@ export function EmissionFactors() {
                   {gasColumns.map((col) => {
                     const gas = group.gases.find((item) => gasColumnId(item) === col.id);
                     return (
-                      <td key={col.id} className="px-4 py-2.5 text-right">
+                      <td key={col.id} className="px-4 py-2.5 text-right whitespace-nowrap">
                         {gas ? (
                           <>
                             <span className="block font-mono text-sm font-semibold text-ink tabular-nums">

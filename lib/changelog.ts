@@ -21,6 +21,16 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.16.3",
+    date: "2026-12-18",
+    changes: [
+      improve("Cấu hình cảnh báo của dự án trên điện thoại: mỗi ngưỡng không còn bị chữ dồn, ô nhập và nút Điểm đo áp dụng hiển thị gọn."),
+      improve("Chi phí: bảng tiền điện theo khung giờ bỏ dòng ghi chú thừa, cột số không còn bị xuống dòng."),
+      improve("Danh sách đồng hồ trên điện thoại: bộ lọc gọn trong 2 hàng."),
+      improve("Hệ số phát thải: cột tên nguồn rộng hơn, các cột số vừa đủ."),
+    ],
+  },
+  {
     version: "2.16.2",
     date: "2026-12-18",
     changes: [

@@ -144,13 +144,15 @@ export function DeviceList() {
 
       {/* Main Table / Grid Section */}
       <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 bg-canvas/40">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+        {/* Điện thoại: 2 hàng (thương hiệu + kiểu xem / loại + dự án). Từ sm: một hàng như cũ. */}
+        <div className="grid grid-cols-2 gap-2 border-b border-line p-3 bg-canvas/40 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+            <span className="hidden items-center gap-1 text-xs font-semibold text-muted sm:inline-flex">
               <FilterIcon className="h-3.5 w-3.5" />
               Lọc theo:
             </span>
             <FilterSelect
+              className="order-1 sm:order-none"
               value={brand}
               onChange={(v) => {
                 setBrand(v);
@@ -162,6 +164,7 @@ export function DeviceList() {
               ]}
             />
             <FilterSelect
+              className="order-3 sm:order-none"
               value={type}
               onChange={(v) => {
                 setType(v);
@@ -173,6 +176,7 @@ export function DeviceList() {
               ]}
             />
             <FilterSelect
+              className="order-4 sm:order-none"
               value={project}
               onChange={(v) => {
                 setProject(v);
@@ -187,7 +191,7 @@ export function DeviceList() {
           </div>
 
           {/* View Toggle */}
-          <div className="flex items-center gap-1 rounded-lg border border-line bg-surface p-0.5">
+          <div className="order-2 flex items-center gap-1 justify-self-end rounded-lg border border-line bg-surface p-0.5 sm:order-none">
             <ToolbarButton
               label="Dạng danh sách"
               active={view === "list"}
@@ -406,17 +410,19 @@ function FilterSelect({
   value,
   onChange,
   options,
+  className = "",
 }: {
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
+  className?: string;
 }) {
   return (
-    <div className="relative">
+    <div className={`relative min-w-0 ${className}`}>
       <CustomSelect
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 appearance-none rounded-lg border border-line bg-surface py-0 pr-8 pl-3 text-xs font-medium text-ink-2 outline-none hover:border-line-strong focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
+        className="h-9 w-full appearance-none sm:w-auto rounded-lg border border-line bg-surface py-0 pr-8 pl-3 text-xs font-medium text-ink-2 outline-none hover:border-line-strong focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>

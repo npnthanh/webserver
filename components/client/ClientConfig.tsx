@@ -2608,8 +2608,8 @@ function AlertsPanel({
 
       {/* Nhóm cảnh báo của thư viện */}
       <div>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold tracking-[0.08em] text-muted">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold tracking-[0.08em] whitespace-nowrap text-muted">
             NHÓM CẢNH BÁO THÔNG SỐ
           </p>
           <button
@@ -2746,7 +2746,8 @@ function AlertsPanel({
                         style={{ left: rule.enabled ? 18 : 2 }}
                       />
                     </button>
-                    <div className={`min-w-0 flex-1 ${rule.enabled ? "" : "opacity-65"}`}>
+                    {/* Điện thoại: hàng trên là công tắc + mức độ + xoá, nội dung ngưỡng xuống hàng dưới đủ rộng. */}
+                    <div className={`order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 ${rule.enabled ? "" : "opacity-65"}`}>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-muted">#{idx + 1}</span>
                         <input
@@ -2770,7 +2771,7 @@ function AlertsPanel({
                             ["maxValue", "Max mặc định"],
                           ] as const
                         ).map(([field, label]) => (
-                          <label key={field} className="inline-flex items-center gap-1.5">
+                          <label key={field} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                             {label}
                             <input
                               value={rule[field]}
@@ -2781,7 +2782,7 @@ function AlertsPanel({
                             />
                           </label>
                         ))}
-                        <label className="inline-flex items-center gap-1.5">
+                        <label className="inline-flex items-center gap-1.5 whitespace-nowrap">
                           Đơn vị
                           <input
                             value={rule.unit}
@@ -2797,7 +2798,7 @@ function AlertsPanel({
                           onClick={() => toggleExpanded(rule.id)}
                           aria-expanded={expanded}
                           title={expanded ? "Thu gọn danh sách điểm đo" : "Xem / chỉnh điểm đo áp dụng ngưỡng này"}
-                          className={`mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                          className={`mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                             expanded
                               ? "border-brand/30 bg-brand-soft text-brand"
                               : "border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas"
@@ -2819,7 +2820,7 @@ function AlertsPanel({
                         </button>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 items-start gap-2">
+                    <div className="ml-auto flex shrink-0 items-start gap-2">
                       <div className="w-36">
                       <CustomSelect
                         value={rule.severity}
