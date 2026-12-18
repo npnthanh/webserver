@@ -37,10 +37,15 @@ app.prepare()
       }
     });
 
-    server.listen(port, (err) => {
+    // HOST (VD 127.0.0.1 khi chạy sau nginx): chỉ nghe ở địa chỉ đó. Bỏ qua khi PORT là đường dẫn socket
+    // (Passenger trên Hostinger) hoặc không đặt HOST (nghe mọi địa chỉ như trước).
+    const host = process.env.HOST && /^\d+$/.test(String(port)) ? process.env.HOST : undefined;
+    const ready = (err) => {
       if (err) throw err;
-      console.log(`> Ready on port/socket ${port}`);
-    });
+      console.log(`> Ready on ${host ? `${host}:` : "port/socket "}${port}`);
+    };
+    if (host) server.listen(Number(port), host, ready);
+    else server.listen(port, ready);
   })
   .catch((err) => {
     // Bắt lỗi nếu app.prepare() thất bại (ví dụ: thiếu folder .next)

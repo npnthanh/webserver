@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.16.4",
+    date: "2026-12-18",
+    changes: [
+      improve("Máy chủ web có thể chỉ nhận kết nối nội bộ khi chạy sau máy chủ chuyển tiếp, an toàn hơn khi cài trên máy chủ riêng."),
+    ],
+  },
+  {
     version: "2.16.3",
     date: "2026-12-18",
     changes: [
