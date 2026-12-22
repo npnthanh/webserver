@@ -12,6 +12,8 @@ const TABS = [
   { href: "/cau-hinh/website/thong-bao", label: "Cấu hình thông báo" },
   // Chỉ Admin (isAdminOnlyPath): xoá dữ liệu dự án theo khoảng ngày, cần Admin khác xác nhận.
   { href: "/cau-hinh/website/xoa-du-lieu", label: "Xoá dữ liệu" },
+  // Chỉ Admin: dung lượng ổ đĩa, database, RAM, CPU và dự báo khi nào cần nâng cấp.
+  { href: "/cau-hinh/website/tai-nguyen", label: "Tài nguyên máy chủ" },
 ];
 
 /** Trang Quản trị người dùng: danh sách tài khoản + phân quyền vai trò (chỉ Admin). */

@@ -11,6 +11,7 @@ import {
   settledSampleId,
 } from "@/lib/server-gateway-rollup";
 import { processDayStats } from "@/lib/server-gateway-stats";
+import { recordResourceSnapshot } from "@/lib/server-resources";
 
 /**
  * Chạy nền trong tiến trình server (khởi động từ instrumentation.ts):
@@ -47,6 +48,8 @@ async function tick() {
     await processDataPurges(15_000).catch((error) => console.error("[alert-scheduler] data purge failed", error));
     // Dọn mẫu thô / nhật ký gói tin quá hạn lưu (tối đa mỗi giờ một lần).
     await runRetention();
+    // Dung lượng ổ đĩa / database của hôm nay (trang Tài nguyên máy chủ tính mức tăng mỗi ngày).
+    await recordResourceSnapshot().catch((error) => console.error("[alert-scheduler] resource snapshot failed", error));
   } catch (error) {
     console.error("[alert-scheduler] tick failed", error);
   } finally {

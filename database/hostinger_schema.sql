@@ -1237,3 +1237,13 @@ CREATE TABLE IF NOT EXISTS gateway_rejects (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- Trang Cấu hình website → Tài nguyên máy chủ: dung lượng ổ đĩa / database mỗi ngày để tính tốc độ tăng.
+CREATE TABLE IF NOT EXISTS server_resource_daily (
+  day DATE NOT NULL,
+  disk_total BIGINT UNSIGNED NOT NULL,
+  disk_used BIGINT UNSIGNED NOT NULL,
+  db_bytes BIGINT UNSIGNED NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.18.0",
+    date: "2026-12-22",
+    changes: [
+      add("Cấu hình website → Tài nguyên máy chủ (chỉ Admin): xem ổ đĩa, RAM, tải CPU và dung lượng database đang dùng, còn trống bao nhiêu."),
+      add("Tài nguyên máy chủ: theo dõi dữ liệu tăng mỗi ngày, biểu đồ dung lượng 30 ngày và dự báo còn bao nhiêu ngày thì đầy ổ đĩa, để biết khi nào cần nâng cấp máy chủ."),
+    ],
+  },
+  {
     version: "2.17.0",
     date: "2026-12-22",
     changes: [
