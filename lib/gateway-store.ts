@@ -2,7 +2,9 @@ import "server-only";
 import { alarmCodeName, alarmTimeToStored, alarmTypeName } from "@/lib/alarm-codes";
 import { getAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import { serverCache } from "@/lib/server-cache";
 import { emsDb, jsonField, queryRows } from "@/lib/server-db";
+import { isPartitioned } from "@/lib/server-gateway-storage";
 import {
   hmacSigningPayload,
   readHmacFromBody,
@@ -31,6 +33,7 @@ import {
   loadRollupBuckets,
   loadRollupParams,
   rawRetentionCutoffWall,
+  resetRollupTails,
   vietnamParts,
 } from "@/lib/server-gateway-rollup";
 import {
@@ -354,34 +357,20 @@ let upstreamBackfillDone = false;
 let upstreamBackfillInFlight: Promise<void> | null = null;
 let cachedUpstreamConsole: Partial<GatewayConsole> | null = null;
 
-type SeriesCacheEntry<T = unknown> = {
-  expiresAt: number;
-  data: T;
-};
-const queryCache = new Map<string, SeriesCacheEntry>();
 const syncedUpstreamDays = new Map<string, number>();
 const syncedEmptyBuckets = new Set<number>();
 const daySyncInFlight = new Map<string, Promise<void>>();
 
+const QUERY_PREFIX = "gw:";
+/** Đổi khi số đo cũ bị sửa hàng loạt (đồng bộ upstream): kết quả đệm trước đó coi như hết hạn. */
+let queryEpoch = 0;
+
 function getCachedQuery<T>(key: string): T | null {
-  const entry = queryCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    queryCache.delete(key);
-    return null;
-  }
-  return entry.data as T;
+  return serverCache.get<T>(`${QUERY_PREFIX}${queryEpoch}:${key}`);
 }
 
 function setCachedQuery<T>(key: string, data: T, ttlMs = 6000): T {
-  if (queryCache.size > 200) {
-    const now = Date.now();
-    for (const [k, v] of queryCache.entries()) {
-      if (now > v.expiresAt) queryCache.delete(k);
-    }
-  }
-  queryCache.set(key, { expiresAt: Date.now() + ttlMs, data });
-  return data;
+  return serverCache.set(`${QUERY_PREFIX}${queryEpoch}:${key}`, data, ttlMs);
 }
 
 const DEFAULT_UPSTREAM_GATEWAY_URL = "https://webserver.demopage.top";
@@ -390,6 +379,11 @@ function upstreamBaseUrl() {
   const raw = (process.env.GATEWAY_UPSTREAM_URL ?? DEFAULT_UPSTREAM_GATEWAY_URL).trim();
   if (!raw || raw.toLowerCase() === "none" || raw.toLowerCase() === "off") return "";
   return raw.replace(/\/+$/, "");
+}
+
+/** Server này có đang kéo số liệu từ một server khác không. */
+export function hasUpstream() {
+  return upstreamBaseUrl() !== "";
 }
 
 /** Mã đồng bộ giữa hai server (GATEWAY_SYNC_TOKEN đặt giống nhau ở cả hai); chưa đặt thì gọi như trước. */
@@ -418,12 +412,15 @@ async function createSchema() {
   await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN alarm_type INT NULL").catch(() => undefined);
   await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN alarm_key VARCHAR(191) NULL").catch(() => undefined);
   await emsDb.query("ALTER TABLE gateway_alarms ADD UNIQUE KEY uq_gateway_alarm_key (alarm_key)").catch(() => undefined);
-  await emsDb.query(
-    "ALTER TABLE gateway_samples ADD UNIQUE KEY uq_gateway_sample_time (gateway_id, meter_id, received_at, packet_number)",
-  ).catch(() => undefined);
-  await emsDb.query(
-    "ALTER TABLE gateway_samples DROP INDEX uq_gateway_sample",
-  ).catch(() => undefined);
+  // Bảng đã chia theo ngày dùng khoá chính (đồng hồ, giờ, PN, gateway) để chống trùng, không cần khoá này.
+  if (!(await isPartitioned("gateway_samples"))) {
+    await emsDb.query(
+      "ALTER TABLE gateway_samples ADD UNIQUE KEY uq_gateway_sample_time (gateway_id, meter_id, received_at, packet_number)",
+    ).catch(() => undefined);
+    await emsDb.query(
+      "ALTER TABLE gateway_samples DROP INDEX uq_gateway_sample",
+    ).catch(() => undefined);
+  }
   // Chuyển dữ liệu cũ (gateway_packets → gateway_samples) và dọn số liệu thử cũ: CHỈ chạy một lần.
   // Trước đây chạy lại mỗi lần tiến trình khởi động (Passenger khởi động lại thường xuyên) và chép mọi bản tin
   // trong nhật ký với giờ server NHẬN, trong khi mẫu gửi thẳng lưu theo giờ đo của gateway → mỗi bản tin thành
@@ -651,16 +648,6 @@ async function signatureSeen(signature: { crc: string; mac: string }) {
 
 const CRC_MAC_REPEAT_REASON = "CRC và MAC trùng một bản tin đã nhận trước đó (gửi lặp dữ liệu cũ).";
 
-/** PN của bản tin liền trước cùng gateway (gateway_devices.packet_number, chỉ cập nhật khi bản tin qua CRC / MAC). */
-async function previousPacketNumber(gatewayId: string) {
-  const rows = await queryRows<RowDataPacket>(
-    "SELECT packet_number FROM gateway_devices WHERE gateway_id = ? LIMIT 1",
-    [gatewayId],
-  ).catch(() => [] as RowDataPacket[]);
-  const value = rows[0]?.packet_number;
-  return value == null ? null : String(value);
-}
-
 export async function ingestGateway(rawInput: string, headers?: Headers) {
   // Xuống dòng / khoảng trắng cuối là của đường truyền, không thuộc JSON firmware tính CRC / MAC.
   const rawText = rawInput.trim();
@@ -727,17 +714,24 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
   }
 
   // CRC + MAC trùng một bản tin đã nhận (kể cả bản tin cũ từ lâu): gửi lặp, không lưu số liệu lần nữa.
+  // Bản tin có giờ đo hợp lệ đã được chặn bằng giờ đo (readingTimeTaken bên dưới) nên không cần lưu dấu riêng;
+  // chỉ bản tin không có giờ đo mới cần (nếu lưu dấu mọi bản tin, bảng này lớn gần bằng bảng số đo).
+  const needsSignature = disposition === "accepted" && !(storesByReadingTime(packet) && compactSample(packet));
   const signature = disposition === "accepted" ? packetSignature(rawText, packet.checksum) : null;
-  if (signature && (await signatureSeen(signature))) {
+  const samePn = config.packetNumber !== null && config.packetNumber === String(packet.packetNumber);
+  if (signature && (needsSignature || samePn) && (await signatureSeen(signature))) {
     disposition = "crc_mac_repeat";
     server = 4;
     notes.push({ level: "log", reason: CRC_MAC_REPEAT_REASON });
   }
 
   // PN (số thứ tự bản tin) phải khác bản tin liền trước của cùng gateway: trùng = gửi lặp / phát lại, coi như lỗi.
-  if (disposition === "accepted") {
-    const previous = await previousPacketNumber(String(packet.gatewayId));
-    if (previous !== null && previous === String(packet.packetNumber)) {
+  if (disposition === "accepted" && samePn) {
+    if ((await readingTimeTaken(packet, signature !== null)) === "same-packet") {
+      disposition = "crc_mac_repeat";
+      server = 4;
+      notes.push({ level: "log", reason: CRC_MAC_REPEAT_REASON });
+    } else {
       disposition = "pn_repeat";
       server = 2;
       notes.push({
@@ -798,8 +792,12 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
           reason: "Bỏ qua RE=1: readingTime vượt quá giờ server hơn 20 giây.",
         });
       } else {
-        const duplicate = await readingTimeTaken(packet);
-        if (duplicate) {
+        const duplicate = await readingTimeTaken(packet, signature !== null);
+        if (duplicate === "same-packet") {
+          disposition = "crc_mac_repeat";
+          server = 4;
+          notes.push({ level: "log", reason: CRC_MAC_REPEAT_REASON });
+        } else if (duplicate) {
           disposition = "duplicate";
           server = 4;
           notes.push({
@@ -818,8 +816,12 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
       }
     } else if (packet.timeSynced) {
       // RE=0: checksum đúng là lưu, kể cả readingTime=0. Chỉ chặn trùng mốc giờ đã lưu.
-      const duplicate = await readingTimeTaken(packet);
-      if (duplicate) {
+      const duplicate = await readingTimeTaken(packet, signature !== null);
+      if (duplicate === "same-packet") {
+        disposition = "crc_mac_repeat";
+        server = 4;
+        notes.push({ level: "log", reason: CRC_MAC_REPEAT_REASON });
+      } else if (duplicate) {
         disposition = "duplicate";
         server = 4;
         notes.push({
@@ -852,12 +854,18 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
     }
   }
 
+  // Đọc sẵn trước khi giữ kết nối: trong giao dịch mà xin thêm kết nối thì nhiều bản tin cùng lúc sẽ chờ nhau mãi.
+  const alarmRules =
+    registered && disposition === "accepted" && hold !== "maintenance"
+      ? await loadAlarmRules(packet)
+      : null;
+
   const connection = await emsDb.getConnection();
   try {
     await connection.beginTransaction();
     // Ghi dấu CRC + MAC cùng giao dịch (lỗi giữa chừng thì gỡ theo, gateway gửi lại vẫn được nhận).
     // Hai bản tin giống hệt tới cùng lúc: khoá chính chặn bản thứ hai.
-    if (signature) {
+    if (signature && (needsSignature || !registered)) {
       try {
         await connection.execute(
           "INSERT INTO gateway_packet_signatures (crc, mac, gateway_id, seen_at) VALUES (?, ?, ?, UTC_TIMESTAMP())",
@@ -890,22 +898,15 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
 
     let packetId = 0;
     if (registered && sample && disposition === "accepted") {
-      const validReadingTime =
-        packet.timeSynced &&
-        packet.readingDate.getTime() > 1_000_000_000_000 &&
-        Math.abs(packet.readingDate.getTime() - Date.now()) < 60 * 24 * 3600 * 1000;
-      const effectiveIso = validReadingTime
-        ? packet.readingDate.toISOString()
-        : receivedAt;
+      const effectiveIso = storesByReadingTime(packet) ? packet.readingDate.toISOString() : receivedAt;
       const receivedSql = effectiveIso.slice(0, 23).replace("T", " ").replace("Z", "");
       const valuesJson = JSON.stringify(packet.values);
       const crcOk = parsed.ok ? 1 : 0;
-      await connection.execute(
+      const [stored] = await connection.execute<ResultSetHeader>(
         `INSERT INTO gateway_samples (
           gateway_id, meter_type, meter_model, meter_id, packet_number, received_at,
           sampled_unix, is_replay, error_code, crc_ok, values_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON DUPLICATE KEY UPDATE id = id`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           sample.gatewayId,
           sample.meterType,
@@ -919,8 +920,20 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
           crcOk,
           valuesJson,
         ],
-      );
-      await connection.execute(
+      ).catch((error) => {
+        // Hai bản tin giống hệt tới cùng lúc: khoá của bảng chặn bản thứ hai.
+        if (!isDuplicate(error)) throw error;
+        return [null];
+      });
+      if (!stored) {
+        disposition = signature ? "crc_mac_repeat" : "duplicate";
+        server = 4;
+        notes.push({
+          level: "log",
+          reason: signature ? CRC_MAC_REPEAT_REASON : "Trùng lặp: đã tồn tại cùng meterModel, meterId và readingTime.",
+        });
+      }
+      if (stored) await connection.execute(
         `INSERT INTO gateway_meter_latest (
           meter_model, meter_id, gateway_id, meter_type, packet_number, received_at,
           sampled_unix, error_code, values_json
@@ -970,7 +983,8 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
         packet.readingTime,
         packet.isReplay ? 1 : 0,
         packet.error,
-        JSON.stringify(packet.values),
+        // Số liệu đã nằm trong raw_text (mapPacket đọc lại từ đó), không chép thêm lần nữa.
+        "{}",
         packet.dateTimeAlarm,
         packet.idAlarm,
         packet.valueAlarm,
@@ -982,8 +996,8 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
     }
 
     // Dự án "Bảo trì": vẫn ghi số liệu nhưng không ghi cảnh báo của thiết bị.
-    if (registered && disposition === "accepted" && hold !== "maintenance") {
-      await insertAcceptedAlarms(connection, packet, packetId, receivedAt);
+    if (alarmRules && disposition === "accepted") {
+      await insertAcceptedAlarms(connection, packet, packetId, receivedAt, alarmRules);
     }
 
     await connection.execute(
@@ -1320,7 +1334,7 @@ async function syncFromUpstreamGateway() {
           });
         }
       }
-      if ((await insertUpstreamSamples(upstreamRows)) > 0) queryCache.clear();
+      if ((await insertUpstreamSamples(upstreamRows)) > 0) queryEpoch += 1;
 
       for (const pkt of recentPackets.slice(-25)) {
         if (!pkt?.gatewayId || !pkt?.meterId || !pkt?.values) continue;
@@ -1372,10 +1386,11 @@ async function syncFromUpstreamGateway() {
           if (pkt.disposition === "accepted" && pkt.rawText && macOk(pkt.rawText)) {
             const parsed = parseGatewayPacket(pkt.rawText);
             if (parsed.packet) {
-              const conn = await emsDb.getConnection().catch(() => null);
-              if (conn) {
+              const rules = await loadAlarmRules(parsed.packet).catch(() => null);
+              const conn = rules ? await emsDb.getConnection().catch(() => null) : null;
+              if (conn && rules) {
                 try {
-                  await insertAcceptedAlarms(conn, parsed.packet, packetId, receivedAt);
+                  await insertAcceptedAlarms(conn, parsed.packet, packetId, receivedAt, rules);
                 } catch {
                   // Ignore alarm evaluation errors during sync
                 } finally {
@@ -1610,11 +1625,13 @@ export async function saveGatewayThreshold(input: {
      ON DUPLICATE KEY UPDATE min_value = VALUES(min_value), max_value = VALUES(max_value)`,
     [input.gatewayId, input.meterModel, input.meterId, input.parameterName, input.minValue, input.maxValue],
   );
+  forgetThresholds();
 }
 
 export async function deleteGatewayThreshold(id: number) {
   await ensureGatewaySchema();
   await emsDb.execute("DELETE FROM gateway_thresholds WHERE id = ?", [id]);
+  forgetThresholds();
 }
 
 /** Gỡ ngưỡng riêng của một đồng hồ (do trang Cấu hình → Cảnh báo của dự án đặt) cho một tham số. */
@@ -1624,6 +1641,7 @@ export async function clearMeterThreshold(meterId: string, parameterName: string
     "DELETE FROM gateway_thresholds WHERE gateway_id = '' AND meter_model = '' AND meter_id = ? AND parameter_name = ?",
     [meterId, parameterName],
   );
+  forgetThresholds();
 }
 
 /** Giá trị tức thời, cảnh báo gateway và ngưỡng Min / Max của RIÊNG các đồng hồ thuộc một dự án. */
@@ -1726,6 +1744,7 @@ export async function clearProjectThreshold(projectId: string, parameterName: st
         AND meter_id IN (${meterIds.map(() => "?").join(", ")})`,
     [parameterName, ...meterIds],
   );
+  forgetThresholds();
 }
 
 function compactSample(packet: NormalizedPacket) {
@@ -1856,20 +1875,39 @@ async function readingExists(packet: NormalizedPacket) {
   return rows.length > 0;
 }
 
-async function readingTimeTaken(packet: NormalizedPacket) {
-  if (await readingExists(packet)) return true;
+/** Giờ đo hợp lệ: mẫu được lưu theo đúng giờ đo của gateway, không phải giờ server nhận. */
+function storesByReadingTime(packet: NormalizedPacket) {
+  const ms = packet.readingDate.getTime();
+  return packet.timeSynced && ms > 1_000_000_000_000 && Math.abs(ms - Date.now()) < 60 * 24 * 3600 * 1000;
+}
+
+/**
+ * Đồng hồ đã có bản tin cùng giờ đo chưa. "same-packet": cùng cả gateway lẫn số thứ tự bản tin, và bản tin có MAC
+ * (nội dung không sửa được) → là chính bản tin đó gửi lại.
+ */
+async function readingTimeTaken(packet: NormalizedPacket, hasMac: boolean): Promise<false | "reading" | "same-packet"> {
   const sample = compactSample(packet);
-  if (!sample || !packet.timeSynced) return false;
+  // Bảng khoá giờ đo chỉ dùng cho bản tin không lưu được vào gateway_samples.
+  if (!sample) return (await readingExists(packet)) ? "reading" : false;
+  if (!packet.timeSynced) return false;
   const unix = Math.trunc(packet.readingDate.getTime() / 1000);
   if (!Number.isFinite(unix) || unix <= 0) return false;
-  // Giới hạn ±1 ngày quanh giờ đo: dùng được chỉ mục (meter_id, received_at), không quét hết mẫu của đồng hồ.
-  const wall = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
+  // Mẫu lưu đúng theo giờ đo nên chỉ cần nhìn đúng giây đó. Mẫu đồng bộ từ upstream trước đây có thể lệch vài phút.
+  const pad = hasUpstream() ? 15 * 60 : 0;
+  const wall = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ");
   const rows = await queryRows<RowDataPacket>(
-    `SELECT 1 AS ok FROM gateway_samples
-      WHERE meter_id = ? AND received_at >= ? AND received_at < ? AND meter_model = ? AND sampled_unix = ? LIMIT 1`,
-    [sample.meterId, wall(unix * 1000 - 86_400_000), wall(unix * 1000 + 86_400_000), sample.meterModel, unix],
+    `SELECT gateway_id, packet_number, is_replay FROM gateway_samples
+      WHERE meter_id = ? AND received_at >= ? AND received_at < ? AND meter_model = ? AND sampled_unix = ? LIMIT 5`,
+    [sample.meterId, wall(unix - pad), wall(unix + pad + 1), sample.meterModel, unix],
   );
-  return rows.length > 0;
+  if (!rows.length) return false;
+  const same = rows.some(
+    (row) =>
+      Number(row.gateway_id) === sample.gatewayId &&
+      Number(row.packet_number) === sample.packetNumber &&
+      Boolean(Number(row.is_replay)) === Boolean(packet.isReplay),
+  );
+  return same && hasMac ? "same-packet" : "reading";
 }
 
 async function loadConfig(gatewayId: string) {
@@ -1879,10 +1917,11 @@ async function loadConfig(gatewayId: string) {
       wifi: null as string | null,
       passWifi: null as string | null,
       hmacSecret: null as string | null,
+      packetNumber: null as string | null,
     };
   }
   const rows = await queryRows<RowDataPacket>(
-    `SELECT wifi_ssid, wifi_password, time_update_seconds, hmac_secret
+    `SELECT wifi_ssid, wifi_password, time_update_seconds, hmac_secret, packet_number
        FROM gateway_devices WHERE gateway_id = ? LIMIT 1`,
     [gatewayId],
   );
@@ -1892,18 +1931,70 @@ async function loadConfig(gatewayId: string) {
     wifi: row?.wifi_ssid ? String(row.wifi_ssid) : null,
     passWifi: row?.wifi_password ? String(row.wifi_password) : null,
     hmacSecret: row?.hmac_secret ? String(row.hmac_secret) : null,
+    /** PN của bản tin liền trước cùng gateway (chỉ cập nhật khi bản tin qua CRC / MAC). */
+    packetNumber: row?.packet_number == null ? null : String(row.packet_number),
   };
 }
 
+const THRESHOLD_TTL_MS = 60_000;
+type ThresholdCache = { at: number; byMeter: Map<string, ThresholdRow[]> };
+let thresholdCache: ThresholdCache | null = null;
+let thresholdVersion = 0;
+
+function forgetThresholds() {
+  thresholdCache = null;
+  thresholdVersion += 1;
+}
+
+/** Ngưỡng của mọi đồng hồ, gom theo serial ("" = mọi đồng hồ). Nhớ 60 giây; lưu / xoá ngưỡng thì đọc lại ngay. */
+async function thresholdsFor(packet: NormalizedPacket) {
+  let current = thresholdCache;
+  if (!current || Date.now() - current.at > THRESHOLD_TTL_MS) {
+    const version = thresholdVersion;
+    const rows = await queryRows<RowDataPacket>(
+      "SELECT gateway_id, meter_model, meter_id, parameter_name, min_value, max_value FROM gateway_thresholds",
+    );
+    const byMeter = new Map<string, ThresholdRow[]>();
+    for (const row of rows as ThresholdRow[]) {
+      const key = String(row.meter_id ?? "");
+      const list = byMeter.get(key);
+      if (list) list.push(row);
+      else byMeter.set(key, [row]);
+    }
+    current = { at: Date.now(), byMeter };
+    // Ngưỡng vừa được lưu trong lúc đang đọc: không giữ bản đọc cũ.
+    if (version === thresholdVersion) thresholdCache = current;
+  }
+  const { byMeter } = current;
+  return [...(byMeter.get("") ?? []), ...(packet.meterId ? (byMeter.get(packet.meterId) ?? []) : [])].filter(
+    (row) =>
+      (row.gateway_id === "" || row.gateway_id === packet.gatewayId) &&
+      (row.meter_model === "" || row.meter_model === packet.meterModel),
+  );
+}
+
+type AlarmRules = {
+  thresholds: ThresholdRow[];
+  /** Bảng tên mã cảnh báo; null = bản tin không kèm cảnh báo của gateway. */
+  codes: Awaited<ReturnType<typeof getAlarmCodeConfig>> | null;
+};
+
+/** Gọi TRƯỚC khi mở giao dịch (truy vấn qua pool). */
+async function loadAlarmRules(packet: NormalizedPacket): Promise<AlarmRules> {
+  const hasGatewayAlarm = packet.dateTimeAlarm != null || packet.idAlarm != null || packet.valueAlarm != null;
+  return { thresholds: await thresholdsFor(packet), codes: hasGatewayAlarm ? await getAlarmCodeConfig() : null };
+}
+
+/** Chạy trong giao dịch: chỉ dùng `connection`, không truy vấn qua pool. */
 async function insertAcceptedAlarms(
   connection: Awaited<ReturnType<typeof emsDb.getConnection>>,
   packet: NormalizedPacket,
   packetId: number,
   receivedAt: string,
+  rules: AlarmRules,
 ) {
-  const hasGatewayAlarm = packet.dateTimeAlarm != null || packet.idAlarm != null || packet.valueAlarm != null;
-  if (hasGatewayAlarm) {
-    const alarmConfig = await getAlarmCodeConfig();
+  if (rules.codes) {
+    const alarmConfig = rules.codes;
     const occurredAt = alarmTimeToStored(packet.dateTimeAlarm) ?? alarmTimeToStored(packet.readingTime);
     // Cùng đồng hồ + loại + mã + thời điểm cảnh báo = một cảnh báo (firmware lặp lại trong các bản tin sau).
     const alarmKey = packet.dateTimeAlarm
@@ -1930,17 +2021,8 @@ async function insertAcceptedAlarms(
     );
   }
 
-  const [thresholdRows] = await connection.execute<RowDataPacket[]>(
-    `SELECT gateway_id, meter_model, meter_id, parameter_name, min_value, max_value
-       FROM gateway_thresholds
-      WHERE (gateway_id = '' OR gateway_id = ?)
-        AND (meter_model = '' OR meter_model = ?)
-        AND (meter_id = '' OR meter_id = ?)`,
-    [packet.gatewayId, packet.meterModel, packet.meterId],
-  );
-
   const best = new Map<string, { score: number; row: ThresholdRow }>();
-  for (const row of thresholdRows as ThresholdRow[]) {
+  for (const row of rules.thresholds) {
     const score = (row.gateway_id ? 4 : 0) + (row.meter_id ? 2 : 0) + (row.meter_model ? 1 : 0);
     const current = best.get(row.parameter_name);
     if (!current || score > current.score) best.set(row.parameter_name, { score, row });
@@ -2001,6 +2083,13 @@ function mapDevice(row: RowDataPacket): GatewayDeviceView {
   };
 }
 
+/** Số liệu của bản tin trong nhật ký: bản ghi mới chỉ lưu nguyên văn, đọc số liệu từ đó. */
+function packetValues(row: RowDataPacket) {
+  const stored = jsonField<Record<string, unknown>>(row.values_json, {});
+  if (Object.keys(stored).length || !row.raw_text) return stored;
+  return (parseGatewayPacket(String(row.raw_text)).packet?.values ?? {}) as Record<string, unknown>;
+}
+
 function mapPacket(row: RowDataPacket): GatewayPacketView {
   return {
     id: Number(row.id),
@@ -2018,7 +2107,7 @@ function mapPacket(row: RowDataPacket): GatewayPacketView {
     readingTime: String(row.reading_time_raw),
     isReplay: Number(row.is_replay) === 1,
     error: Number(row.error_code),
-    values: jsonField<Record<string, unknown>>(row.values_json, {}),
+    values: packetValues(row),
     dateTimeAlarm: textOrNull(row.date_time_alarm),
     idAlarm: row.id_alarm == null ? null : Number(row.id_alarm),
     valueAlarm: row.value_alarm == null ? null : Number(row.value_alarm),
@@ -2365,6 +2454,7 @@ async function syncUpstreamDayIfNeeded(day: string) {
       }
 
       if (insertedAny && syncedBuckets.length > 0) {
+        resetRollupTails();
         // Chỉ xóa các mẫu tổng hợp thưa (packet_number >= 1700000000) trong đúng các khung 15 phút đã tải thành công bản tin 10s thực
         for (const b of syncedBuckets) {
           const bStartSql = new Date(b * 900_000).toISOString().slice(0, 19).replace("T", " ");
@@ -2378,7 +2468,7 @@ async function syncUpstreamDayIfNeeded(day: string) {
             )
             .catch(() => undefined);
         }
-        queryCache.clear();
+        queryEpoch += 1;
       }
     } catch {
       // Ignore background day sync error
@@ -2399,9 +2489,44 @@ async function triggerUpstreamSync() {
   void syncFromUpstreamGateway();
 }
 
+/** Kỳ ngắn (≤ 2 ngày): kéo đủ bản tin của ngày đó từ upstream trước khi đọc (không có upstream thì bỏ qua). */
+async function ensureDaySynced(from: string, to: string) {
+  if (!hasUpstream()) return;
+  if (Date.parse(to) - Date.parse(from) > 86_400_000) return;
+  for (const day of new Set([from, to])) {
+    if (syncedUpstreamDays.has(day)) void syncUpstreamDayIfNeeded(day);
+    else await syncUpstreamDayIfNeeded(day);
+  }
+}
+
+/** Đọc giá trị số của bản tin, chỉ lấy các thông số cần. */
+function valuePicker(keys?: string[]) {
+  if (!keys) return numericValues;
+  return (raw: unknown) => {
+    const source = jsonField<Record<string, unknown>>(raw, {});
+    const values: Record<string, number> = {};
+    for (const key of keys) {
+      const value = source[key];
+      const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
+      if (Number.isFinite(number)) values[key] = number;
+    }
+    return values;
+  };
+}
+
 export async function getProjectGatewaySeries(
   projectId: string,
-  options?: { from?: string; to?: string; limit?: number; resolution?: "auto" | "raw"; after?: string },
+  options?: {
+    from?: string;
+    to?: string;
+    limit?: number;
+    resolution?: "auto" | "raw";
+    after?: string;
+    /** Chỉ các điểm đo này (bỏ trống = mọi điểm đo của dự án). */
+    points?: string[];
+    /** Chỉ các thông số này (bỏ trống = mọi thông số). */
+    keys?: string[];
+  },
 ): Promise<ProjectGatewaySample[]> {
   const id = projectId.trim();
   if (!id) return [];
@@ -2424,29 +2549,18 @@ export async function getProjectGatewaySeries(
       )
     : 1;
 
-  if (options?.from && options?.to && spanDays <= 2 && !afterSql) {
-    if (!syncedUpstreamDays.has(options.from)) {
-      await syncUpstreamDayIfNeeded(options.from);
-    } else {
-      void syncUpstreamDayIfNeeded(options.from);
-    }
-    if (options.to !== options.from) {
-      if (!syncedUpstreamDays.has(options.to)) {
-        await syncUpstreamDayIfNeeded(options.to);
-      } else {
-        void syncUpstreamDayIfNeeded(options.to);
-      }
-    }
-  }
+  if (options?.from && options?.to && spanDays <= 2 && !afterSql) await ensureDaySynced(options.from, options.to);
 
-  const cacheKey = `series:${id}:${options?.from ?? ""}:${options?.to ?? ""}:${options?.limit ?? ""}:${options?.resolution ?? "auto"}:${afterSql ?? ""}`;
+  const cacheKey = `series:${id}:${options?.from ?? ""}:${options?.to ?? ""}:${options?.limit ?? ""}:${options?.resolution ?? "auto"}:${afterSql ?? ""}:${options?.points?.join(",") ?? "*"}:${options?.keys?.join(",") ?? "*"}`;
   const cached = getCachedQuery<ProjectGatewaySample[]>(cacheKey);
   if (cached) return cached;
 
-  const segments = await loadProjectMeterSegments(id);
+  const wantedPoints = options?.points ? new Set(options.points) : null;
+  const segments = (await loadProjectMeterSegments(id)).filter((seg) => !wantedPoints || wantedPoints.has(seg.pointId));
+  const pick = valuePicker(options?.keys);
   const rollupReady = await isRollupReady();
-  // Ngày đã quá hạn lưu mẫu thô: chỉ còn bảng tổng hợp 15 phút.
-  const beyondRawRetention = Boolean(bounds && bounds.end <= rawRetentionCutoffWall());
+  // Kỳ có ngày đã quá hạn lưu mẫu thô: ngày đó chỉ còn (đủ) ở bảng tổng hợp 15 phút.
+  const beyondRawRetention = Boolean(bounds && bounds.start < rawRetentionCutoffWall());
 
   // Khi xem theo Ngày (spanDays <= 2): trả về 100% mẫu thời gian thật (10s/lần, tối đa 18,000 mẫu).
   // Khi xem theo Tháng hoặc Năm (spanDays > 2): tự động gom nhóm (downsample) trên Server để tránh treo máy & tăng tốc tải.
@@ -2503,7 +2617,7 @@ export async function getProjectGatewaySeries(
         limit,
       );
       for (const row of chronological) {
-        samples.push({ meterPointId: seg.pointId, at: String(row.at), values: numericValues(row.values) });
+        samples.push({ meterPointId: seg.pointId, at: String(row.at), values: pick(row.values) });
       }
       continue;
     }
@@ -2540,7 +2654,7 @@ export async function getProjectGatewaySeries(
     }
 
     for (const row of chronological) {
-      const values = numericValues(row.values_json);
+      const values = pick(row.values_json);
       const at = receivedAtText(row.received_at);
       samples.push({
         meterPointId: seg.pointId,
@@ -2555,6 +2669,41 @@ export async function getProjectGatewaySeries(
   }
   samples.sort((a, b) => a.at.localeCompare(b.at));
   return setCachedQuery(cacheKey, samples, spanDays <= 2 ? 4000 : 12000);
+}
+
+/** Điểm đo nào có số liệu trong kỳ và đồng hồ đang gửi những thông số nào (trang Biểu đồ hỏi trước khi tải số liệu). */
+export async function getProjectChartIndex(projectId: string, from: string, to: string) {
+  const id = projectId.trim();
+  const bounds = vietnamRangeBounds(from, to);
+  if (!id || !bounds) return { points: [], keys: {} };
+  await ensureGatewaySchema();
+  await ensureDaySynced(from, to);
+  const cacheKey = `index:${id}:${from}:${to}`;
+  const cached = getCachedQuery<{ points: string[]; keys: Record<string, string[]> }>(cacheKey);
+  if (cached) return cached;
+  const points = new Set<string>();
+  const keys: Record<string, string[]> = {};
+  for (const seg of await loadProjectMeterSegments(id)) {
+    const start = seg.validFrom && seg.validFrom > bounds.start ? seg.validFrom : bounds.start;
+    const end = seg.validTo && seg.validTo < bounds.end ? seg.validTo : bounds.end;
+    if (start >= end) continue;
+    let [row] = await queryRows<RowDataPacket>(
+      `SELECT values_json AS payload FROM gateway_samples
+        WHERE meter_id = ? AND received_at >= ? AND received_at < ? ORDER BY received_at DESC LIMIT 1`,
+      [seg.meterId, start, end],
+    );
+    if (!row && (await isRollupReady())) {
+      [row] = await queryRows<RowDataPacket>(
+        `SELECT values_last AS payload FROM gateway_rollup_15m
+          WHERE meter_id = ? AND bucket_start >= ? AND bucket_start < ? ORDER BY bucket_start DESC LIMIT 1`,
+        [seg.meterId, start, end],
+      );
+    }
+    if (!row) continue;
+    points.add(seg.pointId);
+    keys[seg.pointId] = [...new Set([...(keys[seg.pointId] ?? []), ...Object.keys(numericValues(row.payload))])];
+  }
+  return setCachedQuery(cacheKey, { points: [...points], keys }, 8000);
 }
 
 /** Bản tin mới nhất theo từng điểm đo (đọc `gateway_meter_latest`, fallback `gateway_samples`). */
@@ -2601,27 +2750,31 @@ export async function getProjectGatewayLatest(projectId: string): Promise<Projec
   }
 
   const samples: ProjectGatewaySample[] = [];
+  const meterIds = [...new Set([...pairs.values()].map((pair) => pair.meterId))];
+  const latestByMeter = new Map<string, RowDataPacket>();
+  if (meterIds.length) {
+    const rows = await queryRows<RowDataPacket>(
+      `SELECT meter_id, received_at, DATE_FORMAT(received_at, '%Y-%m-%d %H:%i:%s') AS receivedKey, values_json
+         FROM gateway_meter_latest
+        WHERE meter_id IN (${meterIds.map(() => "?").join(",")})
+        ORDER BY received_at ASC`,
+      meterIds,
+    ).catch(() => []);
+    for (const row of rows) latestByMeter.set(String(row.meter_id), row);
+  }
   await Promise.all(
     [...pairs.values()].map(async (pair) => {
-      let rows = await queryRows<RowDataPacket>(
-        `SELECT received_at, DATE_FORMAT(received_at, '%Y-%m-%d %H:%i:%s') AS receivedKey, values_json
-           FROM gateway_meter_latest
-          WHERE meter_id = ?
-          ORDER BY received_at DESC
-          LIMIT 1`,
-        [pair.meterId],
-      ).catch(() => []);
-      if (!rows.length) {
-        rows = await queryRows<RowDataPacket>(
+      let row: RowDataPacket | undefined = latestByMeter.get(String(Number(pair.meterId)));
+      if (!row) {
+        [row] = await queryRows<RowDataPacket>(
           `SELECT received_at, DATE_FORMAT(received_at, '%Y-%m-%d %H:%i:%s') AS receivedKey, values_json
              FROM gateway_samples
             WHERE meter_id = ?
-            ORDER BY received_at DESC, id DESC
+            ORDER BY received_at DESC
             LIMIT 1`,
           [pair.meterId],
         ).catch(() => []);
       }
-      const row = rows[0];
       if (!row) return;
       const values = numericValues(row.values_json);
       const at = receivedAtText(row.received_at);
@@ -2842,8 +2995,8 @@ async function energyEntriesForSegment(
        FROM (
          SELECT slot_vn,
                 epaed,
-                ROW_NUMBER() OVER (PARTITION BY slot_vn ORDER BY received_at ASC, id ASC) AS rn_asc,
-                ROW_NUMBER() OVER (PARTITION BY slot_vn ORDER BY received_at DESC, id DESC) AS rn_desc
+                ROW_NUMBER() OVER (PARTITION BY slot_vn ORDER BY received_at ASC) AS rn_asc,
+                ROW_NUMBER() OVER (PARTITION BY slot_vn ORDER BY received_at DESC) AS rn_desc
            FROM (
              SELECT DATE_FORMAT(
                       DATE_SUB(
@@ -2928,7 +3081,7 @@ async function loadProjectEnergyStreams(
                 `SELECT received_at, values_json
                    FROM gateway_samples
                   WHERE meter_id = ?
-                  ORDER BY received_at DESC, id DESC
+                  ORDER BY received_at DESC
                   LIMIT 1`,
                 [seg.meterId],
               )
@@ -3138,6 +3291,7 @@ let serialHoldCache: { at: number; holds: Map<string, SerialHold> } | null = nul
  */
 async function serialHolds(): Promise<Map<string, SerialHold>> {
   if (serialHoldCache && Date.now() - serialHoldCache.at < 15_000) return serialHoldCache.holds;
+  const version = registryVersion;
   const rows = await queryRows<RowDataPacket>(
     `SELECT COALESCE(NULLIF(TRIM(mp.serial_number), ''), TRIM(d.serial_number)) AS serial, p.status AS status
        FROM meter_points mp
@@ -3158,25 +3312,40 @@ async function serialHolds(): Promise<Map<string, SerialHold>> {
     if (r === rank.paused) holds.set(serial, "paused");
     else if (r === rank.maintenance) holds.set(serial, "maintenance");
   }
-  serialHoldCache = { at: Date.now(), holds };
+  if (version === registryVersion) serialHoldCache = { at: Date.now(), holds };
   return holds;
 }
 
+const REGISTRY_TTL_MS = 15_000;
+/** Serial lạ: đọc lại danh sách ngay (có thể vừa khai báo ở tiến trình khác), nhưng không quá mỗi 3 giây một lần. */
+const REGISTRY_MISS_MS = 3_000;
+let registryCache: { at: number; serials: Set<string> } | null = null;
+let registryVersion = 0;
+
+/** Gọi khi thêm / sửa / xoá đồng hồ, điểm đo, dự án: bản tin kế tiếp dùng ngay danh sách mới. */
+export function invalidateMeterRegistry() {
+  registryVersion += 1;
+  registryCache = null;
+  serialHoldCache = null;
+}
+
+/** Serial đã khai báo ở danh mục đồng hồ hoặc ở điểm đo chưa (danh sách nhớ 15 giây, không hỏi database mỗi bản tin). */
 async function meterIsRegistered(packet: NormalizedPacket) {
-  const serial = packet.meterId.trim();
+  const serial = bareSerial(packet.meterId).toLowerCase();
   if (!serial) return false;
-  // Ghép tiền tố "SN:" ở JS thay vì CONCAT('SN: ', ?) để tránh lỗi trộn collation trên MariaDB.
-  const variants = [serial, `SN: ${serial}`, `SN:${serial}`];
-  // Hai EXISTS độc lập: trước đây truy vấn bắt đầu FROM devices nên khi bảng devices rỗng thì
-  // serial chỉ khai báo ở điểm đo (meter_points) cũng bị coi là chưa có.
+  const age = registryCache ? Date.now() - registryCache.at : Number.POSITIVE_INFINITY;
+  if (registryCache && age < REGISTRY_TTL_MS && (registryCache.serials.has(serial) || age < REGISTRY_MISS_MS)) {
+    return registryCache.serials.has(serial);
+  }
+  const version = registryVersion;
   const rows = await queryRows<RowDataPacket>(
-    `SELECT (
-       EXISTS (SELECT 1 FROM devices d WHERE TRIM(d.serial_number) IN (?, ?, ?))
-       OR EXISTS (SELECT 1 FROM meter_points mp WHERE TRIM(mp.serial_number) IN (?, ?, ?))
-     ) AS ok`,
-    [...variants, ...variants],
+    `SELECT serial_number AS serial FROM devices WHERE serial_number IS NOT NULL
+     UNION
+     SELECT serial_number FROM meter_points WHERE serial_number IS NOT NULL`,
   );
-  return Number(rows[0]?.ok ?? 0) === 1;
+  const serials = new Set(rows.map((row) => bareSerial(String(row.serial)).toLowerCase()).filter(Boolean));
+  if (version === registryVersion) registryCache = { at: Date.now(), serials };
+  return serials.has(serial);
 }
 
 function modelCodeForCategory(category: string) {

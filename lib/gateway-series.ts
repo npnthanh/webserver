@@ -1,3 +1,4 @@
+import { unpackSeries, type PackedPoint } from "@/lib/chart-series";
 import { notifySessionExpired } from "@/lib/db-client";
 import { vietnamFromDate } from "@/lib/vietnam-time";
 
@@ -160,27 +161,31 @@ export async function loadProjectGatewayEnergySlots(
   }
 }
 
+/** Mẫu của các điểm đo + thông số cần dùng (không tải cả dự án). Xếp theo từng điểm đo, trong điểm đo theo thời gian. */
 export async function loadProjectGatewaySamples(
   projectId: string,
-  range?: { from?: string; to?: string; limit?: number; after?: string },
+  range: { from: string; to: string; limit?: number; points: string[]; keys: string[] },
 ): Promise<ProjectGatewaySample[]> {
-  const key = `${projectId}:${range?.from ?? ""}:${range?.to ?? ""}:${range?.limit ?? ""}`;
-  const fallback = range?.after ? [] : lastGoodSamples.get(key) ?? [];
+  if (!range.points.length || !range.keys.length) return [];
+  const points = range.points.join(",");
+  const keys = range.keys.join(",");
+  const key = `${projectId}:${range.from}:${range.to}:${range.limit ?? ""}:${points}:${keys}`;
+  const fallback = lastGoodSamples.get(key) ?? [];
   try {
-    const params = new URLSearchParams({ projectId });
-    if (range?.from && range.to) {
-      params.set("from", range.from);
-      params.set("to", range.to);
-    }
-    if (range?.limit) params.set("limit", String(range.limit));
-    // Chỉ lấy mẫu mới hơn mốc này (biểu đồ tự làm mới).
-    if (range?.after) params.set("after", range.after);
+    const params = new URLSearchParams({
+      projectId,
+      from: range.from,
+      to: range.to,
+      points,
+      keys,
+      format: "columns",
+    });
+    if (range.limit) params.set("limit", String(range.limit));
     const response = await fetch(`/api/gateway/series?${params}`, { cache: "no-store" });
     if (response.status === 401) notifySessionExpired();
     if (!response.ok) return fallback;
-    const body = (await response.json()) as ProjectGatewaySample[];
-    const rows = Array.isArray(body) ? body : [];
-    if (range?.after) return rows;
+    const body = (await response.json()) as PackedPoint[];
+    const rows = Array.isArray(body) ? body.flatMap(unpackSeries) : [];
     if (rows.length > 0) {
       lastGoodSamples.set(key, rows);
       return rows;

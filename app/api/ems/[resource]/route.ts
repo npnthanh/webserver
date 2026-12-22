@@ -4,7 +4,8 @@ import { getAlarmCodeConfig, saveAlarmCodeConfig } from "@/lib/server-alarm-code
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { NextRequest } from "next/server";
 import { normalizeAccountRole } from "@/lib/accounts";
-import { getProjectMeterSegments, getProjectsListTelemetry } from "@/lib/gateway-store";
+import { getProjectMeterSegments, getProjectsListTelemetry, invalidateMeterRegistry } from "@/lib/gateway-store";
+import { compressedJson } from "@/lib/server-json";
 import { PROTOCOL_VERSION } from "@/lib/gateway-protocol";
 import {
   canAccessAdminProject,
@@ -661,16 +662,36 @@ async function getProjects(projectId?: string, allowedProjectIds?: string[]) {
 type DeviceProjectLink = { projectId: string; projectName: string; meterId: string; meterName: string };
 
 /** Điểm đo gắn với đồng hồ qua device_id hoặc trùng số serial (gateway ghép theo serial). */
-async function deviceProjectLinks() {
-  const rows = await queryRows<Row>(
-    `SELECT d.id AS deviceId, p.id AS projectId, p.name AS projectName, mp.id AS meterId, mp.name AS meterName
-       FROM devices d
-       JOIN meter_points mp
-         ON mp.device_id = d.id
-         OR (TRIM(COALESCE(mp.serial_number, '')) <> '' AND TRIM(mp.serial_number) = TRIM(d.serial_number))
-       JOIN projects p ON p.id = mp.project_id
-      ORDER BY p.name, mp.name`,
-  );
+/**
+ * Đồng hồ → các dự án / điểm đo đang gắn (theo mã đồng hồ hoặc theo serial). `deviceId`: chỉ một đồng hồ.
+ * Ghép trong bộ nhớ: ghép bằng SQL theo serial đã cắt khoảng trắng không dùng được chỉ mục (2000 × 2000 phép so).
+ */
+async function deviceProjectLinks(deviceId?: string) {
+  const serialKey = (value: unknown) => asString(value).trim().toLowerCase();
+  const [devices, points] = await Promise.all([
+    queryRows<Row>(
+      `SELECT id, serial_number AS sn FROM devices${deviceId === undefined ? "" : " WHERE id = ?"}`,
+      deviceId === undefined ? [] : [deviceId],
+    ),
+    queryRows<Row>(
+      `SELECT mp.device_id AS deviceId, mp.serial_number AS sn, p.id AS projectId, p.name AS projectName,
+              mp.id AS meterId, mp.name AS meterName
+         FROM meter_points mp
+         JOIN projects p ON p.id = mp.project_id
+        ORDER BY p.name, mp.name`,
+    ),
+  ]);
+  const byId = new Map(devices.map((row) => [asString(row.id), asString(row.id)]));
+  const bySerial = new Map<string, string[]>();
+  for (const row of devices) {
+    const key = serialKey(row.sn);
+    if (key) bySerial.set(key, [...(bySerial.get(key) ?? []), asString(row.id)]);
+  }
+  const rows = points.flatMap((row) => {
+    const own = byId.get(asString(row.deviceId));
+    const ids = new Set([...(own ? [own] : []), ...(bySerial.get(serialKey(row.sn)) ?? [])]);
+    return [...ids].map((id) => ({ ...row, deviceId: id }));
+  }) as Row[];
   const map = new Map<string, DeviceProjectLink[]>();
   for (const row of rows) {
     const key = asString(row.deviceId);
@@ -686,6 +707,28 @@ async function deviceProjectLinks() {
     map.set(key, list);
   }
   return map;
+}
+
+/** Danh mục đồng hồ; `id`: chỉ một đồng hồ (trả về sau khi lưu, khỏi gửi lại cả danh mục). */
+async function getDevices(id?: string) {
+  await ensureDeviceColumns();
+  await ensureMeterCatalogSchema();
+  const [rows, links] = await Promise.all([
+    queryRows<Row>(
+      `SELECT id, name, serial_number AS sn, brand_model AS brandModel, brand,
+              device_type AS type, category, kind, status, last_sync_label AS lastSync,
+              protocol, notes, image, extra_fields AS extraFields, registers, model_id AS modelId
+         FROM devices${id === undefined ? "" : " WHERE id = ?"} ORDER BY id`,
+      id === undefined ? [] : [id],
+    ),
+    deviceProjectLinks(id),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    extraFields: jsonField(row.extraFields, undefined),
+    registers: jsonField(row.registers, undefined),
+    projects: links.get(asString(row.id)) ?? [],
+  }));
 }
 
 async function getResource(resource: string, request: NextRequest) {
@@ -723,23 +766,7 @@ async function getResource(resource: string, request: NextRequest) {
     await ensureAccountProjectsSchema();
     return getProjectManagerState(projectId);
   }
-  if (resource === "devices") {
-    await ensureDeviceColumns();
-    await ensureMeterCatalogSchema();
-    const rows = await queryRows<Row>(
-      `SELECT id, name, serial_number AS sn, brand_model AS brandModel, brand,
-              device_type AS type, category, kind, status, last_sync_label AS lastSync,
-              protocol, notes, image, extra_fields AS extraFields, registers, model_id AS modelId
-         FROM devices ORDER BY id`,
-    );
-    const links = await deviceProjectLinks();
-    return rows.map((row) => ({
-      ...row,
-      extraFields: jsonField(row.extraFields, undefined),
-      registers: jsonField(row.registers, undefined),
-      projects: links.get(asString(row.id)) ?? [],
-    }));
-  }
+  if (resource === "devices") return getDevices();
   if (resource === "meter-types") {
     await ensureMeterCatalogSchema();
     const rows = await queryRows<Row>(
@@ -1463,7 +1490,7 @@ async function saveResource(resource: string, body: Row) {
     await ensureMeterCatalogSchema();
     if (Array.isArray(body.items)) {
       for (const item of body.items as Row[]) await saveResource(resource, item);
-      return getResource(resource, new NextRequest("http://localhost/api/ems/devices"));
+      return getDevices();
     }
     const [previousDevice] = await queryRows<Row>("SELECT serial_number AS sn FROM devices WHERE id = ?", [
       asString(body.id),
@@ -1476,11 +1503,11 @@ async function saveResource(resource: string, body: Row) {
         registers.length ? JSON.stringify(registers) : null,
         asString(body.id),
       ]);
-      return getResource(resource, new NextRequest("http://localhost/api/ems/devices"));
+      return getDevices(asString(body.id));
     }
     if (previousDevice) {
       // Đồng hồ đang gắn vào điểm đo của dự án: khoá chỉnh sửa (đổi serial / model sẽ làm lệch dữ liệu đã đo).
-      const linked = (await deviceProjectLinks()).get(asString(body.id)) ?? [];
+      const linked = (await deviceProjectLinks(asString(body.id))).get(asString(body.id)) ?? [];
       if (linked.length > 0) {
         const where = linked.map((item) => `${item.projectName} (${item.meterName})`).join(", ");
         throw new UserFacingError(
@@ -1515,7 +1542,7 @@ async function saveResource(resource: string, body: Row) {
         [newSerial, asString(body.id), oldSerial],
       );
     }
-    return getResource(resource, new NextRequest("http://localhost/api/ems/devices"));
+    return getDevices(asString(body.id));
   }
   if (resource === "meter-types") {
     await ensureMeterCatalogSchema();
@@ -1952,7 +1979,7 @@ async function deleteResource(resource: string, request: NextRequest) {
   }
   if (resource === "devices") {
     await ensureDeviceColumns();
-    const linked = (await deviceProjectLinks()).get(id) ?? [];
+    const linked = (await deviceProjectLinks(id)).get(id) ?? [];
     if (linked.length > 0) {
       const names = linked.map((item) => `${item.projectName} (${item.meterName})`).join(", ");
       throw new UserFacingError(
@@ -2115,7 +2142,7 @@ export async function GET(request: NextRequest, context: Params) {
       if (!gate.ok || !canAccessAdminProject(gate.session, projectId)) return forbidden();
       return Response.json(await listMeterReplacements(projectId));
     }
-    return Response.json(filterForSession(resource, access.session, await getResource(resource, request)));
+    return compressedJson(request, filterForSession(resource, access.session, await getResource(resource, request)));
   } catch (error) {
     return serverError(error);
   }
@@ -2352,9 +2379,12 @@ export async function POST(request: NextRequest, context: Params) {
     }
     const saved = await saveResource(resource, body);
     // Tra lại phiên: tài khoản vừa tạo dự án thì dự án mới đã thuộc phạm vi của họ.
-    return Response.json(filterForSession(resource, await getServerSession(), saved));
+    return compressedJson(request, filterForSession(resource, await getServerSession(), saved));
   } catch (error) {
     return serverError(error);
+  } finally {
+    // Đồng hồ / điểm đo / trạng thái dự án có thể vừa đổi: bản tin gateway kế tiếp dùng ngay danh sách mới.
+    invalidateMeterRegistry();
   }
 }
 
@@ -2415,5 +2445,7 @@ export async function DELETE(request: NextRequest, context: Params) {
     return Response.json(await deleteResource(resource, request));
   } catch (error) {
     return serverError(error);
+  } finally {
+    invalidateMeterRegistry();
   }
 }

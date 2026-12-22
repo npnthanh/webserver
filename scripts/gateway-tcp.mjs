@@ -15,6 +15,15 @@ const IDLE_MS = Number(process.env.GATEWAY_TCP_IDLE_MS || 400);
 const HARD_MS = Number(process.env.GATEWAY_TCP_TIMEOUT_MS || 8000);
 /** Chờ server web trả ACK tối đa (ms). Quá hạn thì không trả gì, gateway tự gửi lại theo cơ chế của firmware. */
 const INGEST_TIMEOUT_MS = Number(process.env.GATEWAY_INGEST_TIMEOUT_MS || 15000);
+/** GATEWAY_TCP_LOG=1: ghi từng bản tin (khi dò lỗi). Bình thường chỉ ghi lỗi + một dòng tổng mỗi phút. */
+const VERBOSE = process.env.GATEWAY_TCP_LOG === "1";
+const counts = { ok: 0, failed: 0 };
+setInterval(() => {
+  if (!counts.ok && !counts.failed) return;
+  console.log(`[gateway-tcp] ${new Date().toISOString()} 1 phút: ${counts.ok} bản tin, ${counts.failed} lỗi`);
+  counts.ok = 0;
+  counts.failed = 0;
+}, 60_000).unref();
 
 function findJsonObject(text) {
   const start = text.indexOf("{");
@@ -155,15 +164,20 @@ const server = net.createServer((socket) => {
       return;
     }
     const json = extractJson(raw);
-    console.log(
+    if (VERBOSE) console.log(
       `[gateway-tcp] ${new Date().toISOString()} ${peer} ${reason} ${Buffer.byteLength(raw)} bytes ${json.slice(0, 180)}`,
     );
     try {
       const result = await ingest(json, peer.split(":")[0] || "");
-      console.log(`[gateway-tcp] ingest ${result.status} ${result.text.slice(0, 200)}`);
+      const accepted = result.status >= 200 && result.status < 300;
+      counts[accepted ? "ok" : "failed"] += 1;
+      if (VERBOSE || !accepted) {
+        console.log(`[gateway-tcp] ${new Date().toISOString()} ${peer} ingest ${result.status} ${result.text.slice(0, 200)}`);
+      }
       const ack = result.text.endsWith("\n") ? result.text : `${result.text}\n`;
       reply(isHttp(raw) ? wrapHttpAck(ack) : ack);
     } catch (err) {
+      counts.failed += 1;
       console.error(`[gateway-tcp] ingest failed ${peer}`, err);
       reply("");
     }

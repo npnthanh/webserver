@@ -44,11 +44,11 @@ import { hydrateProjects, loadProjects, resolveMeterTypes } from "@/lib/projects
 import {
   loadProjectGatewayDailyRange,
   loadProjectGatewayEnergySlots,
-  loadProjectGatewaySamples,
   type GatewayDailyPoint,
   type GatewayEnergySlot,
   type ProjectGatewaySample,
 } from "@/lib/gateway-series";
+import { ChartSampleStore, EMPTY_SNAPSHOT, loadChartIndex, type ChartIndex } from "@/lib/chart-samples";
 import { formatStoredVietnam, vietnamFromStored } from "@/lib/vietnam-time";
 import { hydrateMeterReadings, type MeterReading } from "@/lib/meter-readings";
 import {
@@ -70,6 +70,7 @@ function dayBeforeDay(day: string) {
 }
 import { METER_PARAMETERS, registerToKwh } from "@/lib/meter-parameters";
 import {
+  allTabKeys,
   isParamAllowed,
   readChartParameterConfig,
   readUtilityChartHidden,
@@ -262,29 +263,6 @@ function filterValidOrderedEpaedKwh(rawList: number[]): number[] {
 function slotStoredAt(day: string, hour: number, minute: number) {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, date, hour, minute) - 7 * 60 * 60 * 1000).toISOString().slice(0, 19);
-}
-
-/** Mốc "mới nhất" nhỏ nhất giữa các điểm đo: xin mẫu mới hơn mốc này để không sót điểm đo gửi chậm. */
-function oldestLatestSampleAt(samples: ProjectGatewaySample[]) {
-  const latestByPoint = new Map<string, string>();
-  for (const sample of samples) {
-    const current = latestByPoint.get(sample.meterPointId);
-    if (!current || sample.at > current) latestByPoint.set(sample.meterPointId, sample.at);
-  }
-  let oldest: string | undefined;
-  for (const at of latestByPoint.values()) {
-    if (!oldest || at < oldest) oldest = at;
-  }
-  return oldest;
-}
-
-/** Ghép mẫu mới vào danh sách hiện có (bỏ trùng theo điểm đo + thời điểm), giữ thứ tự thời gian. */
-function mergeNewSamples(prev: ProjectGatewaySample[], incoming: ProjectGatewaySample[]) {
-  if (!incoming.length) return prev;
-  const seen = new Set(prev.map((sample) => `${sample.meterPointId}|${sample.at}`));
-  const fresh = incoming.filter((sample) => !seen.has(`${sample.meterPointId}|${sample.at}`));
-  if (!fresh.length) return prev;
-  return [...prev, ...fresh].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 type SlotInterval = 15 | 30 | 60;
@@ -585,7 +563,11 @@ export function EnergyCharts() {
     }
   };
   const [readings, setReadings] = useState<MeterReading[]>([]);
-  const [gatewaySamples, setGatewaySamples] = useState<ProjectGatewaySample[]>([]);
+  /** Điểm đo nào có số liệu trong kỳ + đồng hồ gửi thông số nào; null = chưa hỏi xong lần đầu. */
+  const [chartIndex, setChartIndex] = useState<ChartIndex | null>(null);
+  /** Mẫu đã tải: chỉ các điểm đo đang chọn và thông số của những tab đã mở. */
+  const [sampleSnapshot, setSampleSnapshot] = useState(EMPTY_SNAPSHOT);
+  const [sampleStore] = useState(() => new ChartSampleStore(setSampleSnapshot));
   const [dailyRows, setDailyRows] = useState<GatewayDailyPoint[]>([]);
   const [energySlots, setEnergySlots] = useState<GatewayEnergySlot[]>([]);
   const [reloadTick, setReloadTick] = useState(0);
@@ -594,9 +576,10 @@ export function EnergyCharts() {
   const filterTouched = useRef(false);
   const selectionTouched = useRef(false);
   const lastFilterKeyRef = useRef<string>("");
-  // Tự làm mới nhẹ: lần tải đầy đủ gần nhất + mẫu đang hiển thị (để chỉ xin phần mẫu mới).
+  // Tự làm mới nhẹ: lần tải đầy đủ gần nhất + những gì đang xem (để chỉ xin phần mẫu mới).
   const lastFullLoadRef = useRef<{ key: string; at: number; reloadTick: number }>({ key: "", at: 0, reloadTick: -1 });
-  const samplesRef = useRef<ProjectGatewaySample[]>([]);
+  const viewingRef = useRef<{ points: string[]; keys: string[] }>({ points: [], keys: [] });
+  const indexEmptyRef = useRef(true);
   const refresh = useRefreshFeedback(() => {
     setReloadTick((value) => value + 1);
     setLivePollTick((value) => value + 1);
@@ -678,70 +661,67 @@ export function EnergyCharts() {
     // Chế độ Tháng/Năm: số liệu ít đổi, làm mới tối đa mỗi 60 giây thay vì mỗi 10 giây.
     if (!span.hourly && autoRefresh && sinceFull < 60_000) return;
     // Chế độ Ngày: tự làm mới chỉ tải phần mẫu mới; cứ 5 phút tải lại toàn bộ để nhận dữ liệu gửi bù / đồng bộ muộn.
-    const tailOnly = span.hourly && autoRefresh && sinceFull < 5 * 60_000 && samplesRef.current.length > 0;
-    const tailAfter = tailOnly ? oldestLatestSampleAt(samplesRef.current) : undefined;
+    const tailOnly = span.hourly && autoRefresh && sinceFull < 5 * 60_000;
     if (!tailOnly) lastFullLoadRef.current = { key: fullKey, at: now, reloadTick };
-    if (span.hourly) {
-      void Promise.all([
-        loadProjectGatewaySamples(projectId, { from: span.from, to: span.to, limit: 18000, after: tailAfter }),
-        loadProjectGatewayEnergySlots(
-          projectId,
-          span.from,
-          span.to,
-          timeFilter.mode === "day" && slotInterval === 15 ? 15 : 30,
-        ),
-      ]).then(
-        async ([rows, slotSummary]) => {
+    const viewing = viewingRef.current;
+    // Kỳ mới: số liệu do lượt "tải phần còn thiếu" bên dưới lấy; ở đây chỉ làm mới kỳ đang xem.
+    const samplesDone = !isSameFilter || !viewing.points.length
+      ? Promise.resolve(true)
+      : tailOnly
+        ? sampleStore.ensure(viewing.points, viewing.keys).then(() => sampleStore.tail(viewing.points))
+        : autoRefresh || manualReload
+          ? sampleStore.reload(viewing.points, viewing.keys)
+          : Promise.resolve(true);
+    const indexDone = tailOnly && !indexEmptyRef.current
+      ? Promise.resolve()
+      : loadChartIndex(projectId, span.from, span.to).then(async (index) => {
           if (!active) return;
-          if (rows.length === 0 && !filterTouched.current && !gatewayMonthAligned.current) {
+          if (span.hourly && index && !index.points.length && !filterTouched.current && !gatewayMonthAligned.current) {
             gatewayMonthAligned.current = true;
             const summary = await loadProjectGatewayDailyRange(projectId, "2026-01-01", span.to);
             if (!active) return;
-            if (summary.latest) {
-              const parts = vietnamFromStored(summary.latest.at);
-              if (parts && parts.date !== timeFilter.date) {
-                setTimeFilter((current) => ({
-                  ...current,
-                  mode: "day",
-                  date: parts.date,
-                  month: parts.monthKey,
-                  year: parts.year,
-                }));
-                return;
-              }
+            const parts = summary.latest ? vietnamFromStored(summary.latest.at) : null;
+            if (parts && parts.date !== timeFilter.date) {
+              setTimeFilter((current) => ({
+                ...current,
+                mode: "day",
+                date: parts.date,
+                month: parts.monthKey,
+                year: parts.year,
+              }));
+              return;
             }
           }
-          setGatewaySamples((prev) => {
-            const next = tailOnly
-              ? mergeNewSamples(prev, rows)
-              : isSameFilter && rows.length === 0 && prev.length > 0
-                ? prev
-                : rows;
-            samplesRef.current = next;
-            return next;
-          });
-          setEnergySlots((prev) =>
-            isSameFilter && slotSummary.slots.length === 0 && prev.length > 0 ? prev : slotSummary.slots,
-          );
-          if (!isSameFilter) setDailyRows([]);
-          refreshDone(requestedAt);
-        },
-      );
+          if (index) indexEmptyRef.current = !index.points.length;
+          setChartIndex((prev) => index ?? (isSameFilter ? prev : null) ?? { points: [], keys: {} });
+        });
+    if (span.hourly) {
+      const slotsDone = loadProjectGatewayEnergySlots(
+        projectId,
+        span.from,
+        span.to,
+        timeFilter.mode === "day" && slotInterval === 15 ? 15 : 30,
+      ).then((slotSummary) => {
+        if (!active) return;
+        setEnergySlots((prev) =>
+          isSameFilter && slotSummary.slots.length === 0 && prev.length > 0 ? prev : slotSummary.slots,
+        );
+        if (!isSameFilter) setDailyRows([]);
+      });
+      void Promise.all([indexDone, slotsDone, samplesDone]).then(() => {
+        if (active) refreshDone(requestedAt);
+      });
     } else {
       void Promise.all([
         loadProjectGatewayDailyRange(projectId, span.from, span.to),
-        loadProjectGatewaySamples(projectId, { from: span.from, to: span.to, limit: 3000 }),
         loadProjectGatewayEnergySlots(projectId, span.from, span.to),
-      ]).then(([summary, rows, slotSummary]) => {
+        indexDone,
+        samplesDone,
+      ]).then(([summary, slotSummary]) => {
         if (!active) return;
         setDailyRows((prev) =>
           isSameFilter && summary.days.length === 0 && prev.length > 0 ? prev : summary.days,
         );
-        setGatewaySamples((prev) => {
-          const next = isSameFilter && rows.length === 0 && prev.length > 0 ? prev : rows;
-          samplesRef.current = next;
-          return next;
-        });
         setEnergySlots((prev) =>
           isSameFilter && slotSummary.slots.length === 0 && prev.length > 0 ? prev : slotSummary.slots,
         );
@@ -756,7 +736,7 @@ export function EnergyCharts() {
     return () => {
       active = false;
     };
-  }, [projectId, timeFilter, reloadTick, livePollTick, slotInterval, refreshDone]);
+  }, [projectId, timeFilter, reloadTick, livePollTick, slotInterval, refreshDone, sampleStore]);
 
   const pointsForEnergy = useMemo(
     () => allPoints.filter((p) => p.energy === energy),
@@ -776,6 +756,8 @@ export function EnergyCharts() {
 
   // Khi đổi loại năng lượng, giữ các điểm đã chọn thuộc loại đó; nếu trống thì chọn 1–2 điểm đầu
   useEffect(() => {
+    // Chưa biết điểm đo nào có số liệu thì chưa chọn, để khỏi tải nhầm điểm đo trống.
+    if (!chartIndex) return;
     setSelectedIds((current) => {
       const kept = current.filter((id) => pointsForEnergy.some((p) => p.id === id));
       if (selectionTouched.current) return kept;
@@ -784,7 +766,7 @@ export function EnergyCharts() {
       if (saved?.length) return saved;
       const linked = pointsForEnergy.filter(
         (point) =>
-          gatewaySamples.some((sample) => sample.meterPointId === point.id) ||
+          chartIndex.points.includes(point.id) ||
           dailyRows.some((row) => row.meterPointId === point.id),
       );
       if (linked.length > 0 && !kept.some((id) => linked.some((point) => point.id === id))) {
@@ -794,7 +776,7 @@ export function EnergyCharts() {
       const source = linked.length > 0 ? linked : pointsForEnergy;
       return source.slice(0, Math.min(2, source.length)).map((point) => point.id);
     });
-  }, [dailyRows, pointsForEnergy, gatewaySamples, chartSelections, energy]);
+  }, [dailyRows, pointsForEnergy, chartIndex, chartSelections, energy]);
 
   const selectedPoints = useMemo(
     () => pointsForEnergy.filter((p) => selectedIds.includes(p.id)),
@@ -805,16 +787,6 @@ export function EnergyCharts() {
     () => seriesFor(selectedPoints.length),
     [selectedPoints.length],
   );
-
-  const gatewayByPoint = useMemo(() => {
-    const grouped = new Map<string, ProjectGatewaySample[]>();
-    for (const sample of gatewaySamples) {
-      const list = grouped.get(sample.meterPointId) ?? [];
-      list.push(sample);
-      grouped.set(sample.meterPointId, list);
-    }
-    return grouped;
-  }, [gatewaySamples]);
 
   const filterSpan = useMemo(() => timeFilterSpan(timeFilter), [timeFilter]);
 
@@ -829,6 +801,80 @@ export function EnergyCharts() {
   }, [energySlots, selectedPoints, slotInterval]);
 
   const isElectric = energy === "Điện";
+
+  /**
+   * Thông số của tab không phải điện: lấy từ "Hàm nhận dữ liệu từ gateway" của các đồng hồ thuộc loại này
+   * (đồng hồ chưa khai báo thì lấy theo bản tin gateway), bỏ các thông số ẩn ở Cấu hình → Tham số biểu đồ.
+   */
+  const utilityParams = useMemo<DeclaredParam[]>(() => {
+    if (isElectric) return [];
+    const list: DeclaredParam[] = [];
+    for (const point of pointsForEnergy) {
+      for (const param of declaredParamsFor(point, devices)) {
+        if (!list.some((item) => item.key === param.key)) list.push(param);
+      }
+    }
+    if (!list.length) {
+      for (const point of pointsForEnergy) {
+        for (const key of chartIndex?.keys[point.id] ?? []) {
+          if (list.some((item) => item.key === key)) continue;
+          const known = METER_PARAMETERS.find((item) => item.key === key);
+          list.push({ key, label: known?.name ?? "", unit: known?.unit ?? "", cumulative: false });
+        }
+      }
+    }
+    const hidden = utilityHidden[energy] ?? [];
+    return list.filter((item) => !hidden.includes(item.key));
+  }, [chartIndex, devices, energy, isElectric, pointsForEnergy, utilityHidden]);
+
+  const utilityParam =
+    utilityParams.find((item) => item.key === utilityParamChoice) ??
+    utilityParams.find((item) => item.cumulative) ??
+    utilityParams[0] ??
+    null;
+  const utilityKey = utilityParam?.cumulative ? utilityParam.key : "";
+
+  // Pst/Plt (nháy sáng): tab chỉ hiện khi đồng hồ có gửi các chỉ số này.
+  const pstKeys = useMemo(
+    () => flickerKeys(selectedPoints.flatMap((point) => chartIndex?.keys[point.id] ?? [])),
+    [chartIndex, selectedPoints],
+  );
+  const metric: MetricId = metricChoice === "pst" && pstKeys.length === 0 ? "energy" : metricChoice;
+
+  /** Thông số tab đang xem cần: chỉ tải đúng các thông số này. */
+  const wantedKeys = !isElectric
+    ? utilityParam?.key ?? ""
+    : metric === "pst"
+      ? pstKeys.join(",")
+      : allTabKeys(metric).join(",");
+  const wantedPoints = selectedPoints.map((point) => point.id).join(",");
+
+  useEffect(() => {
+    viewingRef.current = {
+      points: wantedPoints ? wantedPoints.split(",") : [],
+      keys: wantedKeys ? wantedKeys.split(",") : [],
+    };
+  }, [wantedKeys, wantedPoints]);
+
+  const indexReady = chartIndex !== null;
+  useEffect(() => {
+    if (!indexReady) return;
+    sampleStore.open({ projectId, from: filterSpan.from, to: filterSpan.to, limit: filterSpan.hourly ? 18000 : 3000 });
+    void sampleStore.ensure(
+      wantedPoints ? wantedPoints.split(",") : [],
+      wantedKeys ? wantedKeys.split(",") : [],
+    );
+  }, [filterSpan, indexReady, projectId, sampleStore, wantedKeys, wantedPoints]);
+
+  /** Mẫu của các điểm đo đang chọn đã tải đủ thông số của tab đang xem (điểm đo chưa có ở đây = đang tải). */
+  const gatewayByPoint = useMemo(() => {
+    const grouped = new Map<string, ProjectGatewaySample[]>();
+    const keys = wantedKeys ? wantedKeys.split(",") : [];
+    for (const [id, entry] of sampleSnapshot.points) {
+      if (!entry.rows.length || keys.every((key) => entry.keys.has(key))) grouped.set(id, entry.rows);
+    }
+    return grouped;
+  }, [sampleSnapshot, wantedKeys]);
 
   const electricBars = useMemo(
     () =>
@@ -855,40 +901,6 @@ export function EnergyCharts() {
     [dailyRows, effectiveInterval, energySlots, filterSpan.hourly, gatewayByPoint, isDayMode, readings, selectedPoints, timeFilter],
   );
 
-  /**
-   * Thông số của tab không phải điện: lấy từ "Hàm nhận dữ liệu từ gateway" của các đồng hồ thuộc loại này
-   * (đồng hồ chưa khai báo thì lấy theo bản tin gateway), bỏ các thông số ẩn ở Cấu hình → Tham số biểu đồ.
-   */
-  const utilityParams = useMemo<DeclaredParam[]>(() => {
-    if (isElectric) return [];
-    const list: DeclaredParam[] = [];
-    for (const point of pointsForEnergy) {
-      for (const param of declaredParamsFor(point, devices)) {
-        if (!list.some((item) => item.key === param.key)) list.push(param);
-      }
-    }
-    if (!list.length) {
-      const pointIds = new Set(pointsForEnergy.map((point) => point.id));
-      for (const sample of gatewaySamples) {
-        if (!pointIds.has(sample.meterPointId)) continue;
-        for (const [key, value] of Object.entries(sample.values)) {
-          if (typeof value !== "number" || !Number.isFinite(value) || list.some((item) => item.key === key)) continue;
-          const known = METER_PARAMETERS.find((item) => item.key === key);
-          list.push({ key, label: known?.name ?? "", unit: known?.unit ?? "", cumulative: false });
-        }
-      }
-    }
-    const hidden = utilityHidden[energy] ?? [];
-    return list.filter((item) => !hidden.includes(item.key));
-  }, [devices, energy, gatewaySamples, isElectric, pointsForEnergy, utilityHidden]);
-
-  const utilityParam =
-    utilityParams.find((item) => item.key === utilityParamChoice) ??
-    utilityParams.find((item) => item.cumulative) ??
-    utilityParams[0] ??
-    null;
-  const utilityKey = utilityParam?.cumulative ? utilityParam.key : "";
-
   /** Thông số cộng dồn: biểu đồ cột sản lượng theo kỳ cho từng điểm đo đang chọn. */
   const utilityBars = useMemo(() => {
     if (!utilityKey) return [];
@@ -912,19 +924,20 @@ export function EnergyCharts() {
   );
   /** Biểu đồ đường: mỗi điểm đo đang chọn một bộ biểu đồ riêng (cùng tham số, cùng thang thời gian). */
   const trendPoints = useMemo(
-    () => selectedPoints.map((point) => ({ point, samples: gatewayByPoint.get(point.id) ?? [] })),
+    () =>
+      selectedPoints.flatMap((point) => {
+        const samples = gatewayByPoint.get(point.id);
+        return samples ? [{ point, samples }] : [];
+      }),
     [gatewayByPoint, selectedPoints],
   );
+  const trendLoading = !indexReady || (selectedPoints.length > 0 && trendPoints.length === 0);
 
   const barCount = multiBars[0]?.bars.length ?? 30;
 
   useEffect(() => {
     setRange({ start: 0, end: Math.max(barCount - 1, 0) });
   }, [timeFilter, barCount]);
-
-  // Pst/Plt (nháy sáng): tab chỉ hiện khi đồng hồ có gửi các chỉ số này.
-  const pstKeys = useMemo(() => flickerKeys(trendPoints.flatMap((item) => item.samples)), [trendPoints]);
-  const metric: MetricId = metricChoice === "pst" && pstKeys.length === 0 ? "energy" : metricChoice;
 
   /** Tiêu thụ năng lượng/hạ tầng — áp dụng mọi loại (Điện, Nước, …) */
   const isConsumptionChart = metric === "energy";
@@ -1325,9 +1338,10 @@ export function EnergyCharts() {
           {isPstChart || isUiChart || isFreqChart || isPowerChart || isPfChart || isHarmChart || isUnbChart ? (
             <PointTrends
               items={trendPoints}
+              loading={trendLoading}
               render={(samples) =>
                 isPstChart ? (
-                  <PstTrend keys={flickerKeys(samples)} samples={samples} onRefresh={handleRefresh} />
+                  <PstTrend keys={pstKeys} samples={samples} onRefresh={handleRefresh} />
                 ) : isUiChart ? (
                   <section className="w-full min-w-0 rounded-lg border border-line bg-surface p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-3">
                     <UiWaveform timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
@@ -1352,6 +1366,7 @@ export function EnergyCharts() {
           ) : !isElectric && utilityParam && !utilityParam.cumulative ? (
             <PointTrends
               items={trendPoints}
+              loading={trendLoading}
               render={(samples, point) => (
                 <UtilityParamTrend param={utilityParam} nodeName={point.name} samples={samples} onRefresh={handleRefresh} />
               )}
@@ -1517,6 +1532,7 @@ export function EnergyCharts() {
                 {isElectric ? (
                   <PointTrends
                     items={trendPoints}
+                    loading={trendLoading}
                     render={(samples, point) => (
                       <BidirectionalEnergyTrend
                         samples={samples}
@@ -2344,8 +2360,11 @@ function useTrendLayout(): [TrendLayout, (next: TrendLayout) => void] {
  */
 function PointTrends({
   items,
+  loading,
   render,
 }: {
+  /** Đang tải số liệu của các điểm đo vừa chọn / tab vừa mở. */
+  loading?: boolean;
   items: { point: MeterPoint; samples: ProjectGatewaySample[] }[];
   render: (samples: ProjectGatewaySample[], point: MeterPoint) => React.ReactNode;
 }) {
@@ -2367,7 +2386,7 @@ function PointTrends({
   if (items.length === 0) {
     return (
       <section className="rounded-lg border border-line bg-surface p-6 text-center text-sm text-muted shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        Chọn điểm đo bên trái để hiển thị
+        {loading ? "Đang tải số liệu…" : "Chọn điểm đo bên trái để hiển thị"}
       </section>
     );
   }
@@ -2589,14 +2608,9 @@ function UtilityParamTrend({
   );
 }
 
-/** Khoá chỉ số nháy sáng (Pst / Plt, theo pha) có trong bản tin gateway. */
-function flickerKeys(samples: ProjectGatewaySample[]) {
-  const found = new Set<string>();
-  for (const sample of samples) {
-    for (const [key, value] of Object.entries(sample.values)) {
-      if (/^p(st|lt)/i.test(key) && typeof value === "number" && Number.isFinite(value)) found.add(key);
-    }
-  }
+/** Khoá chỉ số nháy sáng (Pst / Plt, theo pha) trong các thông số đồng hồ gửi. */
+function flickerKeys(names: string[]) {
+  const found = new Set(names.filter((key) => /^p(st|lt)/i.test(key)));
   // Pst trước Plt, rồi theo tên (Psta, Pstb, Pstc...).
   return [...found].sort((a, b) => a.slice(0, 3).toLowerCase().localeCompare(b.slice(0, 3).toLowerCase()) * -1 || a.localeCompare(b));
 }

@@ -486,6 +486,7 @@ CREATE TABLE IF NOT EXISTS gateway_thresholds (
 
 INSERT IGNORE INTO schema_migrations (version) VALUES ('2026-09-23-gateway-server-1');
 
+-- Khi chạy, server tự chuyển gateway_samples / gateway_packets sang bảng nén, chia theo ngày (lib/server-gateway-storage.ts).
 CREATE TABLE IF NOT EXISTS gateway_samples (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   gateway_id INT UNSIGNED NOT NULL,

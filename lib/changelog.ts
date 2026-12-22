@@ -21,6 +21,17 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.17.0",
+    date: "2026-12-22",
+    changes: [
+      add("Danh sách dự án: nút bánh răng mở thẳng khu cấu hình dự án (trang chủ, điểm đo, khí nhà kính, cảnh báo, chi phí, báo cáo)."),
+      improve("Biểu đồ chỉ tải những điểm đo và thông số đang xem, mở trang và đổi tab nhanh hơn nhiều khi dự án có nhiều đồng hồ."),
+      improve("Số liệu đo được nén và sắp xếp theo ngày, tốn ít dung lượng hơn khoảng 3 lần; số liệu cũ hơn thời hạn lưu chi tiết vẫn xem được theo từng 15 phút."),
+      improve("Nhận số liệu từ gateway ổn định hơn khi nhiều đồng hồ gửi cùng lúc; các việc tính toán chạy nền được chia nhỏ để không làm chậm trang."),
+      improve("Lưu, thêm đồng hồ trong Danh sách đồng hồ nhanh hơn nhiều."),
+    ],
+  },
+  {
     version: "2.16.4",
     date: "2026-12-18",
     changes: [

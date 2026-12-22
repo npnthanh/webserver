@@ -22,6 +22,7 @@ import { registerToKwh } from "@/lib/meter-parameters";
 import { isElectricMeterType } from "@/lib/report-config";
 import { jsonField, queryRows } from "@/lib/server-db";
 import { addStat, isStatsReady, loadDayStats, type DayStat } from "@/lib/server-gateway-stats";
+import { serverCache } from "@/lib/server-cache";
 import { createElectricPricer, createUtilityPricer, electricBandMeta, utilityBandMeta } from "@/lib/tariff-engine";
 import { vietnamFromStored, vietnamNow } from "@/lib/vietnam-time";
 
@@ -30,17 +31,22 @@ type Point = { id: string; utility: string; indexKey: string };
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-/** Cache theo tiến trình, gộp các lời gọi trùng đang chạy. */
-const cache = new Map<string, { until: number; value: Promise<unknown> }>();
+/** Cache theo tiến trình (lib/server-cache.ts, có giới hạn dung lượng), gộp các lời gọi trùng đang chạy. */
+const inFlight = new Map<string, Promise<unknown>>();
 function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
-  const now = Date.now();
-  const hit = cache.get(key);
-  if (hit && hit.until > now) return hit.value as Promise<T>;
-  if (cache.size > 200) for (const [name, item] of cache) if (item.until <= now) cache.delete(name);
-  const value = load();
-  cache.set(key, { until: now + ttlMs, value });
-  value.catch(() => cache.delete(key));
-  return value;
+  const cacheKey = `dash:${key}`;
+  const hit = serverCache.get<{ value: T }>(cacheKey);
+  if (hit) return Promise.resolve(hit.value);
+  const running = inFlight.get(cacheKey);
+  if (running) return running as Promise<T>;
+  const job = load()
+    .then((value) => {
+      serverCache.set(cacheKey, { value }, ttlMs);
+      return value;
+    })
+    .finally(() => inFlight.delete(cacheKey));
+  inFlight.set(cacheKey, job);
+  return job;
 }
 
 async function loadPoints(projectId: string): Promise<Point[]> {

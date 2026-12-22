@@ -1,4 +1,5 @@
 import "server-only";
+import { resetRollupTails } from "@/lib/server-gateway-rollup";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AuthSession } from "@/lib/auth";
 import {
@@ -430,9 +431,14 @@ async function runRequest(connection: PoolConnection, request: RowDataPacket, de
     if (request.status !== "running") {
       await connection.execute("UPDATE data_purge_requests SET status = 'running' WHERE id = ?", [id]);
     }
+    // Phần đuôi đang giữ trong bộ nhớ để tổng hợp 15 phút không còn đúng khi số đo thô bị xoá.
+    resetRollupTails();
     let step = Number(request.step) || 0;
     while (step < plan.length) {
-      if (Date.now() >= deadline) return false;
+      if (Date.now() >= deadline) {
+        resetRollupTails();
+        return false;
+      }
       const current = plan[step];
       let affected = 0;
       try {
@@ -454,6 +460,7 @@ async function runRequest(connection: PoolConnection, request: RowDataPacket, de
         [affected, step, id],
       );
     }
+    resetRollupTails();
     await connection.execute(
       "UPDATE data_purge_requests SET status = 'done', finished_at = UTC_TIMESTAMP(3) WHERE id = ?",
       [id],

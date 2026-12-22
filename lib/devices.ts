@@ -94,14 +94,25 @@ export function hydrateDevices() {
   return devicesHydration;
 }
 
+/** Server chỉ trả về đồng hồ vừa lưu: ghép vào danh mục đang có (chưa tải danh mục thì tải). */
+async function mergeSaved(saved: CatalogDevice[]) {
+  if (!devicesCache.length) return hydrateDevices();
+  const fresh = new Map(saved.map((device) => [device.id, device]));
+  const next = devicesCache.map((device) => fresh.get(device.id) ?? device);
+  const known = new Set(next.map((device) => device.id));
+  devicesCache = [...next, ...saved.filter((device) => !known.has(device.id))].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
+  emitDbChange("devices");
+  return devicesCache;
+}
+
 export async function upsertDevice(device: CatalogDevice) {
   const saved = await dbFetch<CatalogDevice[]>("devices", {
     method: "POST",
     body: JSON.stringify(device),
   });
-  devicesCache = saved;
-  emitDbChange("devices");
-  return saved;
+  return mergeSaved(saved);
 }
 
 /** Thông số khai báo ở "Hàm nhận dữ liệu từ gateway" của mọi đồng hồ thuộc một loại (gộp, không trùng tên). */
@@ -124,9 +135,7 @@ export async function updateDeviceRegisters(id: string, registers: DeviceRegiste
     method: "POST",
     body: JSON.stringify({ id, registersOnly: true, registers }),
   });
-  devicesCache = saved;
-  emitDbChange("devices");
-  return saved;
+  return mergeSaved(saved);
 }
 
 export async function removeDevice(id: string) {

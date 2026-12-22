@@ -340,17 +340,40 @@ export function CostCharts() {
     return () => window.removeEventListener("ems-devices-changed", reloadDevices);
   }, []);
 
+  const pointsForEnergy = useMemo(
+    () => allPoints.filter((p) => p.energy === energy),
+    [allPoints, energy],
+  );
+  /** Loại không phải điện: chỉ cần chỉ số cộng dồn của các điểm đo thuộc loại đang xem. */
+  const utilityPointIds = isElectric ? "" : pointsForEnergy.map((point) => point.id).join(",");
+  const utilityIndexKeys = isElectric
+    ? ""
+    : [
+        ...new Set(
+          pointsForEnergy.flatMap((point) => {
+            const device = point.deviceId ? devices.find((item) => item.id === point.deviceId) : undefined;
+            const key = device?.registers?.find((row) => row.cumulative && row.address?.trim())?.address.trim();
+            return key ? [key] : [];
+          }),
+        ),
+      ].join(",");
+
   useEffect(() => {
     if (isElectric) return;
     let active = true;
     const span = timeFilterSpan(timeFilter);
-    void loadProjectGatewaySamples(projectId, { from: span.from, to: span.to }).then((rows) => {
+    void loadProjectGatewaySamples(projectId, {
+      from: span.from,
+      to: span.to,
+      points: utilityPointIds.split(",").filter(Boolean),
+      keys: utilityIndexKeys.split(",").filter(Boolean),
+    }).then((rows) => {
       if (active) setUtilitySamples(rows);
     });
     return () => {
       active = false;
     };
-  }, [projectId, timeFilter, reloadKey, isElectric]);
+  }, [projectId, timeFilter, reloadKey, isElectric, utilityPointIds, utilityIndexKeys]);
 
   const declaredParams = useMemo(
     () => (isElectric ? [] : declaredParamsForType(devices, energy)),
@@ -367,10 +390,6 @@ export function CostCharts() {
   /** Đơn vị sản lượng (Điện: kWh; loại khác: theo chỉ số cộng dồn đã khai báo). */
   const amountUnit = isElectric ? "kWh" : consumptionUnitWith(energy, declaredParams) || "đơn vị";
 
-  const pointsForEnergy = useMemo(
-    () => allPoints.filter((p) => p.energy === energy),
-    [allPoints, energy],
-  );
 
   const filteredPoints = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -424,14 +443,19 @@ export function CostCharts() {
         if (active) setLeadSlots(summary.slots);
       });
     } else {
-      void loadProjectGatewaySamples(projectId, { from: leadFrom, to: leadTo }).then((rows) => {
+      void loadProjectGatewaySamples(projectId, {
+        from: leadFrom,
+        to: leadTo,
+        points: utilityPointIds.split(",").filter(Boolean),
+        keys: utilityIndexKeys.split(",").filter(Boolean),
+      }).then((rows) => {
         if (active) setLeadSamples(rows);
       });
     }
     return () => {
       active = false;
     };
-  }, [projectId, isElectric, leadFrom, leadTo, reloadKey]);
+  }, [projectId, isElectric, leadFrom, leadTo, reloadKey, utilityPointIds, utilityIndexKeys]);
 
   const series = useMemo(
     () => {

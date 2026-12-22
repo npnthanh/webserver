@@ -1,12 +1,14 @@
 import "server-only";
-import { runUpstreamSync } from "@/lib/gateway-store";
+import { hasUpstream, runUpstreamSync } from "@/lib/gateway-store";
 import { evaluateProjectAlerts } from "@/lib/server-alert-engine";
 import { processDataPurges } from "@/lib/server-data-purge";
 import {
   backfillPacketSignatures,
   dedupeSampleCopies,
+  prepareGatewayStorage,
   processRollups,
   runRetention,
+  settledSampleId,
 } from "@/lib/server-gateway-rollup";
 import { processDayStats } from "@/lib/server-gateway-stats";
 
@@ -27,13 +29,17 @@ async function tick() {
   if (running) return;
   running = true;
   try {
+    // Một lần: chuyển bảng lớn sang dạng nén, chia theo ngày.
+    await prepareGatewayStorage().catch((error) => console.error("[alert-scheduler] storage failed", error));
     await runUpstreamSync().catch((error) => console.error("[alert-scheduler] upstream sync failed", error));
     // Dọn mẫu lưu trùng cùng giờ đo (bản sao lệch giờ từ đồng bộ upstream) trước khi tổng hợp.
-    await dedupeSampleCopies(10_000).catch((error) => console.error("[alert-scheduler] dedupe failed", error));
+    // Bản sao chỉ sinh ra khi có đồng bộ upstream; không đồng bộ thì bỏ qua (đỡ đọc lại 2 giờ số liệu mỗi phút).
+    if (hasUpstream()) await dedupeSampleCopies(10_000).catch((error) => console.error("[alert-scheduler] dedupe failed", error));
+    const maxId = await settledSampleId().catch(() => undefined);
     // Bảng tổng hợp 15 phút (lần đầu xử lý dần dữ liệu cũ, mỗi lượt tối đa ~20 giây).
-    await processRollups(20_000).catch((error) => console.error("[alert-scheduler] rollup failed", error));
+    await processRollups(20_000, maxId).catch((error) => console.error("[alert-scheduler] rollup failed", error));
     // Thống kê ngày (nhỏ nhất / lớn nhất / trung bình từng thông số) cho trang chủ dự án.
-    await processDayStats(10_000).catch((error) => console.error("[alert-scheduler] day stats failed", error));
+    await processDayStats(10_000, maxId).catch((error) => console.error("[alert-scheduler] day stats failed", error));
     // Lần đầu: lấy dấu CRC + MAC của bản tin cũ để chặn bắn lại dữ liệu cũ (xong thì bỏ qua).
     await backfillPacketSignatures().catch((error) => console.error("[alert-scheduler] signature backfill failed", error));
     await evaluateProjectAlerts();

@@ -439,18 +439,6 @@ export function ClientReports({
     };
   }, [projectId, timeFilter]);
 
-  useEffect(() => {
-    if (electricReport) return;
-    let active = true;
-    const span = timeFilterSpan(timeFilter);
-    void loadProjectGatewaySamples(projectId, { from: span.from, to: span.to }).then((rows) => {
-      if (active) setUtilitySamples(rows);
-    });
-    return () => {
-      active = false;
-    };
-  }, [projectId, timeFilter, electricReport]);
-
   /** Mẫu thư viện dùng được cho dự án: đúng loại điểm đo của dự án (chưa biết loại thì hiện tất cả). */
   const availableTemplates = useMemo(
     () =>
@@ -506,6 +494,37 @@ export function ClientReports({
     [devices, electricReport, reportUtility, paramSources],
   );
   const utilityUnit = consumptionUnitWith(reportUtility, declaredParams);
+
+  /** Loại không phải điện: chỉ tải điểm đo của loại đang báo cáo, đúng thông số khai báo + chỉ số cộng dồn của đồng hồ. */
+  const utilityPointIds = electricReport ? "" : utilityMeters.map((meter) => meter.id).join(",");
+  const utilityKeys = electricReport
+    ? ""
+    : [
+        ...new Set([
+          ...declaredParams.map((param) => param.key),
+          ...utilityMeters.flatMap((meter) => {
+            const device = meter.deviceId ? devices.find((item) => item.id === meter.deviceId) : undefined;
+            const key = device?.registers?.find((row) => row.cumulative && row.address?.trim())?.address.trim();
+            return key ? [key] : [];
+          }),
+        ]),
+      ].join(",");
+  useEffect(() => {
+    if (electricReport) return;
+    let active = true;
+    const span = timeFilterSpan(timeFilter);
+    void loadProjectGatewaySamples(projectId, {
+      from: span.from,
+      to: span.to,
+      points: utilityPointIds.split(",").filter(Boolean),
+      keys: utilityKeys.split(",").filter(Boolean),
+    }).then((rows) => {
+      if (active) setUtilitySamples(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [projectId, timeFilter, electricReport, utilityPointIds, utilityKeys]);
 
   /**
    * Nhóm khung giờ tự đặt / bậc thang: thay các cột Bình thường – Thấp điểm – Cao điểm – Không xác định

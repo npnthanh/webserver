@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
+import { packSeries } from "@/lib/chart-series";
 import {
+  getProjectChartIndex,
   getProjectGatewayDailyEnergy,
   getProjectGatewayDailyRange,
   getProjectGatewayEnergySlots,
@@ -10,9 +12,17 @@ import {
 import { normalizeDashQuery } from "@/lib/dashboard-data";
 import { authorizeGatewaySeries } from "@/lib/server-access";
 import { getProjectDashboard } from "@/lib/server-dashboard";
+import { compressedJson } from "@/lib/server-json";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+/** Danh sách cách nhau bằng dấu phẩy; không gửi tham số = không lọc. */
+function listParam(request: NextRequest, name: string) {
+  const raw = request.nextUrl.searchParams.get(name);
+  if (raw === null) return undefined;
+  return [...new Set(raw.split(",").map((item) => item.trim()).filter(Boolean))].slice(0, 500).sort();
+}
 
 export async function GET(request: NextRequest) {
   const projectId = request.nextUrl.searchParams.get("projectId")?.trim() ?? "";
@@ -37,28 +47,44 @@ export async function GET(request: NextRequest) {
   try {
     if (summary === "latest") {
       const latest = await getProjectGatewayLatest(projectId);
-      return Response.json(latest);
+      return compressedJson(request, latest);
     }
     if (Number.isInteger(year) && Number.isInteger(month) && month >= 1 && month <= 12) {
       const summary = await getProjectGatewayDailyEnergy(projectId, year, month);
-      return Response.json(summary);
+      return compressedJson(request, summary);
     }
     if (civilDate.test(from) && civilDate.test(to) && summary === "day") {
       const days = await getProjectGatewayDailyRange(projectId, from, to);
-      return Response.json(days);
+      return compressedJson(request, days);
     }
     if (civilDate.test(from) && civilDate.test(to) && summary === "slot") {
       const slotMinutes = request.nextUrl.searchParams.get("slotMinutes") === "15" ? 15 : 30;
       const slots = await getProjectGatewayEnergySlots(projectId, from, to, slotMinutes);
-      return Response.json(slots);
+      return compressedJson(request, slots);
     }
+    if (civilDate.test(from) && civilDate.test(to) && summary === "index") {
+      return compressedJson(request, await getProjectChartIndex(projectId, from, to));
+    }
+    const points = listParam(request, "points");
+    const keys = listParam(request, "keys");
     const samples = await getProjectGatewaySeries(projectId, {
+      points,
+      keys,
       from: civilDate.test(from) ? from : undefined,
       to: civilDate.test(to) ? to : undefined,
       limit: Number.isFinite(limit) && limit > 0 ? limit : undefined,
       after: request.nextUrl.searchParams.get("after") || undefined,
     });
-    return Response.json(samples);
+    if (request.nextUrl.searchParams.get("format") === "columns" && keys) {
+      const byPoint = new Map<string, typeof samples>();
+      for (const sample of samples) {
+        const list = byPoint.get(sample.meterPointId);
+        if (list) list.push(sample);
+        else byPoint.set(sample.meterPointId, [sample]);
+      }
+      return compressedJson(request, [...byPoint].map(([id, rows]) => packSeries(id, rows, keys)));
+    }
+    return compressedJson(request, samples);
   } catch (error) {
     console.error("Project gateway series error", error);
     return Response.json({ error: "Không thể tải dữ liệu gateway của dự án." }, { status: 500 });
@@ -81,7 +107,7 @@ export async function POST(request: NextRequest) {
     if (!Number.isInteger(year) || year < 2000 || year > 2100 || !Number.isInteger(month) || month < 1 || month > 12) {
       return Response.json({ error: "Tháng không hợp lệ." }, { status: 400 });
     }
-    return Response.json(await getProjectDashboard(projectId, year, month, normalizeDashQuery(body?.query)));
+    return compressedJson(request, await getProjectDashboard(projectId, year, month, normalizeDashQuery(body?.query)));
   } catch (error) {
     console.error("Project dashboard error", error);
     return Response.json({ error: "Không thể tải số liệu trang chủ." }, { status: 500 });

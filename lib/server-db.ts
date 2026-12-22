@@ -20,7 +20,8 @@ function poolConfig() {
     password: process.env.DB_PASSWORD || process.env.MYSQL_PASSWORD || "",
     database: process.env.DB_NAME || process.env.MYSQL_DATABASE || "ems_local",
     charset: "utf8mb4",
-    connectionLimit: 4,
+    // Hosting dùng chung giới hạn số kết nối nên mặc định 4; máy chủ riêng đặt DB_POOL_SIZE (vd 10).
+    connectionLimit: Math.min(50, Math.max(1, Math.floor(Number(process.env.DB_POOL_SIZE)) || 4)),
     waitForConnections: true,
     queueLimit: 0,
   };
@@ -76,4 +77,9 @@ export function jsonField<T>(value: unknown, fallback: T): T {
   }
   if (current == null || typeof current !== "object") return fallback;
   return current as T;
+}
+
+/** Việc nền gọi giữa các mẻ nhỏ: nhường máy cho bản tin gateway và người đang xem, tránh dồn tải mỗi phút một cơn. */
+export function breathe(ms = 15) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }

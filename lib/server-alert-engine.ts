@@ -273,7 +273,7 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
                   DATE_FORMAT(prev_at, '%Y%m%d%H%i%s') AS stampKey
              FROM (
                SELECT received_at,
-                      LAG(received_at) OVER (ORDER BY received_at ASC, id ASC) AS prev_at
+                      LAG(received_at) OVER (ORDER BY received_at ASC) AS prev_at
                  FROM gateway_samples
                 WHERE meter_id = ?
                   AND received_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ${GAP_SCAN_DAYS} DAY)
@@ -354,7 +354,7 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
                   DATE_FORMAT(received_at, '%Y%m%d%H%i%s') AS stampKey
              FROM gateway_samples
             WHERE meter_id = ?
-            ORDER BY received_at DESC, id DESC
+            ORDER BY received_at DESC
             LIMIT 1`,
           [timeoutSeconds, rawSerial],
         ).catch(() => [] as Row[]);

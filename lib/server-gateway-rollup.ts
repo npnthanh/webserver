@@ -2,7 +2,13 @@ import "server-only";
 import type { RowDataPacket } from "mysql2";
 import { splitMac } from "@/lib/gateway-mac";
 import { walkEpaed } from "@/lib/meter-continuity";
-import { emsDb, queryRows } from "@/lib/server-db";
+import { breathe, emsDb, queryRows } from "@/lib/server-db";
+import {
+  addUpcomingPartitions,
+  convertGatewayStorage,
+  dropExpiredPartitions,
+  isPartitioned,
+} from "@/lib/server-gateway-storage";
 
 /**
  * Bảng tổng hợp 15 phút cho dữ liệu gateway (gateway_rollup_15m), để biểu đồ tháng/năm, điện năng theo ngày,
@@ -16,18 +22,23 @@ import { emsDb, queryRows } from "@/lib/server-db";
  */
 
 export const ROLLUP_SECONDS = 900;
-const BATCH_ROWS = 5000;
+/** Mẻ nhỏ: phân tích số liệu một mẻ lớn làm kẹt tiến trình web. */
+const BATCH_ROWS = 1000;
+const WRITE_ROWS = 40;
 const STATE_WATERMARK = "rollup_watermark";
 const STATE_CAUGHT_UP = "rollup_caught_up";
 
 /** Số ngày giữ mẫu thô (15 giây/mẫu). Dữ liệu cũ hơn chỉ còn ở bảng tổng hợp. */
-export const RAW_RETENTION_DAYS = Math.max(14, Number(process.env.GATEWAY_RAW_RETENTION_DAYS) || 90);
-/** Số ngày giữ nhật ký gói tin / log gateway. */
+export const RAW_RETENTION_DAYS = Math.max(3, Number(process.env.GATEWAY_RAW_RETENTION_DAYS) || 90);
+/** Số ngày giữ bản tin nguyên văn (gateway_packets), chỉ để tra lỗi firmware. */
+const PACKET_RETENTION_DAYS = Math.max(1, Number(process.env.GATEWAY_PACKET_RETENTION_DAYS) || 2);
+/** Số ngày giữ log gateway. */
 const LOG_RETENTION_DAYS = Math.max(7, Number(process.env.GATEWAY_LOG_RETENTION_DAYS) || 30);
 
 let schemaReady: Promise<void> | null = null;
 let readyCache: { value: boolean; at: number } = { value: false, at: 0 };
 let lastRetentionAt = 0;
+let retentionBacklog = false;
 
 export function ensureRollupSchema() {
   schemaReady ??= (async () => {
@@ -57,12 +68,15 @@ export function ensureRollupSchema() {
     await emsDb.query("ALTER TABLE gateway_rollup_15m ADD COLUMN epaed_gain DECIMAL(18,6) NULL").catch(() => undefined);
     await emsDb.query("ALTER TABLE gateway_rollup_15m ADD COLUMN epaed_reset_before DECIMAL(18,6) NULL").catch(() => undefined);
     await emsDb.query("ALTER TABLE gateway_rollup_15m ADD COLUMN epaed_reset_after DECIMAL(18,6) NULL").catch(() => undefined);
-    await emsDb
-      .query("ALTER TABLE gateway_samples ADD INDEX idx_gateway_sample_meter_time (meter_id, received_at)")
-      .catch(() => undefined);
-    await emsDb
-      .query("ALTER TABLE gateway_samples ADD INDEX idx_gateway_sample_time (received_at)")
-      .catch(() => undefined);
+    // Bảng đã chia theo ngày có sẵn chỉ mục cần dùng (lib/server-gateway-storage.ts).
+    if (!(await isPartitioned("gateway_samples"))) {
+      await emsDb
+        .query("ALTER TABLE gateway_samples ADD INDEX idx_gateway_sample_meter_time (meter_id, received_at)")
+        .catch(() => undefined);
+      await emsDb
+        .query("ALTER TABLE gateway_samples ADD INDEX idx_gateway_sample_time (received_at)")
+        .catch(() => undefined);
+    }
     await emsDb
       .query("ALTER TABLE gateway_meter_latest ADD INDEX idx_gateway_latest_meter (meter_id)")
       .catch(() => undefined);
@@ -156,29 +170,18 @@ type BucketAgg = {
   /** Lần reset cuối trong khung (kể cả reset ngay ở bản tin đầu khung so với khung trước). */
   resetBefore: number | null;
   resetAfter: number | null;
-  valuesLast: string;
 };
 
 /** Ngữ cảnh đọc thêm trước / sau khoảng tính lại để quyết định bản tin nhiễu hay reset ở mép khoảng. */
 const CONTEXT_MS = 3600_000;
 
-/** Tính lại toàn bộ các khung 15 phút của một đồng hồ trong khoảng [startWall, endWall). */
-async function recomputeRange(meterId: string, startWall: string, endWall: string) {
-  const startBucket = bucketOf(wallTime(startWall) || startWall);
-  const rows = await queryRows<RowDataPacket>(
-    `SELECT received_at, values_json
-       FROM gateway_samples
-      WHERE meter_id = ? AND received_at >= ? AND received_at < ?
-      ORDER BY received_at ASC, id ASC`,
-    [meterId, msToWall(wallToMs(startBucket) - CONTEXT_MS), msToWall(wallToMs(endWall) + CONTEXT_MS)],
-  );
-  const samples = rows
-    .map((row) => ({ wall: wallTime(row.received_at), values: parseValues(row.values_json) }))
-    .filter((row) => row.wall);
-  const steps = walkEpaed(samples.map((row) => positiveEpaed(row.values)));
+type WalkSample = { wall: string; epaed: number | null };
+
+/** Gom các bản tin (theo thời gian, kể cả phần ngữ cảnh) thành khung 15 phút trong [startBucket, endWall). */
+function aggregateBuckets(samples: WalkSample[], startBucket: string, endWall: string) {
+  const steps = walkEpaed(samples.map((row) => row.epaed));
   const buckets = new Map<string, BucketAgg>();
-  samples.forEach((row, index) => {
-    const { wall, values } = row;
+  samples.forEach(({ wall }, index) => {
     if (wall < startBucket || wall >= endWall) return;
     const key = bucketOf(wall);
     const step = steps[index];
@@ -193,13 +196,11 @@ async function recomputeRange(meterId: string, startWall: string, endWall: strin
         epaedGain: null,
         resetBefore: null,
         resetAfter: null,
-        valuesLast: "",
       };
       buckets.set(key, agg);
     }
     agg.count += 1;
     agg.lastAt = wall;
-    agg.valuesLast = JSON.stringify(values);
     if (step.kind === "accepted") {
       if (agg.epaedFirst == null) agg.epaedFirst = step.value;
       agg.epaedLast = step.value;
@@ -213,65 +214,223 @@ async function recomputeRange(meterId: string, startWall: string, endWall: strin
       }
     }
   });
-  const entries = [...buckets.entries()];
-  for (let i = 0; i < entries.length; i += 200) {
-    const chunk = entries.slice(i, i + 200);
+  return buckets;
+}
+
+const aggColumns = (agg: BucketAgg) => [
+  agg.count,
+  agg.firstAt,
+  agg.lastAt,
+  agg.epaedFirst,
+  agg.epaedLast,
+  agg.epaedGain == null ? null : Number(agg.epaedGain.toFixed(6)),
+  agg.resetBefore,
+  agg.resetAfter,
+];
+
+type BucketWrite = { meterId: string; bucket: string; agg: BucketAgg; valuesLast: string };
+
+async function writeBuckets(writes: BucketWrite[]) {
+  // Khung cũ hơn hạn lưu: số đo thô đã bị bỏ, tính lại chỉ thấy vài bản tin gửi bù → không đè lên số đã tổng hợp.
+  const floor = rawRetentionCutoffWall();
+  for (const [list, keepExisting] of [
+    [writes.filter((item) => item.bucket >= floor), false],
+    [writes.filter((item) => item.bucket < floor), true],
+  ] as const) {
+    for (let i = 0; i < list.length; i += WRITE_ROWS) {
+      const chunk = list.slice(i, i + WRITE_ROWS);
+      await emsDb.query(
+        `INSERT ${keepExisting ? "IGNORE " : ""}INTO gateway_rollup_15m
+           (meter_id, bucket_start, sample_count, first_at, last_at, epaed_first, epaed_last, epaed_gain,
+            epaed_reset_before, epaed_reset_after, values_last)
+         VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(",")}
+         ${
+           keepExisting
+             ? ""
+             : `ON DUPLICATE KEY UPDATE sample_count = VALUES(sample_count), first_at = VALUES(first_at),
+           last_at = VALUES(last_at), epaed_first = VALUES(epaed_first), epaed_last = VALUES(epaed_last),
+           epaed_gain = VALUES(epaed_gain), epaed_reset_before = VALUES(epaed_reset_before),
+           epaed_reset_after = VALUES(epaed_reset_after), values_last = VALUES(values_last)`
+         }`,
+        chunk.flatMap((item) => [item.meterId, item.bucket, ...aggColumns(item.agg), item.valuesLast]),
+      );
+      await breathe();
+    }
+  }
+}
+
+/** Tính lại toàn bộ các khung 15 phút của một đồng hồ trong khoảng [startWall, endWall), đọc từ số đo thô. */
+async function recomputeRange(meterId: string, startWall: string, endWall: string) {
+  const startBucket = bucketOf(wallTime(startWall) || startWall);
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT received_at, values_json
+       FROM gateway_samples
+      WHERE meter_id = ? AND received_at >= ? AND received_at < ?
+      ORDER BY received_at ASC`,
+    [meterId, msToWall(wallToMs(startBucket) - CONTEXT_MS), msToWall(wallToMs(endWall) + CONTEXT_MS)],
+  );
+  const samples: WalkSample[] = [];
+  const valuesAt = new Map<string, string>();
+  for (const row of rows) {
+    const wall = wallTime(row.received_at);
+    if (!wall) continue;
+    const values = parseValues(row.values_json);
+    samples.push({ wall, epaed: positiveEpaed(values) });
+    valuesAt.set(wall, JSON.stringify(values));
+  }
+  await writeBuckets(
+    [...aggregateBuckets(samples, startBucket, endWall)].map(([bucket, agg]) => ({
+      meterId,
+      bucket,
+      agg,
+      valuesLast: valuesAt.get(agg.lastAt) ?? "{}",
+    })),
+  );
+}
+
+/* ---------------- phần đuôi trong bộ nhớ ---------------- */
+
+/**
+ * Chỉ số điện năng của các bản tin gần nhất từng đồng hồ. Bản tin tới đúng thứ tự (gần như luôn vậy) thì tính lại khung
+ * hiện tại từ đây, không phải đọc lại hơn 2 giờ bản tin của mọi đồng hồ mỗi phút. Bản tin gửi bù / đến muộn: đọc database.
+ */
+type MeterTail = {
+  samples: WalkSample[];
+  /** Từ mốc này trở đi, `samples` có đủ mọi bản tin đã tổng hợp. */
+  coverFrom: string;
+  /** Nội dung đã ghi của từng khung, để không ghi lại khung không đổi. */
+  written: Map<string, string>;
+};
+/** Giữ đủ cho lần tính sau: lùi 1 giờ + ngữ cảnh 1 giờ + một khung 15 phút. */
+const TAIL_MS = 2 * CONTEXT_MS + 30 * 60_000;
+const tails = new Map<string, MeterTail>();
+/** Mốc id mà `tails` đang khớp: tiến trình khác đã tổng hợp thêm thì phần đuôi ở đây thiếu, phải nạp lại. */
+let tailsWatermark = -1;
+let tailsGeneration = 0;
+
+/** Gọi sau khi xoá / sửa số đo thô. */
+export function resetRollupTails() {
+  tails.clear();
+  tailsGeneration += 1;
+}
+
+async function seedTail(meterId: string, lastWall: string, maxId: number) {
+  const generation = tailsGeneration;
+  const coverFrom = msToWall(wallToMs(lastWall) - TAIL_MS);
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT received_at, values_json FROM gateway_samples
+      WHERE meter_id = ? AND received_at >= ? AND id <= ? ORDER BY received_at ASC`,
+    [meterId, coverFrom, maxId],
+  );
+  if (generation !== tailsGeneration) return;
+  tails.set(meterId, {
+    coverFrom,
+    samples: rows.map((row) => ({ wall: wallTime(row.received_at), epaed: positiveEpaed(parseValues(row.values_json)) })),
+    written: new Map(),
+  });
+}
+
+type NewSample = { wall: string; epaed: number | null; json: string };
+
+/** Tính từ phần đuôi trong bộ nhớ; trả về null khi bản tin mới không nối tiếp được (phải đọc database). */
+function appendToTail(meterId: string, fresh: NewSample[]): BucketWrite[] | null {
+  const tail = tails.get(meterId);
+  const first = fresh[0].wall;
+  const last = fresh[fresh.length - 1].wall;
+  if (!tail?.samples.length || first <= tail.samples[tail.samples.length - 1].wall) return null;
+  if (wallToMs(last) - wallToMs(first) > 24 * 3600_000) return null;
+  // Lùi 1 giờ: bản tin mới có thể đổi kết luận nhiễu / reset của các bản tin ngay trước đó.
+  const startBucket = bucketOf(msToWall(wallToMs(bucketOf(first)) - CONTEXT_MS));
+  const contextFrom = msToWall(wallToMs(startBucket) - CONTEXT_MS);
+  if (contextFrom < tail.coverFrom) return null;
+
+  for (const { wall, epaed } of fresh) tail.samples.push({ wall, epaed });
+  const endWall = msToWall(wallToMs(bucketOf(last)) + ROLLUP_SECONDS * 1000);
+  const jsonAt = new Map(fresh.map((item) => [item.wall, item.json]));
+  const writes: BucketWrite[] = [];
+  const stale: BucketWrite[] = [];
+  for (const [bucket, agg] of aggregateBuckets(tail.samples.filter((item) => item.wall >= contextFrom), startBucket, endWall)) {
+    const content = aggColumns(agg).join("|");
+    if (tail.written.get(bucket) === content) continue;
+    const json = jsonAt.get(agg.lastAt);
+    (json === undefined ? stale : writes).push({ meterId, bucket, agg, valuesLast: json ?? "" });
+    tail.written.set(bucket, content);
+  }
+  const keepFrom = msToWall(wallToMs(last) - TAIL_MS);
+  if (keepFrom > tail.coverFrom) {
+    tail.coverFrom = keepFrom;
+    tail.samples = tail.samples.filter((item) => item.wall >= keepFrom);
+    for (const bucket of tail.written.keys()) if (bucket < keepFrom) tail.written.delete(bucket);
+  }
+  return [...writes, ...stale];
+}
+
+/** Khung cũ chỉ đổi kết luận nhiễu / reset (bản tin cuối không đổi): không ghi lại nội dung bản tin. */
+async function updateBucketNumbers(items: BucketWrite[]) {
+  for (const item of items) {
     await emsDb.execute(
-      `INSERT INTO gateway_rollup_15m
-         (meter_id, bucket_start, sample_count, first_at, last_at, epaed_first, epaed_last, epaed_gain,
-          epaed_reset_before, epaed_reset_after, values_last)
-       VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").join(",")}
-       ON DUPLICATE KEY UPDATE sample_count = VALUES(sample_count), first_at = VALUES(first_at),
-         last_at = VALUES(last_at), epaed_first = VALUES(epaed_first), epaed_last = VALUES(epaed_last),
-         epaed_gain = VALUES(epaed_gain), epaed_reset_before = VALUES(epaed_reset_before),
-         epaed_reset_after = VALUES(epaed_reset_after), values_last = VALUES(values_last)`,
-      chunk.flatMap(([bucket, agg]) => [
-        meterId,
-        bucket,
-        agg.count,
-        agg.firstAt,
-        agg.lastAt,
-        agg.epaedFirst,
-        agg.epaedLast,
-        agg.epaedGain == null ? null : Number(agg.epaedGain.toFixed(6)),
-        agg.resetBefore,
-        agg.resetAfter,
-        agg.valuesLast,
-      ]),
+      `UPDATE gateway_rollup_15m SET sample_count = ?, first_at = ?, last_at = ?, epaed_first = ?, epaed_last = ?,
+              epaed_gain = ?, epaed_reset_before = ?, epaed_reset_after = ?
+        WHERE meter_id = ? AND bucket_start = ?`,
+      [...aggColumns(item.agg), item.meterId, item.bucket],
     );
   }
 }
 
+/** id lớn nhất mà mọi bản tin có id nhỏ hơn đều đã ghi xong (giao dịch đang dở có thể giữ id nhỏ hơn id mới nhất). */
+export async function settledSampleId(waitMs = 3_000) {
+  const rows = await queryRows<RowDataPacket>("SELECT MAX(id) AS id FROM gateway_samples");
+  const id = Number(rows[0]?.id) || 0;
+  if (id && waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+  return id;
+}
+
 /** Xử lý mẫu mới theo watermark trong giới hạn thời gian; trả về số mẫu đã xử lý. */
-export async function processRollups(budgetMs = 20_000) {
+export async function processRollups(budgetMs = 20_000, maxId = Number.MAX_SAFE_INTEGER) {
   await ensureRollupSchema();
   const started = Date.now();
   let processed = 0;
   while (Date.now() - started < budgetMs) {
     const watermark = Number((await readState(STATE_WATERMARK)) ?? 0) || 0;
+    if (watermark !== tailsWatermark) resetRollupTails();
     const rows = await queryRows<RowDataPacket>(
-      `SELECT id, meter_id, received_at FROM gateway_samples WHERE id > ? ORDER BY id ASC LIMIT ${BATCH_ROWS}`,
-      [watermark],
+      `SELECT id, meter_id, received_at, values_json FROM gateway_samples
+        WHERE id > ? AND id <= ? ORDER BY id ASC LIMIT ${BATCH_ROWS}`,
+      [watermark, maxId],
     );
     if (!rows.length) {
+      tailsWatermark = watermark;
       await writeState(STATE_CAUGHT_UP, "1");
       readyCache = { value: true, at: Date.now() };
       break;
     }
 
-    // Các khung 15 phút bị ảnh hưởng của từng đồng hồ → gom thành các đoạn liên tiếp (≤ 1 ngày) để tính lại.
-    const byMeter = new Map<string, Set<string>>();
+    const byMeter = new Map<string, NewSample[]>();
     for (const row of rows) {
       const wall = wallTime(row.received_at);
       if (!wall) continue;
       const meterId = String(row.meter_id);
-      const set = byMeter.get(meterId) ?? new Set<string>();
-      set.add(bucketOf(wall));
-      byMeter.set(meterId, set);
+      const list = byMeter.get(meterId) ?? [];
+      const json = typeof row.values_json === "string" ? row.values_json : JSON.stringify(row.values_json ?? {});
+      list.push({ wall, epaed: positiveEpaed(parseValues(json)), json });
+      byMeter.set(meterId, list);
     }
-    for (const [meterId, set] of byMeter) {
-      const buckets = [...set].sort();
-      // Lùi 1 giờ: bản tin mới có thể đổi kết luận nhiễu / reset của các bản tin ngay trước đó.
+    const lastId = Number(rows[rows.length - 1].id);
+    let pending: BucketWrite[] = [];
+    for (const [meterId, fresh] of byMeter) {
+      fresh.sort((a, b) => (a.wall < b.wall ? -1 : a.wall > b.wall ? 1 : 0));
+      const writes = appendToTail(meterId, fresh);
+      if (writes) {
+        pending.push(...writes.filter((item) => item.valuesLast));
+        await updateBucketNumbers(writes.filter((item) => !item.valuesLast));
+        if (pending.length >= WRITE_ROWS) {
+          await writeBuckets(pending);
+          pending = [];
+        }
+        continue;
+      }
+      // Các khung bị ảnh hưởng → gom thành các đoạn liên tiếp (≤ 1 ngày) để tính lại từ số đo thô.
+      const buckets = [...new Set(fresh.map((item) => bucketOf(item.wall)))];
       let rangeStart = msToWall(wallToMs(buckets[0]) - CONTEXT_MS);
       let rangeEnd = buckets[0];
       for (const bucket of buckets.slice(1)) {
@@ -284,10 +443,14 @@ export async function processRollups(budgetMs = 20_000) {
         rangeEnd = bucket;
       }
       await recomputeRange(meterId, rangeStart, msToWall(wallToMs(rangeEnd) + ROLLUP_SECONDS * 1000));
+      const known = tails.get(meterId)?.samples.at(-1)?.wall ?? "";
+      const newest = fresh[fresh.length - 1].wall;
+      await seedTail(meterId, newest > known ? newest : known, lastId);
     }
+    await writeBuckets(pending);
 
-    const lastId = String(rows[rows.length - 1].id);
-    await writeState(STATE_WATERMARK, lastId);
+    await writeState(STATE_WATERMARK, String(lastId));
+    tailsWatermark = lastId;
     processed += rows.length;
     if (rows.length < BATCH_ROWS) {
       await writeState(STATE_CAUGHT_UP, "1");
@@ -341,17 +504,13 @@ async function backfillGain(deadline: number) {
 /* ---------------- dọn dữ liệu cũ ---------------- */
 
 async function deleteInBatches(sql: string, params: unknown[], budgetEnd: number) {
-  let total = 0;
   while (Date.now() < budgetEnd) {
     const [result] = await emsDb.execute(sql, params as never);
-    const affected = Number((result as { affectedRows?: number }).affectedRows ?? 0);
-    total += affected;
-    if (affected < 5000) break;
+    if (Number((result as { affectedRows?: number }).affectedRows ?? 0) < 5000) return { unfinished: false };
   }
-  return total;
+  return { unfinished: true };
 }
 
-/** Xóa mẫu thô cũ (đã được tổng hợp) và nhật ký gói tin cũ. Chạy tối đa mỗi giờ một lần. */
 const STATE_SIGNATURE_CURSOR = "signature_backfill_cursor";
 const STATE_SIGNATURE_DONE = "signature_backfill_done";
 let signatureBackfillDone = false;
@@ -413,34 +572,66 @@ export async function backfillPacketSignatures(budgetMs = 5_000) {
   }
 }
 
-export async function runRetention(budgetMs = 15_000) {
-  if (Date.now() - lastRetentionAt < 3600_000) return;
+/** Chuyển bảng lớn sang dạng nén + chia theo ngày (một lần, xem lib/server-gateway-storage.ts). */
+export async function prepareGatewayStorage() {
+  await ensureRollupSchema();
+  await convertGatewayStorage({ sampleDays: RAW_RETENTION_DAYS, packetDays: PACKET_RETENTION_DAYS });
+}
+
+/**
+ * Xoá dữ liệu quá hạn lưu: số đo thô (đã tổng hợp), bản tin nguyên văn, log. Mỗi giờ một lần; còn sót thì lượt sau làm
+ * tiếp ngay. Mỗi bảng có phần thời gian riêng để bảng này nhiều không làm bảng kia không bao giờ được dọn.
+ */
+export async function runRetention(budgetMs = 20_000) {
+  if (!retentionBacklog && Date.now() - lastRetentionAt < 3600_000) return;
   lastRetentionAt = Date.now();
-  try {
-    await ensureRollupSchema();
-    const budgetEnd = Date.now() + budgetMs;
-    const rollupMark = Number((await readState(STATE_WATERMARK)) ?? 0) || 0;
-    // Mẫu chưa cộng vào thống kê ngày (lib/server-gateway-stats.ts) thì chưa xoá.
-    const watermark = Math.min(rollupMark, Number((await readState("stats_watermark")) ?? 0) || 0);
-    const rawCutoff = msToWall(Date.now() - RAW_RETENTION_DAYS * 86_400_000);
-    if (watermark > 0) {
-      await deleteInBatches(
-        "DELETE FROM gateway_samples WHERE received_at < ? AND id <= ? LIMIT 5000",
-        [rawCutoff, watermark],
-        budgetEnd,
-      );
-    }
-    const logCutoffIso = new Date(Date.now() - LOG_RETENTION_DAYS * 86_400_000).toISOString();
-    await deleteInBatches("DELETE FROM gateway_packets WHERE received_at < ? LIMIT 5000", [logCutoffIso], budgetEnd);
-    await deleteInBatches("DELETE FROM gateway_logs WHERE received_at < ? LIMIT 5000", [logCutoffIso], budgetEnd);
+  retentionBacklog = false;
+  const purge = async (sql: string, params: unknown[]) => {
+    const deleted = await deleteInBatches(sql, params, Date.now() + budgetMs / 4);
+    if (deleted.unfinished) retentionBacklog = true;
+  };
+  const cleanups: Array<[string, () => Promise<unknown>]> = [
+    [
+      "gateway_samples",
+      async () => {
+        await addUpcomingPartitions("gateway_samples");
+        const rollupMark = Number((await readState(STATE_WATERMARK)) ?? 0) || 0;
+        // Mẫu chưa cộng vào thống kê ngày (lib/server-gateway-stats.ts) thì chưa xoá.
+        const watermark = Math.min(rollupMark, Number((await readState("stats_watermark")) ?? 0) || 0);
+        if (watermark <= 0) return;
+        const cutoff = rawRetentionCutoffWall();
+        if (await isPartitioned("gateway_samples")) {
+          await dropExpiredPartitions("gateway_samples", cutoff.slice(0, 10), watermark);
+        } else {
+          await purge("DELETE FROM gateway_samples WHERE received_at < ? AND id <= ? LIMIT 5000", [cutoff, watermark]);
+        }
+      },
+    ],
+    [
+      "gateway_packets",
+      async () => {
+        await addUpcomingPartitions("gateway_packets");
+        // received_at là chuỗi ISO UTC; so với đầu ngày nên cả hai cách xoá cho cùng kết quả.
+        const cutoffDay = msToWall(Date.now() - PACKET_RETENTION_DAYS * 86_400_000).slice(0, 10);
+        if (await isPartitioned("gateway_packets")) await dropExpiredPartitions("gateway_packets", cutoffDay);
+        else await purge("DELETE FROM gateway_packets WHERE received_at < ? LIMIT 5000", [cutoffDay]);
+      },
+    ],
+    [
+      "gateway_logs",
+      () =>
+        purge("DELETE FROM gateway_logs WHERE received_at < ? LIMIT 5000", [
+          new Date(Date.now() - LOG_RETENTION_DAYS * 86_400_000).toISOString(),
+        ]),
+    ],
     // Dấu CRC + MAC chống gửi lặp: giữ bằng thời gian giữ mẫu thô.
-    await deleteInBatches(
-      "DELETE FROM gateway_packet_signatures WHERE seen_at < ? LIMIT 5000",
-      [rawCutoff],
-      budgetEnd,
-    ).catch(() => undefined);
-  } catch (error) {
-    console.error("[rollup] retention failed", error);
+    [
+      "gateway_packet_signatures",
+      () => purge("DELETE FROM gateway_packet_signatures WHERE seen_at < ? LIMIT 5000", [rawRetentionCutoffWall()]),
+    ],
+  ];
+  for (const [table, run] of cleanups) {
+    await run().catch((error) => console.error(`[rollup] dọn ${table} thất bại`, error));
   }
 }
 
@@ -504,7 +695,7 @@ export async function loadRawEpaedTail(meterId: string, afterWall: string, endWa
        FROM gateway_samples
       WHERE id > ? AND meter_id = ? AND received_at > ? AND received_at < ?
         AND JSON_EXTRACT(values_json, '$.EPaed') IS NOT NULL
-      ORDER BY received_at ASC, id ASC
+      ORDER BY received_at ASC
       LIMIT 2000`,
     [watermark, meterId, afterWall, endWall],
   );
@@ -549,8 +740,9 @@ export function vietnamParts(wall: string) {
   return { day: iso.slice(0, 10), hour: Number(iso.slice(11, 13)), minute: Number(iso.slice(14, 16)) };
 }
 
+/** Từ mốc này (0 giờ UTC) trở đi chắc chắn còn đủ số đo thô; trước đó chỉ chắc chắn có bảng tổng hợp. */
 export function rawRetentionCutoffWall() {
-  return msToWall(Date.now() - RAW_RETENTION_DAYS * 86_400_000);
+  return `${msToWall(Date.now() - RAW_RETENTION_DAYS * 86_400_000).slice(0, 10)} 00:00:00`;
 }
 
 /**
@@ -606,6 +798,7 @@ async function dedupeWindow(startWall: string, endWall: string) {
     const chunk = deleteIds.slice(i, i + 500);
     await emsDb.execute(`DELETE FROM gateway_samples WHERE id IN (${chunk.map(() => "?").join(",")})`, chunk);
   }
+  if (deleteIds.length) resetRollupTails();
   for (const [meterId, range] of touched) {
     await recomputeRange(meterId, range.min, msToWall(wallToMs(range.max) + ROLLUP_SECONDS * 1000));
   }

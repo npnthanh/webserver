@@ -1,6 +1,6 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2";
-import { emsDb, jsonField, queryRows } from "@/lib/server-db";
+import { breathe, emsDb, jsonField, queryRows } from "@/lib/server-db";
 import { ensureRollupSchema } from "@/lib/server-gateway-rollup";
 
 /**
@@ -10,7 +10,7 @@ import { ensureRollupSchema } from "@/lib/server-gateway-rollup";
  * Ngày tính theo giờ Việt Nam. Dung lượng: khoảng 7 KB / đồng hồ / ngày.
  */
 
-const BATCH_ROWS = 1500;
+const BATCH_ROWS = 500;
 const STATE_WATERMARK = "stats_watermark";
 const STATE_CAUGHT_UP = "stats_caught_up";
 
@@ -55,7 +55,7 @@ export async function isStatsReady() {
 }
 
 /** Xử lý một lô mẫu mới; trả về số mẫu. */
-async function processBatch(): Promise<number> {
+async function processBatch(maxId: number): Promise<number> {
   const connection = await emsDb.getConnection();
   try {
     await connection.beginTransaction();
@@ -66,8 +66,8 @@ async function processBatch(): Promise<number> {
     const watermark = Number(state[0]?.value) || 0;
     const [rows] = await connection.query<RowDataPacket[]>(
       `SELECT id, meter_id, DATE_FORMAT(received_at, '%Y-%m-%dT%H:%i:%s') AS at, values_json
-         FROM gateway_samples WHERE id > ? ORDER BY id ASC LIMIT ${BATCH_ROWS}`,
-      [watermark],
+         FROM gateway_samples WHERE id > ? AND id <= ? ORDER BY id ASC LIMIT ${BATCH_ROWS}`,
+      [watermark, maxId],
     );
     if (rows.length) {
       const groups = new Map<string, { meterId: string; day: string; stats: Record<string, DayStat> }>();
@@ -85,16 +85,23 @@ async function processBatch(): Promise<number> {
           if (Number.isFinite(value)) addStat(group.stats, name, [value, unix, value, unix, value, 1]);
         }
       }
-      for (const { meterId, day, stats } of groups.values()) {
-        const [existing] = await connection.execute<RowDataPacket[]>(
-          "SELECT stats FROM gateway_stats_day WHERE meter_id = ? AND day = ?",
-          [meterId, day],
+      // Đọc và ghi theo nhóm: mỗi phút có thể có hàng nghìn đồng hồ.
+      const list = [...groups.values()];
+      for (let i = 0; i < list.length; i += 25) {
+        const chunk = list.slice(i, i + 25);
+        const [existing] = await connection.query<RowDataPacket[]>(
+          "SELECT meter_id, day, stats FROM gateway_stats_day WHERE meter_id IN (?) AND day IN (?)",
+          [[...new Set(chunk.map((item) => item.meterId))], [...new Set(chunk.map((item) => item.day))]],
         );
-        const merged = jsonField<Record<string, DayStat>>(existing[0]?.stats, {});
-        for (const [name, stat] of Object.entries(stats)) addStat(merged, name, stat);
-        await connection.execute(
-          "INSERT INTO gateway_stats_day (meter_id, day, stats) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE stats = VALUES(stats)",
-          [meterId, day, JSON.stringify(merged)],
+        const before = new Map(existing.map((row) => [`${row.meter_id}|${row.day}`, row.stats]));
+        const values = chunk.map(({ meterId, day, stats }) => {
+          const merged = jsonField<Record<string, DayStat>>(before.get(`${meterId}|${day}`), {});
+          for (const [name, stat] of Object.entries(stats)) addStat(merged, name, stat);
+          return [meterId, day, JSON.stringify(merged)];
+        });
+        await connection.query(
+          "INSERT INTO gateway_stats_day (meter_id, day, stats) VALUES ? ON DUPLICATE KEY UPDATE stats = VALUES(stats)",
+          [values],
         );
       }
       await connection.execute("UPDATE gateway_rollup_state SET value = ? WHERE name = ?", [
@@ -129,14 +136,15 @@ function addStat(target: Record<string, DayStat>, name: string, next: DayStat) {
 }
 
 /** Chạy nền mỗi phút; lần đầu xử lý dần dữ liệu cũ trong giới hạn thời gian. */
-export async function processDayStats(budgetMs = 10_000) {
+export async function processDayStats(budgetMs = 10_000, maxId = Number.MAX_SAFE_INTEGER) {
   await ensureStatsSchema();
   const started = Date.now();
   let total = 0;
   while (Date.now() - started < budgetMs) {
-    const count = await processBatch();
+    const count = await processBatch(maxId);
     total += count;
     if (count < BATCH_ROWS) break;
+    await breathe();
   }
   return total;
 }
