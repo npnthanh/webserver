@@ -2,6 +2,7 @@ import "server-only";
 import { alarmCodeName, alarmTimeToStored, alarmTypeName } from "@/lib/alarm-codes";
 import { getAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import { alertDelayOfMeter, exceededLongEnough } from "@/lib/server-alert-delay";
 import { serverCache } from "@/lib/server-cache";
 import { emsDb, jsonField, queryRows } from "@/lib/server-db";
 import { isPartitioned } from "@/lib/server-gateway-storage";
@@ -860,7 +861,7 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
   // Đọc sẵn trước khi giữ kết nối: trong giao dịch mà xin thêm kết nối thì nhiều bản tin cùng lúc sẽ chờ nhau mãi.
   const alarmRules =
     registered && disposition === "accepted" && hold !== "maintenance"
-      ? await loadAlarmRules(packet)
+      ? await loadAlarmRules(packet, storesByReadingTime(packet) ? packet.readingDate.toISOString() : receivedAt)
       : null;
 
   const connection = await emsDb.getConnection();
@@ -1389,7 +1390,7 @@ async function syncFromUpstreamGateway() {
           if (pkt.disposition === "accepted" && pkt.rawText && macOk(pkt.rawText)) {
             const parsed = parseGatewayPacket(pkt.rawText);
             if (parsed.packet) {
-              const rules = await loadAlarmRules(parsed.packet).catch(() => null);
+              const rules = await loadAlarmRules(parsed.packet, upstreamSampleTime(pkt).receivedSql).catch(() => null);
               const conn = rules ? await emsDb.getConnection().catch(() => null) : null;
               if (conn && rules) {
                 try {
@@ -1977,15 +1978,37 @@ async function thresholdsFor(packet: NormalizedPacket) {
 }
 
 type AlarmRules = {
-  thresholds: ThresholdRow[];
+  /** Ngưỡng đang bị vượt và đã vượt đủ thời gian chờ cảnh báo của dự án. */
+  exceeded: Array<{ name: string; value: number; min: number | null; max: number | null; below: boolean }>;
   /** Bảng tên mã cảnh báo; null = bản tin không kèm cảnh báo của gateway. */
   codes: Awaited<ReturnType<typeof getAlarmCodeConfig>> | null;
 };
 
 /** Gọi TRƯỚC khi mở giao dịch (truy vấn qua pool). */
-async function loadAlarmRules(packet: NormalizedPacket): Promise<AlarmRules> {
+async function loadAlarmRules(packet: NormalizedPacket, sampleAt: string): Promise<AlarmRules> {
   const hasGatewayAlarm = packet.dateTimeAlarm != null || packet.idAlarm != null || packet.valueAlarm != null;
-  return { thresholds: await thresholdsFor(packet), codes: hasGatewayAlarm ? await getAlarmCodeConfig() : null };
+  const best = new Map<string, { score: number; row: ThresholdRow }>();
+  for (const row of await thresholdsFor(packet)) {
+    const score = (row.gateway_id ? 4 : 0) + (row.meter_id ? 2 : 0) + (row.meter_model ? 1 : 0);
+    const current = best.get(row.parameter_name);
+    if (!current || score > current.score) best.set(row.parameter_name, { score, row });
+  }
+
+  const exceeded: AlarmRules["exceeded"] = [];
+  for (const { row } of best.values()) {
+    const name = row.parameter_name;
+    const value = finiteNumber(packet.values[name]);
+    if (value == null) continue;
+    const min = finiteNumber(row.min_value) ?? null;
+    const max = finiteNumber(row.max_value) ?? null;
+    const below = min != null && value < min;
+    if (!below && !(max != null && value > max)) continue;
+    const delay = await alertDelayOfMeter(packet.meterId);
+    // Không kiểm tra được thời gian chờ thì vẫn báo: thà báo sớm còn hơn bỏ sót.
+    if (delay && !(await exceededLongEnough(packet.meterId, sampleAt, name, { min, max }, delay).catch(() => true))) continue;
+    exceeded.push({ name, value, min, max, below });
+  }
+  return { exceeded, codes: hasGatewayAlarm ? await getAlarmCodeConfig() : null };
 }
 
 /** Chạy trong giao dịch: chỉ dùng `connection`, không truy vấn qua pool. */
@@ -2024,21 +2047,7 @@ async function insertAcceptedAlarms(
     );
   }
 
-  const best = new Map<string, { score: number; row: ThresholdRow }>();
-  for (const row of rules.thresholds) {
-    const score = (row.gateway_id ? 4 : 0) + (row.meter_id ? 2 : 0) + (row.meter_model ? 1 : 0);
-    const current = best.get(row.parameter_name);
-    if (!current || score > current.score) best.set(row.parameter_name, { score, row });
-  }
-
-  for (const { row } of best.values()) {
-    const value = finiteNumber(packet.values[row.parameter_name]);
-    if (value == null) continue;
-    const min = finiteNumber(row.min_value);
-    const max = finiteNumber(row.max_value);
-    const below = min != null && value < min;
-    const above = max != null && value > max;
-    if (!below && !above) continue;
+  for (const { name, value, min, max, below } of rules.exceeded) {
     await connection.execute(
       `INSERT INTO gateway_alarms (
         source, gateway_id, meter_model, meter_id, occurred_at, alarm_name,
@@ -2050,7 +2059,7 @@ async function insertAcceptedAlarms(
         packet.meterId,
         packet.readingTime,
         below ? "Thấp hơn Min" : "Cao hơn Max",
-        row.parameter_name,
+        name,
         value,
         min,
         max,

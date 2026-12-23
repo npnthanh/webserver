@@ -1,5 +1,7 @@
 "use client";
 
+import { MAX_ALERT_DELAY_MINUTES } from "@/lib/alert-delay";
+import { setThemePreference, useThemePreference } from "@/components/ui/ThemeToggle";
 import { SelectChevron } from "@/components/ui/SelectChevron";
 
 import { BTN_ADD_SM, BTN_PRIMARY } from "@/components/ui/buttons";
@@ -139,15 +141,8 @@ export type Slot = CustomTariffSlot;
 /** `none`: đơn giá phần điện năng "Không xác định" khung giờ; bỏ trống = theo giá giờ bình thường. */
 export type TouPriceInputs = Record<TouBand, string> & { none: string };
 type SavedProjectConfig = {
-  classify?: string;
-  startTime?: string;
-  warnCount?: string;
-  warnTimeout?: number;
+  alertDelayMinutes?: number;
   onlineTimeout?: number;
-  gmail?: string;
-  password?: string;
-  language?: string;
-  theme?: "Sáng" | "Tối" | "Hệ thống";
 };
 
 type SavedAlertsConfig = {
@@ -340,15 +335,8 @@ export function ClientConfig() {
   const canAddMeter = hasPermission(session, "projects.update");
   const [addingMeter, setAddingMeter] = useState(false);
 
-  const [classify, setClassify] = useState("Thông tin chung (Info)");
-  const [startTime, setStartTime] = useState("");
-  const [warnCount, setWarnCount] = useState("");
-  const [warnTimeout, setWarnTimeout] = useState(1);
+  const [alertDelay, setAlertDelay] = useState(0);
   const [onlineTimeout, setOnlineTimeout] = useState(10);
-  const [gmail, setGmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [language, setLanguage] = useState("Tiếng Việt");
-  const [theme, setTheme] = useState<"Sáng" | "Tối" | "Hệ thống">("Sáng");
 
   const [threshold, setThreshold] = useState("1500");
   const [dailyLimit, setDailyLimit] = useState(5000);
@@ -420,15 +408,8 @@ export function ClientConfig() {
     setChartShowMarkers(readChartShowMarkers(settings));
     const savedProject = settings.projectConfig as SavedProjectConfig | undefined;
     if (savedProject) {
-      if (savedProject.classify !== undefined) setClassify(savedProject.classify);
-      if (savedProject.startTime !== undefined) setStartTime(savedProject.startTime);
-      if (savedProject.warnCount !== undefined) setWarnCount(savedProject.warnCount);
-      if (typeof savedProject.warnTimeout === "number") setWarnTimeout(savedProject.warnTimeout);
+      setAlertDelay(savedProject.alertDelayMinutes ?? 0);
       if (typeof savedProject.onlineTimeout === "number") setOnlineTimeout(savedProject.onlineTimeout);
-      if (savedProject.gmail !== undefined) setGmail(savedProject.gmail);
-      if (savedProject.password !== undefined) setPassword(savedProject.password);
-      if (savedProject.language !== undefined) setLanguage(savedProject.language);
-      if (savedProject.theme) setTheme(savedProject.theme);
     }
 
     const savedAlerts = settings.alertsConfig as SavedAlertsConfig | undefined;
@@ -575,15 +556,8 @@ export function ClientConfig() {
       if (tab === "project") {
         const stored = await saveProjectSettings(projectId, {
           projectConfig: {
-            classify,
-            startTime,
-            warnCount,
-            warnTimeout,
+            alertDelayMinutes: alertDelay,
             onlineTimeout,
-            gmail,
-            password,
-            language,
-            theme,
           },
         });
         applyCostSettings(stored);
@@ -831,24 +805,10 @@ export function ClientConfig() {
           <fieldset disabled={tab !== "accounts" && !canEditConfig} className="m-0 min-w-0 border-0 p-0">
             {tab === "project" ? (
               <ProjectForm
-                classify={classify}
-                onClassify={setClassify}
-                startTime={startTime}
-                onStartTime={setStartTime}
-                warnCount={warnCount}
-                onWarnCount={setWarnCount}
-                warnTimeout={warnTimeout}
-                onWarnTimeout={setWarnTimeout}
+                alertDelay={alertDelay}
+                onAlertDelay={setAlertDelay}
                 onlineTimeout={onlineTimeout}
                 onOnlineTimeout={setOnlineTimeout}
-                gmail={gmail}
-                onGmail={setGmail}
-                password={password}
-                onPassword={setPassword}
-                language={language}
-                onLanguage={setLanguage}
-                theme={theme}
-                onTheme={setTheme}
               />
             ) : null}
 
@@ -1055,112 +1015,40 @@ export function ClientConfig() {
 }
 
 function ProjectForm({
-  classify,
-  onClassify,
-  startTime,
-  onStartTime,
-  warnCount,
-  onWarnCount,
-  warnTimeout,
-  onWarnTimeout,
+  alertDelay,
+  onAlertDelay,
   onlineTimeout,
   onOnlineTimeout,
-  gmail,
-  onGmail,
-  password,
-  onPassword,
-  language,
-  onLanguage,
-  theme,
-  onTheme,
 }: {
-  classify: string;
-  onClassify: (v: string) => void;
-  startTime: string;
-  onStartTime: (v: string) => void;
-  warnCount: string;
-  onWarnCount: (v: string) => void;
-  warnTimeout: number;
-  onWarnTimeout: (v: number) => void;
+  alertDelay: number;
+  onAlertDelay: (v: number) => void;
   onlineTimeout: number;
   onOnlineTimeout: (v: number) => void;
-  gmail: string;
-  onGmail: (v: string) => void;
-  password: string;
-  onPassword: (v: string) => void;
-  language: string;
-  onLanguage: (v: string) => void;
-  theme: "Sáng" | "Tối" | "Hệ thống";
-  onTheme: (v: "Sáng" | "Tối" | "Hệ thống") => void;
 }) {
+  // Màu giao diện là lựa chọn của trình duyệt đang dùng (chung với nút sáng/tối trên đầu trang), áp dụng ngay.
+  const theme = useThemePreference();
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">PHÂN LOẠI</p>
-      <CustomSelect
-        value={classify}
-        onChange={(e) => onClassify(e.target.value)}
-        className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
-      >
-        <option value="Thông tin chung (Info)">Thông tin chung</option>
-        <option>Thông tin kỹ thuật</option>
-      </CustomSelect>
-      <div className="mt-2 divide-y divide-line">
-        <Field n={1} title="Thời gian bắt đầu" hint="Thời gian bắt đầu chu kỳ dữ liệu hệ thống">
-          <DateInput value={startTime} onChange={onStartTime} />
+      <div className="divide-y divide-line">
+        <Field n={1} title="Thời gian chờ cảnh báo" hint="Thông số vượt ngưỡng liên tục đủ số phút này mới cảnh báo (0 là báo ngay)">
+          <Stepper value={alertDelay} min={0} max={MAX_ALERT_DELAY_MINUTES} onChange={onAlertDelay} />
         </Field>
-        <Field n={2} title="Số lượng cảnh báo" hint="Số lượng cảnh báo tối đa cho phép trong hàng đợi">
-          <input
-            value={warnCount}
-            onChange={(e) => onWarnCount(e.target.value)}
-            placeholder="Nhập số lượng (ví dụ: 50)..."
-            className="h-10 w-full max-w-xs rounded-md border border-line px-3 text-sm outline-none focus:border-brand"
-          />
-        </Field>
-        <Field n={3} title="Thời gian chờ cảnh báo" hint="Thời gian chờ phản hồi cảnh báo (tối thiểu 1 phút)">
-          <Stepper value={warnTimeout} min={1} onChange={onWarnTimeout} />
-        </Field>
-        <Field n={4} title="Thời gian xác định ngoại tuyến" hint="Thời gian xác định trạng thái ngoại tuyến (tối thiểu 2 phút)">
+        <Field n={2} title="Thời gian xác định ngoại tuyến" hint="Quá số phút này không có dữ liệu thì coi là ngoại tuyến (tối thiểu 2 phút)">
           <Stepper value={onlineTimeout} min={2} onChange={onOnlineTimeout} />
         </Field>
-        <Field n={7} title="Gmail đăng nhập" hint="Email hệ thống dùng để gửi thông báo và báo cáo tự động">
-          <input
-            type="email"
-            value={gmail}
-            onChange={(e) => onGmail(e.target.value)}
-            placeholder="example@ems-project.com"
-            className="h-10 w-full max-w-sm rounded-md border border-line px-3 text-sm outline-none focus:border-brand"
-          />
-        </Field>
-        <Field n={8} title="Mật khẩu" hint="Mật khẩu bảo mật cho tài khoản hệ thống (đã mã hóa)">
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => onPassword(e.target.value)}
-            className="h-10 w-full max-w-sm rounded-md border border-line px-3 text-sm outline-none focus:border-brand"
-          />
-        </Field>
-        <Field n={5} title="Ngôn ngữ hệ thống" hint="Ngôn ngữ hiển thị trên toàn bộ giao diện quản trị">
-          <CustomSelect
-            value={language}
-            onChange={(e) => onLanguage(e.target.value)}
-            className="h-10 min-w-[180px] rounded-md border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
-          >
-            <option>Tiếng Việt</option>
-            <option>English</option>
-          </CustomSelect>
-        </Field>
-        <Field n={6} title="Màu sắc giao diện" hint="Lựa chọn chủ đề sáng hoặc tối để phù hợp với môi trường làm việc">
+        <Field n={3} title="Màu sắc giao diện" hint="Lựa chọn chủ đề sáng hoặc tối để phù hợp với môi trường làm việc">
           <div className="inline-flex overflow-hidden rounded-md border border-line">
-            {(["Sáng", "Tối", "Hệ thống"] as const).map((item) => (
+            {([["light", "Sáng"], ["dark", "Tối"], ["system", "Hệ thống"]] as const).map(([item, label]) => (
               <button
                 key={item}
                 type="button"
-                onClick={() => onTheme(item)}
+                aria-pressed={theme === item}
+                onClick={() => setThemePreference(item)}
                 className={`h-9 px-4 text-[13px] font-medium transition-colors ${
                   theme === item ? "bg-brand text-white" : "bg-surface text-muted hover:bg-canvas"
                 }`}
               >
-                {item}
+                {label}
               </button>
             ))}
           </div>
@@ -3456,7 +3344,17 @@ function DateInput({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-function Stepper({ value, min, onChange }: { value: number; min: number; onChange: (v: number) => void }) {
+function Stepper({
+  value,
+  min,
+  max = Number.POSITIVE_INFINITY,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max?: number;
+  onChange: (v: number) => void;
+}) {
   return (
     <div className="inline-flex overflow-hidden rounded-md border border-line">
       <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="h-10 w-10 text-muted hover:bg-canvas">
@@ -3465,7 +3363,7 @@ function Stepper({ value, min, onChange }: { value: number; min: number; onChang
       <span className="flex h-10 min-w-[52px] items-center justify-center border-x border-line text-sm font-semibold">
         {value}
       </span>
-      <button type="button" onClick={() => onChange(value + 1)} className="h-10 w-10 text-muted hover:bg-canvas">
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="h-10 w-10 text-muted hover:bg-canvas">
         +
       </button>
     </div>

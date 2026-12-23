@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { alertDelayMinutes } from "@/lib/alert-delay";
 import { normalizeAlertConfig, ruleThresholdsForPoint } from "@/lib/alert-config";
 import { alertStatus, hydrateAlertEvents, type AlertEvent } from "@/lib/alert-events";
 import { hydrateClientMeters, orderMetersByTree, type ClientMeter } from "@/lib/client-meters";
@@ -42,9 +43,8 @@ function buildBase(
   settings: Record<string, unknown>,
   samples: ProjectGatewaySample[],
 ): DashboardBase {
-  const projectCfg = (settings.projectConfig ?? {}) as { onlineTimeout?: number };
-  const adminAlertCfg = (settings.alertConfig ?? {}) as { commLossMinutes?: number };
-  const timeoutMs = Math.max(1, Number(projectCfg.onlineTimeout ?? adminAlertCfg.commLossMinutes ?? 10) || 10) * 60_000;
+  const { delayMinutes, timeoutMinutes } = alertDelayMinutes(settings);
+  const timeoutMs = timeoutMinutes * 60_000;
   const rules = Object.values(normalizeAlertConfig(settings.alertsConfig, settings.alertConfig).rulesByGroup ?? {})
     .flat()
     .filter((rule) => rule.enabled && rule.parameterKey);
@@ -61,11 +61,19 @@ function buildBase(
       const min = limits.minValue.trim() !== "" ? Number(limits.minValue) : Number.NaN;
       const max = limits.maxValue.trim() !== "" ? Number(limits.maxValue) : Number.NaN;
       if (!(Number.isFinite(min) && actual < min) && !(Number.isFinite(max) && actual > max)) continue;
-      warning.add(sample.meterPointId);
-      const logged = alerts.some(
+      const logs = alerts.filter(
         (event) =>
           event.parameter === rule.parameterKey && (event.meterPointId === sample.meterPointId || event.pointName === meter.name),
       );
+      // Dự án có "Thời gian chờ cảnh báo": chỉ tính là cảnh báo khi máy chủ đã ghi nhận (vượt ngưỡng đủ lâu).
+      if (
+        delayMinutes > 0 &&
+        !logs.some((event) => Date.now() - Date.parse(`${event.occurredAt.replace(" ", "T")}Z`) <= timeoutMs)
+      ) {
+        continue;
+      }
+      warning.add(sample.meterPointId);
+      const logged = logs.length > 0;
       if (!logged) {
         live.push({
           id: `LIVE-${sample.meterPointId}-${rule.id}`,

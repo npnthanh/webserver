@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.19.0",
+    date: "2026-12-23",
+    changes: [
+      add("Cấu hình dự án: đặt được \"Thời gian chờ cảnh báo\" (0 đến 60 phút). Thông số phải vượt ngưỡng liên tục đủ thời gian này mới cảnh báo; để 0 thì báo ngay như trước."),
+      fix("Cấu hình dự án: chọn màu giao diện Sáng / Tối / Hệ thống là đổi ngay, khớp với nút sáng/tối trên đầu trang."),
+      fix("Cấu hình dự án: bỏ các ô không còn dùng (Phân loại, Thời gian bắt đầu, Số lượng cảnh báo, Gmail, Mật khẩu, Ngôn ngữ) và đánh lại số thứ tự."),
+    ],
+  },
+  {
     version: "2.18.4",
     date: "2026-12-23",
     changes: [

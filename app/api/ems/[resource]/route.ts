@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { forgetAlertDelays } from "@/lib/server-alert-delay";
 import { alarmCodeDef, alarmTypeDef, alarmTypeName } from "@/lib/alarm-codes";
 import { getAlarmCodeConfig, saveAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
@@ -733,6 +734,16 @@ async function getDevices(id?: string) {
   }));
 }
 
+/** Ô Gmail / Mật khẩu cũ trong cấu hình dự án đã bỏ: không trả giá trị còn lưu ra trình duyệt nữa. */
+function withoutLegacyMailLogin(payload: Row): Row {
+  const config = payload.projectConfig;
+  if (!config || typeof config !== "object" || Array.isArray(config)) return payload;
+  const projectConfig = { ...(config as Row) };
+  delete projectConfig.gmail;
+  delete projectConfig.password;
+  return { ...payload, projectConfig };
+}
+
 async function getResource(resource: string, request: NextRequest) {
   const projectId = request.nextUrl.searchParams.get("projectId") || undefined;
   if (resource === "accounts") {
@@ -1126,7 +1137,7 @@ async function getResource(resource: string, request: NextRequest) {
     if (!rows[0]) return [];
     return [{
       projectId: rows[0].projectId,
-      payload: jsonField(rows[0].payload, {}),
+      payload: withoutLegacyMailLogin(jsonField<Row>(rows[0].payload, {})),
       updatedAt: rows[0].updatedAt,
     }];
   }
@@ -1940,6 +1951,7 @@ async function saveResource(resource: string, body: Row) {
       [projectId, payload],
     );
     resetAlertEvalThrottle(projectId);
+    forgetAlertDelays();
     void evaluateProjectAlerts(projectId);
     return getResource(resource, new NextRequest(`http://localhost/api/ems/project-settings?projectId=${encodeURIComponent(projectId)}`));
   }

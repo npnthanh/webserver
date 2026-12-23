@@ -1,9 +1,11 @@
 import "server-only";
 import type { ResultSetHeader } from "mysql2";
+import { alertDelayMinutes } from "@/lib/alert-delay";
 import { normalizeAlertConfig, ruleThresholdsForPoint } from "@/lib/alert-config";
 import { alertCategory } from "@/lib/alert-events";
 import { currentAttachTimes, getProjectGatewayLatest } from "@/lib/gateway-store";
 import { METER_PARAMETERS, readMeterValue } from "@/lib/meter-parameters";
+import { exceededLongEnough } from "@/lib/server-alert-delay";
 import { emsDb, jsonField, queryRows } from "@/lib/server-db";
 import { notifyAlertEvent } from "@/lib/server-notifier";
 
@@ -148,18 +150,15 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
       ]);
 
       const payload = jsonField<Record<string, unknown>>(settingsRows[0]?.payload, {});
-      const projectConfig = (payload.projectConfig ?? {}) as Record<string, unknown>;
-      const adminAlertConfig = (payload.alertConfig ?? {}) as Record<string, unknown>;
-      const timeoutMinutes = Math.max(
-        1,
-        Number(projectConfig.onlineTimeout ?? adminAlertConfig.commLossMinutes ?? 10) || 10,
-      );
+      const alertDelay = alertDelayMinutes(payload);
+      const { timeoutMinutes } = alertDelay;
       const timeoutSeconds = Math.round(timeoutMinutes * 60);
 
       const alertCfg = normalizeAlertConfig(payload.alertsConfig, payload.alertConfig);
       const allRules = Object.values(alertCfg.rulesByGroup ?? {})
         .flat()
         .filter((r) => r.enabled && r.parameterKey);
+      const attachFrom = await currentAttachTimes(pid).catch(() => new Map<string, string>());
 
       // 1. Đánh giá ngưỡng thông số đo từ mẫu mới nhất của các điểm đo thuộc dự án
       for (const sample of latestSamples) {
@@ -180,6 +179,23 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
           const belowMin = minNum !== null && Number.isFinite(minNum) && actual < minNum;
           const aboveMax = maxNum !== null && Number.isFinite(maxNum) && actual > maxNum;
           if (!belowMin && !aboveMax) continue;
+          // Chưa vượt ngưỡng liên tục đủ "Thời gian chờ cảnh báo" thì chưa ghi nhận (không kiểm tra được thì vẫn báo).
+          if (alertDelay.delayMinutes > 0) {
+            const serial = asString(meter?.serialNumber);
+            const limitNums = {
+              min: minNum !== null && Number.isFinite(minNum) ? minNum : null,
+              max: maxNum !== null && Number.isFinite(maxNum) ? maxNum : null,
+            };
+            const longEnough = await exceededLongEnough(
+              serial,
+              sample.at,
+              rule.parameterKey,
+              limitNums,
+              alertDelay,
+              attachFrom.get(sample.meterPointId),
+            ).catch(() => true);
+            if (!longEnough) continue;
+          }
 
           const shortParam = rule.parameterKey.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 16) || "param";
           const eventId = `THR-${shortPoint}-${shortParam}-${hourKey}`.slice(0, 64);
@@ -253,7 +269,6 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
 
       // 2. Đánh giá cảnh báo Mất kết nối (quá timeout cài đặt) & Kết nối trở lại cho từng node.
       // Chỉ xét bản tin từ lúc đồng hồ được gắn vào điểm đo (trước đó đồng hồ thuộc nơi khác, VD dự án cũ).
-      const attachFrom = await currentAttachTimes(pid).catch(() => new Map<string, string>());
       for (const meter of meterRows) {
         const pointId = asString(meter.id);
         const attachedAt = attachFrom.get(pointId) ?? "2000-01-01 00:00:00";
@@ -454,6 +469,14 @@ async function migrateProjectSettings() {
     )
     .catch(() => undefined);
   await emsDb.query("ALTER TABLE project_settings ADD PRIMARY KEY (project_id)").catch(() => undefined);
+  // Ô Gmail / Mật khẩu trong cấu hình dự án đã bỏ (v2.19.0): xoá hẳn giá trị cũ còn lưu.
+  await emsDb
+    .query(
+      `UPDATE project_settings
+          SET payload = JSON_REMOVE(payload, '$.projectConfig.gmail', '$.projectConfig.password'), updated_at = updated_at
+        WHERE JSON_CONTAINS_PATH(payload, 'one', '$.projectConfig.gmail', '$.projectConfig.password')`,
+    )
+    .catch((error) => console.error("project_settings: không xoá được Gmail / mật khẩu cũ", error));
   await emsDb
     .query(
       `UPDATE project_settings
