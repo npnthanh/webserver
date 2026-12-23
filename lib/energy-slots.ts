@@ -30,7 +30,6 @@ export function walkEnergySlots<B extends string>(
   const ordered = [...slots].sort((a, b) => a.day.localeCompare(b.day) || a.hour - b.hour || a.minute - b.minute);
   // Chỉ tính ΔkWh (chỉ số tăng thêm). Xử lý cả trường hợp thay đồng hồ mới (meterId đổi hoặc chỉ số mới < chỉ số cũ).
   let previous: number | null = null;
-  let lastMeterId: string | undefined;
   let lastIndexKwh = 0;
   let prevAt: string | null = null;
   const slotMs = inferSlotMs(ordered.map((slot) => slotStoredAt(slot.day, slot.hour, slot.minute)));
@@ -51,6 +50,11 @@ export function walkEnergySlots<B extends string>(
         : rawEndKwh;
     const at = slotStoredAt(slot.day, slot.hour, slot.minute);
     visit.slot?.(at);
+    // Khung đầu kỳ: nối tiếp từ số đọc cuối cùng trước kỳ.
+    if (previous == null && slot.carryKwh != null && slot.carryAt) {
+      previous = slot.carryKwh;
+      prevAt = slot.carryAt;
+    }
     if (previous != null && startKwh < previous - 1) {
       const prevVal: number = previous;
       const returnsToPrev =
@@ -66,12 +70,8 @@ export function walkEnergySlots<B extends string>(
         continue;
       }
     }
-    if (
-      previous != null &&
-      ((slot.meterId && lastMeterId && slot.meterId !== lastMeterId) || startKwh < previous)
-    ) {
-      previous = startKwh;
-    }
+    // Chỉ số đã được máy chủ nối liên tục qua lần thay đồng hồ, nên đổi serial không phải là lý do bỏ khoảng trống.
+    if (previous != null && startKwh < previous) previous = startKwh;
     const within = Math.max(0, endKwh - startKwh);
     const gap = previous == null ? 0 : Math.max(0, startKwh - previous);
     // Phần tích lại sau khoảng mất dữ liệu vắt qua nhiều khung giờ → Không xác định (tính theo đơn giá riêng).
@@ -82,7 +82,6 @@ export function walkEnergySlots<B extends string>(
     visit.power?.(at, within + (contiguous ? gap : 0), slotMs);
     previous = endKwh;
     prevAt = at;
-    if (slot.meterId) lastMeterId = slot.meterId;
     lastIndexKwh = endKwh;
   }
   return { ordered, lastIndexKwh };

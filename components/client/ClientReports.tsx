@@ -645,8 +645,13 @@ export function ClientReports({
         );
       }
       const bands: BandSum = {};
-      let previousKwh: number | null = null;
-      let prevAt: string | null = null;
+      // Nối tiếp từ số đọc cuối cùng trước kỳ (nếu có) để không sót phần điện năng dồn lại qua ranh giới kỳ.
+      const opening = meterSlots[0];
+      let previousKwh: number | null = opening?.carryAt ? opening.carryKwh ?? null : null;
+      let prevAt: string | null = opening?.carryAt ?? null;
+      // Chỉ số thực của số đọc ngay trước khung đang xét (undefined = không có / vừa thay đồng hồ).
+      let prevRawKwh = opening?.carryRawKwh;
+      let prevMeterId = opening?.meterId;
       for (const slot of meterSlots) {
         const startKwh = previousKwh ?? slot.firstKwh;
         const delta = Math.max(0, slot.lastKwh - startKwh);
@@ -707,16 +712,22 @@ export function ClientReports({
         if (bucket) {
           if (bucket.firstKwh === null) {
             bucket.firstKwh = startKwh;
-            bucket.rawFirstKwh = slot.rawFirstKwh;
+            // Chỉ số đầu kỳ = số đọc cuối cùng trước kỳ (cùng đồng hồ), để "cuối − đầu" khớp sản lượng.
+            bucket.rawFirstKwh =
+              prevRawKwh != null && prevMeterId === slot.meterId && prevRawKwh <= slot.rawFirstKwh
+                ? prevRawKwh
+                : slot.rawFirstKwh;
           }
           bucket.lastKwh = slot.lastKwh;
           bucket.rawLastKwh = slot.rawLastKwh;
           bucket.deltaKwh += delta;
         }
+        prevRawKwh = slot.rawLastKwh;
+        prevMeterId = slot.meterId;
       }
 
       // Hiển thị chỉ số thực trên mặt đồng hồ (sản lượng vẫn tính theo chỉ số quy đổi liên tục).
-      const firstKwh = meterSlots[0]?.rawFirstKwh ?? 0;
+      const firstKwh = opening?.carryRawKwh ?? opening?.rawFirstKwh ?? 0;
       const lastKwh = meterSlots[meterSlots.length - 1]?.rawLastKwh ?? 0;
       const swaps = meterSwaps.filter((swap) => swap.meterPointId === meter.id);
       const swapsByPeriod = new Map<number, GatewayMeterSwap[]>();

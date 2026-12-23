@@ -24,11 +24,14 @@ import {
   type NormalizedPacket,
   type PacketNumber,
 } from "@/lib/gateway-protocol";
+import { slotStoredAt, walkEnergySlots } from "@/lib/energy-slots";
 import type { ProjectGatewaySample } from "@/lib/gateway-series";
+import { registerToKwh } from "@/lib/meter-parameters";
 import { resolveMeterNames } from "@/lib/server-meter-catalog";
 import {
   ROLLUP_SECONDS,
   isRollupReady,
+  lastEpaedBucketBefore,
   loadRawEpaedTail,
   loadRollupBuckets,
   loadRollupParams,
@@ -3046,6 +3049,50 @@ export type GatewayMeterSwap = {
   auto: boolean;
 };
 
+/** Đọc lùi thêm trước số đọc cuối cùng trước kỳ, để bản tin nhiễu đơn lẻ không thành số đầu kỳ. */
+const CARRY_CONTEXT_MS = 2 * 3600_000;
+/** Chưa có bảng tổng hợp: chỉ tìm số đọc trước kỳ trong ngần ấy ngày của bảng mẫu gốc. */
+const CARRY_RAW_DAYS = 90;
+
+/** Vài khung chỉ số cuối cùng của điểm đo ngay trước `start` (từ đoạn đồng hồ gần nhất có số liệu). */
+async function energyEntriesBefore(
+  segments: MeterHistorySegment[],
+  start: string,
+  useRollup: boolean,
+  mode: EnergyMode,
+): Promise<RegisterEntry[]> {
+  const shift = (wall: string, ms: number) => sqlDateTime(new Date(Date.parse(`${wall.slice(0, 19).replace(" ", "T")}Z`) - ms));
+  for (let index = segments.length - 1; index >= 0; index--) {
+    const seg = segments[index];
+    if (seg.validFrom && seg.validFrom >= start) continue;
+    const end = seg.validTo && seg.validTo < start ? seg.validTo : start;
+    let lastAt: string | null;
+    if (useRollup) {
+      lastAt = await lastEpaedBucketBefore(seg.meterId, end);
+    } else {
+      const rows = await queryRows<RowDataPacket>(
+        `SELECT received_at
+           FROM gateway_samples
+          WHERE meter_id = ? AND received_at >= ? AND received_at < ?
+            AND JSON_EXTRACT(values_json, '$.EPaed') IS NOT NULL
+          ORDER BY received_at DESC
+          LIMIT 1`,
+        [seg.meterId, shift(end, CARRY_RAW_DAYS * 86_400_000), end],
+      );
+      lastAt = rows[0] ? receivedAtText(rows[0].received_at).slice(0, 19).replace("T", " ") : null;
+    }
+    if (!lastAt) continue;
+    const context = shift(lastAt, CARRY_CONTEXT_MS);
+    const from = seg.validFrom && seg.validFrom > context ? seg.validFrom : context;
+    if (from >= end) continue;
+    const entries = await energyEntriesForSegment(seg, index, from, end, useRollup, mode);
+    // Khung chứa mốc bắt đầu đoạn được làm tròn xuống: vẫn là số liệu trước kỳ.
+    const before = entries.filter((entry) => entry.at < start);
+    if (before.length) return before;
+  }
+  return [];
+}
+
 /**
  * Chỉ số điện năng của từng điểm đo trong kỳ, đã ghép các đồng hồ (thay / reset) thành chuỗi liên tục.
  * Xem lib/meter-continuity.ts.
@@ -3054,6 +3101,8 @@ async function loadProjectEnergyStreams(
   projectId: string,
   bounds: { start: string; end: string },
   mode: EnergyMode,
+  /** Kèm vài khung ngay trước kỳ (trả riêng ở `before`). */
+  withBefore = false,
 ) {
   const segments = await loadProjectMeterSegments(projectId);
   const useRollup = await isRollupReady();
@@ -3064,7 +3113,7 @@ async function loadProjectEnergyStreams(
     segmentsByPoint.set(seg.pointId, list);
   }
 
-  const points: Array<{ pointId: string; entries: NormalizedEntry[] }> = [];
+  const points: Array<{ pointId: string; entries: NormalizedEntry[]; before: NormalizedEntry[] }> = [];
   const swaps: GatewayMeterSwap[] = [];
   let latest: ProjectGatewaySample | null = null;
 
@@ -3111,6 +3160,8 @@ async function loadProjectEnergyStreams(
       }
     }
     entries.sort((a, b) => a.segment - b.segment || a.at.localeCompare(b.at));
+    const lead =
+      withBefore && entries.length ? await energyEntriesBefore(pointSegments, bounds.start, useRollup, mode) : [];
 
     const events: MeterSwapEvent[] = [];
     for (let index = 1; index < pointSegments.length; index++) {
@@ -3138,7 +3189,13 @@ async function loadProjectEnergyStreams(
       }
     }
 
-    const normalized = normalizeRegisterStream(entries, events, bounds.start);
+    // Ghép chung với các khung trước kỳ để lần thay đồng hồ / reset nằm giữa hai bên vẫn được nối đúng.
+    const stream = normalizeRegisterStream([...lead, ...entries], events, lead[0]?.at ?? bounds.start, mode !== "day");
+    const normalized = {
+      before: stream.entries.slice(0, lead.length),
+      entries: stream.entries.slice(lead.length),
+      detected: stream.detected.filter((reset) => reset.at >= bounds.start),
+    };
     for (const reset of normalized.detected) {
       swaps.push({
         meterPointId: pointId,
@@ -3155,7 +3212,7 @@ async function loadProjectEnergyStreams(
         console.error("Record meter reset suspects failed", error);
       });
     }
-    points.push({ pointId, entries: normalized.entries });
+    points.push({ pointId, entries: normalized.entries, before: normalized.before });
   }
   swaps.sort((a, b) => a.at.localeCompare(b.at));
   return { points, latest: latest as ProjectGatewaySample | null, swaps };
@@ -3228,6 +3285,14 @@ export type GatewayEnergySlot = {
   /** Chỉ số thực trên mặt đồng hồ — dùng để hiển thị trong báo cáo. */
   rawFirstWh: number;
   rawLastWh: number;
+  /**
+   * Chỉ khung ĐẦU TIÊN của điểm đo trong kỳ: chỉ số cuối cùng ngay trước kỳ (kWh) và khung chứa nó (giờ lưu UTC).
+   * Nhờ đó phần điện năng dồn lại qua ranh giới kỳ (mất kết nối qua đêm…) không bị bỏ sót.
+   */
+  carryKwh?: number;
+  /** Như carryKwh nhưng là chỉ số thực trên mặt đồng hồ; không có nếu giữa hai lần đọc đã thay đồng hồ. */
+  carryRawKwh?: number;
+  carryAt?: string;
 };
 
 export type GatewayEnergySlotSummary = {
@@ -3254,14 +3319,15 @@ export async function getProjectGatewayEnergySlots(
   const cached = getCachedQuery<GatewayEnergySlotSummary>(cacheKey);
   if (cached) return cached;
 
-  const { points, latest, swaps } = await loadProjectEnergyStreams(id, bounds, slotMinutes);
+  const { points, latest, swaps } = await loadProjectEnergyStreams(id, bounds, slotMinutes, true);
   const slots: GatewayEnergySlot[] = [];
-  for (const point of points) {
-    for (const [key, group] of aggregateNormalized(point.entries)) {
+  const toSlots = (pointId: string, entries: NormalizedEntry[]) => {
+    const out: GatewayEnergySlot[] = [];
+    for (const [key, group] of aggregateNormalized(entries)) {
       const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})$/.exec(key);
       if (!match) continue;
-      slots.push({
-        meterPointId: point.pointId,
+      out.push({
+        meterPointId: pointId,
         meterId: group.meterId,
         day: match[1],
         hour: Number(match[2]),
@@ -3272,6 +3338,25 @@ export async function getProjectGatewayEnergySlots(
         rawLastWh: group.rawLastWh,
       });
     }
+    return out;
+  };
+  for (const point of points) {
+    const own = toSlots(point.pointId, point.entries);
+    const before = toSlots(point.pointId, point.before);
+    const last = before[before.length - 1];
+    if (own.length && last) {
+      const walked = walkEnergySlots(before, () => "x", { energy: () => {} });
+      const first = own[0];
+      const rawLast = registerToKwh(last.rawLastWh);
+      own[0] = {
+        ...first,
+        carryKwh: walked.lastIndexKwh,
+        carryAt: slotStoredAt(last.day, last.hour, last.minute),
+        ...(first.meterId === last.meterId && registerToKwh(first.rawFirstWh) >= rawLast ? { carryRawKwh: rawLast } : {}),
+      };
+    }
+    // Không dùng push(...own): cả năm có hàng chục nghìn khung.
+    for (const slot of own) slots.push(slot);
   }
   return setCachedQuery(cacheKey, { slots, latest, swaps }, 8000);
 }

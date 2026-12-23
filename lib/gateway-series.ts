@@ -111,6 +111,14 @@ export type GatewayEnergySlot = {
   /** Chỉ số thực trên mặt đồng hồ — dùng để hiển thị (báo cáo). */
   rawFirstWh?: number;
   rawLastWh?: number;
+  /**
+   * Chỉ khung ĐẦU TIÊN của điểm đo trong kỳ: chỉ số cuối cùng ngay trước kỳ (kWh) và khung chứa nó (giờ lưu UTC).
+   * Nhờ đó phần điện năng dồn lại qua ranh giới kỳ (mất kết nối qua đêm…) không bị bỏ sót.
+   */
+  carryKwh?: number;
+  /** Như carryKwh nhưng là chỉ số thực trên mặt đồng hồ; không có nếu giữa hai lần đọc đã thay đồng hồ. */
+  carryRawKwh?: number;
+  carryAt?: string;
 };
 
 /** Một lần thay đồng hồ / reset chỉ số trong kỳ (at: giờ tường UTC). */

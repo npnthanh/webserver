@@ -314,7 +314,6 @@ function energyAndTouFromSlots(filter: TimeFilterValue, slots: GatewayEnergySlot
     (a, b) => a.day.localeCompare(b.day) || a.hour - b.hour || a.minute - b.minute,
   );
   let previous: number | null = null;
-  let lastMeterId: string | undefined;
   // Khung dữ liệu trước (để biết phần điện năng tích lại có vắt qua khoảng mất dữ liệu nhiều khung giờ không).
   let prevAt: string | null = null;
   const slotMs = inferSlotMs(ordered.map((slot) => slotStoredAt(slot.day, slot.hour, slot.minute)));
@@ -334,6 +333,11 @@ function energyAndTouFromSlots(filter: TimeFilterValue, slots: GatewayEnergySlot
           : startKwh
         : rawEndKwh;
     if (!Number.isFinite(startKwh) || !Number.isFinite(endKwh) || endKwh < 0) continue;
+    // Khung đầu kỳ: nối tiếp từ số đọc cuối cùng trước kỳ (như walkEnergySlots).
+    if (previous == null && slot.carryKwh != null && slot.carryAt) {
+      previous = slot.carryKwh;
+      prevAt = slot.carryAt;
+    }
     // Bỏ qua slot bị nhiễu do bản tin test xen vào làm firstWh tụt xuống thấp rồi nhảy vọt lại về mức cũ
     if (previous != null && startKwh < previous - 1) {
       const prevVal = previous;
@@ -361,12 +365,8 @@ function energyAndTouFromSlots(filter: TimeFilterValue, slots: GatewayEnergySlot
         continue;
       }
     }
-    if (
-      previous != null &&
-      ((slot.meterId && lastMeterId && slot.meterId !== lastMeterId) || startKwh < previous)
-    ) {
-      previous = startKwh;
-    }
+    // Chỉ số đã được máy chủ nối liên tục qua lần thay đồng hồ, nên đổi serial không phải là lý do bỏ khoảng trống.
+    if (previous != null && startKwh < previous) previous = startKwh;
     const within = Math.max(0, endKwh - startKwh);
     const gap = previous == null ? 0 : Math.max(0, startKwh - previous);
     const delta = within + gap;
@@ -386,7 +386,6 @@ function energyAndTouFromSlots(filter: TimeFilterValue, slots: GatewayEnergySlot
     }
     previous = endKwh;
     prevAt = at;
-    if (slot.meterId) lastMeterId = slot.meterId;
   }
   return {
     bars: periods.map((period, index) => ({

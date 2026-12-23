@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.18.2",
+    date: "2026-12-23",
+    changes: [
+      fix("Biểu đồ, Chi phí, Báo cáo và Trang chủ dự án: phần điện năng \"Không xác định\" khung giờ khi mất kết nối qua đêm giờ hiện ở đúng ngày có số liệu trở lại; cộng các ngày bằng đúng số của tháng."),
+      fix("Thay đồng hồ trong lúc mất kết nối: phần điện năng chưa rõ giờ sử dụng được tính vào \"Không xác định\", không còn dồn vào khung giờ cuối của đồng hồ cũ."),
+      improve("Báo cáo: chỉ số đầu kỳ nối tiếp từ chỉ số cuối kỳ trước, để cuối kỳ trừ đầu kỳ khớp với sản lượng."),
+    ],
+  },
+  {
     version: "2.18.1",
     date: "2026-12-22",
     changes: [

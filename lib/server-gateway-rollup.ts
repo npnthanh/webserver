@@ -681,6 +681,20 @@ export async function loadRollupBuckets(
   }));
 }
 
+/** Đầu khung 15 phút gần nhất trước `beforeWall` có chỉ số điện năng của đồng hồ (null = chưa từng có). */
+export async function lastEpaedBucketBefore(meterId: string, beforeWall: string) {
+  await ensureRollupSchema();
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT bucket_start
+       FROM gateway_rollup_15m
+      WHERE meter_id = ? AND bucket_start < ? AND epaed_last IS NOT NULL
+      ORDER BY bucket_start DESC
+      LIMIT 1`,
+    [meterId, beforeWall],
+  );
+  return rows[0] ? wallTime(rows[0].bucket_start).slice(0, 19) : null;
+}
+
 /**
  * Chỉ số EPaed của các bản tin MỚI chưa vào bảng tổng hợp (bảng chỉ được cập nhật mỗi phút một lần):
  * bản tin của đồng hồ nhận sau `afterWall` (mốc bản tin cuối đã tổng hợp) và trước `endWall`.
