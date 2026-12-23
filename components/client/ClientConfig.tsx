@@ -143,6 +143,8 @@ export type TouPriceInputs = Record<TouBand, string> & { none: string };
 type SavedProjectConfig = {
   alertDelayMinutes?: number;
   onlineTimeout?: number;
+  /** Mới chỉ lưu lựa chọn; giao diện tiếng Anh sẽ làm sau. */
+  language?: string;
 };
 
 type SavedAlertsConfig = {
@@ -337,6 +339,7 @@ export function ClientConfig() {
 
   const [alertDelay, setAlertDelay] = useState(0);
   const [onlineTimeout, setOnlineTimeout] = useState(10);
+  const [language, setLanguage] = useState("Tiếng Việt");
 
   const [threshold, setThreshold] = useState("1500");
   const [dailyLimit, setDailyLimit] = useState(5000);
@@ -410,6 +413,7 @@ export function ClientConfig() {
     if (savedProject) {
       setAlertDelay(savedProject.alertDelayMinutes ?? 0);
       if (typeof savedProject.onlineTimeout === "number") setOnlineTimeout(savedProject.onlineTimeout);
+      if (savedProject.language) setLanguage(savedProject.language);
     }
 
     const savedAlerts = settings.alertsConfig as SavedAlertsConfig | undefined;
@@ -558,6 +562,7 @@ export function ClientConfig() {
           projectConfig: {
             alertDelayMinutes: alertDelay,
             onlineTimeout,
+            language,
           },
         });
         applyCostSettings(stored);
@@ -809,6 +814,8 @@ export function ClientConfig() {
                 onAlertDelay={setAlertDelay}
                 onlineTimeout={onlineTimeout}
                 onOnlineTimeout={setOnlineTimeout}
+                language={language}
+                onLanguage={setLanguage}
               />
             ) : null}
 
@@ -1019,11 +1026,15 @@ function ProjectForm({
   onAlertDelay,
   onlineTimeout,
   onOnlineTimeout,
+  language,
+  onLanguage,
 }: {
   alertDelay: number;
   onAlertDelay: (v: number) => void;
   onlineTimeout: number;
   onOnlineTimeout: (v: number) => void;
+  language: string;
+  onLanguage: (v: string) => void;
 }) {
   // Màu giao diện là lựa chọn của trình duyệt đang dùng (chung với nút sáng/tối trên đầu trang), áp dụng ngay.
   const theme = useThemePreference();
@@ -1036,7 +1047,17 @@ function ProjectForm({
         <Field n={2} title="Thời gian xác định ngoại tuyến" hint="Quá số phút này không có dữ liệu thì coi là ngoại tuyến (tối thiểu 2 phút)">
           <Stepper value={onlineTimeout} min={2} onChange={onOnlineTimeout} />
         </Field>
-        <Field n={3} title="Màu sắc giao diện" hint="Lựa chọn chủ đề sáng hoặc tối để phù hợp với môi trường làm việc">
+        <Field n={3} title="Ngôn ngữ hệ thống" hint="Ngôn ngữ hiển thị trên toàn bộ giao diện quản trị">
+          <CustomSelect
+            value={language}
+            onChange={(e) => onLanguage(e.target.value)}
+            className="h-10 min-w-[180px] rounded-md border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
+          >
+            <option>Tiếng Việt</option>
+            <option>English</option>
+          </CustomSelect>
+        </Field>
+        <Field n={4} title="Màu sắc giao diện" hint="Lựa chọn chủ đề sáng hoặc tối để phù hợp với môi trường làm việc">
           <div className="inline-flex overflow-hidden rounded-md border border-line">
             {([["light", "Sáng"], ["dark", "Tối"], ["system", "Hệ thống"]] as const).map(([item, label]) => (
               <button
