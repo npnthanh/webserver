@@ -228,14 +228,13 @@ function placeEvents(entries: RegisterEntry[], events: MeterSwapEvent[], windowS
 /**
  * Ghép các khung chỉ số của MỘT điểm đo (đã sắp theo đoạn rồi theo thời gian) thành chuỗi liên tục.
  * `windowStart`: đầu cửa sổ truy vấn (UTC) — mốc thay trước đó không áp chỉ số ban đầu.
- * `tailAsGap`: phần từ số đọc cuối của đồng hồ cũ tới chỉ số chốt trong biên bản được để thành khoảng trống trước
- *   khung đầu của đồng hồ mới (nơi tính theo khung giờ sẽ xử lý như mất dữ liệu), thay vì dồn vào khung cuối của đồng hồ cũ.
+ * Phần từ số đọc cuối của đồng hồ cũ tới chỉ số chốt trong biên bản được để thành khoảng trống trước khung đầu của
+ * đồng hồ mới (nơi tính sản lượng xử lý như mất dữ liệu), không dồn vào khung cuối của đồng hồ cũ.
  */
 export function normalizeRegisterStream(
   entries: RegisterEntry[],
   events: MeterSwapEvent[],
   windowStart: string,
-  tailAsGap = false,
 ): { entries: NormalizedEntry[]; detected: DetectedReset[] } {
   const placements = placeEvents(entries, events, windowStart);
   const detected: DetectedReset[] = [];
@@ -255,11 +254,6 @@ export function normalizeRegisterStream(
       const startNew = initialIndex != null && initialIndex <= entry.first ? initialIndex : entry.first;
       if (previousRaw != null) {
         const endOld = finalIndex != null && finalIndex >= previousRaw ? finalIndex : previousRaw;
-        if (!tailAsGap) {
-          const previousOut = out[out.length - 1];
-          previousOut.vLast = endOld + offset;
-          previousOut.rLast = endOld;
-        }
         offset = endOld + offset - startNew;
       }
       rFirst = startNew;

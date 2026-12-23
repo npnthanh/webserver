@@ -21,7 +21,7 @@ export type DashPointMonth = {
   bands: DashBand[];
   /** Ngày "YYYY-MM-DD" → [sản lượng, tiền]. */
   days: Record<string, [number, number]>;
-  /** kWh theo cách tính của trang Khí nhà kính (chỉ số cuối − đầu từng ngày). */
+  /** kWh để tính khí nhà kính (điện: bằng sản lượng trong kỳ, như trang Khí nhà kính). */
   ghgKwh: number;
   params: Record<string, DashParam>;
 };

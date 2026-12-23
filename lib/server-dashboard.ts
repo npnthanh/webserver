@@ -117,13 +117,7 @@ function electricMonth(slots: GatewayEnergySlot[], config: SavedElectricityCostC
   result.amount = amount;
   result.cost = cost;
   result.bands = [...bands.values()];
-  const daily = new Map<string, { first: number; last: number }>();
-  for (const slot of [...slots].sort((a, b) => a.day.localeCompare(b.day) || a.hour - b.hour || a.minute - b.minute)) {
-    const entry = daily.get(slot.day);
-    if (entry) entry.last = registerToKwh(slot.lastWh);
-    else daily.set(slot.day, { first: registerToKwh(slot.firstWh), last: registerToKwh(slot.lastWh) });
-  }
-  for (const { first, last } of daily.values()) result.ghgKwh += Math.max(0, last - first);
+  result.ghgKwh = amount;
   return { result, power };
 }
 

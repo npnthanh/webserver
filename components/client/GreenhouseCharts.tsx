@@ -23,12 +23,8 @@ import {
   type GhgVariable,
   type ScopeId,
 } from "@/lib/ghg-sources";
-import {
-  hydrateMeterReadings,
-  loadMeterReadings,
-  type MeterReading,
-} from "@/lib/meter-readings";
-import { loadProjectGatewayDailyRange } from "@/lib/gateway-series";
+import { walkEnergySlots } from "@/lib/energy-slots";
+import { loadProjectGatewayDailyRange, loadProjectGatewayEnergySlots } from "@/lib/gateway-series";
 import { registerToKwh } from "@/lib/meter-parameters";
 import {
   formatAppNumber,
@@ -134,9 +130,8 @@ const ENTRY_YEARS = [2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030];
 
 export function GreenhouseCharts({ projectId = "default" }: { projectId?: string }) {
   const [rawSources, setRawSources] = useState<GhgEmissionSource[]>(() => loadGhgSources(projectId));
-  const [meterReadings, setMeterReadings] = useState<MeterReading[]>(() =>
-    loadMeterReadings(projectId),
-  );
+  /** kWh từng điểm đo theo cột của biểu đồ (vị trí cột → kWh), đúng kỳ đang chọn. */
+  const [meterKwhBuckets, setMeterKwhBuckets] = useState<Record<string, number[]>>({});
   const [meterKwhByPoint, setMeterKwhByPoint] = useState<Record<string, number>>({});
   const [selection, setSelection] = useState<Selection>({ kind: "all" });
   const [expandedScopes, setExpandedScopes] = useState<Record<ScopeId, boolean>>({
@@ -170,15 +165,11 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
 
   useEffect(() => {
     const syncSources = () => setRawSources(loadGhgSources(projectId));
-    const syncReadings = () => setMeterReadings(loadMeterReadings(projectId));
     void hydrateFactorGroups();
     void hydrateGhgSources(projectId).then(setRawSources);
-    void hydrateMeterReadings(projectId).then(setMeterReadings);
     window.addEventListener("ems-ghg-sources-changed", syncSources);
-    window.addEventListener("ems-meter-readings-changed", syncReadings);
     return () => {
       window.removeEventListener("ems-ghg-sources-changed", syncSources);
-      window.removeEventListener("ems-meter-readings-changed", syncReadings);
     };
   }, [projectId]);
 
@@ -217,18 +208,45 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
   useEffect(() => {
     let active = true;
     const span = timeFilterSpan(effectiveTimeFilter);
+    const len = getTimeFilterPeriods(effectiveTimeFilter).length || 1;
+    const dayIndex = (day: string) => {
+      if (effectiveTimeFilter.mode !== "custom_date") return periodIndexForInstant(effectiveTimeFilter, `${day}T00:00:00`, len);
+      const index = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${span.from}T00:00:00Z`)) / 86_400_000);
+      return index < len ? index : -1;
+    };
     const load = () => {
+      // Kỳ ngắn (cột 30 phút): lấy theo khung giờ; kỳ dài: gom từ số liệu từng ngày bên dưới.
+      if (span.hourly) {
+        void loadProjectGatewayEnergySlots(projectId, span.from, span.to).then(({ slots }) => {
+          if (!active) return;
+          const buckets: Record<string, number[]> = {};
+          for (const id of new Set(slots.map((slot) => slot.meterPointId))) {
+            const list = (buckets[id] = Array<number>(len).fill(0));
+            walkEnergySlots(slots.filter((slot) => slot.meterPointId === id), () => "all", {
+              energy: (at, kwh) => {
+                const index = periodIndexForInstant(effectiveTimeFilter, at, len);
+                if (index >= 0) list[index] += kwh;
+              },
+            });
+          }
+          setMeterKwhBuckets(buckets);
+        });
+      }
       void loadProjectGatewayDailyRange(projectId, span.from, span.to).then((summary) => {
         if (!active) return;
         const map: Record<string, number> = {};
+        const buckets: Record<string, number[]> = {};
         for (const row of summary.days) {
           const firstKwh = registerToKwh(Number(row.firstWh));
           const lastKwh = registerToKwh(Number(row.lastWh));
           if (!Number.isFinite(firstKwh) || !Number.isFinite(lastKwh)) continue;
           const consumed = Math.max(0, lastKwh - firstKwh);
           map[row.meterPointId] = (map[row.meterPointId] ?? 0) + consumed;
+          const index = dayIndex(row.day);
+          if (index >= 0) (buckets[row.meterPointId] ??= Array<number>(len).fill(0))[index] += consumed;
         }
         setMeterKwhByPoint(map);
+        if (!span.hourly) setMeterKwhBuckets(buckets);
       });
     };
     load();
@@ -334,19 +352,12 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
     if (meterSources.length > 0) {
       for (const src of meterSources) {
         const buckets = bucketOf(src.id);
-        const factor = Number.isFinite(src.factorValue) ? src.factorValue : 0;
-        const mul = (src.multipliers ?? []).reduce(
-          (acc, m) => acc * (Number.isFinite(m.value) ? m.value : 1),
-          1,
-        );
-        for (const reading of meterReadings) {
-          if (src.meterPointId && reading.meterPointId !== src.meterPointId) continue;
-          if (!src.meterPointId && reading.utility !== "Điện") continue;
-          const idx = periodIndexForInstant(effectiveTimeFilter, reading.recordedAt, len);
-          if (idx >= 0 && idx < len) {
-            buckets[idx] += (reading.value * factor * mul) / 1000;
-          }
-        }
+        // Chia số tấn cả kỳ theo điện năng từng cột, để tổng các cột bằng đúng số tấn trong bảng.
+        const kwhTotal = meterKwhByPoint[src.meterPointId ?? ""] ?? 0;
+        if (kwhTotal <= 0) continue;
+        (meterKwhBuckets[src.meterPointId ?? ""] ?? []).forEach((kwh, idx) => {
+          if (idx < len) buckets[idx] += (src.tons * kwh) / kwhTotal;
+        });
       }
     }
 
@@ -394,7 +405,7 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
         parts,
       };
     });
-  }, [selectedRows, selection.kind, effectiveTimeFilter, meterReadings, activeYearAndMonth.year]);
+  }, [selectedRows, selection.kind, effectiveTimeFilter, meterKwhByPoint, meterKwhBuckets, activeYearAndMonth.year]);
 
   const totalSelectedTons = useMemo(
     () => selectedRows.reduce((s, r) => s + r.tons, 0),

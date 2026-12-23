@@ -21,6 +21,15 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.18.3",
+    date: "2026-12-23",
+    changes: [
+      fix("Khí nhà kính, Trang chủ dự án và báo cáo kiểm kê Word: phát thải từ điện tính cả phần điện năng dùng trong lúc mất kết nối qua đêm, khớp với trang Biểu đồ và Chi phí."),
+      fix("Báo cáo phát thải: nguồn lấy từ đồng hồ đo hiện đúng số tấn và điện năng của chính đồng hồ đó, không còn ra 0; tổng phát thải ở báo cáo tổng hợp cũng tính đủ các nguồn này."),
+      fix("Khí nhà kính: biểu đồ cột theo thời gian hiện được nguồn lấy từ đồng hồ đo."),
+    ],
+  },
+  {
     version: "2.18.2",
     date: "2026-12-23",
     changes: [

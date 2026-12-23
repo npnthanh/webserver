@@ -3101,8 +3101,6 @@ async function loadProjectEnergyStreams(
   projectId: string,
   bounds: { start: string; end: string },
   mode: EnergyMode,
-  /** Kèm vài khung ngay trước kỳ (trả riêng ở `before`). */
-  withBefore = false,
 ) {
   const segments = await loadProjectMeterSegments(projectId);
   const useRollup = await isRollupReady();
@@ -3161,7 +3159,7 @@ async function loadProjectEnergyStreams(
     }
     entries.sort((a, b) => a.segment - b.segment || a.at.localeCompare(b.at));
     const lead =
-      withBefore && entries.length ? await energyEntriesBefore(pointSegments, bounds.start, useRollup, mode) : [];
+      entries.length ? await energyEntriesBefore(pointSegments, bounds.start, useRollup, mode) : [];
 
     const events: MeterSwapEvent[] = [];
     for (let index = 1; index < pointSegments.length; index++) {
@@ -3190,7 +3188,7 @@ async function loadProjectEnergyStreams(
     }
 
     // Ghép chung với các khung trước kỳ để lần thay đồng hồ / reset nằm giữa hai bên vẫn được nối đúng.
-    const stream = normalizeRegisterStream([...lead, ...entries], events, lead[0]?.at ?? bounds.start, mode !== "day");
+    const stream = normalizeRegisterStream([...lead, ...entries], events, lead[0]?.at ?? bounds.start);
     const normalized = {
       before: stream.entries.slice(0, lead.length),
       entries: stream.entries.slice(lead.length),
@@ -3235,15 +3233,17 @@ async function queryProjectGatewayDaily(
   const { points, latest } = await loadProjectEnergyStreams(id, bounds, "day");
   const days: GatewayDailyEnergy[] = [];
   for (const point of points) {
+    // Chỉ số đầu ngày nối tiếp chỉ số cuối cùng trước đó (ngày trước / trước kỳ), để phần điện năng dồn lại qua nửa đêm
+    // hoặc sau khi mất kết nối được tính vào ngày có số liệu trở lại, như cách tính theo khung giờ.
+    let previous: number | null = null;
+    for (const [, group] of aggregateNormalized(point.before)) previous = Math.max(group.lastWh, group.firstWh);
     for (const [day, group] of aggregateNormalized(point.entries)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-      days.push({
-        meterPointId: point.pointId,
-        day,
-        firstWh: group.firstWh,
-        // Chỉ số đã nối liên tục qua các lần thay đồng hồ; phần tụt chưa đủ căn cứ (nhiễu) không tính âm.
-        lastWh: Math.max(group.lastWh, group.firstWh),
-      });
+      // Chỉ số đã nối liên tục qua các lần thay đồng hồ; phần tụt chưa đủ căn cứ (nhiễu) không tính âm.
+      const lastWh = Math.max(group.lastWh, group.firstWh);
+      const firstWh: number = previous != null && previous <= lastWh ? previous : group.firstWh;
+      days.push({ meterPointId: point.pointId, day, firstWh, lastWh });
+      previous = lastWh;
     }
   }
   days.sort((a, b) => a.day.localeCompare(b.day));
@@ -3319,7 +3319,7 @@ export async function getProjectGatewayEnergySlots(
   const cached = getCachedQuery<GatewayEnergySlotSummary>(cacheKey);
   if (cached) return cached;
 
-  const { points, latest, swaps } = await loadProjectEnergyStreams(id, bounds, slotMinutes, true);
+  const { points, latest, swaps } = await loadProjectEnergyStreams(id, bounds, slotMinutes);
   const slots: GatewayEnergySlot[] = [];
   const toSlots = (pointId: string, entries: NormalizedEntry[]) => {
     const out: GatewayEnergySlot[] = [];

@@ -58,6 +58,7 @@ import {
 } from "@/lib/gateway-series";
 import {
   computeManualTons,
+  computeMeterSourceTons,
   hydrateGhgSources,
   scopeLabel,
   type GhgEmissionSource,
@@ -988,6 +989,18 @@ export function ClientReports({
             : { label: `Chi phí ${meta.label}`, value: `${formatVnd(value)} VNĐ` },
         );
     const alertCfg = normalizeAlertConfig(userAlertSettings);
+    // Nguồn phát thải lấy từ điểm đo: tính từ điện năng của chính điểm đo đó trong kỳ báo cáo (như trang Khí nhà kính).
+    const ghgKwhByPoint: Record<string, number> = {};
+    if (reportId === "overview" || reportId === "ghg") {
+      for (const id of new Set(ghgSources.map((src) => (src.method === "meter" ? src.meterPointId : undefined)))) {
+        if (!id) continue;
+        let kwh = 0;
+        walkEnergySlots(slots.filter((slot) => slot.meterPointId === id), () => "all", { energy: (_at, value) => (kwh += value) });
+        ghgKwhByPoint[id] = kwh;
+      }
+    }
+    const sourceTons = (src: GhgEmissionSource) =>
+      computeMeterSourceTons(src, ghgKwhByPoint) ?? computeManualTons(src) ?? src.tons ?? 0;
 
     if (reportId === "overview") {
       const summaryRows: Record<string, { display: string; raw: ExcelCellValue }>[] =
@@ -1026,7 +1039,7 @@ export function ClientReports({
           {
             label: "Tổng phát thải GHG",
             value: `${formatNum(
-              ghgSources.reduce((s, g) => s + (computeManualTons(g) ?? g.tons ?? 0), 0) ||
+              ghgSources.reduce((s, g) => s + sourceTons(g), 0) ||
                 grandTotalKwh * 0.0006592,
               3,
             )} tCO₂e`,
@@ -1218,12 +1231,12 @@ export function ClientReports({
 
     if (reportId === "ghg") {
       const totalTons = ghgSources.reduce(
-        (sum, src) => sum + (computeManualTons(src) ?? src.tons ?? 0),
+        (sum, src) => sum + sourceTons(src),
         0,
       );
       const rows: Record<string, { display: string; raw: ExcelCellValue }>[] = ghgSources.map(
         (src) => {
-          const tons = computeManualTons(src) ?? src.tons ?? 0;
+          const tons = sourceTons(src);
           const share = totalTons > 0 ? (tons / totalTons) * 100 : 0;
           const methodLabel =
             src.method === "meter"
@@ -1232,9 +1245,9 @@ export function ClientReports({
                 ? "Nhập thủ công"
                 : "Tệp dữ liệu";
           const activityText =
-            src.method === "manual"
-              ? `${src.manualValue ?? 0} ${src.manualUnit ?? ""}`.trim()
-              : `${formatNum(grandTotalKwh, 3)} kWh`;
+            src.method === "meter"
+              ? `${formatNum(ghgKwhByPoint[src.meterPointId ?? ""] ?? 0, 3)} kWh`
+              : `${src.manualValue ?? 0} ${src.manualUnit ?? ""}`.trim();
           const factorText =
             src.factorId && !src.factorId.startsWith("none:")
               ? `${src.factorId.split(":")[1] ?? "EF"} = ${src.factorValue}`
@@ -1260,13 +1273,13 @@ export function ClientReports({
 
       const s1 = ghgSources
         .filter((s) => s.scope === 1)
-        .reduce((sum, s) => sum + (computeManualTons(s) ?? s.tons ?? 0), 0);
+        .reduce((sum, s) => sum + sourceTons(s), 0);
       const s2 = ghgSources
         .filter((s) => s.scope === 2)
-        .reduce((sum, s) => sum + (computeManualTons(s) ?? s.tons ?? 0), 0);
+        .reduce((sum, s) => sum + sourceTons(s), 0);
       const s3 = ghgSources
         .filter((s) => s.scope === 3)
-        .reduce((sum, s) => sum + (computeManualTons(s) ?? s.tons ?? 0), 0);
+        .reduce((sum, s) => sum + sourceTons(s), 0);
 
       return {
         kpis: [
@@ -1472,6 +1485,7 @@ export function ClientReports({
     comparisonBaseline,
     ghgSources,
     meterCalculations,
+    slots,
     periodLabel,
     reportId,
     userAlertSettings,
