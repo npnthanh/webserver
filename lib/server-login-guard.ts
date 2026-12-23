@@ -402,6 +402,21 @@ export async function reserveAttempt(context: GuardContext): Promise<GuardResult
 }
 
 /**
+ * Chạy một lệnh ghi lẻ; đụng khoá với lượt đăng nhập khác (deadlock) thì database đã huỷ đúng lệnh này nên chạy lại an toàn.
+ */
+async function executeRetrying(sql: string, params: (string | number)[]) {
+  for (let tries = 1; ; tries += 1) {
+    try {
+      await emsDb.execute(sql, params);
+      return;
+    } catch (error) {
+      if (tries >= 6 || (error as { code?: string }).code !== "ER_LOCK_DEADLOCK") throw error;
+      await new Promise((resolve) => setTimeout(resolve, tries * 10 + Math.random() * 20));
+    }
+  }
+}
+
+/**
  * Đăng nhập đúng: xoá bộ đếm của tài khoản + nơi đăng nhập, hoàn lại lượt đã ghi ở các lớp khác.
  * Tên đăng nhập khớp nhiều tài khoản: chỉ xoá bộ đếm của tài khoản vừa vào được (`accountKey`), các tài khoản kia
  * chỉ được hoàn lượt này, để người có tài khoản trùng tên không xoá được bộ đếm của tài khoản khác.
@@ -412,16 +427,16 @@ export async function releaseAttempt(result: GuardResult, accountKey: string | n
   for (const item of result.reserved) {
     memoryBlocks.delete(item.hash);
     if (item.kind === "pair" && item.accountKey === accountKey) {
-      await emsDb.execute("DELETE FROM login_attempts WHERE key_hash = ?", [item.hash]);
+      await executeRetrying("DELETE FROM login_attempts WHERE key_hash = ?", [item.hash]);
     } else if (item.blockedByThis) {
-      await emsDb.execute("UPDATE login_attempts SET fails = ?, level = ?, blocked_until = 0 WHERE key_hash = ?", [
+      await executeRetrying("UPDATE login_attempts SET fails = ?, level = ?, blocked_until = 0 WHERE key_hash = ?", [
         item.before.fails,
         item.before.level,
         item.hash,
       ]);
     } else {
       // Chỉ trừ lượt này, không về 0: có một tài khoản đúng không xoá được dấu vết dò các tài khoản khác.
-      await emsDb.execute("UPDATE login_attempts SET fails = GREATEST(fails - 1, 0) WHERE key_hash = ?", [item.hash]);
+      await executeRetrying("UPDATE login_attempts SET fails = GREATEST(fails - 1, 0) WHERE key_hash = ?", [item.hash]);
     }
   }
 }

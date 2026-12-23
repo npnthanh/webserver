@@ -21,6 +21,14 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.18.4",
+    date: "2026-12-23",
+    changes: [
+      fix("Báo cáo phát thải và báo cáo tổng hợp: nguồn nhập số liệu lấy theo đúng kỳ báo cáo (tháng, năm); kỳ không trọn tháng thì chia đều theo số ngày và có ghi chú."),
+      fix("Đăng nhập: nhiều người đăng nhập cùng một lúc không còn bị báo \"Không thể đăng nhập lúc này\"."),
+    ],
+  },
+  {
     version: "2.18.3",
     date: "2026-12-23",
     changes: [

@@ -57,9 +57,9 @@ import {
   type ProjectGatewaySample,
 } from "@/lib/gateway-series";
 import {
-  computeManualTons,
   computeMeterSourceTons,
   hydrateGhgSources,
+  manualSourceInRange,
   scopeLabel,
   type GhgEmissionSource,
 } from "@/lib/ghg-sources";
@@ -999,8 +999,10 @@ export function ClientReports({
         ghgKwhByPoint[id] = kwh;
       }
     }
-    const sourceTons = (src: GhgEmissionSource) =>
-      computeMeterSourceTons(src, ghgKwhByPoint) ?? computeManualTons(src) ?? src.tons ?? 0;
+    // Nguồn nhập số liệu: theo đúng các tháng của kỳ báo cáo.
+    const reportSpan = timeFilterSpan(timeFilter);
+    const manualOf = (src: GhgEmissionSource) => manualSourceInRange(src, reportSpan.from, reportSpan.to);
+    const sourceTons = (src: GhgEmissionSource) => computeMeterSourceTons(src, ghgKwhByPoint) ?? manualOf(src).tons;
 
     if (reportId === "overview") {
       const summaryRows: Record<string, { display: string; raw: ExcelCellValue }>[] =
@@ -1244,10 +1246,13 @@ export function ClientReports({
               : src.method === "manual"
                 ? "Nhập thủ công"
                 : "Tệp dữ liệu";
+          const manual = manualOf(src);
           const activityText =
             src.method === "meter"
               ? `${formatNum(ghgKwhByPoint[src.meterPointId ?? ""] ?? 0, 3)} kWh`
-              : `${src.manualValue ?? 0} ${src.manualUnit ?? ""}`.trim();
+              : [formatNum(manual.activity, 3), src.manualUnit, manual.partial ? "(chia đều theo ngày)" : ""]
+                  .filter(Boolean)
+                  .join(" ");
           const factorText =
             src.factorId && !src.factorId.startsWith("none:")
               ? `${src.factorId.split(":")[1] ?? "EF"} = ${src.factorValue}`
@@ -1486,6 +1491,7 @@ export function ClientReports({
     ghgSources,
     meterCalculations,
     slots,
+    timeFilter,
     periodLabel,
     reportId,
     userAlertSettings,

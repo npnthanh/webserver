@@ -485,6 +485,37 @@ export function computeSourceMonthTons(source: GhgEmissionSource, year: number, 
   return computeVarsTons(source, getSourceMonthVars(source, year, month));
 }
 
+/**
+ * Số liệu và tấn CO₂e của nguồn nhập số liệu trong khoảng ngày `from`..`to` (YYYY-MM-DD, gồm cả hai đầu).
+ * Số liệu chỉ nhập theo tháng: tháng nằm trọn trong kỳ lấy đủ, tháng chỉ có một phần thì chia đều theo số ngày
+ * (`partial` = true), nên cộng các ngày vẫn bằng đúng số của tháng.
+ */
+export function manualSourceInRange(source: GhgEmissionSource, from: string, to: string) {
+  const result = { activity: 0, tons: 0, partial: false };
+  const DAY = 86_400_000;
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`) + DAY;
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return result;
+  let [year, month] = from.split("-").map(Number);
+  for (;;) {
+    const monthStart = Date.UTC(year, month - 1, 1);
+    if (monthStart >= end) break;
+    const monthEnd = Date.UTC(year, month, 1);
+    const share = (Math.min(end, monthEnd) - Math.max(start, monthStart)) / (monthEnd - monthStart);
+    const activity = getSourceMonthActivity(source, year, month);
+    const tons = computeSourceMonthTons(source, year, month);
+    result.activity += activity * share;
+    result.tons += tons * share;
+    if (share < 1 && (activity > 0 || tons > 0)) result.partial = true;
+    month += 1;
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+  }
+  return result;
+}
+
 export function computeMeterSourceTons(
   source: Pick<
     GhgEmissionSource,
