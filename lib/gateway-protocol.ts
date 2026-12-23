@@ -7,6 +7,7 @@ export const CLOCK_SKEW_MS = 20_000;
 export const INTERNET_LABEL: Record<string, string> = {
   W: "Wifi",
   S: "SIM",
+  U: "Chưa xác định",
 };
 
 export const METER_TYPE_LABEL: Record<string, string> = {
@@ -58,7 +59,8 @@ export type PacketNumber = string | number;
 
 export type NormalizedPacket = {
   protocolVersion: string;
-  internet: "W" | "S";
+  /** IT: 1 = Wifi (W), 2 = SIM (S), 0 = gateway chưa xác định (U, thường ở bản tin đầu sau khi bật nguồn). */
+  internet: "W" | "S" | "U";
   packetNumber: PacketNumber;
   gatewayId: string;
   gatewayTemperature: string | null;
@@ -404,10 +406,11 @@ function parseVersion(value: unknown) {
   return null;
 }
 
-function parseInternet(value: unknown): "W" | "S" | null {
+function parseInternet(value: unknown): "W" | "S" | "U" | null {
   const text = String(value ?? "").trim().toLowerCase();
   if (text === "w" || text === "wifi" || text === "1") return "W";
   if (text === "s" || text === "sim" || text === "2") return "S";
+  if (text === "0") return "U";
   return null;
 }
 

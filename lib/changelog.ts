@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.19.2",
+    date: "2026-12-23",
+    changes: [
+      fix("Gateway: bản tin có loại kết nối chưa xác định (IT = 0) được nhận và lưu số liệu bình thường, không còn báo lỗi định dạng."),
+    ],
+  },
+  {
     version: "2.19.1",
     date: "2026-12-23",
     changes: [
