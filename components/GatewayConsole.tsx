@@ -126,7 +126,7 @@ export function GatewayConsole() {
     if (!options?.silent) setState((current) => ({ ...current, loading: true, error: "" }));
     try {
       const { page, size } = rejectPaging.current;
-      const response = await fetch(`/api/gateway/console?rejects=1&rejectsPage=${page}&rejectsSize=${size}`, {
+      const response = await fetch(`/api/gateway/console?view=devices&rejects=1&rejectsPage=${page}&rejectsSize=${size}`, {
         cache: "no-store",
       });
       const payload = (await response.json()) as GatewayConsoleData & { error?: string };
@@ -156,7 +156,7 @@ export function GatewayConsole() {
     let message = "";
     try {
       const { page, size } = rejectPaging.current;
-      const response = await fetch(`/api/gateway/console?rejects=1&rejectsPage=${page}&rejectsSize=${size}`, {
+      const response = await fetch(`/api/gateway/console?view=devices&rejects=1&rejectsPage=${page}&rejectsSize=${size}`, {
         cache: "no-store",
       });
       const payload = (await response.json()) as GatewayConsoleData & { error?: string };

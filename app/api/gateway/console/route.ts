@@ -39,20 +39,22 @@ export async function GET(request: NextRequest) {
     }
     const access = await authorizeGatewayConsole(request.headers);
     if ("response" in access) return access.response;
-    const data = await getGatewayConsole({
+    // Trang Gateway (view=devices) không hiện gói tin / nhật ký: khỏi đếm và gửi kèm, trang mở nhanh hơn nhiều.
+    const dataPromise = getGatewayConsole({
+      devicesOnly: request.nextUrl.searchParams.get("view") === "devices",
       from: isoParam(request.nextUrl.searchParams.get("from")),
       to: isoParam(request.nextUrl.searchParams.get("to")),
       gatewayId: request.nextUrl.searchParams.get("gatewayId")?.trim() || undefined,
     });
-    const mac = await getMacSettings();
     // Vùng bản tin lỗi: chỉ trang Gateway xin (rejects=1), người có quyền xem nhật ký gateway.
-    const rejects =
+    const rejectsPromise =
       access.packets && request.nextUrl.searchParams.get("rejects") === "1"
-        ? await getRejectSummary({
+        ? getRejectSummary({
             page: Number(request.nextUrl.searchParams.get("rejectsPage")) || 1,
             size: Number(request.nextUrl.searchParams.get("rejectsSize")) || 20,
           })
         : undefined;
+    const [data, mac, rejects] = await Promise.all([dataPromise, getMacSettings(), rejectsPromise]);
     return Response.json({
       rejects,
       ...data,

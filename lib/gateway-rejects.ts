@@ -44,9 +44,21 @@ function ensureSchema() {
         raw_text TEXT NOT NULL,
         row_bytes INT UNSIGNED NOT NULL,
         PRIMARY KEY (id),
-        KEY idx_gateway_rejects_received (received_at)
+        KEY idx_gateway_rejects_received (received_at),
+        KEY idx_gateway_rejects_size (disposition, row_bytes)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
     );
+    // Bảng tạo từ bản cũ: thêm chỉ mục để cộng dung lượng / đếm theo lý do mà không phải đọc nội dung bản tin.
+    // Chạy nền, không chờ: gateway vẫn nhận ACK ngay trong lúc tạo chỉ mục.
+    const indexed = await queryRows<RowDataPacket>(
+      `SELECT 1 AS ok FROM information_schema.statistics
+        WHERE table_schema = DATABASE() AND table_name = 'gateway_rejects' AND index_name = 'idx_gateway_rejects_size' LIMIT 1`,
+    );
+    if (!indexed.length) {
+      void emsDb
+        .query("ALTER TABLE gateway_rejects ADD INDEX idx_gateway_rejects_size (disposition, row_bytes)")
+        .catch((error) => console.error("[gateway-rejects] chưa thêm được chỉ mục", error));
+    }
   })().catch((error) => {
     schemaReady = null;
     throw error;
@@ -203,15 +215,18 @@ export async function getRejectSummary(options: { page?: number; size?: number }
   const size = Math.max(1, Math.min(100, Math.trunc(options.size ?? 20) || 20));
   await ensureSchema();
   const capBytes = (await getRejectCapMb()) * 1024 * 1024;
-  const [[stat], groups] = await Promise.all([
+  // Hai truy vấn này chỉ đọc chỉ mục, không đọc nội dung bản tin (bảng có thể tới vài GB).
+  const [groups, [first]] = await Promise.all([
     queryRows<RowDataPacket>(
-      `SELECT COALESCE(SUM(row_bytes), 0) AS total, COUNT(*) AS n,
-              DATE_FORMAT(MIN(received_at), '%Y-%m-%dT%H:%i:%s.%fZ') AS oldest
-         FROM gateway_rejects`,
+      "SELECT disposition, COUNT(*) AS n, SUM(row_bytes) AS bytes FROM gateway_rejects GROUP BY disposition",
     ),
-    queryRows<RowDataPacket>("SELECT disposition, COUNT(*) AS n FROM gateway_rejects GROUP BY disposition"),
+    queryRows<RowDataPacket>(
+      "SELECT DATE_FORMAT(MIN(received_at), '%Y-%m-%dT%H:%i:%s.%fZ') AS oldest FROM gateway_rejects",
+    ),
   ]);
-  const viewable = Math.min(Number(stat?.n ?? 0), REJECT_VIEW_LIMIT);
+  const count = groups.reduce((sum, row) => sum + Number(row.n), 0);
+  const usedBytes = groups.reduce((sum, row) => sum + Number(row.bytes ?? 0), 0);
+  const viewable = Math.min(count, REJECT_VIEW_LIMIT);
   // Kẹp trang theo số bản tin thực có để không trả về trang rỗng.
   const maxPage = Math.max(1, Math.ceil(viewable / size));
   const page = Math.max(1, Math.min(maxPage, Math.trunc(options.page ?? 1) || 1));
@@ -223,10 +238,10 @@ export async function getRejectSummary(options: { page?: number; size?: number }
   );
   const iso = (value: unknown) => (value ? String(value).replace(/(\.\d{3})\d*Z$/, "$1Z") : null);
   return {
-    usedBytes: Number(stat?.total ?? 0),
+    usedBytes,
     capBytes,
-    count: Number(stat?.n ?? 0),
-    oldestAt: iso(stat?.oldest),
+    count,
+    oldestAt: iso(first?.oldest),
     byDisposition: Object.fromEntries(groups.map((row) => [String(row.disposition), Number(row.n)])),
     viewable,
     page,

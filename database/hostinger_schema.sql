@@ -1233,7 +1233,8 @@ CREATE TABLE IF NOT EXISTS gateway_rejects (
   raw_text TEXT NOT NULL,
   row_bytes INT UNSIGNED NOT NULL,
   PRIMARY KEY (id),
-  KEY idx_gateway_rejects_received (received_at)
+  KEY idx_gateway_rejects_received (received_at),
+  KEY idx_gateway_rejects_size (disposition, row_bytes)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

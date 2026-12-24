@@ -1415,7 +1415,13 @@ async function syncFromUpstreamGateway() {
   return upstreamSyncInFlight;
 }
 
-export async function getGatewayConsole(input: { from?: string; to?: string; gatewayId?: string }): Promise<GatewayConsole> {
+export async function getGatewayConsole(input: {
+  from?: string;
+  to?: string;
+  gatewayId?: string;
+  /** Chỉ lấy danh sách gateway và đồng hồ đang đọc; bỏ gói tin, cảnh báo, nhật ký, thống kê (bảng lớn). */
+  devicesOnly?: boolean;
+}): Promise<GatewayConsole> {
   await ensureGatewaySchema();
   void syncFromUpstreamGateway();
   const filters = ["1=1"];
@@ -1455,12 +1461,14 @@ export async function getGatewayConsole(input: { from?: string; to?: string; gat
       console.error("Gateway console query failed:", err);
       return [] as T[];
     });
+  const heavyQuery = (sql: string, queryParams: unknown[] = []) =>
+    input.devicesOnly ? Promise.resolve([] as RowDataPacket[]) : safeQuery<RowDataPacket>(sql, queryParams);
 
   const meterSince = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString().slice(0, 19).replace("T", " ");
   const [gateways, statsRows, packets, alarmCountRows, alarms, logCountRows, logs, thresholds, meterRows] =
     await Promise.all([
       safeQuery<RowDataPacket>("SELECT * FROM gateway_devices ORDER BY gateway_id"),
-      safeQuery<RowDataPacket>(
+      heavyQuery(
         `SELECT COUNT(*) AS total,
                 SUM(internet = 'W') AS wifi,
                 SUM(internet = 'S') AS sim,
@@ -1471,17 +1479,17 @@ export async function getGatewayConsole(input: { from?: string; to?: string; gat
            FROM gateway_packets WHERE ${where}`,
         params,
       ),
-      safeQuery<RowDataPacket>(
+      heavyQuery(
         `SELECT * FROM gateway_packets WHERE ${where} ORDER BY id DESC LIMIT 100`,
         params,
       ),
-      safeQuery<RowDataPacket>(`SELECT COUNT(*) AS total FROM gateway_alarms WHERE ${alarmWhere}`, alarmParams),
-      safeQuery<RowDataPacket>(
+      heavyQuery(`SELECT COUNT(*) AS total FROM gateway_alarms WHERE ${alarmWhere}`, alarmParams),
+      heavyQuery(
         `SELECT * FROM gateway_alarms WHERE ${alarmWhere} ORDER BY id DESC LIMIT 200`,
         alarmParams,
       ),
-      safeQuery<RowDataPacket>(`SELECT COUNT(*) AS total FROM gateway_logs WHERE ${where}`, params),
-      safeQuery<RowDataPacket>(
+      heavyQuery(`SELECT COUNT(*) AS total FROM gateway_logs WHERE ${where}`, params),
+      heavyQuery(
         `SELECT * FROM gateway_logs WHERE ${where} ORDER BY id DESC LIMIT 100`,
         params,
       ),
@@ -1546,7 +1554,7 @@ export async function getGatewayConsole(input: { from?: string; to?: string; gat
   const isFiltered = Boolean(input.from || input.to || input.gatewayId);
   const packetViews = packets.length
     ? packets.map(mapPacket)
-    : !isFiltered && Array.isArray(cachedUpstreamConsole?.packets)
+    : !input.devicesOnly && !isFiltered && Array.isArray(cachedUpstreamConsole?.packets)
       ? cachedUpstreamConsole.packets.slice(0, 100)
       : [];
   const parameters = new Set<string>();
