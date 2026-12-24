@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_BAR, KPI_HUE, KPI_NUMBER } from "@/components/ui/surfaces";
 import Link from "next/link";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { useChartSize } from "@/components/client/useChartSize";
@@ -41,16 +42,7 @@ const TONE: Record<Tone, string> = {
 };
 const CARD = "rounded-card border border-line/70 bg-surface shadow-card";
 
-/** Màu thẻ chỉ số: quầng sáng góc phải, vạch đứng và ô biểu tượng. Màu theo ý nghĩa chỉ số, không theo thứ tự thẻ. */
-const CARD_TONE = {
-  info: { glow: "from-info-soft", bar: "bg-info", chip: "bg-info-soft text-info" },
-  caution: { glow: "from-caution-soft", bar: "bg-caution-bar", chip: "bg-caution-soft text-caution" },
-  violet: { glow: "from-nav-admin-soft", bar: "bg-nav-admin", chip: "bg-nav-admin-soft text-nav-admin" },
-  ok: { glow: "from-ok-soft", bar: "bg-ok-bar", chip: "bg-ok-soft text-ok" },
-  bad: { glow: "from-bad-soft", bar: "bg-bad", chip: "bg-bad-soft text-bad" },
-};
-
-function cardStyle(card: DashCard): { tone: keyof typeof CARD_TONE; icon: string } {
+function cardStyle(card: DashCard): { tone: keyof typeof KPI_HUE; icon: string } {
   if (card.source.kind === "raw") return { tone: "violet", icon: "gauge" };
   const id = card.source.id;
   if (id.startsWith("cost") || id === "avg_price") return { tone: "info", icon: "money" };
@@ -91,9 +83,8 @@ export function DashboardView({
   const bigCount = config.cards.length >= 5 ? 2 : 0;
   const kpi = (card: DashCard, big: boolean) => {
     const { tone, icon } = cardStyle(card);
-    const t = CARD_TONE[tone];
     const chip = (className: string) => (
-      <span aria-hidden className={`h-12 w-12 shrink-0 items-center justify-center rounded-xl ${t.chip} ${className}`}>
+      <span aria-hidden className={`h-12 w-12 shrink-0 items-center justify-center rounded-xl kpi-chip ${className}`}>
         <CardIcon name={icon} className="h-6 w-6" />
       </span>
     );
@@ -102,15 +93,15 @@ export function DashboardView({
         key={card.id}
         id={`card:${card.id}`}
         edit={edit}
-        className={`flex min-w-0 gap-3 bg-radial-[circle_at_top_right] ${t.glow} to-surface to-65% ${
+        className={`flex min-w-0 gap-3 kpi-tile ${KPI_HUE[tone]} ${
           big ? "items-start p-5 sm:gap-3.5 sm:p-6" : "items-start justify-between p-3.5 max-sm:last:odd:col-span-2 sm:px-5 sm:py-[18px]"
         }`}
       >
         <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
-          <span aria-hidden className={`mt-1 w-1 shrink-0 rounded-full ${big ? "h-11" : "h-10"} ${t.bar}`} />
+          <span aria-hidden className={`mt-1 ${big ? "h-12" : "h-11"} ${KPI_BAR}`} />
           {big ? chip("flex") : null}
           <div className="min-w-0">
-            <p className={`font-medium text-ink-2 ${big ? "text-sm" : "text-[13px] leading-[18px]"}`}>{card.title || "Chưa đặt tên"}</p>
+            <p className={`font-semibold text-ink ${big ? "text-[15px]" : "text-[13px] leading-[18px] sm:text-sm"}`}>{card.title || "Chưa đặt tên"}</p>
             {context ? <CardValue {...evalCard(context, card)} big={big} /> : <Skeleton className="mt-1.5 h-8 w-28" />}
           </div>
         </div>
@@ -232,8 +223,8 @@ function CardValue({ text, unit, chips, big }: { text: string; unit: string; chi
     <>
       <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
         <span
-          className={`font-semibold tracking-[-0.02em] break-words text-ink tabular-nums ${
-            big ? "text-[32px] leading-10 sm:text-4xl sm:leading-11" : "text-xl leading-7 sm:text-2xl sm:leading-8"
+          className={`break-words ${KPI_NUMBER} ${
+            big ? "text-[38px] leading-11 sm:text-[44px] sm:leading-[50px]" : "text-[26px] leading-8 sm:text-[30px] sm:leading-9"
           }`}
         >
           {text}

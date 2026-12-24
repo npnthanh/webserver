@@ -103,12 +103,18 @@ export function StatusPill({ tone, dot = true, children }: { tone: PillTone; dot
   );
 }
 
-const TILE = {
-  brand: { glow: "from-ok-soft", bar: "bg-brand", chip: "bg-ok-soft text-ok" },
-  info: { glow: "from-info-soft", bar: "bg-info", chip: "bg-info-soft text-info" },
-  caution: { glow: "from-caution-soft", bar: "bg-caution-bar", chip: "bg-caution-soft text-caution" },
-  violet: { glow: "from-nav-admin-soft", bar: "bg-nav-admin", chip: "bg-nav-admin-soft text-nav-admin" },
+/** Màu thẻ số liệu tổng quan, dùng chung mọi trang: đi cùng `kpi-tile` (nền), `kpi-chip` (ô biểu tượng), KPI_BAR (vạch). */
+export const KPI_HUE = {
+  brand: "[--kpi:var(--brand)] [--kpi-tint:var(--ok-bar)]",
+  ok: "[--kpi:var(--ok-bar)]",
+  info: "[--kpi:var(--info)] [--kpi-tint:#3b82f6]",
+  caution: "[--kpi:var(--caution-bar)]",
+  violet: "[--kpi:var(--nav-admin)] [--kpi-tint:#8b5cf6]",
+  bad: "[--kpi:var(--bad)]",
 };
+export const KPI_BAR = "w-1.5 shrink-0 rounded-full bg-(--kpi)";
+/** Con số chính của thẻ số liệu. */
+export const KPI_NUMBER = "font-bold tracking-[-0.02em] text-ink tabular-nums";
 
 /** Thẻ số liệu: vạch màu cạnh nhãn, biểu tượng trong ô màu nhạt, số lớn. */
 export function KpiTile({
@@ -119,27 +125,26 @@ export function KpiTile({
   badge,
   icon,
 }: {
-  tone: keyof typeof TILE;
+  tone: keyof typeof KPI_HUE;
   label: string;
   value: ReactNode;
   note?: ReactNode;
   badge?: ReactNode;
   icon: ReactNode;
 }) {
-  const t = TILE[tone];
   return (
-    <section className={`min-w-0 bg-radial-[circle_at_top_right] ${t.glow} to-surface to-60% p-4 sm:p-5 ${CARD}`}>
+    <section className={`min-w-0 kpi-tile ${KPI_HUE[tone]} p-4 sm:p-5 ${CARD}`}>
       <div className="flex items-start justify-between gap-3">
-        <h3 className="flex min-w-0 items-start gap-2.5 text-sm font-medium text-ink-2">
-          <span aria-hidden className={`h-5 w-1 shrink-0 rounded-full ${t.bar}`} />
+        <h3 className="flex min-w-0 items-start gap-2.5 text-[15px] leading-5 font-semibold text-ink">
+          <span aria-hidden className={`h-5 ${KPI_BAR}`} />
           {label}
         </h3>
-        <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${t.chip}`}>
+        <span aria-hidden className={"kpi-chip flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"}>
           {icon}
         </span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="text-[26px] leading-8 font-semibold text-ink tabular-nums">{value}</p>
+        <p className={`text-[38px] leading-[44px] ${KPI_NUMBER}`}>{value}</p>
         {badge}
       </div>
       {note ? <p className="mt-1.5 text-[13px] leading-5 text-ink-2">{note}</p> : null}

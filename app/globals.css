@@ -504,6 +504,21 @@ body {
   }
 }
 
+/* Thẻ số liệu tổng quan: cả thẻ nhuộm màu theo ý nghĩa chỉ số, đậm dần về góc phải. Màu đặt qua --kpi; --kpi-tint là màu nền tươi hơn khi --kpi quá sẫm. */
+@utility kpi-tile {
+  border-color: color-mix(in srgb, var(--kpi-tint, var(--kpi)) 34%, var(--surface)) !important;
+  background-image: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--kpi-tint, var(--kpi)) 9%, var(--surface)),
+    color-mix(in srgb, var(--kpi-tint, var(--kpi)) 38%, var(--surface))
+  );
+}
+/* Ô biểu tượng trong thẻ số liệu: nền đặc cùng màu thẻ. */
+@utility kpi-chip {
+  background: var(--kpi);
+  color: var(--on-accent);
+}
+
 /* Vùng cuộn chứa các thẻ: thanh cuộn mảnh nằm trong lề phải 12px (đi cùng md:-mr-3) để thẻ thẳng mép với khối đứng yên phía trên. */
 @utility card-scroll {
   &::-webkit-scrollbar {

@@ -2,7 +2,7 @@
 
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import { BTN_PRIMARY } from "@/components/ui/buttons";
-import { BTN_WHITE, CARD, CardTitle, TABLE_HEAD } from "@/components/ui/surfaces";
+import { BTN_WHITE, CARD, CardTitle, KPI_BAR, KPI_HUE, KPI_NUMBER, TABLE_HEAD } from "@/components/ui/surfaces";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -111,10 +111,10 @@ type ComputedRow = GhgEmissionSource & {
   activityValue?: number;
 };
 
-const SCOPE_COLORS: Record<ScopeId, { bar: string; badgeBg: string; badgeText: string; dot: string; glow: string }> = {
-  1: { bar: "#10b981", badgeBg: "var(--ok-soft)", badgeText: "var(--ok)", dot: "#10b981", glow: "from-ok-soft" },
-  2: { bar: "#3b82f6", badgeBg: "var(--info-soft)", badgeText: "var(--info)", dot: "#3b82f6", glow: "from-info-soft" },
-  3: { bar: "#f59e0b", badgeBg: "var(--caution-soft)", badgeText: "var(--caution)", dot: "#f59e0b", glow: "from-caution-soft" },
+const SCOPE_COLORS: Record<ScopeId, { bar: string; badgeBg: string; badgeText: string; dot: string; hue: string }> = {
+  1: { bar: "#10b981", badgeBg: "var(--ok-soft)", badgeText: "var(--ok)", dot: "#10b981", hue: KPI_HUE.ok },
+  2: { bar: "#3b82f6", badgeBg: "var(--info-soft)", badgeText: "var(--info)", dot: "#3b82f6", hue: KPI_HUE.info },
+  3: { bar: "#f59e0b", badgeBg: "var(--caution-soft)", badgeText: "var(--caution)", dot: "#f59e0b", hue: KPI_HUE.caution },
 };
 
 const SOURCE_PALETTE = [
@@ -940,24 +940,22 @@ export function GreenhouseCharts({ projectId = "default" }: { projectId?: string
                     type="button"
                     onClick={() => setSelection({ kind: "scope", scope: sc.id })}
                     title={sc.desc}
-                    className={`group bg-radial-[circle_at_top_right] ${colors.glow} to-surface to-60% p-4 text-left transition-colors hover:border-brand/40 xl:p-5 ${CARD}`}
+                    className={`group flex flex-col items-stretch justify-start kpi-tile ${colors.hue} p-4 text-left transition-colors hover:border-brand/40 xl:p-5 ${CARD}`}
                   >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="inline-flex items-center gap-2 text-sm font-medium whitespace-nowrap text-ink-2 md:max-lg:text-[13px]">
+                    <div className="flex flex-wrap items-center justify-between gap-x-1.5">
+                      <span className="inline-flex items-center gap-2 text-[15px] font-semibold whitespace-nowrap text-ink md:max-xl:text-[13px]">
                         <span
-                          aria-hidden
-                          className="h-5 w-1 shrink-0 rounded-full"
-                          style={{ backgroundColor: colors.dot }}
+                          aria-hidden className={`h-5 ${KPI_BAR}`}
                         />
                         {sc.label} ({sc.short})
                       </span>
-                      <span className="shrink-0 text-[13px] font-medium whitespace-nowrap text-ink-2 group-hover:text-brand md:max-lg:text-xs">
+                      <span className="shrink-0 text-[13px] font-medium whitespace-nowrap text-ink-2 group-hover:text-brand md:max-xl:text-xs">
                         {sc.count} nguồn →
                       </span>
                     </div>
-                    <div className="mt-3 flex items-baseline justify-between gap-2">
+                    <div className="mt-3 flex flex-wrap items-baseline justify-between gap-x-2">
                       <div className="whitespace-nowrap">
-                        <span className="text-[26px] md:max-lg:text-[22px] leading-8 font-semibold text-ink tabular-nums">
+                        <span className={`text-[34px] leading-10 md:text-[22px] xl:text-[30px] 2xl:text-[36px] ${KPI_NUMBER}`}>
                           {formatTons(sc.tons)}
                         </span>
                         <span className="ml-1.5 text-sm text-ink-2">tấn CO₂e</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { KPI_BAR, KPI_HUE, KPI_NUMBER } from "@/components/ui/surfaces";
 import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import Link from "next/link";
@@ -618,12 +619,6 @@ const ACTION_BTN = "flex h-8 w-8 items-center justify-center rounded-lg transiti
 const PENDING_PILL =
   "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-caution-soft px-2.5 py-1 text-xs font-medium text-caution";
 
-const KPI_TONE = {
-  info: { glow: "from-info-soft", bar: "bg-info", chip: "bg-info-soft text-info" },
-  ok: { glow: "from-ok-soft", bar: "bg-ok-bar", chip: "bg-ok-soft text-ok" },
-  caution: { glow: "from-caution-soft", bar: "bg-caution-bar", chip: "bg-caution-soft text-caution" },
-} as const;
-
 function KpiCard({
   label,
   value,
@@ -633,21 +628,20 @@ function KpiCard({
   label: string;
   value: string;
   icon: ReactNode;
-  tone: keyof typeof KPI_TONE;
+  tone: keyof typeof KPI_HUE;
 }) {
-  const t = KPI_TONE[tone];
   return (
     <div
-      className={`flex items-center justify-between gap-4 rounded-card border border-line/70 bg-radial-[circle_at_top_right] ${t.glow} to-surface to-65% p-5 shadow-card`}
+      className={`flex items-center justify-between gap-4 rounded-card border border-line/70 kpi-tile ${KPI_HUE[tone]} p-5 shadow-card`}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className={`h-11 w-1 shrink-0 rounded-full ${t.bar}`} aria-hidden />
+        <span className={`h-14 ${KPI_BAR}`} aria-hidden />
         <div className="min-w-0">
-          <p className="text-[13px] leading-[18px] font-medium text-ink-2">{label}</p>
-          <p className="mt-0.5 text-2xl leading-8 font-semibold tracking-[-0.015em] text-ink tabular-nums">{value}</p>
+          <p className="text-[15px] leading-5 font-semibold text-ink">{label}</p>
+          <p className={`mt-0.5 text-[38px] leading-[44px] ${KPI_NUMBER}`}>{value}</p>
         </div>
       </div>
-      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${t.chip}`} aria-hidden>
+      <span className={"kpi-chip flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"} aria-hidden>
         {icon}
       </span>
     </div>

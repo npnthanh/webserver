@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { BTN_PRIMARY } from "@/components/ui/buttons";
-import { BTN_WHITE, CARD } from "@/components/ui/surfaces";
+import { BTN_WHITE, CARD, KPI_BAR, KPI_HUE, KPI_NUMBER } from "@/components/ui/surfaces";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import type { Project } from "@/lib/projects";
@@ -113,11 +113,6 @@ function DeliveryPills({ deliveries }: { deliveries: DeliveryChannelStatus[] }) 
   ));
 }
 
-const KPI_TONE = {
-  info: { glow: "from-info-soft", bar: "bg-info", chip: "bg-info-soft text-info" },
-  violet: { glow: "from-nav-admin-soft", bar: "bg-nav-admin", chip: "bg-nav-admin-soft text-nav-admin" },
-};
-
 function AlertKpi({
   tone,
   label,
@@ -125,27 +120,26 @@ function AlertKpi({
   unit,
   icon,
 }: {
-  tone: keyof typeof KPI_TONE;
+  tone: keyof typeof KPI_HUE;
   label: string;
   value: string;
   unit: string;
   icon: ReactNode;
 }) {
-  const t = KPI_TONE[tone];
   return (
     <div
-      className={`flex min-w-0 items-center justify-between gap-3 bg-radial-[circle_at_top_right] ${t.glow} to-surface to-65% p-3.5 sm:px-6 sm:py-5 ${CARD}`}
+      className={`flex min-w-0 items-center justify-between gap-3 kpi-tile ${KPI_HUE[tone]} p-3.5 sm:px-6 sm:py-5 ${CARD}`}
     >
       <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
-        <span aria-hidden className={`mt-1 h-10 w-1 shrink-0 rounded-full ${t.bar}`} />
+        <span aria-hidden className={`mt-1 h-12 ${KPI_BAR}`} />
         <div className="min-w-0">
-          <p className="text-[13px] leading-[18px] font-medium text-ink-2 sm:text-sm">{label}</p>
-          <p className="mt-1 text-xl leading-7 font-semibold text-ink tabular-nums sm:text-[26px] sm:leading-8">
-            {value} <span className="text-sm sm:text-xl">{unit}</span>
+          <p className="text-[13px] leading-[18px] font-semibold text-ink sm:text-[15px]">{label}</p>
+          <p className={`mt-1 text-2xl leading-8 sm:text-[38px] sm:leading-[44px] ${KPI_NUMBER}`}>
+            {value} <span className="text-[13px] whitespace-nowrap sm:text-xl">{unit}</span>
           </p>
         </div>
       </div>
-      <span aria-hidden className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl sm:flex ${t.chip}`}>
+      <span aria-hidden className={"kpi-chip hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl sm:flex"}>
         {icon}
       </span>
     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { CARD, ICON_DELETE, ICON_EDIT, ICON_EXTRA, TABLE_HEAD } from "@/components/ui/surfaces";
+import { CARD, ICON_DELETE, ICON_EDIT, ICON_EXTRA, KPI_BAR, KPI_HUE, KPI_NUMBER, TABLE_HEAD } from "@/components/ui/surfaces";
 import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { PAGE_CONTAINER } from "@/components/ui/PageHeader";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
@@ -326,12 +326,11 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
       />
           <div className="mb-5 grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-3">
             <StatCard label="Tổng điểm đo" value={String(flatPoints.length)} />
-            <StatCard label="Đang kết nối" value={String(connectedPoints)} valueClass="text-brand" tone="bg-brand" />
+            <StatCard label="Đang kết nối" value={String(connectedPoints)} tone="brand" />
             <StatCard
               label="Không kết nối"
               value={String(disconnectedPoints)}
-              tone="bg-caution-bar"
-              valueClass={disconnectedPoints > 0 ? "text-caution" : "text-ink"}
+              tone="caution"
             />
           </div>
 
@@ -693,22 +692,19 @@ function formatValue(value: number, unit: string) {
 function StatCard({
   label,
   value,
-  valueClass = "text-ink",
-  tone = "bg-info",
+  tone = "info",
 }: {
   label: string;
   value: string;
-  valueClass?: string;
-  /** Màu vạch cạnh nhãn. */
-  tone?: string;
+  tone?: keyof typeof KPI_HUE;
 }) {
   return (
-    <article className={`p-4 sm:p-5 ${CARD}`}>
-      <p className="flex items-center gap-2.5 text-sm font-medium text-ink-2">
-        <span aria-hidden className={`h-5 w-1 shrink-0 rounded-full ${tone}`} />
+    <article className={`kpi-tile ${KPI_HUE[tone]} p-4 sm:p-5 ${CARD}`}>
+      <p className="flex items-center gap-2.5 text-[15px] leading-5 font-semibold text-ink">
+        <span aria-hidden className={`h-5 ${KPI_BAR}`} />
         {label}
       </p>
-      <p className={`mt-2 text-[26px] leading-8 font-semibold tabular-nums ${valueClass}`}>{value}</p>
+      <p className={`mt-2 text-[38px] leading-[44px] ${KPI_NUMBER}`}>{value}</p>
     </article>
   );
 }
