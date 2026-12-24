@@ -25,6 +25,7 @@ type GatewayDeviceView = {
   internet: string | null;
   temperature: string | null;
   humidity: string | null;
+  rssi: string | null;
   packetNumber: string | null;
   meterType: string | null;
   meterModel: string | null;
@@ -409,6 +410,12 @@ export function GatewayConsole() {
                             }
                           />
                           <Field label="Wifi đã cài" value={device.wifi || "Mặc định thiết bị"} />
+                          {/* Nằm ngay dưới ô nhiệt độ / độ ẩm ở cả lưới 2 cột (điện thoại) lẫn 3 cột (đặt cuối). */}
+                          <Field
+                            className="sm:order-last"
+                            label="Cường độ tín hiệu"
+                            value={device.rssi ? `${device.rssi} dBm` : null}
+                          />
                           <Field
                             label="Tình trạng phần cứng"
                             value={
@@ -864,9 +871,9 @@ function MacPanel({ info, onSaved }: { info: MacInfo; onSaved: () => void }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: string | null | undefined }) {
+function Field({ label, value, className = "" }: { label: string; value: string | null | undefined; className?: string }) {
   return (
-    <div className="min-w-0">
+    <div className={`min-w-0 ${className}`}>
       <dt className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</dt>
       <dd className="mt-0.5 break-all text-xs font-medium text-ink">
         {value == null || value === "" ? "—" : value}

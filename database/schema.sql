@@ -384,6 +384,7 @@ CREATE TABLE IF NOT EXISTS gateway_devices (
   wifi_ssid VARCHAR(191) NULL,
   wifi_password VARCHAR(191) NULL,
   time_update_seconds INT NOT NULL DEFAULT 30,
+  gateway_rssi VARCHAR(64) NULL,
   PRIMARY KEY (gateway_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

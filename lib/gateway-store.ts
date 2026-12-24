@@ -78,6 +78,8 @@ export type GatewayDeviceView = {
   internet: string | null;
   temperature: string | null;
   humidity: string | null;
+  /** Cường độ tín hiệu (dBm). */
+  rssi: string | null;
   packetNumber: string | null;
   meterType: string | null;
   meterModel: string | null;
@@ -210,6 +212,7 @@ const STATEMENTS = [
     wifi_password VARCHAR(191) NULL,
     hmac_secret VARCHAR(128) NULL,
     time_update_seconds INT NOT NULL DEFAULT 30,
+    gateway_rssi VARCHAR(64) NULL,
     PRIMARY KEY (gateway_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS gateway_reading_keys (
@@ -411,6 +414,7 @@ async function createSchema() {
   await emsDb.query(
     "ALTER TABLE gateway_devices ADD COLUMN hmac_secret VARCHAR(128) NULL",
   ).catch(() => undefined);
+  await emsDb.query("ALTER TABLE gateway_devices ADD COLUMN gateway_rssi VARCHAR(64) NULL").catch(() => undefined);
   // Cảnh báo tức thời mới (Alarm_T / Alarm_C / Alarm_V / Alarm_D): loại pickup / dropout + khoá chống ghi trùng
   // (firmware gửi lại cùng một cảnh báo trong nhiều bản tin liên tiếp).
   await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN alarm_type INT NULL").catch(() => undefined);
@@ -1008,13 +1012,14 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
       `INSERT INTO gateway_devices (
         gateway_id, protocol_version, internet, gateway_temperature, gateway_humidity,
         packet_number, meter_type, meter_model, meter_id, last_reading_time, last_is_replay,
-        last_error, last_values, last_disposition, last_seen_at, time_update_seconds
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        last_error, last_values, last_disposition, last_seen_at, time_update_seconds, gateway_rssi
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON DUPLICATE KEY UPDATE
         protocol_version = VALUES(protocol_version),
         internet = VALUES(internet),
         gateway_temperature = VALUES(gateway_temperature),
         gateway_humidity = VALUES(gateway_humidity),
+        gateway_rssi = VALUES(gateway_rssi),
         packet_number = VALUES(packet_number),
         meter_type = VALUES(meter_type),
         meter_model = VALUES(meter_model),
@@ -1042,6 +1047,7 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
         disposition,
         receivedAt,
         DEFAULT_TIME_UPDATE_SECONDS,
+        packet.gatewayRssi == null ? null : String(packet.gatewayRssi),
       ],
     );
 
@@ -1221,13 +1227,14 @@ async function syncFromUpstreamGateway() {
             `INSERT INTO gateway_devices (
               gateway_id, protocol_version, internet, gateway_temperature, gateway_humidity,
               packet_number, meter_type, meter_model, meter_id, last_reading_time, last_is_replay,
-              last_error, last_values, last_disposition, last_seen_at, time_update_seconds
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              last_error, last_values, last_disposition, last_seen_at, time_update_seconds, gateway_rssi
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
               protocol_version = VALUES(protocol_version),
               internet = VALUES(internet),
               gateway_temperature = VALUES(gateway_temperature),
               gateway_humidity = VALUES(gateway_humidity),
+              gateway_rssi = VALUES(gateway_rssi),
               packet_number = VALUES(packet_number),
               meter_type = VALUES(meter_type),
               meter_model = VALUES(meter_model),
@@ -1255,6 +1262,7 @@ async function syncFromUpstreamGateway() {
               gw.lastDisposition ?? "accepted",
               lastSeen,
               gw.timeUpdate || DEFAULT_TIME_UPDATE_SECONDS,
+              gw.rssi ?? null,
             ],
           )
           .catch(() => undefined);
@@ -2085,6 +2093,7 @@ function mapDevice(row: RowDataPacket): GatewayDeviceView {
     internet: textOrNull(row.internet),
     temperature: textOrNull(row.gateway_temperature),
     humidity: textOrNull(row.gateway_humidity),
+    rssi: textOrNull(row.gateway_rssi),
     packetNumber: textOrNull(row.packet_number),
     meterType: textOrNull(row.meter_type),
     meterModel: textOrNull(row.meter_model),

@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "2.20.0",
+    date: "2026-12-24",
+    changes: [
+      add("Danh sách Gateway: hiển thị cường độ tín hiệu (dBm) của từng gateway, ngay dưới nhiệt độ / độ ẩm tủ. Gateway chưa gửi thông số này thì hiện dấu —."),
+    ],
+  },
+  {
     version: "2.19.3",
     date: "2026-12-24",
     changes: [

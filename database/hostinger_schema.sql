@@ -366,6 +366,7 @@ CREATE TABLE `gateway_devices` (
   `wifi_password` varchar(191) DEFAULT NULL,
   `time_update_seconds` int(11) NOT NULL DEFAULT 30,
   `hmac_secret` varchar(128) DEFAULT NULL,
+  `gateway_rssi` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`gateway_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -376,7 +377,7 @@ CREATE TABLE `gateway_devices` (
 
 LOCK TABLES `gateway_devices` WRITE;
 /*!40000 ALTER TABLE `gateway_devices` DISABLE KEYS */;
-INSERT INTO `gateway_devices` VALUES ('1','1.0','W','30.5','80.5','60273','E','PM2230','250384934','1794133179',0,0,'{"Ia":43.07,"Ib":null,"Ic":null,"In":null,"Iavg":43.07,"IuA":null,"IuB":null,"IuC":null,"Vab":null,"Vbc":null,"Vca":null,"VLLavg":null,"Van":229.64,"Vbn":null,"Vcn":null,"VLNavg":229.64,"Vuab":null,"Vubc":null,"Vuca":null,"Vuan":null,"Vubn":null,"Vucn":null,"Papa":6.71,"Papb":null,"Papc":null,"Papt":6.71,"Qrpa":7.26,"Qrpb":null,"Qrpc":null,"Qrpt":7.26,"Sapa":9.89,"Sapb":null,"Sapc":null,"Sapt":9.89,"PFa":0.68,"PFb":null,"PFc":null,"PFt":0.68,"DPFa":1,"DPFb":null,"DPFc":null,"DPFt":1,"F":50.18,"EPaed":1085.943,"EPaer":37.574,"EQred":872.861,"EQrer":586.295,"ESaed":1573.985,"ESaer":345.703,"THDCa":109.69,"THDCb":null,"THDCc":null,"THDCn":null,"THDVab":null,"THDVbc":null,"THDVca":null,"THDVll":0,"THDVan":4.2,"THDVbn":null,"THDVcn":null,"THDVln":2.1,"H3Vab":0,"H5Vab":0,"H7Vab":0,"H9Vab":0,"H3Vbc":0,"H5Vbc":0,"H7Vbc":0,"H9Vbc":0,"H3Vca":0,"H5Vca":0,"H7Vca":0,"H9Vca":0,"H3Van":2.36,"H5Van":3.24,"H7Van":0,"H9Van":1.07,"H3Vbn":0,"H5Vbn":0,"H7Vbn":0,"H9Vbn":0,"H3Vcn":0,"H5Vcn":0,"H7Vcn":0,"H9Vcn":0,"H3Ca":89.06,"H5Ca":64.8,"H7Ca":39.49,"H9Ca":26.05,"H3Cb":0,"H5Cb":0,"H7Cb":0,"H9Cb":0,"H3Cc":0,"H5Cc":0,"H7Cc":0,"H9Cc":0}','accepted','2026-11-08T10:19:31.512Z',NULL,NULL,30,NULL);
+INSERT INTO `gateway_devices` VALUES ('1','1.0','W','30.5','80.5','60273','E','PM2230','250384934','1794133179',0,0,'{"Ia":43.07,"Ib":null,"Ic":null,"In":null,"Iavg":43.07,"IuA":null,"IuB":null,"IuC":null,"Vab":null,"Vbc":null,"Vca":null,"VLLavg":null,"Van":229.64,"Vbn":null,"Vcn":null,"VLNavg":229.64,"Vuab":null,"Vubc":null,"Vuca":null,"Vuan":null,"Vubn":null,"Vucn":null,"Papa":6.71,"Papb":null,"Papc":null,"Papt":6.71,"Qrpa":7.26,"Qrpb":null,"Qrpc":null,"Qrpt":7.26,"Sapa":9.89,"Sapb":null,"Sapc":null,"Sapt":9.89,"PFa":0.68,"PFb":null,"PFc":null,"PFt":0.68,"DPFa":1,"DPFb":null,"DPFc":null,"DPFt":1,"F":50.18,"EPaed":1085.943,"EPaer":37.574,"EQred":872.861,"EQrer":586.295,"ESaed":1573.985,"ESaer":345.703,"THDCa":109.69,"THDCb":null,"THDCc":null,"THDCn":null,"THDVab":null,"THDVbc":null,"THDVca":null,"THDVll":0,"THDVan":4.2,"THDVbn":null,"THDVcn":null,"THDVln":2.1,"H3Vab":0,"H5Vab":0,"H7Vab":0,"H9Vab":0,"H3Vbc":0,"H5Vbc":0,"H7Vbc":0,"H9Vbc":0,"H3Vca":0,"H5Vca":0,"H7Vca":0,"H9Vca":0,"H3Van":2.36,"H5Van":3.24,"H7Van":0,"H9Van":1.07,"H3Vbn":0,"H5Vbn":0,"H7Vbn":0,"H9Vbn":0,"H3Vcn":0,"H5Vcn":0,"H7Vcn":0,"H9Vcn":0,"H3Ca":89.06,"H5Ca":64.8,"H7Ca":39.49,"H9Ca":26.05,"H3Cb":0,"H5Cb":0,"H7Cb":0,"H9Cb":0,"H3Cc":0,"H5Cc":0,"H7Cc":0,"H9Cc":0}','accepted','2026-11-08T10:19:31.512Z',NULL,NULL,30,NULL,NULL);
 /*!40000 ALTER TABLE `gateway_devices` ENABLE KEYS */;
 UNLOCK TABLES;
 

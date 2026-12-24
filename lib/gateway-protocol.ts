@@ -65,6 +65,8 @@ export type NormalizedPacket = {
   gatewayId: string;
   gatewayTemperature: string | null;
   gatewayHumidity: string | null;
+  /** RSSI: cường độ tín hiệu Wifi / SIM của gateway (dBm, số âm). Firmware cũ không gửi. */
+  gatewayRssi: number | null;
   /** Chữ cái loại cũ (E/W/P/F) cho mã 1–4, hoặc chính mã số (VD "5") cho loại cấu hình thêm. */
   meterType: string;
   meterTypeCode: number | null;
@@ -341,6 +343,7 @@ export function parseGatewayPacket(rawText: string): GatewayParse {
     gatewayId,
     gatewayTemperature: asText(readField(source, ["gatewayTemperature", "GT"])),
     gatewayHumidity: asText(readField(source, ["gatewayHumidity", "GH"])),
+    gatewayRssi: finiteNumber(readField(source, ["RSSI", "rssi"])),
     meterType,
     meterTypeCode,
     meterModel,
