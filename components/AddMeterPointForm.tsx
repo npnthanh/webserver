@@ -249,8 +249,8 @@ export function AddMeterPointForm({
       <div className={inModal ? "" : "max-w-[980px]"}>
 
       <div>
-        <section className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"}>
-          {inModal ? null : <h2 className="text-[15px] font-semibold text-ink">Thông số cơ bản</h2>}
+        <section className={inModal ? "" : "rounded-card border border-line/70 bg-surface p-6 shadow-card"}>
+          {inModal ? null : <h2 className="text-[17px] leading-6 font-semibold text-ink">Thông số cơ bản</h2>}
 
           <form
             className={inModal ? "space-y-4" : "mt-4 space-y-4"}
@@ -259,7 +259,7 @@ export function AddMeterPointForm({
               handleSubmit();
             }}
             >
-            <Field label="LOẠI ĐIỂM ĐO">
+            <Field label="Loại điểm đo">
               {selectableEnergyTypes.length > 0 ? (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {selectableEnergyTypes.map((type) => {
@@ -276,12 +276,12 @@ export function AddMeterPointForm({
                             ? "Loại này đã được bỏ khỏi cấu hình hiện tại của dự án"
                             : type.description
                         }
-                        className={`h-10 rounded-xl border text-sm font-semibold transition-all ${
+                        className={`h-10 rounded-control border text-sm font-semibold transition-all ${
                           active
                             ? "border-brand bg-brand-soft/80 text-brand ring-1 ring-brand/20"
                             : isOutsideProject
-                              ? "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                              : "border-line bg-canvas text-ink-2 hover:bg-surface"
+                              ? "border-caution/30 bg-caution-soft text-caution hover:bg-caution/15"
+                              : "border-line bg-subtle text-ink-2 hover:bg-surface"
                         }`}
                       >
                         <span>{type.name}</span>
@@ -291,9 +291,9 @@ export function AddMeterPointForm({
                   })}
                 </div>
               ) : (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <div className="rounded-xl border border-caution/30 bg-caution-soft px-4 py-3 text-sm text-caution">
                   <p className="font-semibold">Dự án chưa cấu hình loại điểm đo.</p>
-                  <p className="mt-1 text-xs text-amber-700">
+                  <p className="mt-1 text-xs text-caution">
                     Hãy quay lại cấu hình dự án để thêm Điện, Hơi hoặc loại năng lượng phù hợp.
                   </p>
                   {inModal ? null : (
@@ -309,7 +309,7 @@ export function AddMeterPointForm({
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="MÃ ĐIỂM ĐO (ID)">
+              <Field label="Mã điểm đo (ID)">
                 <input
                   value={pointId}
                   onChange={(e) => setPointId(e.target.value)}
@@ -318,7 +318,7 @@ export function AddMeterPointForm({
                   required
                 />
               </Field>
-              <Field label="TÊN ĐIỂM ĐO">
+              <Field label="Tên điểm đo">
                 <input
                   value={pointName}
                   onChange={(e) => setPointName(e.target.value)}
@@ -329,13 +329,13 @@ export function AddMeterPointForm({
               </Field>
             </div>
 
-            <Field label="ĐỒNG HỒ (SERIAL)">
+            <Field label="Đồng hồ (serial)">
               <div className="flex gap-2">
                 <div className="relative min-w-0 flex-1">
                   <CustomSelect
                     value={deviceId ?? ""}
                     onChange={(e) => selectDevice(e.target.value)}
-                    className="input appearance-none pr-9"
+                    className="input appearance-none pr-9!"
                     searchable
                     searchPlaceholder="Tìm serial, model..."
                   >
@@ -352,7 +352,7 @@ export function AddMeterPointForm({
                 <button
                   type="button"
                   onClick={() => setAddingDevice(true)}
-                  className="inline-flex h-10 shrink-0 items-center gap-1 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink-2 shadow-xs transition-colors hover:border-line-strong hover:bg-canvas"
+                  className="inline-flex h-10 shrink-0 items-center gap-1 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink shadow-xs transition-colors hover:border-line-strong hover:bg-subtle"
                   title="Khai báo đồng hồ mới (lưu vào Danh sách đồng hồ)"
                 >
                   <span className="text-lg leading-none text-brand">+</span>
@@ -364,12 +364,12 @@ export function AddMeterPointForm({
               ) : null}
             </Field>
 
-            <Field label="ĐIỂM ĐO CHA">
+            <Field label="Điểm đo cha">
               <div className="relative">
                 <CustomSelect
                   value={parentId}
                   onChange={(e) => selectParent(e.target.value)}
-                  className="input appearance-none pr-9"
+                  className="input appearance-none pr-9!"
                 >
                   <option value="">Không có điểm đo cha</option>
                   {parentOptions.map((meter) => (
@@ -382,7 +382,7 @@ export function AddMeterPointForm({
               </div>
             </Field>
 
-            {error ? <p className="text-sm font-medium text-red-500">{error}</p> : null}
+            {error ? <p className="text-sm font-medium text-bad">{error}</p> : null}
 
             {inModal ? (
               <div className={modalStickyFooter}>
@@ -397,13 +397,13 @@ export function AddMeterPointForm({
             <div className="flex justify-end gap-3 pt-4">
               <Link
                 href={cancelHref}
-                className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
+                className="inline-flex h-10 items-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle transition-colors shadow-xs"
               >
                 Hủy
               </Link>
               <button
                 type="submit"
-                className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
+                className="h-10 rounded-control bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
               >
                 {initialMeter ? "Lưu thay đổi" : "Thêm điểm đo"}
               </button>
@@ -460,7 +460,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       {children}
     </label>
   );

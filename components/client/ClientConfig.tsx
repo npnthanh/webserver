@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD, ICON_DELETE, ICON_EDIT } from "@/components/ui/surfaces";
 import { MAX_ALERT_DELAY_MINUTES } from "@/lib/alert-delay";
 import { setThemePreference, useThemePreference } from "@/components/ui/ThemeToggle";
 import { SelectChevron } from "@/components/ui/SelectChevron";
@@ -732,7 +733,8 @@ export function ClientConfig() {
   }[tab];
 
   return (
-    <div className="flex h-full min-h-0 flex-col md:flex-row bg-canvas">
+    <div className="h-full min-h-0 bg-canvas">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1920px] flex-col md:flex-row md:gap-4 md:p-4 lg:px-8 lg:py-5">
       {/* Thanh tab cấu hình ngang trên Mobile */}
       <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-line bg-surface px-3 py-2 scrollbar-none md:hidden">
         {NAV.map((item) => {
@@ -742,10 +744,10 @@ export function ClientConfig() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control px-3 text-[13px] font-medium whitespace-nowrap transition-colors ${
                 active
-                  ? "bg-brand text-white shadow-xs"
-                  : "bg-subtle/80 text-ink-2 hover:bg-slate-200/70"
+                  ? "bg-ok-soft font-semibold text-brand"
+                  : "bg-subtle/80 text-ink-2 hover:bg-line"
               }`}
             >
               <NavIcon type={item.icon} className="h-3.5 w-3.5 shrink-0" />
@@ -758,17 +760,17 @@ export function ClientConfig() {
       </div>
 
       {/* Sidebar tĩnh trên Desktop / Tablet */}
-      <aside className="hidden md:flex w-[248px] shrink-0 flex-col border-r border-line bg-surface">
-        <div className="border-b border-line px-5 py-4">
-          <h1 className="text-base font-bold text-ink">Danh sách cấu hình</h1>
+      <aside className="hidden w-[230px] shrink-0 flex-col overflow-y-auto rounded-card border border-line/70 bg-surface shadow-card md:flex lg:w-[270px]">
+        <div className="px-5 pt-5 pb-1">
+          <h1 className="text-[17px] leading-6 font-semibold text-ink">Danh sách cấu hình</h1>
         </div>
         <div className="px-3 py-3">
           <button
             type="button"
             onClick={() => setOpenParams((v) => !v)}
-            className="mb-2 flex w-full items-center justify-between px-2 text-xs font-semibold tracking-[0.08em] text-muted"
+            className="mb-2 flex w-full items-center justify-between px-2 text-[13px] font-medium text-muted"
           >
-            CẤU HÌNH THÔNG SỐ
+            Cấu hình thông số
             <SelectChevron className={`!h-4 !w-4 transition-transform ${openParams ? "" : "-rotate-90"}`} />
           </button>
           {openParams
@@ -777,8 +779,8 @@ export function ClientConfig() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`mb-1 flex h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-[13px] font-medium transition-colors ${
-                    tab === item.id ? "bg-brand text-white shadow-xs" : "text-ink-2 hover:bg-canvas"
+                  className={`mb-0.5 flex h-10 w-full items-center gap-2.5 rounded-control px-3 text-left text-sm font-medium transition-colors ${
+                    tab === item.id ? "bg-ok-soft font-semibold text-brand" : "text-ink-2 hover:bg-subtle"
                   }`}
                 >
                   <NavIcon type={item.icon} className="h-4 w-4" />
@@ -789,20 +791,20 @@ export function ClientConfig() {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-5">
-        <section className="rounded-lg border border-line bg-surface p-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-5 lg:p-6">
+      <div className="min-w-0 flex-1 overflow-y-auto p-3 card-scroll md:-mt-2 md:-mr-3 md:-ml-3 md:pt-2 md:pr-0 md:pb-4 md:pl-3">
+        <section className="rounded-card border border-line/70 bg-surface p-3.5 sm:p-5 lg:p-6 shadow-card">
           {/* Chỉ còn nút "Lưu cấu hình" ở cuối khung (nút lưu nhỏ ở góc trên trùng chức năng nên đã bỏ). */}
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 sm:mb-5">
             <div className="min-w-0">
-              <h2 className="text-xl font-bold text-ink">{meta.title}</h2>
-              {meta.hint ? <p className="mt-1 text-xs sm:text-sm text-muted">{meta.hint}</p> : null}
+              <h2 className="text-xl font-semibold text-ink">{meta.title}</h2>
+              {meta.hint ? <p className="mt-1 text-[13px] text-ink-2">{meta.hint}</p> : null}
             </div>
             {/* Chỗ đặt nút thao tác của từng mục (VD Thêm mới tài khoản), cùng hàng với tiêu đề. */}
             <div ref={setHeaderSlot} className="empty:hidden" />
           </div>
 
           {tab !== "accounts" && !canEditConfig ? (
-            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs font-medium text-amber-800">
+            <div className="mb-4 rounded-xl border border-caution/30 bg-caution-soft px-4 py-2.5 text-[13px] font-medium text-caution">
               Tài khoản nhánh của bạn đang có quyền <strong>Chỉ xem</strong> — chỉ được phép xem các thông số cấu hình, không thể chỉnh sửa hoặc lưu thay đổi.
             </div>
           ) : null}
@@ -996,7 +998,7 @@ export function ClientConfig() {
                     applyCostSettings(settings);
                   });
                 }}
-                className="h-10 rounded-md border border-line bg-surface px-4 text-sm font-medium text-ink-2 hover:bg-canvas"
+                className="h-10 rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle shadow-xs transition-colors"
               >
                 Hủy bỏ
               </button>
@@ -1004,19 +1006,20 @@ export function ClientConfig() {
                 type="button"
                 onClick={() => void markSaved()}
                 disabled={saving}
-                className="h-10 rounded-md bg-brand px-4 text-sm font-medium text-white hover:bg-brand-hover shadow-xs transition-colors disabled:opacity-60"
+                className="h-10 rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover shadow-xs transition-colors disabled:opacity-60"
               >
                 {saving ? "Đang lưu..." : "Lưu cấu hình"}
               </button>
             </div>
           ) : null}
           {saveError ? (
-            <p className="mt-3 text-right text-xs font-medium text-red-600">{saveError}</p>
+            <p className="mt-3 text-right text-xs font-medium text-bad">{saveError}</p>
           ) : saved ? (
             <p className="mt-3 text-right text-xs font-medium text-brand">Đã lưu cấu hình vào database</p>
           ) : null}
         </section>
       </div>
+    </div>
     </div>
   );
 }
@@ -1051,7 +1054,7 @@ function ProjectForm({
           <CustomSelect
             value={language}
             onChange={(e) => onLanguage(e.target.value)}
-            className="h-10 min-w-[180px] rounded-md border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
+            className="h-10 min-w-[180px] rounded-control border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
           >
             <option>Tiếng Việt</option>
             <option>English</option>
@@ -1066,7 +1069,7 @@ function ProjectForm({
                 aria-pressed={theme === item}
                 onClick={() => setThemePreference(item)}
                 className={`h-9 px-4 text-[13px] font-medium transition-colors ${
-                  theme === item ? "bg-brand text-white" : "bg-surface text-muted hover:bg-canvas"
+                  theme === item ? "bg-brand text-white" : "bg-surface text-muted hover:bg-subtle"
                 }`}
               >
                 {label}
@@ -1203,7 +1206,7 @@ function MetersPanel({
           ) : null}
         </div>
       </div>
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[980px] table-fixed text-left text-[13px]">
           {/* Cố định độ rộng cột để tên dài / mã dài không tràn sang cột bên cạnh. */}
           <colgroup>
@@ -1214,12 +1217,12 @@ function MetersPanel({
             <col className="w-[150px]" />
           </colgroup>
           <thead>
-            <tr className="border-b border-line text-xs font-semibold tracking-wide whitespace-nowrap text-muted">
-              <th className="py-2.5 pr-3 font-semibold">TÊN ĐIỂM ĐO</th>
-              <th className="py-2.5 pr-3 font-semibold">MÃ ID</th>
-              <th className="py-2.5 pr-3 font-semibold">ĐIỂM CHA</th>
-              <th className="py-2.5 pr-3 font-semibold">THIẾT BỊ ĐÃ GÁN</th>
-              <th className="py-2.5 font-semibold">LOẠI THIẾT BỊ</th>
+            <tr className={`whitespace-nowrap ${TABLE_HEAD}`}>
+              <th className="py-3 pr-3 pl-4 font-semibold">Tên điểm đo</th>
+              <th className="py-3 pr-3 font-semibold">Mã ID</th>
+              <th className="py-3 pr-3 font-semibold">Điểm cha</th>
+              <th className="py-3 pr-3 font-semibold">Thiết bị đã gán</th>
+              <th className="py-3 pr-4 font-semibold">Loại thiết bị</th>
             </tr>
           </thead>
           <tbody>
@@ -1260,17 +1263,17 @@ function MetersPanel({
                       setDragId(null);
                       setDropHint(null);
                     }}
-                    className={`border-b border-subtle text-ink-2 transition-colors ${
+                    className={`border-b border-line text-ink-2 transition-colors last:border-0 ${
                       isDragging ? "opacity-40" : ""
                     } ${
                       hint === "child"
                         ? "bg-brand-soft ring-1 ring-inset ring-brand/30"
                         : hint
-                          ? "bg-canvas"
-                          : "hover:bg-canvas/70"
+                          ? "bg-subtle"
+                          : "hover:bg-subtle/60"
                     }`}
                   >
-                    <td className="relative py-3 pr-3 align-top">
+                    <td className="relative py-3 pr-3 pl-3 align-top">
                       {hint === "before" ? (
                         <span className="absolute inset-x-0 top-0 h-0.5 bg-brand" />
                       ) : null}
@@ -1282,12 +1285,12 @@ function MetersPanel({
                         style={{ paddingLeft: depth * 22 }}
                       >
                         <span
-                          className="shrink-0 cursor-grab text-slate-300 hover:text-muted active:cursor-grabbing"
+                          className="shrink-0 cursor-grab text-line-strong hover:text-muted active:cursor-grabbing"
                           title="Kéo thả để sắp xếp phân cấp"
                         >
                           <DragHandle />
                         </span>
-                        {depth > 0 ? <span className="shrink-0 font-bold text-slate-300">↳</span> : null}
+                        {depth > 0 ? <span className="shrink-0 font-bold text-line-strong">↳</span> : null}
                         <input
                           value={item.name}
                           onChange={(e) => renameMeter(item.id, e.target.value)}
@@ -1301,10 +1304,10 @@ function MetersPanel({
                           }}
                           aria-label="Tên điểm đo"
                           title={`${item.name} — bấm để sửa tên điểm đo`}
-                          className="h-8 w-full min-w-0 flex-1 truncate rounded-md border border-transparent bg-transparent px-1.5 text-[13px] font-semibold text-ink outline-none hover:border-line focus:border-brand focus:bg-surface"
+                          className="h-8 w-full min-w-0 flex-1 truncate rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] font-semibold text-ink outline-none hover:border-line focus:border-brand focus:bg-surface"
                         />
                         {hint === "child" ? (
-                          <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-brand">
+                          <span className="shrink-0 rounded bg-ok-soft px-1.5 py-0.5 text-xs font-semibold text-brand">
                             Làm con
                           </span>
                         ) : null}
@@ -1313,7 +1316,7 @@ function MetersPanel({
                     <td className="py-3 pr-3 align-top">
                       <div className="flex h-8 items-center">
                         <span
-                          className="max-w-full truncate rounded-md bg-subtle px-2 py-1 font-mono text-xs font-semibold whitespace-nowrap text-ink-2"
+                          className="max-w-full truncate rounded-md bg-subtle px-2 py-1 tabular-nums text-xs font-semibold whitespace-nowrap text-ink-2"
                           title={item.code}
                         >
                           {item.code}
@@ -1324,7 +1327,7 @@ function MetersPanel({
                       <CustomSelect
                         value={item.parentId ?? ""}
                         onChange={(e) => changeParent(item.id, e.target.value || null)}
-                        className="h-8 w-full rounded-md border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-brand shadow-2xs cursor-pointer"
+                        className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink outline-none focus:border-brand shadow-2xs cursor-pointer"
                       >
                         <option value="">Không có điểm đo cha (Gốc)</option>
                         {meters
@@ -1340,8 +1343,8 @@ function MetersPanel({
                       <div className="space-y-1.5">
                         {assigned ? (
                           <div>
-                            <span className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border border-brand/30 bg-brand-soft px-2 py-1 text-xs font-medium text-brand">
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-ok-soft px-2.5 py-1 text-xs font-medium text-ok">
+                              <span className="h-1.5 w-1.5 rounded-full bg-ok-bar" />
                               {assigned.name} · {assigned.sn}
                             </span>
                             <span className="mt-0.5 block truncate text-xs text-muted">
@@ -1350,12 +1353,12 @@ function MetersPanel({
                           </div>
                         ) : item.serialNumber ? (
                           <div>
-                            <span className="inline-flex min-h-8 items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                            <span className="inline-flex items-center rounded-full bg-caution-soft px-2.5 py-1 text-xs font-medium text-caution">
                               Serial: {item.serialNumber}
                             </span>
                           </div>
                         ) : (
-                          <span className="inline-flex min-h-8 items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                          <span className="inline-flex items-center rounded-full bg-caution-soft px-2.5 py-1 text-xs font-medium text-caution">
                             Chưa gán thiết bị
                           </span>
                         )}
@@ -1379,7 +1382,7 @@ function MetersPanel({
                                 ),
                               );
                             }}
-                            className="h-7 max-w-[280px] rounded border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-brand"
+                            className="h-8 max-w-[280px] rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-brand"
                           >
                             <option value="">-- Đổi / Gán đồng hồ --</option>
                             {devices.map((dev) => {
@@ -1397,7 +1400,7 @@ function MetersPanel({
                             <button
                               type="button"
                               onClick={() => setConfirmRemoveId(item.id)}
-                              className="h-7 rounded border border-rose-200 bg-surface px-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                              className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-bad hover:bg-bad-soft"
                               title="Gỡ đồng hồ khỏi điểm đo này (chỉ Admin)"
                             >
                               Gỡ đồng hồ
@@ -1405,9 +1408,9 @@ function MetersPanel({
                           ) : null}
                         </div>
                         {confirmRemoveId === item.id ? (
-                          <div className="rounded border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs text-rose-800">
+                          <div className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-xs text-bad">
                             <p>
-                              Gỡ đồng hồ <span className="font-mono font-semibold">{assigned?.sn ?? item.serialNumber}</span> khỏi
+                              Gỡ đồng hồ <span className="tabular-nums font-semibold">{assigned?.sn ?? item.serialNumber}</span> khỏi
                               điểm đo {item.name}? Dữ liệu đã đo được giữ lại; từ lúc lưu, dữ liệu của đồng hồ này không còn
                               tính cho điểm đo nữa.
                             </p>
@@ -1415,14 +1418,14 @@ function MetersPanel({
                               <button
                                 type="button"
                                 onClick={() => removeDevice(item.id)}
-                                className="rounded bg-rose-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-rose-700"
+                                className="rounded bg-danger px-2 py-0.5 text-xs font-semibold text-white hover:bg-danger/90"
                               >
                                 Gỡ đồng hồ
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmRemoveId(null)}
-                                className="rounded border border-line bg-surface px-2 py-0.5 text-xs font-semibold text-ink-2 hover:bg-canvas"
+                                className="rounded border border-line bg-surface px-2 py-0.5 text-xs font-semibold text-ink-2 hover:bg-subtle"
                               >
                                 Huỷ
                               </button>
@@ -1430,12 +1433,12 @@ function MetersPanel({
                           </div>
                         ) : null}
                         {removedIds.includes(item.id) && !item.deviceId && !item.serialNumber ? (
-                          <p className="text-xs font-medium text-amber-700">
+                          <p className="text-xs font-medium text-caution">
                             Đã gỡ đồng hồ — bấm &quot;Lưu cấu hình&quot; để áp dụng.
                           </p>
                         ) : null}
                         {duplicateOf(item).length ? (
-                          <p className="rounded border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700">
+                          <p className="rounded border border-bad/30 bg-bad-soft px-2 py-1 text-xs font-medium text-bad">
                             Trùng đồng hồ với điểm đo {duplicateOf(item).map((other) => other.name).join(", ")}. Mỗi đồng hồ chỉ
                             được gắn cho một điểm đo — hãy đổi hoặc bỏ gán ở một điểm đo.
                           </p>
@@ -1443,7 +1446,7 @@ function MetersPanel({
                         {item.serialHistory && item.serialHistory.length > 1 ? (
                           /* Gọn mặc định: chỉ một dòng "Lịch sử thay đồng hồ (N)", bấm để xem từng đồng hồ theo thứ tự. */
                           <details className="group w-fit max-w-full text-xs">
-                            <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 font-medium text-muted select-none hover:bg-canvas hover:text-ink-2 [&::-webkit-details-marker]:hidden">
+                            <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 font-medium text-muted select-none hover:bg-subtle hover:text-ink-2 [&::-webkit-details-marker]:hidden">
                               <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                                 <path d="M3 3v5h5M12 7v5l3 2" />
@@ -1456,7 +1459,7 @@ function MetersPanel({
                                 .sort((x, y) => (x.validTo ?? "9999").localeCompare(y.validTo ?? "9999"))
                                 .map((h, idx) => (
                                 <li key={`${h.serialNumber}-${idx}`} className="flex flex-wrap items-baseline gap-x-1.5 text-ink-2">
-                                  <span className="font-mono font-semibold">{h.serialNumber}</span>
+                                  <span className="tabular-nums font-semibold">{h.serialNumber}</span>
                                   <span className={h.validTo ? "text-muted" : "font-medium text-brand"}>
                                     {h.validTo ? `đến ${h.validTo.slice(0, 16).replace("T", " ")}` : "đang đo"}
                                   </span>
@@ -1678,15 +1681,15 @@ export function CostPanel({
           )}
           {/* Lịch sử các mốc thay đổi biểu giá theo ngày áp dụng */}
           {tariffHistory.length > 0 && !libraryMode ? (
-            <div className="rounded-lg border border-line bg-surface p-4">
-              <p className="text-xs font-bold tracking-wide text-ink-2 uppercase">
+            <div className="rounded-card border border-line/70 bg-surface p-4 shadow-card">
+              <p className="text-[17px] leading-6 font-semibold text-ink">
                 Lịch sử các mốc áp dụng biểu giá điện ({tariffHistory.length} mốc)
               </p>
               <div className="mt-2 space-y-1.5 text-xs text-ink-2">
                 {tariffHistory.map((h, i) => (
                   <div
                     key={`${h.applyDate}-${i}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-canvas px-3 py-2"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-subtle px-3 py-2"
                   >
                     <div>
                       <span className="font-semibold text-ink">
@@ -1711,7 +1714,7 @@ export function CostPanel({
                     <button
                       type="button"
                       onClick={() => onTariffHistoryChange(tariffHistory.filter((_, idx) => idx !== i))}
-                      className="text-xs font-medium text-rose-600 hover:underline"
+                      className="text-xs font-medium text-bad hover:underline"
                     >
                       Xóa mốc
                     </button>
@@ -1733,7 +1736,7 @@ export function CostPanel({
                 mẫu cho dự án, đồng hồ {utility.toLowerCase()} của dự án tính sản lượng theo chỉ số này.
               </p>
               {indexOptions.length === 0 ? (
-                <p className="mt-2 text-xs text-amber-700">
+                <p className="mt-2 text-xs text-caution">
                   Chưa có thông số đo nào cho loại {utility}: khai báo ở Danh sách đồng hồ → đồng hồ loại {utility} → Hàm
                   nhận dữ liệu từ gateway.
                 </p>
@@ -1741,7 +1744,7 @@ export function CostPanel({
                 <CustomSelect
                   value={indexKey}
                   onChange={(e) => onIndexKey?.(e.target.value)}
-                  className="mt-2 h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                  className="mt-2 h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
                 >
                   <option value="">-- Chưa chọn (không tính được tiền) --</option>
                   {indexOptions.map((item) => (
@@ -1772,12 +1775,12 @@ export function CostPanel({
           <>
           <div className="mt-4 overflow-x-auto rounded-md border border-line">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
+              <thead className="text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
                 <tr>
-                  <th className="px-3 py-2">TÊN KHUNG GIỜ</th>
-                  <th className="w-44 px-3 py-2">TỪ (GIỜ : PHÚT)</th>
-                  <th className="w-44 px-3 py-2">ĐẾN (GIỜ : PHÚT)</th>
-                  <th className="w-48 px-3 py-2">ĐƠN GIÁ ({priceUnit})</th>
+                  <th className="px-3 py-2">Tên khung giờ</th>
+                  <th className="w-44 px-3 py-2">Từ (giờ : phút)</th>
+                  <th className="w-44 px-3 py-2">Đến (giờ : phút)</th>
+                  <th className="w-48 px-3 py-2">Đơn giá ({priceUnit})</th>
                   <th className="w-12 px-3 py-2" />
                 </tr>
               </thead>
@@ -1789,7 +1792,7 @@ export function CostPanel({
                         value={band.label}
                         onChange={(e) => patchBand(band.id, { label: e.target.value })}
                         placeholder="VD: Giờ cao điểm"
-                        className="h-9 w-full rounded-md border border-line px-2.5 text-sm text-ink outline-none focus:border-brand"
+                        className="h-9 w-full rounded-control border border-line px-2.5 text-sm text-ink outline-none focus:border-brand bg-surface"
                       />
                     </td>
                     <td className="px-3 py-2">
@@ -1803,7 +1806,7 @@ export function CostPanel({
                         value={band.price}
                         onChange={(e) => patchBand(band.id, { price: e.target.value })}
                         placeholder={`VD: ${meta.defaultPrice}`}
-                        className="h-9 w-full rounded-md border border-line px-2.5 text-right text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-brand"
+                        className="h-9 w-full rounded-control border border-line px-2.5 text-right text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-brand bg-surface"
                       />
                     </td>
                     <td className="px-3 py-2 text-right">
@@ -1822,17 +1825,17 @@ export function CostPanel({
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-0.5 text-xs">
               {issues.invalid.length ? (
-                <p className="text-rose-600">Giờ không hợp lệ ở: {issues.invalid.join(", ")} (định dạng HH:MM, VD 06:30).</p>
+                <p className="text-bad">Giờ không hợp lệ ở: {issues.invalid.join(", ")} (định dạng HH:MM, VD 06:30).</p>
               ) : null}
               {issues.gaps.length ? (
-                <p className="text-amber-700">
+                <p className="text-caution">
                   Chưa có khung giờ cho: {issues.gaps.join(", ")} — lượng {utility.toLowerCase()} trong khoảng này tính đơn giá 0.
                 </p>
               ) : null}
               {issues.overlaps.length ? (
-                <p className="text-amber-700">Các khung trùng nhau ở: {issues.overlaps.join(", ")} — tính theo khung đứng trước.</p>
+                <p className="text-caution">Các khung trùng nhau ở: {issues.overlaps.join(", ")} — tính theo khung đứng trước.</p>
               ) : null}
-              {missingPrice ? <p className="text-amber-700">Có khung chưa đặt đơn giá (tính 0).</p> : null}
+              {missingPrice ? <p className="text-caution">Có khung chưa đặt đơn giá (tính 0).</p> : null}
             </div>
             <button
               type="button"
@@ -1860,9 +1863,9 @@ export function CostPanel({
               Chi phí = phần chỉ số tăng thêm trong kỳ × đơn giá. Thông số lưu lượng tức thời (VD m³/s) không dùng để tính
               tiền.
             </p>
-            {indexError ? <p className="mt-2 text-xs font-medium text-rose-600">{indexError}</p> : null}
+            {indexError ? <p className="mt-2 text-xs font-medium text-bad">{indexError}</p> : null}
             {indexSources.length === 0 ? (
-              <p className="mt-3 rounded-md bg-canvas px-3 py-2 text-xs text-muted">
+              <p className="mt-3 rounded-md bg-subtle px-3 py-2 text-xs text-muted">
                 Dự án chưa có điểm đo loại {utility}.
               </p>
             ) : (
@@ -1877,7 +1880,7 @@ export function CostPanel({
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-ink">
-                          {meter.name} <span className="font-mono text-xs font-normal text-muted">({meter.code})</span>
+                          {meter.name} <span className="tabular-nums text-xs font-normal text-muted">({meter.code})</span>
                         </p>
                         <p className="truncate text-xs text-muted">
                           {device ? `${device.brandModel || device.name} · SN ${device.sn}` : "Chưa gán đồng hồ"}
@@ -1886,7 +1889,7 @@ export function CostPanel({
                       {!device ? (
                         <p className="text-xs text-muted">Gán đồng hồ cho điểm đo ở mục Cụm điểm đo.</p>
                       ) : registers.length === 0 ? (
-                        <p className="text-xs text-amber-700">
+                        <p className="text-xs text-caution">
                           Đồng hồ chưa khai báo Hàm nhận dữ liệu.{" "}
                           <button
                             type="button"
@@ -1905,7 +1908,7 @@ export function CostPanel({
                               setIndexError("Không lưu được chỉ số tính sản lượng. Hãy thử lại."),
                             );
                           }}
-                          className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                          className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
                         >
                           <option value="">-- Chưa chọn (không tính được tiền) --</option>
                           {registers.map((row) => (
@@ -2026,13 +2029,13 @@ function ElectricSlotEditor({
             <col className="w-[14%]" />
             <col className="w-14" />
           </colgroup>
-          <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted @max-[640px]:hidden">
+          <thead className="text-xs @max-[640px]:hidden bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
             <tr>
-              <th className="px-2 py-2 first:pl-3">TÊN KHUNG GIỜ</th>
-              <th className="px-2 py-2">TỪ (GIỜ : PHÚT)</th>
-              <th className="px-2 py-2">ĐẾN (GIỜ : PHÚT)</th>
-              <th className="px-2 py-2">NHÓM</th>
-              <th className="px-2 py-2">ĐƠN GIÁ (đ/kWh)</th>
+              <th className="px-2 py-2 first:pl-3">Tên khung giờ</th>
+              <th className="px-2 py-2">Từ (giờ : phút)</th>
+              <th className="px-2 py-2">Đến (giờ : phút)</th>
+              <th className="px-2 py-2">Nhóm</th>
+              <th className="px-2 py-2">Đơn giá <span className="normal-case">(đ/kWh)</span></th>
               <th className="px-2 py-2 pr-3" />
             </tr>
           </thead>
@@ -2049,14 +2052,14 @@ function ElectricSlotEditor({
                         aria-label="Tên khung giờ"
                         onChange={(e) => patch(index, { name: e.target.value })}
                         placeholder="VD: Cao điểm tối"
-                        className="h-9 w-full rounded-md border border-line px-2.5 text-sm text-ink outline-none focus:border-brand"
+                        className="h-9 w-full rounded-control border border-line px-2.5 text-sm text-ink outline-none focus:border-brand bg-surface"
                       />
                     </div>
                   </td>
-                  <td data-label="Từ (giờ : phút)" className="px-2 py-2 @max-[640px]:col-start-1 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
+                  <td data-label="Từ (giờ : phút)" className="px-1.5 py-2 @max-[640px]:col-start-1 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
                     <TimeSelect value={slot.from} onChange={(value) => patch(index, { from: value })} end={false} />
                   </td>
-                  <td data-label="Đến (giờ : phút)" className="px-2 py-2 @max-[640px]:col-start-2 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
+                  <td data-label="Đến (giờ : phút)" className="px-1.5 py-2 @max-[640px]:col-start-2 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
                     <TimeSelect value={slot.to} onChange={(value) => patch(index, { to: value })} end />
                   </td>
                   <td data-label="Nhóm" className="px-2 py-2 @max-[640px]:col-start-1 @max-[640px]:block @max-[640px]:p-0 @max-[640px]:before:mb-1 @max-[640px]:before:block @max-[640px]:before:text-xs @max-[640px]:before:font-semibold @max-[640px]:before:text-muted @max-[640px]:before:content-[attr(data-label)]">
@@ -2067,7 +2070,7 @@ function ElectricSlotEditor({
                         const next = e.target.value;
                         patch(index, { bandGroup: next, color: colorOf(next) });
                       }}
-                      className="h-9 w-full rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-brand"
+                      className="h-9 w-full rounded-control border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-brand"
                     >
                       {groups.map((item) => (
                         <option key={item.id} value={item.id}>
@@ -2083,7 +2086,7 @@ function ElectricSlotEditor({
                       inputMode="decimal"
                       onChange={(e) => patch(index, { price: e.target.value })}
                       placeholder="VD: 1.987"
-                      className="h-9 w-full rounded-md border border-line px-2.5 text-right text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-brand"
+                      className="h-9 w-full rounded-control border border-line px-2.5 text-right text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-brand bg-surface"
                     />
                   </td>
                   <td className="py-2 pr-3 pl-2 text-right @max-[640px]:col-start-3 @max-[640px]:row-start-1 @max-[640px]:block @max-[640px]:p-0">
@@ -2103,9 +2106,9 @@ function ElectricSlotEditor({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5 text-xs">
           {issues.invalid.length ? (
-            <p className="text-rose-600">Giờ không hợp lệ ở: {issues.invalid.join(", ")} (định dạng HH:MM, VD 06:30).</p>
+            <p className="text-bad">Giờ không hợp lệ ở: {issues.invalid.join(", ")} (định dạng HH:MM, VD 06:30).</p>
           ) : null}
-          {missingPrice ? <p className="text-amber-700">Có khung chưa đặt đơn giá (khung đó tính theo khung Bình thường).</p> : null}
+          {missingPrice ? <p className="text-caution">Có khung chưa đặt đơn giá (khung đó tính theo khung Bình thường).</p> : null}
         </div>
         <button
           type="button"
@@ -2134,13 +2137,13 @@ function ElectricSlotEditor({
 
       <div className="space-y-2" data-slot-schedule>
         <div>
-          <p className="text-xs font-semibold tracking-wide text-muted">LỊCH ÁP DỤNG THEO NGÀY</p>
+          <p className="text-sm font-medium text-ink">Lịch áp dụng theo ngày</p>
         </div>
         <div className="overflow-x-auto rounded-md border border-line">
           <table className="w-full text-left text-sm" style={{ minWidth: `${260 + rows.length * 120}px` }}>
-            <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
+            <thead className="text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
               <tr>
-                <th className="w-24 px-3 py-2">NGÀY</th>
+                <th className="w-24 px-3 py-2">Ngày</th>
                 {rows.map((slot) => (
                   <th key={slot.id} className="px-2 py-2 text-center font-semibold normal-case">
                     <span className="flex items-center justify-center gap-1.5">
@@ -2152,7 +2155,7 @@ function ElectricSlotEditor({
                     </span>
                   </th>
                 ))}
-                <th className="min-w-[200px] px-3 py-2">KIỂM TRA</th>
+                <th className="min-w-[200px] px-3 py-2">Kiểm tra</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -2177,18 +2180,18 @@ function ElectricSlotEditor({
                         aria-label={`${WEEKDAY_LABELS[check.day]} dùng ${slot.name || "khung chưa đặt tên"}`}
                         checked={slotDays(slot).includes(check.day)}
                         onChange={(e) => toggleDay(index, check.day, e.target.checked)}
-                        className="h-4 w-4 cursor-pointer accent-brand"
+                        className="cursor-pointer check-box"
                       />
                     </td>
                   ))}
                   <td className="px-3 py-2 text-xs" data-day-status>
                     {check.count === 0 ? (
-                      <span className="text-amber-700">Chưa chọn khung nào — cả ngày tính theo khung Bình thường</span>
+                      <span className="text-caution">Chưa chọn khung nào — cả ngày tính theo khung Bình thường</span>
                     ) : check.gaps.length || check.overlaps.length ? (
                       <span className="block space-y-0.5">
-                        {check.gaps.length ? <span className="block text-amber-700">Thiếu giờ: {check.gaps.join(", ")}</span> : null}
+                        {check.gaps.length ? <span className="block text-caution">Thiếu giờ: {check.gaps.join(", ")}</span> : null}
                         {check.overlaps.length ? (
-                          <span className="block text-amber-700">Trùng giờ: {check.overlaps.join(", ")}</span>
+                          <span className="block text-caution">Trùng giờ: {check.overlaps.join(", ")}</span>
                         ) : null}
                       </span>
                     ) : (
@@ -2207,9 +2210,9 @@ function ElectricSlotEditor({
 
       <div className="grid gap-3 lg:grid-cols-2">
         <label className="block rounded-md border border-line p-3" data-unknown-price>
-          <span className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-muted">
+          <span className="mb-1.5 flex items-center gap-2 text-sm font-medium text-ink">
             <span className="h-4 w-1 rounded-full bg-[#9aa3af]" />
-            ĐƠN GIÁ ĐIỆN NĂNG KHÔNG XÁC ĐỊNH
+            Đơn giá điện năng không xác định
           </span>
           <span className="relative block">
             <input
@@ -2218,7 +2221,7 @@ function ElectricSlotEditor({
               onChange={(e) => onTouPrice("none", e.target.value)}
               placeholder={normalRow ? `Theo khung Bình thường (${normalRow.price})` : "Theo khung Bình thường"}
               inputMode="decimal"
-              className="h-10 w-full rounded-md border border-line pr-16 pl-3 text-sm font-semibold text-ink outline-none focus:border-brand"
+              className="h-10 w-full rounded-control border border-line pr-16 pl-3 text-sm font-semibold text-ink outline-none focus:border-brand bg-surface"
             />
             <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted">
               đ/kWh
@@ -2226,8 +2229,8 @@ function ElectricSlotEditor({
           </span>
         </label>
         <label className="block rounded-md border border-dashed border-line p-3">
-          <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-            ĐIỀN NHANH THEO BIỂU GIÁ EVN (TUỲ CHỌN)
+          <span className="mb-1.5 block text-sm font-medium text-ink">
+            Điền nhanh theo biểu giá EVN (tuỳ chọn)
           </span>
           <CustomSelect
             value=""
@@ -2238,7 +2241,7 @@ function ElectricSlotEditor({
               onVoltageLevel(level.id);
               onSlotsChange(evnTouSlots(tariffInputs(level.id)));
             }}
-            className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
+            className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
           >
             <option value="">-- Chọn cấp điện áp để điền 4 khung giờ --</option>
             {INDUSTRIAL_VOLTAGE_LEVELS.map((level) => (
@@ -2265,9 +2268,9 @@ function TimeSelect({ value, onChange, end }: { value: string; onChange: (value:
   const hours = Array.from({ length: end ? 25 : 24 }, (_, i) => pad(i));
   const minutes = Array.from({ length: 60 }, (_, i) => pad(i));
   const selectClass =
-    "h-9 w-full rounded-md border border-line bg-surface px-2 tabular-nums text-sm text-ink outline-none focus:border-brand";
+    "h-9 w-full rounded-control border border-line bg-surface px-1.5 tabular-nums text-sm text-ink outline-none focus:border-brand";
   return (
-    <div className="flex items-center gap-1" title={value === "24:00" ? "24:00 = hết ngày" : undefined}>
+    <div className="flex items-center gap-0.5" title={value === "24:00" ? "24:00 = hết ngày" : undefined}>
       <div className="min-w-0 flex-1">
         <CustomSelect
           value={hour}
@@ -2475,13 +2478,13 @@ function AlertsPanel({
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <p className="mb-1.5 text-xs font-semibold tracking-[0.08em] text-muted">
-            PHÂN LOẠI CẤU HÌNH
+          <p className="mb-1.5 text-sm font-medium text-ink">
+            Phân loại cấu hình
           </p>
           <CustomSelect
             value={classify}
             onChange={(e) => onClassify(e.target.value)}
-            className="h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
+            className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
           >
             <option value="Cấu hình ngưỡng theo thông số đo">Cấu hình ngưỡng theo thông số đo</option>
             <option value="Thông tin chung (Info)">Thông tin chung & Ngưỡng tiêu thụ</option>
@@ -2491,20 +2494,20 @@ function AlertsPanel({
       </div>
 
       {/* Loại điểm đo (mẫu cảnh báo do quản trị viên chọn ở trang quản trị: Sửa dự án → Cảnh báo) */}
-      <div className="rounded-xl border border-line bg-canvas/60 p-3 sm:p-4">
+      <div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="mb-1.5 text-xs font-semibold tracking-[0.08em] text-muted">LOẠI ĐIỂM ĐO</p>
+            <p className="mb-1.5 text-sm font-medium text-ink">Loại điểm đo</p>
             <div className="flex flex-wrap gap-2">
               {utilities.map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => onAlertUtility(item)}
-                  className={`h-9 rounded-lg border px-3.5 text-xs font-semibold transition-colors ${
+                  className={`h-10 rounded-control border px-3.5 text-sm font-medium transition-colors ${
                     item === alertUtility
-                      ? "border-brand bg-brand text-white shadow-xs"
-                      : "border-line bg-surface text-ink-2 hover:bg-canvas"
+                      ? "border-transparent bg-ok-soft font-semibold text-brand"
+                      : "border-line bg-surface text-ink-2 hover:bg-subtle"
                   }`}
                 >
                   {item}
@@ -2518,8 +2521,8 @@ function AlertsPanel({
       {/* Nhóm cảnh báo của thư viện */}
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs font-semibold tracking-[0.08em] whitespace-nowrap text-muted">
-            NHÓM CẢNH BÁO THÔNG SỐ
+          <p className="text-sm font-medium whitespace-nowrap text-ink">
+            Nhóm cảnh báo thông số
           </p>
           <button
             type="button"
@@ -2528,7 +2531,7 @@ function AlertsPanel({
             className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
               showSeverityDefaults
                 ? "border-brand/30 bg-brand-soft text-brand"
-                : "border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas"
+                : "border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-subtle"
             }`}
           >
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -2550,16 +2553,16 @@ function AlertsPanel({
                 key={cat.id}
                 type="button"
                 onClick={() => onActiveGroup(cat.id)}
-                className={`inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors ${
                   active
-                    ? "bg-brand text-white shadow-xs"
-                    : "border border-line bg-canvas text-ink-2 hover:bg-subtle"
+                    ? "bg-ok-soft font-semibold text-brand"
+                    : "bg-subtle text-ink-2 hover:text-ink"
                 }`}
               >
                 <span>{cat.label}</span>
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                    active ? "bg-white/20 text-white" : "bg-slate-200/80 text-ink-2"
+                    active ? "bg-brand/15 text-brand" : "bg-line-strong text-ink-2"
                   }`}
                 >
                   {count}
@@ -2572,9 +2575,9 @@ function AlertsPanel({
 
       {/* Bảng mức độ mặc định theo danh mục (khi bấm mở hoặc chọn phân loại Mức độ phân loại lỗi) */}
       {showSeverityDefaults || classify === "Mức độ phân loại lỗi" ? (
-        <div className="rounded-xl border border-line bg-canvas/60 p-4">
+        <div className="rounded-xl border border-line bg-subtle p-4">
           <div className="mb-3">
-            <p className="text-xs font-bold tracking-wide text-ink-2 uppercase">
+            <p className="text-[17px] leading-6 font-semibold text-ink">
               Mức độ cảnh báo mặc định theo danh mục lỗi
             </p>
           </div>
@@ -2591,12 +2594,12 @@ function AlertsPanel({
                 <CustomSelect
                   value={severityByCategory[option.id]}
                   onChange={(e) => onSeverity(option.id, e.target.value as AlertSeverityLevel)}
-                  className={`h-8 w-32 shrink-0 rounded-md border px-2 text-xs font-semibold outline-none ${
+                  className={`h-8 w-32 shrink-0 rounded-lg border px-2 text-xs font-semibold outline-none ${
                     severityByCategory[option.id] === "critical"
-                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      ? "border-bad/30 bg-bad-soft text-bad"
                       : severityByCategory[option.id] === "warning"
-                        ? "border-amber-200 bg-amber-50 text-amber-800"
-                        : "border-line bg-canvas text-ink-2"
+                        ? "border-caution/30 bg-caution-soft text-caution"
+                        : "border-line bg-subtle text-ink-2"
                   }`}
                 >
                   <option value="critical">Nghiêm trọng</option>
@@ -2611,8 +2614,8 @@ function AlertsPanel({
 
       {/* Danh sách ngưỡng của nhóm đang chọn (từ thư viện) */}
       <div className="rounded-xl border border-line bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas/70 px-4 py-3">
-          <h3 className="text-sm font-bold text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-subtle px-4 py-3">
+          <h3 className="text-sm font-semibold text-ink">
             Danh sách ngưỡng cảnh báo · {activeCategory?.label ?? alertUtility}
           </h3>
 
@@ -2638,7 +2641,7 @@ function AlertsPanel({
                 .join(" · ");
 
               return (
-                <div key={rule.id} className={`p-4 ${rule.enabled ? "bg-surface" : "bg-canvas/50"}`}>
+                <div key={rule.id} className={`p-4 ${rule.enabled ? "bg-surface" : "bg-subtle"}`}>
                   <div className="flex flex-wrap items-start gap-3">
                     <button
                       type="button"
@@ -2647,7 +2650,7 @@ function AlertsPanel({
                       title={rule.enabled ? "Đang bật — bấm để tắt" : "Bấm để bật và chọn điểm đo áp dụng"}
                       onClick={() => toggleRule(rule)}
                       className={`mt-1 relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-                        rule.enabled ? "bg-brand" : "bg-slate-300"
+                        rule.enabled ? "bg-brand" : "bg-line-strong"
                       }`}
                     >
                       <span
@@ -2658,17 +2661,17 @@ function AlertsPanel({
                     {/* Điện thoại: hàng trên là công tắc + mức độ + xoá, nội dung ngưỡng xuống hàng dưới đủ rộng. */}
                     <div className={`order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1 ${rule.enabled ? "" : "opacity-65"}`}>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-muted">#{idx + 1}</span>
+                        <span className="text-xs font-semibold text-muted">#{idx + 1}</span>
                         <input
                           value={rule.name}
                           onChange={(e) => updateRule(rule.id, { name: e.target.value })}
                           aria-label="Tên cảnh báo"
                           placeholder="Tên cảnh báo"
-                          className="h-8 w-full max-w-md rounded-md border border-transparent bg-transparent px-1.5 text-sm font-semibold text-ink outline-none hover:border-line focus:border-brand focus:bg-surface"
+                          className="h-8 w-full max-w-md rounded-lg border border-transparent bg-transparent px-1.5 text-sm font-semibold text-ink outline-none hover:border-line focus:border-brand focus:bg-surface"
                         />
                       </div>
                       <p className="mt-0.5 text-xs text-muted">
-                        <span className="font-mono font-semibold text-ink-2">{rule.parameterKey}</span>
+                        <span className="tabular-nums font-semibold text-ink-2">{rule.parameterKey}</span>
                         {matchedParam ? ` — ${matchedParam.name}` : ""}
                         {unitDisplay ? ` (${unitDisplay})` : ""}
                         {defaultText ? "" : " · Chưa đặt ngưỡng mặc định"}
@@ -2687,7 +2690,7 @@ function AlertsPanel({
                               onChange={(e) => updateRule(rule.id, { [field]: e.target.value })}
                               inputMode="decimal"
                               placeholder="Bỏ trống"
-                              className="h-8 w-24 rounded-md border border-line bg-surface px-2 tabular-nums text-xs font-semibold text-ink outline-none focus:border-brand"
+                              className="h-8 w-24 rounded-lg border border-line bg-surface px-2 tabular-nums text-xs font-semibold text-ink outline-none focus:border-brand"
                             />
                           </label>
                         ))}
@@ -2697,7 +2700,7 @@ function AlertsPanel({
                             value={rule.unit}
                             onChange={(e) => updateRule(rule.id, { unit: e.target.value })}
                             placeholder={matchedParam?.unit || "—"}
-                            className="h-8 w-20 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink-2 outline-none focus:border-brand"
+                            className="h-8 w-20 rounded-lg border border-line bg-surface px-2 text-xs font-semibold text-ink-2 outline-none focus:border-brand"
                           />
                         </label>
                       </div>
@@ -2710,7 +2713,7 @@ function AlertsPanel({
                           className={`mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                             expanded
                               ? "border-brand/30 bg-brand-soft text-brand"
-                              : "border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-canvas"
+                              : "border-line bg-surface text-ink-2 hover:border-line-strong hover:bg-subtle"
                           }`}
                         >
                           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -2734,12 +2737,12 @@ function AlertsPanel({
                       <CustomSelect
                         value={rule.severity}
                         onChange={(e) => updateRule(rule.id, { severity: e.target.value as AlertSeverityLevel })}
-                        className={`h-9 w-full rounded-lg border px-2 text-xs font-semibold outline-none ${
+                        className={`h-9 w-full rounded-control border px-2 text-xs font-semibold outline-none ${
                           rule.severity === "critical"
-                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            ? "border-bad/30 bg-bad-soft text-bad"
                             : rule.severity === "warning"
-                              ? "border-amber-200 bg-amber-50 text-amber-800"
-                              : "border-line bg-canvas text-ink-2"
+                              ? "border-caution/30 bg-caution-soft text-caution"
+                              : "border-line bg-subtle text-ink-2"
                         }`}
                       >
                         <option value="critical">Nghiêm trọng</option>
@@ -2756,9 +2759,9 @@ function AlertsPanel({
                       {ruleMeters.length === 0 ? (
                         <p className="px-3 py-4 text-center text-xs text-muted">Dự án chưa có điểm đo phù hợp.</p>
                       ) : (
-                        <table className="w-full min-w-[560px] text-left text-xs">
+                        <table className="w-full min-w-[560px] text-left text-[13px]">
                           <thead>
-                            <tr className="border-b border-line bg-canvas text-xs font-bold tracking-wider text-muted uppercase">
+                            <tr className="border-b border-line text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
                               <th className="px-3 py-2">Điểm đo</th>
                               <th className="px-3 py-2">Giá trị hiện tại</th>
                               <th className="px-3 py-2">Ngưỡng thấp</th>
@@ -2780,14 +2783,14 @@ function AlertsPanel({
                                 ((minNum !== null && Number.isFinite(minNum) && liveValue < minNum) ||
                                   (maxNum !== null && Number.isFinite(maxNum) && liveValue > maxNum));
                               return (
-                                <tr key={meter.id} className={applied ? (violated ? "bg-rose-50/40" : "") : "bg-canvas/60 text-muted"}>
+                                <tr key={meter.id} className={applied ? (violated ? "bg-bad-soft" : "") : "bg-canvas/60 text-muted"}>
                                   <td className="px-3 py-2">
                                     <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-ink-2">
                                       <input
                                         type="checkbox"
                                         checked={applied}
                                         onChange={() => updatePoint(rule, meter.id, { enabled: !applied })}
-                                        className="accent-brand"
+                                        className="check-box"
                                       />
                                       <span className={applied ? "" : "text-muted"}>
                                         {meter.name} <span className="font-normal text-muted">({meter.code})</span>
@@ -2796,7 +2799,7 @@ function AlertsPanel({
                                   </td>
                                   <td className="px-3 py-2 tabular-nums">
                                     {liveValue !== null ? (
-                                      <span className={violated ? "font-bold text-rose-600" : "text-brand"}>
+                                      <span className={violated ? "font-bold text-bad" : "text-brand"}>
                                         {liveValue} {unitDisplay}
                                         {violated ? " (vượt ngưỡng)" : ""}
                                       </span>
@@ -2812,7 +2815,7 @@ function AlertsPanel({
                                         onChange={(e) => updatePoint(rule, meter.id, { [field]: e.target.value })}
                                         placeholder={rule[field].trim() ? `Mặc định ${rule[field]}` : "Không giới hạn"}
                                         inputMode="decimal"
-                                        className="h-8 w-full min-w-[120px] rounded-md border border-line bg-surface px-2 tabular-nums text-xs font-semibold text-ink outline-none focus:border-brand disabled:bg-canvas"
+                                        className="h-8 w-full min-w-[120px] rounded-lg border border-line bg-surface px-2 tabular-nums text-xs font-semibold text-ink outline-none focus:border-brand disabled:bg-subtle"
                                       />
                                     </td>
                                   ))}
@@ -2860,7 +2863,7 @@ function AlertsPanel({
                   value=""
                   searchable
                   onChange={(e) => addRule(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-brand/40 bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
+                  className="h-10 w-full rounded-control border border-brand/40 bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
                 >
                   <option value="">
                     {paramOptions.length ? "-- Chọn tham số cần cảnh báo --" : `Chưa có tham số nào cho loại ${alertUtility}`}
@@ -2879,8 +2882,8 @@ function AlertsPanel({
 
       {/* Ngưỡng vận hành điện năng tiêu thụ (hiển thị trong nhóm Energy hoặc chế độ Thông tin chung) */}
       {isElectricUtility && (currentGroupId === "energy" || classify === "Thông tin chung (Info)") ? (
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="mb-1 text-xs font-bold tracking-wide text-ink-2 uppercase">
+        <div className="rounded-card border border-line/70 bg-surface p-4 shadow-card">
+          <p className="mb-1 text-[17px] leading-6 font-semibold text-ink">
             Ngưỡng vận hành tiêu thụ điện năng (Tổng hợp nhà máy)
           </p>
           <p className="mb-3 text-xs text-muted">
@@ -2893,7 +2896,7 @@ function AlertsPanel({
                   value={threshold}
                   onChange={(e) => onThreshold(e.target.value)}
                   placeholder="VD: 1500"
-                  className="h-10 w-36 rounded-md border border-line pr-12 pl-3 text-sm font-semibold outline-none focus:border-brand"
+                  className="h-10 w-36 rounded-control border border-line pr-12 pl-3 text-sm font-semibold outline-none focus:border-brand"
                 />
                 <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted">
                   kWh
@@ -2910,7 +2913,7 @@ function AlertsPanel({
                   role="switch"
                   aria-checked={peakWarn}
                   onClick={() => onPeakWarn(!peakWarn)}
-                  className={`relative h-6 w-11 rounded-full transition-colors ${peakWarn ? "bg-brand" : "bg-slate-300"}`}
+                  className={`relative h-6 w-11 rounded-full transition-colors ${peakWarn ? "bg-brand" : "bg-line-strong"}`}
                 >
                   <span
                     className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface transition ${peakWarn ? "left-5.5" : "left-0.5"}`}
@@ -3067,7 +3070,7 @@ function AccountsPanel({
               <button
                 type="button"
                 onClick={startCreate}
-                className="inline-flex h-10 items-center gap-1.5 rounded-md bg-brand px-3.5 text-sm font-medium text-white hover:bg-brand-hover shadow-xs transition-colors"
+                className="inline-flex h-10 items-center gap-1.5 rounded-control bg-brand px-3.5 text-sm font-semibold text-white hover:bg-brand-hover shadow-xs transition-colors"
               >
                 <UserPlusIcon />
                 Thêm mới tài khoản
@@ -3082,7 +3085,7 @@ function AccountsPanel({
         : null}
 
       {errorMessage ? (
-        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+        <div className="mb-4 rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad">
           {errorMessage}
         </div>
       ) : null}
@@ -3120,12 +3123,12 @@ function AccountsPanel({
           }}
         >
           {errorMessage ? (
-            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+            <div className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad">
               {errorMessage}
             </div>
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
-            <ModalField label="TÊN ĐĂNG NHẬP">
+            <ModalField label="Tên đăng nhập">
               <input
                 autoFocus
                 value={draft.username}
@@ -3134,7 +3137,7 @@ function AccountsPanel({
                 className="input"
               />
             </ModalField>
-            <ModalField label="HỌ TÊN / BỘ PHẬN">
+            <ModalField label="Họ tên / bộ phận">
               <input
                 value={draft.displayName}
                 onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
@@ -3142,7 +3145,7 @@ function AccountsPanel({
                 className="input"
               />
             </ModalField>
-            <ModalField label="EMAIL ĐĂNG NHẬP">
+            <ModalField label="Email đăng nhập">
               <input
                 value={draft.email}
                 onChange={(e) => setDraft({ ...draft, email: e.target.value })}
@@ -3150,7 +3153,7 @@ function AccountsPanel({
                 className="input"
               />
             </ModalField>
-            <ModalField label="QUYỀN">
+            <ModalField label="Quyền">
               {isEditingPrimary ? (
                 <input value="Admin (Tài khoản ban đầu)" disabled className="input bg-subtle font-medium text-ink-2" />
               ) : isEditingSelf ? (
@@ -3169,7 +3172,7 @@ function AccountsPanel({
                 </CustomSelect>
               )}
             </ModalField>
-            <ModalField label={editingId ? "MẬT KHẨU MỚI (TÙY CHỌN)" : "MẬT KHẨU"} wide>
+            <ModalField label={editingId ? "Mật khẩu mới (tùy chọn)" : "Mật khẩu"} wide>
               <input
                 type="password"
                 value={draft.password}
@@ -3183,15 +3186,15 @@ function AccountsPanel({
         </form>
       </FormModal>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-[13px]">
+      <div className="overflow-x-auto rounded-xl border border-line">
+        <table className="w-full min-w-[720px] text-left text-sm">
           <thead>
-            <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
-              <th className="py-2">TÊN NGƯỜI DÙNG / HỌ TÊN</th>
-              <th className="py-2">VAI TRÒ PHÂN QUYỀN</th>
-              <th className="py-2">EMAIL</th>
-              <th className="py-2">TRẠNG THÁI</th>
-              <th className="py-2 text-right">THAO TÁC</th>
+            <tr className={TABLE_HEAD}>
+              <th className="px-4 py-3">Tên người dùng / họ tên</th>
+              <th className="px-4 py-3">Vai trò phân quyền</th>
+              <th className="px-4 py-3">Email</th>
+              <th className="px-4 py-3">Trạng thái</th>
+              <th className="px-4 py-3 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -3199,30 +3202,30 @@ function AccountsPanel({
               const isPrimaryAdmin = row.id === `cus-${projectId}`;
               const roleLabel = normalizeCustomerRole(row.role, isPrimaryAdmin);
               return (
-                <tr key={row.id} className="border-b border-subtle">
-                  <td className="py-3">
+                <tr key={row.id} className="border-b border-line transition-colors last:border-0 hover:bg-subtle/60">
+                  <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <p className="font-semibold text-ink">{row.username}</p>
                       {isPrimaryAdmin ? (
-                        <span className="rounded bg-brand-soft px-1.5 py-0.5 text-xs font-semibold text-brand">
+                        <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium text-ok">
                           Admin ban đầu
                         </span>
                       ) : (
-                        <span className="rounded bg-subtle px-1.5 py-0.5 text-xs font-medium text-ink-2">
+                        <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-ink-2">
                           Tài khoản nhánh
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-muted">{row.displayName}</p>
                   </td>
-                  <td className="py-3">
+                  <td className="px-4 py-3">
                     <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
                         roleLabel === "Admin"
-                          ? "bg-brand text-white"
+                          ? "bg-nav-admin-soft text-nav-admin"
                           : roleLabel === "Xem và chỉnh sửa"
-                            ? "bg-brand-soft text-brand"
-                            : "bg-sky-50 text-sky-700"
+                            ? "bg-ok-soft text-ok"
+                            : "bg-info-soft text-info"
                       }`}
                     >
                       {roleLabel}
@@ -3235,15 +3238,15 @@ function AccountsPanel({
                           : "Chỉ xem dữ liệu & thông số"}
                     </p>
                   </td>
-                  <td className="py-3 text-ink-2">{row.email}</td>
-                  <td className="py-3">
-                    <span className="inline-flex rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
+                  <td className="px-4 py-3 text-ink-2">{row.email}</td>
+                  <td className="px-4 py-3">
+                    <span className="inline-flex rounded-full bg-ok-soft px-2.5 py-1 text-xs font-medium text-ok">
                       Đang hoạt động
                     </span>
                   </td>
-                  <td className="py-3 text-right">
+                  <td className="px-4 py-3 text-right">
                     {canEditRow(row) || canDeleteRow(row) ? (
-                      <span className="inline-flex justify-end gap-1">
+                      <span className="inline-flex justify-end gap-2">
                         {canEditRow(row) ? (
                           <IconBtn label="Sửa tài khoản" onClick={() => startEdit(row)}>
                             <PencilIcon />
@@ -3300,14 +3303,17 @@ function UtilityTabs({
   onChange: (v: Utility) => void;
 }) {
   return (
-    <div className="flex gap-5 border-b border-line">
+    <div className="flex flex-wrap gap-1.5">
       {options.map((item) => (
         <button
           key={item}
           type="button"
           onClick={() => onChange(item)}
-          className={`h-10 text-[14px] font-medium transition-colors ${
-            value === item ? "border-b-2 border-brand text-brand" : "text-muted hover:text-ink-2"
+          aria-pressed={value === item}
+          className={`h-10 rounded-control px-3.5 text-sm transition-colors ${
+            value === item
+              ? "bg-ok-soft font-semibold text-brand"
+              : "border border-line bg-surface font-medium text-ink-2 hover:bg-subtle"
           }`}
         >
           {item}
@@ -3360,7 +3366,7 @@ function DateInput({ value, onChange }: { value: string; onChange: (v: string) =
       align="right"
       placeholder="Từ hôm nay"
       ariaLabel="Ngày bắt đầu áp dụng"
-      triggerClassName="inline-flex h-10 min-w-[150px] cursor-pointer items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none hover:border-line-strong focus:border-brand"
+      triggerClassName="inline-flex h-10 min-w-[150px] cursor-pointer items-center justify-between gap-2 rounded-control border border-line bg-surface px-3 text-sm text-ink-2 outline-none hover:border-line-strong focus:border-brand"
     />
   );
 }
@@ -3378,13 +3384,13 @@ function Stepper({
 }) {
   return (
     <div className="inline-flex overflow-hidden rounded-md border border-line">
-      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="h-10 w-10 text-muted hover:bg-canvas">
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="h-10 w-10 text-muted hover:bg-subtle">
         −
       </button>
       <span className="flex h-10 min-w-[52px] items-center justify-center border-x border-line text-sm font-semibold">
         {value}
       </span>
-      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="h-10 w-10 text-muted hover:bg-canvas">
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="h-10 w-10 text-muted hover:bg-subtle">
         +
       </button>
     </div>
@@ -3400,7 +3406,7 @@ function IconBtn({
   children: React.ReactNode;
   label: string;
   onClick?: () => void;
-  /** Nút xoá: đỏ khi rê chuột. */
+  /** Nút xoá: nền đỏ nhạt. */
   danger?: boolean;
 }) {
   // Cùng kiểu nút sửa / xoá ở các bảng quản trị (Danh sách dự án, Danh sách đồng hồ…).
@@ -3410,9 +3416,7 @@ function IconBtn({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors ${
-        danger ? "hover:border-danger/30 hover:bg-danger-soft hover:text-danger" : "hover:bg-canvas hover:text-ink"
-      }`}
+      className={danger ? ICON_DELETE : ICON_EDIT}
     >
       {children}
     </button>
@@ -3456,8 +3460,8 @@ function ChartParamsPanel({
 
   return (
     <div className="space-y-4">
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface p-4">
-        <h3 className="min-w-0 text-sm font-bold text-ink">Dấu chấm điểm dữ liệu</h3>
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line/70 bg-surface p-4 shadow-card">
+        <h3 className="min-w-0 text-sm font-semibold text-ink">Dấu chấm điểm dữ liệu</h3>
         <button
           type="button"
           role="switch"
@@ -3467,7 +3471,7 @@ function ChartParamsPanel({
         >
           <span
             className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-              showMarkers ? "bg-brand" : "bg-slate-300"
+              showMarkers ? "bg-brand" : "bg-line-strong"
             }`}
           >
             <span
@@ -3481,9 +3485,9 @@ function ChartParamsPanel({
       </section>
       {utilities.length > 1 ? <UtilityTabs value={activeUtility} options={utilities} onChange={setChartUtility} /> : null}
       {!electric ? (
-        <section className="rounded-lg border border-line bg-surface p-4">
+        <section className="rounded-card border border-line/70 bg-surface p-4 shadow-card">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-ink">
+            <h3 className="text-sm font-semibold text-ink">
               Thông số đo {activeUtility}
               <span className="ml-2 text-xs font-medium text-muted">
                 {declared.filter((item) => !hidden.has(item.key)).length}/{declared.length} tham số
@@ -3494,14 +3498,14 @@ function ChartParamsPanel({
                 <button
                   type="button"
                   onClick={() => setHidden(new Set())}
-                  className="h-7 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 hover:bg-canvas"
+                  className="h-7 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:bg-subtle transition-colors"
                 >
                   Chọn tất cả
                 </button>
                 <button
                   type="button"
                   onClick={() => setHidden(new Set(declared.map((item) => item.key)))}
-                  className="h-7 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 hover:bg-canvas"
+                  className="h-7 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:bg-subtle transition-colors"
                 >
                   Bỏ chọn
                 </button>
@@ -3509,7 +3513,7 @@ function ChartParamsPanel({
             ) : null}
           </div>
           {declared.length === 0 ? (
-            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            <p className="rounded-xl bg-caution-soft px-3 py-2 text-[13px] text-caution">
               Đồng hồ loại {activeUtility} chưa khai báo thông số đo. Khai báo ở Danh sách đồng hồ → đồng hồ loại{" "}
               {activeUtility} → Hàm nhận dữ liệu từ gateway (tên, mô tả, đơn vị).
             </p>
@@ -3528,7 +3532,7 @@ function ChartParamsPanel({
                       else next.delete(item.key);
                       setHidden(next);
                     }}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
                       checked
                         ? "border-brand bg-brand-soft text-brand"
                         : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink-2"
@@ -3541,7 +3545,7 @@ function ChartParamsPanel({
                     >
                       {checked ? "✓" : ""}
                     </span>
-                    <span className="font-mono">{item.key}</span>
+                    <span className="tabular-nums">{item.key}</span>
                     <span className="font-normal text-muted">
                       {item.label !== item.key ? item.label : ""}
                       {item.unit ? ` (${item.unit})` : ""}
@@ -3558,9 +3562,9 @@ function ChartParamsPanel({
         const selected = selectedFor(chart.id);
         const total = allTabKeys(chart.id).length;
         return (
-          <section key={chart.id} className="rounded-lg border border-line bg-surface p-4">
+          <section key={chart.id} className="rounded-card border border-line/70 bg-surface p-4 shadow-card">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-ink">
+              <h3 className="text-sm font-semibold text-ink">
                 {chart.label}
                 <span className="ml-2 text-xs font-medium text-muted">
                   {selected.size}/{total} tham số
@@ -3570,14 +3574,14 @@ function ChartParamsPanel({
                 <button
                   type="button"
                   onClick={() => setTabKeys(chart.id, new Set(allTabKeys(chart.id)))}
-                  className="h-7 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 hover:bg-canvas"
+                  className="h-7 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:bg-subtle transition-colors"
                 >
                   Chọn tất cả
                 </button>
                 <button
                   type="button"
                   onClick={() => setTabKeys(chart.id, new Set())}
-                  className="h-7 rounded-md border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 hover:bg-canvas"
+                  className="h-7 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink hover:bg-subtle transition-colors"
                 >
                   Bỏ chọn
                 </button>
@@ -3601,7 +3605,7 @@ function ChartParamsPanel({
                             else next.add(item.key);
                             setTabKeys(chart.id, next);
                           }}
-                          className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+                          className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
                             checked
                               ? "border-brand bg-brand-soft text-brand"
                               : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink-2"
@@ -3614,7 +3618,7 @@ function ChartParamsPanel({
                           >
                             {checked ? "✓" : ""}
                           </span>
-                          <span className="font-mono">{item.key}</span>
+                          <span className="tabular-nums">{item.key}</span>
                           <span className="font-normal text-muted">{item.label}</span>
                         </button>
                       );
@@ -3684,7 +3688,7 @@ function NavIcon({ type, className }: { type: NavIconType; className?: string })
 
 function DragHandle() {
   return (
-    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-slate-300" aria-hidden>
+    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-line-strong" aria-hidden>
       <circle cx="5" cy="4" r="1.1" fill="currentColor" />
       <circle cx="11" cy="4" r="1.1" fill="currentColor" />
       <circle cx="5" cy="8" r="1.1" fill="currentColor" />
@@ -3742,7 +3746,7 @@ function UserPlusIcon() {
 function ModalField({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
     <label className={`block min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       {children}
     </label>
   );

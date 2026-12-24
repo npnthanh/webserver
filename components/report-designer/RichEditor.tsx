@@ -132,7 +132,7 @@ export function RichEditor({
         suppressContentEditableWarning
         spellCheck={false}
         data-rich-editor="1"
-        className="rd-rich min-h-[1.6em] rounded px-1 outline-none focus:bg-brand-soft/40 focus:ring-1 focus:ring-emerald-400"
+        className="rd-rich min-h-[1.6em] rounded px-1 outline-none focus:bg-brand-soft/40 focus:ring-1 focus:ring-brand/30"
         style={{ fontSize: `${fontSize}pt` }}
         onFocus={() => {
           document.execCommand("defaultParagraphSeparator", false, "div");
@@ -214,7 +214,7 @@ export function RichEditor({
                     choose(item.key);
                   }}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs ${
-                    index === menu.active ? "bg-brand-soft text-brand" : "text-ink-2 hover:bg-canvas"
+                    index === menu.active ? "bg-brand-soft text-brand" : "text-ink-2 hover:bg-subtle"
                   }`}
                 >
                   <span className="font-medium">{item.label}</span>

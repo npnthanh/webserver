@@ -106,3 +106,9 @@ export function alarmTimeToStored(raw: string | null | undefined) {
   }
   return trimmed || null;
 }
+
+/** Thời điểm cảnh báo để lưu / hiển thị: không phải ngày giờ hợp lệ (đồng hồ gateway chưa đồng bộ) thì lấy giờ máy chủ. */
+export function alarmTimeOr(raw: string | null | undefined, fallback: string) {
+  const stored = alarmTimeToStored(raw);
+  return stored && /^\d{4}-\d{2}-\d{2}/.test(stored) ? stored : fallback;
+}

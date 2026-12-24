@@ -1,5 +1,6 @@
 "use client";
 
+import { CARD, ICON_DELETE, ICON_EDIT, ICON_EXTRA, TABLE_HEAD } from "@/components/ui/surfaces";
 import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { PAGE_CONTAINER } from "@/components/ui/PageHeader";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
@@ -29,9 +30,9 @@ type DeviceKind = "meter" | "inverter" | "thermo" | "water" | "wind" | "steam" |
 type Status = "connected" | "disconnected" | "disabled";
 
 const STATUS_STYLE: Record<Status, { label: string; dot: string; text: string }> = {
-  connected: { label: "Đang kết nối", dot: "bg-emerald-500", text: "text-ink-2" },
-  disconnected: { label: "Mất kết nối", dot: "bg-red-500", text: "text-red-500" },
-  disabled: { label: "Chưa gắn đồng hồ", dot: "bg-slate-300", text: "text-muted" },
+  connected: { label: "Đang kết nối", dot: "bg-ok-bar", text: "text-ink-2" },
+  disconnected: { label: "Mất kết nối", dot: "bg-danger", text: "text-bad" },
+  disabled: { label: "Chưa gắn đồng hồ", dot: "bg-line-strong", text: "text-muted" },
 };
 
 /** Điểm đo đang kết nối = có mẫu gateway trong cửa sổ online (cùng quy tắc với Sơ đồ hệ thống). */
@@ -324,12 +325,13 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
         }
       />
           <div className="mb-5 grid gap-3.5 sm:gap-4 grid-cols-1 sm:grid-cols-3">
-            <StatCard label="TỔNG ĐIỂM ĐO" value={String(flatPoints.length)} />
-            <StatCard label="ĐANG KẾT NỐI" value={String(connectedPoints)} valueClass="text-brand" />
+            <StatCard label="Tổng điểm đo" value={String(flatPoints.length)} />
+            <StatCard label="Đang kết nối" value={String(connectedPoints)} valueClass="text-brand" tone="bg-brand" />
             <StatCard
-              label="KHÔNG KẾT NỐI"
+              label="Không kết nối"
               value={String(disconnectedPoints)}
-              valueClass={disconnectedPoints > 0 ? "text-amber-500" : "text-ink"}
+              tone="bg-caution-bar"
+              valueClass={disconnectedPoints > 0 ? "text-caution" : "text-ink"}
             />
           </div>
 
@@ -345,10 +347,10 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                     setDeviceType(type);
                     setPage(1);
                   }}
-                  className={`inline-flex h-8 items-center rounded-full px-4 text-sm font-semibold transition-colors ${
+                  className={`inline-flex h-9 items-center rounded-full px-4 text-sm font-medium transition-colors ${
                     selected
-                      ? "bg-brand text-white shadow-xs"
-                      : "bg-surface text-ink-2 ring-1 ring-line hover:bg-brand-soft hover:text-brand"
+                      ? "bg-ok-soft font-semibold text-brand"
+                      : "border border-line bg-surface text-ink-2 hover:bg-subtle"
                   }`}
                 >
                   {type === "all" ? "Tất cả" : type}
@@ -369,21 +371,21 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                   setPage(1);
                 }}
                 placeholder="Tìm kiếm điểm đo, ID..."
-                className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand transition-colors"
+                className="h-10 w-full rounded-control border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand transition-colors"
               />
             </label>
           </div>
 
-          <section className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+          <section className="rounded-card border border-line/70 bg-surface shadow-card">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
-                    <th className="px-5 py-3">TÊN / ID ĐIỂM ĐO</th>
-                    <th className="px-5 py-3">LOẠI THIẾT BỊ</th>
-                    <th className="px-5 py-3">TRẠNG THÁI</th>
-                    <th className="px-5 py-3">GIÁ TRỊ HIỆN TẠI</th>
-                    <th className="px-5 py-3 text-right">THAO TÁC</th>
+                  <tr className={TABLE_HEAD}>
+                    <th className="px-5 py-3">Tên / ID điểm đo</th>
+                    <th className="px-5 py-3">Loại thiết bị</th>
+                    <th className="px-5 py-3">Trạng thái</th>
+                    <th className="px-5 py-3">Giá trị hiện tại</th>
+                    <th className="px-5 py-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -493,14 +495,14 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
               </p>
               {deleteHasData ? (
                 <>
-                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-800">
+                  <div className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-bad">
                     <p className="font-semibold">Dự án sẽ mất toàn bộ số liệu của điểm đo này</p>
                     <p className="mt-1">
                       Điện năng, chi phí, biểu đồ, báo cáo và cảnh báo của điểm đo
                       {deleteSerial ? (
                         <>
                           {" "}
-                          (đồng hồ <span className="font-mono font-semibold">{deleteSerial}</span>)
+                          (đồng hồ <span className="tabular-nums font-semibold">{deleteSerial}</span>)
                         </>
                       ) : null}{" "}
                       không còn được tính cho dự án, <strong>kể cả các tháng trước</strong>. Tổng điện năng / tiền điện
@@ -521,7 +523,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
                       checked={deleteAck}
                       onChange={(e) => setDeleteAck(e.target.checked)}
                       aria-label="Tôi hiểu dự án sẽ mất số liệu của điểm đo này"
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600"
+                      className="mt-0.5 check-box [--check:var(--danger)]"
                     />
                     <span>Tôi hiểu dự án sẽ mất số liệu của điểm đo này và vẫn muốn xóa.</span>
                   </label>
@@ -573,7 +575,7 @@ function DeviceRows({
 
   return (
     <>
-      <tr className="border-b border-subtle last:border-0 hover:bg-canvas/80">
+      <tr className="border-b border-line transition-colors hover:bg-subtle/60">
         <td className="px-5 py-3.5">
           <div className="flex items-center gap-2" style={{ paddingLeft: depth * 22 }}>
             {hasChildren ? (
@@ -588,7 +590,7 @@ function DeviceRows({
             ) : (
               <span className="w-5" />
             )}
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ok-soft text-ok">
               <Icon className="h-4 w-4" />
             </span>
             <span>
@@ -599,7 +601,7 @@ function DeviceRows({
         </td>
         <td className="px-5 py-3.5 text-ink-2">{point.energy}</td>
         <td className="px-5 py-3.5">
-          <span className="inline-flex items-center gap-2 text-sm font-medium">
+          <span className="inline-flex items-center gap-2 text-sm">
             <span className={`h-2 w-2 rounded-full ${STATUS_STYLE[point.status].dot}`} />
             <span className={STATUS_STYLE[point.status].text}>{STATUS_STYLE[point.status].label}</span>
           </span>
@@ -607,7 +609,7 @@ function DeviceRows({
             <button
               type="button"
               onClick={() => onReplace(point)}
-              className="mt-1 flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 hover:bg-amber-100"
+              className="mt-1 flex items-center gap-1 rounded-full bg-caution-soft px-2.5 py-1 text-xs font-medium text-caution hover:bg-caution/15"
               title="Chỉ số tụt và không hồi lại — bấm để nhập biên bản thay đồng hồ"
             >
               Nghi thay đồng hồ {suspect.at.slice(8, 10)}/{suspect.at.slice(5, 7)} {suspect.at.slice(11, 16)}
@@ -620,19 +622,19 @@ function DeviceRows({
               --.- <span className="text-xs font-medium">{point.unit}</span>
             </span>
           ) : (
-            <span className="text-base font-bold text-brand">
+            <span className="text-[17px] leading-6 font-semibold text-brand">
               {formatValue(point.value, point.unit)}{" "}
               <span className="text-xs font-semibold text-brand">{point.unit}</span>
             </span>
           )}
         </td>
         <td className="px-5 py-3.5">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             {canReplace ? (
               <button
                 type="button"
                 onClick={() => onReplace(point)}
-                className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-brand"
+                className={ICON_EXTRA}
                 aria-label="Thay đồng hồ"
                 title="Thay đồng hồ (biên bản chỉ số chốt / ban đầu)"
               >
@@ -642,7 +644,7 @@ function DeviceRows({
             <button
               type="button"
               onClick={() => onEdit(point)}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-brand"
+              className={ICON_EDIT}
               aria-label="Chỉnh sửa điểm đo"
               title="Chỉnh sửa điểm đo"
             >
@@ -651,7 +653,7 @@ function DeviceRows({
             <button
               type="button"
               onClick={() => onDelete(point)}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-rose-50 hover:text-rose-600"
+              className={ICON_DELETE}
               aria-label="Xóa điểm đo"
               title="Xóa điểm đo"
             >
@@ -692,15 +694,21 @@ function StatCard({
   label,
   value,
   valueClass = "text-ink",
+  tone = "bg-info",
 }: {
   label: string;
   value: string;
   valueClass?: string;
+  /** Màu vạch cạnh nhãn. */
+  tone?: string;
 }) {
   return (
-    <article className="rounded-xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-      <p className="text-xs font-semibold tracking-wide text-muted">{label}</p>
-      <p className={`mt-2 text-3xl font-bold tracking-tight ${valueClass}`}>{value}</p>
+    <article className={`p-4 sm:p-5 ${CARD}`}>
+      <p className="flex items-center gap-2.5 text-sm font-medium text-ink-2">
+        <span aria-hidden className={`h-5 w-1 shrink-0 rounded-full ${tone}`} />
+        {label}
+      </p>
+      <p className={`mt-2 text-[26px] leading-8 font-semibold tabular-nums ${valueClass}`}>{value}</p>
     </article>
   );
 }

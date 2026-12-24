@@ -96,26 +96,26 @@ export function LoginGuardPanel() {
   const chosen = source ?? settings.source;
 
   return (
-    <section className="mt-6 rounded-card border border-line bg-surface p-4 shadow-xs sm:p-5">
+    <section className="mt-6 rounded-card border border-line/70 bg-surface p-4 sm:p-5 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-ink">Bảo vệ đăng nhập</h2>
+          <h2 className="text-[17px] leading-6 font-semibold text-ink">Bảo vệ đăng nhập</h2>
           <p className="mt-0.5 text-xs text-muted">
             Sai 5 lần phải chờ 1 phút, sai tiếp chờ 5 rồi 15 phút. Giới hạn theo IP:{" "}
-            <b className={settings.ipLimit ? "text-brand" : "text-amber-700"}>{settings.ipLimit ? "đang bật" : "đang tắt"}</b>.
+            <b className={settings.ipLimit ? "text-brand" : "text-caution"}>{settings.ipLimit ? "đang bật" : "đang tắt"}</b>.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="h-9 rounded-lg border border-line px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
+          className="h-9 rounded-control border border-line px-3 text-[13px] font-medium text-ink hover:bg-subtle bg-surface shadow-xs"
         >
           {open ? "Đóng thiết lập IP" : "Thiết lập giới hạn theo IP"}
         </button>
       </div>
 
       {open ? (
-        <div className="mt-3 rounded-xl border border-line bg-canvas/70 p-3 text-xs text-ink-2">
+        <div className="mt-3 rounded-xl border border-line bg-subtle p-3 text-xs text-ink-2">
           <ol className="list-decimal space-y-1 pl-4">
             <li>Tìm &quot;what is my ip&quot; trên Google để biết IP thật của bạn.</li>
             <li>
@@ -126,7 +126,7 @@ export function LoginGuardPanel() {
             </li>
           </ol>
           <div className="mt-3 space-y-1.5">
-            {available.length === 0 ? <p className="text-amber-700">Server chưa nhận được địa chỉ IP nào.</p> : null}
+            {available.length === 0 ? <p className="text-caution">Server chưa nhận được địa chỉ IP nào.</p> : null}
             {available.map((key) => (
               <label key={key} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2">
                 <input
@@ -134,12 +134,12 @@ export function LoginGuardPanel() {
                   name="ip-source"
                   checked={chosen === key}
                   onChange={() => setSource(key)}
-                  className="accent-emerald-600"
+                  className="accent-brand"
                 />
                 <span className="font-medium text-ink-2">{SOURCE_LABELS[key]}</span>
                 <code className="rounded bg-subtle px-1.5 py-0.5">{sources[key] || "không có"}</code>
                 {forged ? (
-                  <span className={unsafe(key) ? "font-semibold text-rose-600" : "font-semibold text-brand"}>
+                  <span className={unsafe(key) ? "font-semibold text-bad" : "font-semibold text-brand"}>
                     {unsafe(key) ? "Giả mạo được" : "Tin được"}
                   </span>
                 ) : null}
@@ -151,7 +151,7 @@ export function LoginGuardPanel() {
               type="button"
               disabled={busy}
               onClick={() => void probe()}
-              className="h-9 rounded-lg border border-line bg-surface px-3 font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50"
+              className="h-9 rounded-control border border-line bg-surface px-3 font-medium text-ink hover:bg-subtle disabled:opacity-50 shadow-xs transition-colors"
             >
               Kiểm tra giả mạo
             </button>
@@ -159,7 +159,7 @@ export function LoginGuardPanel() {
               type="button"
               disabled={busy || !forged || unsafe(chosen) || !sources[chosen]}
               onClick={() => void send({ action: "settings", ipLimit: true, source: chosen }, PROBE_HEADERS)}
-              className="h-9 rounded-lg bg-brand px-3 font-semibold text-white hover:bg-brand-hover disabled:opacity-40"
+              className="h-9 rounded-control bg-brand px-3 font-semibold text-white hover:bg-brand-hover disabled:opacity-40 shadow-xs transition-colors"
             >
               {settings.ipLimit ? "Cập nhật nguồn IP" : "Bật giới hạn theo IP"}
             </button>
@@ -168,7 +168,7 @@ export function LoginGuardPanel() {
                 type="button"
                 disabled={busy}
                 onClick={() => void send({ action: "settings", ipLimit: false, source: chosen })}
-                className="h-9 rounded-lg border border-rose-200 bg-surface px-3 font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+                className="h-9 rounded-control border border-bad/30 bg-surface px-3 font-semibold text-bad hover:bg-bad-soft disabled:opacity-50"
               >
                 Tắt
               </button>
@@ -181,8 +181,8 @@ export function LoginGuardPanel() {
         <p className="mt-3 text-xs text-muted">Không có ai đang bị chặn.</p>
       ) : (
         <div className="mt-3 overflow-x-auto rounded-xl border border-line">
-          <table className="w-full min-w-[560px] text-left text-xs">
-            <thead className="bg-canvas text-xs font-semibold text-muted">
+          <table className="w-full min-w-[560px] text-left text-[13px]">
+            <thead className="text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
               <tr>
                 <th className="px-3 py-2">Bị chặn</th>
                 <th className="px-3 py-2">IP gần nhất</th>
@@ -211,7 +211,7 @@ export function LoginGuardPanel() {
                       </>
                     )}
                   </td>
-                  <td className="px-3 py-2 font-mono text-muted">{item.ip ?? "—"}</td>
+                  <td className="px-3 py-2 tabular-nums text-muted">{item.ip ?? "—"}</td>
                   <td className="px-3 py-2 text-ink-2">{item.retryAfter > 0 ? waitLabel(item.retryAfter) : "—"}</td>
                   <td className="px-3 py-2 text-right">
                     <button

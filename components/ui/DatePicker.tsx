@@ -138,7 +138,7 @@ export function DayCalendar({
                 active
                   ? "bg-brand text-white"
                   : day === today
-                    ? "text-brand ring-1 ring-emerald-300 ring-inset hover:bg-subtle"
+                    ? "text-brand ring-1 ring-brand/30 ring-inset hover:bg-subtle"
                     : "text-ink-2 hover:bg-subtle"
               }`}
             >

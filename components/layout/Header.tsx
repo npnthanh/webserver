@@ -1,73 +1,85 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/useAuth";
+import { navCrumb, ShellBrand } from "@/components/layout/Sidebar";
 import { useSidebar } from "@/components/layout/SidebarContext";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 export function Header() {
   const { session } = useAuth();
+  const pathname = usePathname();
+  const crumb = navCrumb(pathname);
   const { toggleMobile, collapsed, toggleCollapsed } = useSidebar();
 
   return (
-    <header className="flex h-16 shrink-0 items-center justify-between gap-2.5 sm:gap-6 border-b border-line bg-surface px-3 sm:px-6 lg:px-8 font-sans">
-      {/* Left Area: Hamburger (Mobile) / Collapse Toggle (Desktop) + Search Bar */}
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+    <header className="flex h-16 shrink-0 items-center gap-2 pr-3 lg:h-[72px] font-sans sm:pr-6">
+      {/* Khối logo rộng đúng bằng thanh bên (272px, thu gọn 72px) để logo thẳng cột với biểu tượng menu bên dưới. */}
+      <div
+        className={`flex h-full min-w-0 items-center gap-1 pl-3 sm:pl-6 lg:shrink-0 lg:transition-[width] lg:duration-200 ${
+          collapsed ? "lg:w-[72px] lg:justify-center lg:pl-0" : "lg:w-[272px] lg:justify-between lg:pr-3 lg:pl-[31px]"
+        }`}
+      >
         {/* Mobile Hamburger Toggle */}
         <button
           type="button"
           onClick={toggleMobile}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-line text-ink-2 hover:bg-subtle hover:text-ink transition-colors lg:hidden"
+          className="-ml-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-shell-ink hover:bg-shell-hover transition-colors lg:hidden"
           aria-label="Mở menu"
           title="Mở menu điều hướng"
         >
           <MenuIcon className="h-5 w-5" />
         </button>
+        <ShellBrand collapsed={collapsed} />
+        {!collapsed ? <CollapseButton collapsed={false} onClick={toggleCollapsed} /> : null}
+      </div>
 
-        {/* Laptop / Desktop Collapse Toggle */}
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink transition-colors"
-          aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
-          title={collapsed ? "Mở rộng thanh bên (Alt+B)" : "Thu gọn thanh bên để mở rộng không gian"}
-        >
-          {collapsed ? <PanelOpenIcon className="h-[18px] w-[18px]" /> : <PanelCloseIcon className="h-[18px] w-[18px]" />}
-        </button>
-
-        {/* Ô tìm kiếm */}
-        <div className="relative flex min-w-0 max-w-xs sm:max-w-[420px] flex-1 items-center">
-          <span className="pointer-events-none absolute left-3 text-muted">
-            <SearchIcon className="h-4 w-4" />
-          </span>
-          <input
-            type="search"
-            placeholder="Tìm kiếm dự án, mã PRJ..."
-            className="h-10 w-full rounded-[10px] border border-line bg-canvas pl-9 pr-3 text-base sm:text-sm text-ink outline-none placeholder:text-muted focus:bg-surface focus:border-brand focus:ring-3 focus:ring-brand/15 transition-all"
-          />
-        </div>
+      {/* Vị trí trang (nhóm / trang), bắt đầu đúng mép trái vùng nội dung */}
+      <div className="hidden min-w-0 flex-1 items-center gap-2 sm:flex lg:pl-4">
+        {collapsed ? <CollapseButton collapsed onClick={toggleCollapsed} /> : null}
+        {crumb ? (
+          <nav aria-label="Vị trí trang" className="hidden min-w-0 items-center gap-1.5 text-sm sm:flex">
+            <span className="truncate text-shell-muted">{crumb.group}</span>
+            <span className="text-shell-muted" aria-hidden>/</span>
+            <span className="truncate font-semibold text-brand" aria-current="page">{crumb.page}</span>
+          </nav>
+        ) : null}
       </div>
 
       {/* Right Actions & Status */}
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        <ThemeToggle variant="ghost" className="h-10 w-10" />
         {/* Thông báo: dự án khởi tạo / yêu cầu xoá cần Admin khác duyệt / dự án đã xoá */}
-        <ThemeToggle className="h-10 w-10" />
         {session?.portal === "admin" ? <NotificationBell /> : null}
 
-        <div className="h-8 w-px bg-line hidden sm:block" />
-
         {/* User Badge */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft font-bold text-brand text-[13px]">
+        <div className="ml-1 flex items-center gap-2.5 sm:ml-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand font-bold text-white text-[13px]">
             {session?.username ? session.username.slice(0, 2).toUpperCase() : "AD"}
           </div>
           <div className="hidden text-left leading-tight md:block">
-            <p className="text-sm font-semibold text-ink truncate max-w-[150px]">{session?.username ?? "Quản trị viên"}</p>
-            <p className="text-xs text-muted">{session?.role ?? "Vận hành hệ thống"}</p>
+            <p className="text-sm font-medium text-shell-ink truncate max-w-[150px]">{session?.username ?? "Quản trị viên"}</p>
+            <p className="text-xs text-shell-muted">{session?.role ?? "Vận hành hệ thống"}</p>
           </div>
         </div>
       </div>
     </header>
+  );
+}
+
+/** Nút thu gọn / mở rộng thanh bên (chỉ màn hình lớn). */
+function CollapseButton({ collapsed, onClick }: { collapsed: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-shell-ink hover:bg-shell-hover transition-colors"
+      aria-label={collapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên"}
+      title={collapsed ? "Mở rộng thanh bên (Alt+B)" : "Thu gọn thanh bên để mở rộng không gian"}
+    >
+      {collapsed ? <PanelOpenIcon className="h-[18px] w-[18px]" /> : <PanelCloseIcon className="h-[18px] w-[18px]" />}
+    </button>
   );
 }
 
@@ -97,15 +109,6 @@ function PanelOpenIcon({ className }: { className?: string }) {
       <rect width="18" height="18" x="3" y="3" rx="2" />
       <path d="M9 3v18" />
       <path d="m14 9 3 3-3 3" />
-    </svg>
-  );
-}
-
-function SearchIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
     </svg>
   );
 }

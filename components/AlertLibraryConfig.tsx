@@ -1,10 +1,13 @@
 "use client";
 
+import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
+import { BTN_DANGER, BTN_DASHED, BTN_WHITE, CARD, FIELD_LABEL, ICON, LineIcon, pickItem } from "@/components/ui/surfaces";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertConfig } from "@/components/AlertConfig";
+import { AlertConfig, utilityIcon } from "@/components/AlertConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormModal, modalButton } from "@/components/ui/FormModal";
+import { TypeTabs } from "@/components/ui/TypeTabs";
 import { loadAlertTemplates, saveAlertTemplates, type AlertTemplate } from "@/lib/alert-library";
 import { hydrateMeterTypeDefs } from "@/lib/meter-types";
 import { toast } from "@/lib/toast";
@@ -196,47 +199,28 @@ export function AlertLibraryConfig() {
 
 
       {error ? (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
+        <p className="rounded-xl border border-bad/30 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</p>
       ) : types === null ? (
         <p className="text-sm text-muted">Đang tải…</p>
       ) : types.length === 0 ? (
         <p className="text-sm text-muted">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Cấu hình loại đồng hồ (MT).</p>
       ) : (
         <>
-          <section className="rounded-card border border-line bg-canvas/70 p-3">
-            <div className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.16em] text-muted">Loại điểm đo</div>
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Loại điểm đo">
-              {types.map((type) => {
-                const count = templates.filter((item) => item.meterType === type).length;
-                const selected = type === activeType;
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => selectType(type)}
-                    className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-bold transition-all ${
-                      selected
-                        ? "border-brand bg-surface text-brand shadow-sm ring-1 ring-brand/20"
-                        : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand"
-                    }`}
-                  >
-                    {type}
-                    <span className="rounded-md bg-subtle px-1.5 text-xs font-semibold text-muted">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          <TypeTabs
+            className="mb-5"
+            label="Loại điểm đo"
+            types={types}
+            active={activeType}
+            onSelect={selectType}
+            iconOf={utilityIcon}
+            countOf={(type) => templates.filter((item) => item.meterType === type).length}
+          />
 
-          <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside className="h-fit space-y-2 rounded-card border border-line bg-surface p-3">
-              <span className="block px-1 pb-1 text-xs font-bold uppercase tracking-wider text-muted">
-                Mẫu · {activeType}
-              </span>
+          <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
+            <aside className={`h-fit space-y-2.5 p-4 ${CARD}`}>
+              <h2 className="px-1 pb-1 text-[17px] font-semibold text-ink">Mẫu · {activeType}</h2>
               {typeTemplates.length === 0 ? (
-                <p className="px-1 py-4 text-sm text-muted">Chưa có mẫu nào cho loại này.</p>
+                <p className="px-1 py-4 text-sm text-ink-2">Chưa có mẫu nào cho loại này.</p>
               ) : (
                 typeTemplates.map((item) => (
                   <button
@@ -245,14 +229,10 @@ export function AlertLibraryConfig() {
                     onClick={() => {
                       if (item.id !== draft?.id) guard(() => open(item));
                     }}
-                    className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                      draft?.id === item.id
-                        ? "border-brand bg-brand-soft font-semibold text-brand"
-                        : "border-line text-ink-2 hover:bg-canvas"
-                    }`}
+                    className={pickItem(draft?.id === item.id)}
                   >
                     {item.name}
-                    <span className="mt-0.5 block text-xs font-normal text-muted">
+                    <span className={`mt-0.5 block text-[13px] font-normal ${draft?.id === item.id ? "text-brand" : "text-ink-2"}`}>
                       {Object.values(item.alarmsByCategory).reduce((sum, list) => sum + list.length, 0)} ngưỡng
                     </span>
                   </button>
@@ -261,17 +241,17 @@ export function AlertLibraryConfig() {
               <button
                 type="button"
                 onClick={() => guard(() => setNameForm({ name: "", base: null, error: "" }))}
-                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
+                className={BTN_DASHED}
               >
-                <span className="text-brand">+</span> Thêm mẫu
+                <span className="text-lg leading-none">+</span> Thêm mẫu
               </button>
             </aside>
 
             {draft ? (
-              <div className="min-w-0 space-y-4">
-                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-surface/95 p-4 shadow-sm backdrop-blur sm:p-5">
+              <div className="min-w-0 space-y-5">
+                <section className={`sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 p-4 sm:p-5 ${CARD}`}>
                   <label className="block w-full min-w-0 flex-1 sm:w-auto sm:min-w-[260px]">
-                    <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CẢNH BÁO</span>
+                    <span className={FIELD_LABEL}>Tên mẫu cảnh báo</span>
                     <input
                       className="input"
                       value={draft.name}
@@ -285,23 +265,26 @@ export function AlertLibraryConfig() {
                         <button
                           type="button"
                           onClick={duplicate}
-                          className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas"
+                          className={`${BTN_WHITE} max-sm:px-2!`}
                         >
+                          <LineIcon d={ICON.copy} className="h-[18px] w-[18px] max-sm:hidden" />
                           Nhân bản
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(true)}
-                          className="h-10 rounded-lg border border-rose-200 bg-surface px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                          className={`${BTN_DANGER} max-sm:px-2!`}
                         >
+                          <LineIcon d={ICON.trash} className="h-[18px] w-[18px] max-sm:hidden" />
                           Xoá mẫu
                         </button>
                         <button
                           type="button"
                           onClick={() => void saveDraft()}
                           disabled={saving || !dirty}
-                          className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                          className={BTN_PRIMARY}
                         >
+                          <LineIcon d={ICON.save} className="h-[18px] w-[18px] max-sm:hidden" />
                           {saving ? "Đang lưu..." : "Lưu mẫu"}
                         </button>
                       </>
@@ -309,19 +292,19 @@ export function AlertLibraryConfig() {
                       <button
                         type="button"
                         onClick={() => void create()}
-                        className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
+                        className={BTN_PRIMARY}
                       >
                         Tạo mẫu
                       </button>
                     )}
                   </div>
-                  <p className="w-full text-xs text-muted">
+                  <p className="w-full text-[13px] text-ink-2">
                     {draft.id ? (
                       <>
                         {dirty ? (
-                          <span className="font-semibold text-amber-700">● Có thay đổi chưa lưu — bấm Lưu mẫu. </span>
+                          <span className="font-medium text-caution">● Có thay đổi chưa lưu — bấm Lưu mẫu. </span>
                         ) : savedAt ? (
-                          <span className="font-semibold text-brand">✓ Đã lưu lúc {savedAt}. </span>
+                          <span className="font-medium text-brand">✓ Đã lưu lúc {savedAt}. </span>
                         ) : null}
                         Dự án đã áp dụng mẫu này cần chọn lại mẫu để nhận ngưỡng mới.
                       </>
@@ -340,7 +323,7 @@ export function AlertLibraryConfig() {
                 />
               </div>
             ) : (
-              <section className="flex items-center justify-center rounded-card border border-dashed border-line-strong bg-surface p-10 text-sm text-muted">
+              <section className="flex items-center justify-center rounded-card border border-dashed border-line-strong bg-surface p-10 text-sm text-ink-2">
                 Chọn một mẫu bên trái hoặc bấm “Thêm mẫu”.
               </section>
             )}
@@ -385,7 +368,7 @@ export function AlertLibraryConfig() {
           }}
         >
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CẢNH BÁO</span>
+            <span className={FIELD_LABEL}>Tên mẫu cảnh báo</span>
             <input
               autoFocus
               className="input"
@@ -395,7 +378,7 @@ export function AlertLibraryConfig() {
             />
           </label>
           {nameForm?.error ? (
-            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{nameForm.error}</p>
+            <p className="mt-3 rounded-lg bg-bad-soft px-3 py-2 text-xs font-medium text-bad">{nameForm.error}</p>
           ) : null}
         </form>
       </FormModal>

@@ -91,7 +91,7 @@ export function ConfirmDialog({
           </div>
 
           <div className="flex-1 min-w-0">
-            <h3 className="text-base font-bold text-ink leading-6">
+            <h3 className="text-[17px] font-semibold text-ink leading-6">
               {title}
             </h3>
             <div className="mt-2 text-xs sm:text-sm leading-relaxed text-muted">

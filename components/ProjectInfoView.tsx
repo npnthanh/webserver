@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD } from "@/components/ui/surfaces";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useState, type ReactNode } from "react";
 import { AddProjectForm } from "@/components/AddProjectForm";
@@ -13,7 +14,7 @@ import { loadProjectManagers, managerDisplayName, type ProjectManagerState } fro
 
 const STATUS_LABEL: Record<ProjectStatus, { label: string; className: string }> = {
   active: { label: "Hoạt động", className: "bg-brand-soft text-brand" },
-  maintenance: { label: "Bảo trì", className: "bg-amber-50 text-amber-700" },
+  maintenance: { label: "Bảo trì", className: "bg-caution-soft text-caution" },
   paused: { label: "Tạm dừng", className: "bg-subtle text-ink-2" },
 };
 
@@ -71,7 +72,7 @@ export function ProjectInfoView({ project }: { project: Project }) {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
+                className="inline-flex h-10 items-center gap-2 rounded-control bg-brand px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
               >
                 <EditIcon className="h-4 w-4" />
                 Sửa
@@ -102,25 +103,25 @@ export function ProjectInfoView({ project }: { project: Project }) {
             </div>
           </div>
           <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <Item label="MÃ DỰ ÁN" value={project.id} />
-            <Item label="TÊN DỰ ÁN" value={project.name} />
+            <Item label="Mã dự án" value={project.id} />
+            <Item label="Tên dự án" value={project.name} />
             <Item
-              label="NGƯỜI QUẢN LÝ DỰ ÁN"
+              label="Người quản lý dự án"
               value={managerName}
               extra={
                 managerState?.pending ? (
-                  <span className="mt-1 block text-xs text-amber-700">
+                  <span className="mt-1 block text-xs text-caution">
                     Hẹn chuyển giao cho {pendingManager ? managerDisplayName(pendingManager) : "người quản lý mới"} từ{" "}
                     {formatDate(managerState.pending.startDate)}
                   </span>
                 ) : null
               }
             />
-            <Item label="NGÀY BẮT ĐẦU" value={formatDate(project.startDate)} />
-            <Item label="EMAIL" value={email} />
-            <Item label="SỐ ĐIỆN THOẠI" value={phone} />
+            <Item label="Ngày bắt đầu" value={formatDate(project.startDate)} />
+            <Item label="Email" value={email} />
+            <Item label="Số điện thoại" value={phone} />
             <div className="sm:col-span-2">
-              <Item label="ĐỊA CHỈ" value={project.address} />
+              <Item label="Địa chỉ" value={project.address} />
             </div>
           </dl>
         </Card>
@@ -131,7 +132,7 @@ export function ProjectInfoView({ project }: { project: Project }) {
               <div className="overflow-x-auto rounded-xl border border-line">
                 <table className="w-full min-w-[480px] text-left text-sm">
                   <thead>
-                    <tr className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wide text-muted">
+                    <tr className={TABLE_HEAD}>
                       <th className="px-4 py-2.5">Người quản lý</th>
                       <th className="px-4 py-2.5">Từ ngày</th>
                       <th className="px-4 py-2.5">Đến ngày</th>
@@ -139,13 +140,13 @@ export function ProjectInfoView({ project }: { project: Project }) {
                   </thead>
                   <tbody className="divide-y divide-line">
                     {managerState.pending ? (
-                      <tr className="bg-amber-50/50">
+                      <tr className="bg-caution-soft">
                         <td className="px-4 py-2.5 font-semibold text-ink">
                           {pendingManager ? managerDisplayName(pendingManager) : "Chưa giao người quản lý"}
                         </td>
                         <td className="px-4 py-2.5 text-ink-2">{formatDate(managerState.pending.startDate)}</td>
                         <td className="px-4 py-2.5">
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                          <span className="rounded-full bg-caution-soft px-2 py-0.5 text-xs font-semibold text-caution">
                             Đã hẹn chuyển giao
                           </span>
                         </td>
@@ -201,7 +202,7 @@ export function ProjectInfoView({ project }: { project: Project }) {
             <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wide text-muted">
+                  <tr className={TABLE_HEAD}>
                     <th className="px-4 py-2.5">Họ tên</th>
                     <th className="px-4 py-2.5">Email</th>
                     <th className="px-4 py-2.5">Số điện thoại</th>
@@ -258,8 +259,8 @@ export function ProjectInfoView({ project }: { project: Project }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
-      <h2 className="mb-5 text-[15px] font-semibold text-ink">{title}</h2>
+    <section className="rounded-card border border-line/70 bg-surface p-6 lg:p-8 shadow-card">
+      <h2 className="mb-5 text-[17px] leading-6 font-semibold text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -268,7 +269,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 function Item({ label, value, extra }: { label: string; value?: string; extra?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-semibold tracking-wide text-muted">{label}</dt>
+      <dt className="text-sm font-medium text-ink">{label}</dt>
       <dd className="mt-1 break-words text-sm font-medium text-ink">
         {/* Email dài: cho xuống dòng ở "@" thay vì cắt giữa chữ. */}
         {value && value.includes("@") ? (

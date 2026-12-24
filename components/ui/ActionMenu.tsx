@@ -36,7 +36,7 @@ export function ActionMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold shadow-xs transition-colors ${
+        className={`inline-flex h-10 items-center gap-2 rounded-control px-4 text-sm font-semibold shadow-xs transition-colors ${
           variant === "primary"
             ? "bg-brand text-white hover:bg-brand-hover"
             : "border border-line bg-surface text-ink-2 hover:bg-canvas"

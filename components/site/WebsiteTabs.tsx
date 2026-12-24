@@ -83,7 +83,7 @@ function PageTabs({
       <div className={maxWidth}>
       <nav
         aria-label={title}
-        className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none]"
+        className="mb-6 flex gap-5 overflow-x-auto sm:gap-7 overflow-y-hidden border-b border-line [scrollbar-width:none]"
       >
         {tabs.length > 1 ? tabs.map((tab) => {
           const active = pathname === tab.href;
@@ -99,8 +99,8 @@ function PageTabs({
                 if (dirty) setPending(tab.href);
                 else router.push(tab.href);
               }}
-              className={`-mb-px shrink-0 border-b-2 px-2 py-2.5 text-[13px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-sm ${
-                active ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink"
+              className={`-mb-px shrink-0 border-b-[3px] py-2.5 text-sm whitespace-nowrap transition-colors sm:text-[15px] ${
+                active ? "border-brand font-semibold text-brand" : "border-transparent font-medium text-ink-2 hover:text-ink"
               }`}
             >
               {tab.label}

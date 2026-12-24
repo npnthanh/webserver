@@ -220,8 +220,8 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-        <h2 className="text-base font-bold text-ink">Mẫu chi phí của dự án</h2>
+      <section className="rounded-card border border-line/70 bg-surface p-5 shadow-card">
+        <h2 className="text-[17px] leading-6 font-semibold text-ink">Mẫu chi phí của dự án</h2>
         <p className="mt-0.5 text-sm text-muted">
           Chọn mẫu trong Thư viện chi phí cho từng loại điểm đo. Áp dụng là chép biểu giá vào dự án: khách hàng chỉnh đơn
           giá trong dự án không ảnh hưởng mẫu, sửa mẫu trong thư viện cũng không ảnh hưởng dự án đã áp dụng.
@@ -232,7 +232,7 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
             value={applyDate}
             onChange={setApplyDate}
             ariaLabel="Ngày bắt đầu áp dụng (Điện)"
-            triggerClassName="inline-flex h-9 min-w-[150px] items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none hover:border-line-strong focus:border-brand"
+            triggerClassName="inline-flex h-9 min-w-[150px] items-center justify-between gap-2 rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none hover:border-line-strong focus:border-brand"
           />
           <span className="text-xs text-muted">Dữ liệu trước ngày này vẫn tính theo biểu giá cũ.</span>
         </label>
@@ -241,7 +241,7 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
       {message ? (
         <p
           className={`rounded-xl border px-4 py-2.5 text-sm font-medium ${
-            message.ok ? "border-brand/30 bg-brand-soft text-brand" : "border-rose-200 bg-rose-50 text-rose-700"
+            message.ok ? "border-brand/30 bg-brand-soft text-brand" : "border-bad/30 bg-bad-soft text-bad"
           }`}
         >
           {message.text}
@@ -256,11 +256,11 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
         return (
           <section
             key={utility}
-            className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
+            className="rounded-card border border-line/70 bg-surface p-5 shadow-card"
           >
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-ink">{utility}</h3>
+                <h3 className="text-sm font-semibold text-ink">{utility}</h3>
                 <p className="mt-0.5 text-xs text-muted">
                   Mẫu đang áp dụng:{" "}
                   <strong className="text-ink-2">
@@ -273,7 +273,7 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
                 <CustomSelect
                   value={selectedId}
                   onChange={(e) => setPicked((current) => ({ ...current, [utility]: e.target.value }))}
-                  className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand sm:w-72"
+                  className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand sm:w-72"
                 >
                   <option value="">{options.length ? "-- Chọn mẫu --" : "Thư viện chưa có mẫu cho loại này"}</option>
                   {options.map((item) => (
@@ -286,7 +286,7 @@ export function ProjectCostTemplateConfig({ projectId, utilities }: { projectId:
                   type="button"
                   disabled={!selected}
                   onClick={() => selected && setPending(selected)}
-                  className="h-10 shrink-0 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-10 shrink-0 rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 shadow-xs transition-colors"
                 >
                   Áp dụng
                 </button>

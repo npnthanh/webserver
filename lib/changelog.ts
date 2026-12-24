@@ -21,6 +21,16 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "3.0.0",
+    date: "2026-12-24",
+    changes: [
+      improve("Giao diện mới cho toàn bộ hệ thống: trang quản trị, trang theo dõi của khách, trang đăng nhập và các cửa sổ thêm / sửa. Dữ liệu và cách dùng giữ nguyên."),
+      improve("Menu trái của trang quản trị luôn cố định và tự co giãn theo màn hình; trang theo dõi của khách chuyển sang menu ngang phía trên."),
+      improve("Hiển thị gọn hơn trên điện thoại, máy tính bảng và ở nền tối."),
+      fix("Cảnh báo vượt ngưỡng: thời gian hiện đúng ngày giờ, không còn hiện thành một dãy số."),
+    ],
+  },
+  {
     version: "2.20.0",
     date: "2026-12-24",
     changes: [

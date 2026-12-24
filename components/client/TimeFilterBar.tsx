@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { SEG_TRACK, segItem } from "@/components/ui/surfaces";
 import {
   CalendarSmallIcon,
   DatePicker,
@@ -305,7 +306,7 @@ export function TimeFilterBar({
 
   return (
     <div className={`flex w-full flex-wrap items-center gap-2 font-sans sm:gap-2.5 ${className}`}>
-      <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-surface p-1 shadow-xs">
+      <div className={SEG_TRACK}>
         {modes.map((item) => {
           const active = value.mode === item.id;
           return (
@@ -319,11 +320,7 @@ export function TimeFilterBar({
                   customDateMode: "range",
                 })
               }
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                active
-                  ? "bg-brand text-white shadow-xs"
-                  : "text-ink-2 hover:bg-canvas hover:text-ink"
-              }`}
+              className={segItem(active)}
             >
               {item.label}
             </button>
@@ -331,12 +328,12 @@ export function TimeFilterBar({
         })}
       </div>
 
-      <div className="inline-flex max-w-full shrink-0 items-center gap-1.5">
+      <div className="inline-flex min-h-10 max-w-full items-center rounded-control border border-line bg-surface px-0.5">
         <button
           type="button"
           aria-label="Kỳ trước"
           onClick={() => onChange(shiftTimeFilter(value, -1))}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-2 shadow-xs hover:bg-canvas"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg leading-none text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
         >
           ‹
         </button>
@@ -381,7 +378,7 @@ export function TimeFilterBar({
           type="button"
           aria-label="Kỳ sau"
           onClick={() => onChange(shiftTimeFilter(value, 1))}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-2 shadow-xs hover:bg-canvas"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-lg leading-none text-ink-2 transition-colors hover:bg-subtle hover:text-ink"
         >
           ›
         </button>
@@ -500,7 +497,7 @@ export function DateSelectionControl({
         onClick={() => (open ? setOpen(false) : openPicker())}
         aria-expanded={open}
         aria-label="Chọn khoảng thời gian"
-        className={`inline-flex min-h-9 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-line bg-surface px-2.5 py-1 sm:px-3 ${textClass} font-medium text-ink-2 shadow-xs transition-colors hover:border-line-strong`}
+        className={`inline-flex min-h-9 max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-1 ${textClass} font-medium text-ink-2 transition-colors hover:bg-subtle`}
       >
         <CalendarSmallIcon className="h-3.5 w-3.5 shrink-0 text-brand" />
         <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -530,7 +527,7 @@ export function DateSelectionControl({
                     setViewMonth(range.to.slice(0, 7));
                   }}
                   className={`rounded-md px-2 py-1 text-xs font-semibold transition-colors ${
-                    active ? "bg-brand text-white" : "bg-subtle text-ink-2 hover:bg-slate-200"
+                    active ? "bg-brand text-white" : "bg-subtle text-ink-2 hover:bg-brand-soft"
                   }`}
                 >
                   {range.label}
@@ -568,7 +565,7 @@ export function DateSelectionControl({
                       : inRange
                         ? "bg-brand-soft text-brand"
                         : day === today
-                          ? "rounded-lg text-brand ring-1 ring-emerald-300 ring-inset hover:bg-subtle"
+                          ? "rounded-lg text-brand ring-1 ring-brand/40 ring-inset hover:bg-subtle"
                           : "rounded-lg text-ink-2 hover:bg-subtle"
                   }`}
                 >
@@ -652,7 +649,7 @@ function TimePicker({
 
 /** Nút mở bộ chọn ngày/tháng/năm trên thanh lọc thời gian (dùng chung để đồng bộ). */
 const FIELD_TRIGGER_CLASS =
-  "inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold whitespace-nowrap text-ink shadow-xs transition-colors hover:border-line-strong";
+  "inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold whitespace-nowrap text-ink tabular-nums transition-colors hover:bg-subtle";
 
 function YearField({ years, year, onChange }: { years: number[]; year: number; onChange: (year: number) => void }) {
   const { open, setOpen, rootRef } = usePopover();

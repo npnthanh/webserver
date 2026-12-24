@@ -18,7 +18,7 @@ import { rawParams } from "@/lib/dashboard-eval";
 import { isElectricMeterType } from "@/lib/report-config";
 
 export const inputClass =
-  "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand";
+  "h-9 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand";
 
 /** Nơi dùng nguồn dữ liệu: quyết định loại dữ liệu và "Tất cả loại" có chọn được không. */
 export type SourcePlace = "card" | "rows" | "column" | "donut";
@@ -105,7 +105,7 @@ export function Toggle({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+        className="mt-0.5 shrink-0 check-box"
       />
       <span>
         <span className="block text-sm font-medium text-ink">{label}</span>
@@ -202,7 +202,7 @@ export function SourceEditor({
           </CustomSelect>
         </Field>
       ) : params.length === 0 ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+        <p className="rounded-xl bg-caution-soft px-3 py-2 text-[13px] text-caution">
           Loại {utility} chưa có thông số nào: khai báo ở Danh sách đồng hồ → Hàm nhận dữ liệu, hoặc chờ đồng hồ gửi bản tin.
         </p>
       ) : (
@@ -332,12 +332,12 @@ export function PickEditor({
           <ul className="max-h-56 overflow-y-auto py-1">
             {shown.map((meter) => (
               <li key={meter.id}>
-                <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-canvas">
+                <label className="flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm hover:bg-subtle">
                   <input
                     type="checkbox"
                     checked={chosen.includes(meter.id)}
                     onChange={() => toggle(meter.id)}
-                    className="h-4 w-4 shrink-0 accent-emerald-600"
+                    className="shrink-0 check-box"
                   />
                   <span className="min-w-0 flex-1 truncate text-ink">{meter.name}</span>
                   <span className="shrink-0 text-xs text-muted">{meter.utility}</span>
@@ -349,7 +349,7 @@ export function PickEditor({
         </div>
       )}
       {pick.points !== null && chosen.length === 0 ? (
-        <p className="text-xs font-medium text-rose-600">Chọn ít nhất một điểm đo.</p>
+        <p className="text-xs font-medium text-bad">Chọn ít nhất một điểm đo.</p>
       ) : null}
       {meters.some((meter) => meter.parentId) && !lockUtility ? (
         <p className="text-xs leading-relaxed text-muted">

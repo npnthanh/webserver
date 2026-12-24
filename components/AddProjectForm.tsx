@@ -280,13 +280,13 @@ export function AddProjectForm({
           handleSubmit();
         }}
       >
-        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
+        <section className="rounded-card border border-line/70 bg-surface p-6 lg:p-8 shadow-card">
           <div className="mb-6">
-            <h2 className="text-[15px] font-semibold text-ink">Thông tin khách hàng</h2>
+            <h2 className="text-[17px] leading-6 font-semibold text-ink">Thông tin khách hàng</h2>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="MÃ DỰ ÁN">
+            <Field label="Mã dự án">
               <input
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
@@ -296,7 +296,7 @@ export function AddProjectForm({
                 required
               />
             </Field>
-            <Field label="TÊN DỰ ÁN">
+            <Field label="Tên dự án">
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -305,12 +305,12 @@ export function AddProjectForm({
                 required
               />
             </Field>
-            <Field label="NGƯỜI QUẢN LÝ DỰ ÁN">
+            <Field label="Người quản lý dự án">
               <div className="relative">
                 <CustomSelect
                   value={managerId}
                   onChange={(e) => setManagerId(e.target.value)}
-                  className="input appearance-none pr-9"
+                  className="input appearance-none pr-9!"
                   disabled={!canAssignManagers || !managerState}
                 >
                   <option value="">{managerState ? "Chưa giao người quản lý" : "Đang tải…"}</option>
@@ -323,7 +323,7 @@ export function AddProjectForm({
                 </CustomSelect>
                 <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
               </div>
-              {managersError ? <p className="mt-1.5 text-xs text-red-500">{managersError}</p> : null}
+              {managersError ? <p className="mt-1.5 text-xs text-bad">{managersError}</p> : null}
               {managerState && managerState.accounts.length === 0 && canAssignManagers ? (
                 <p className="mt-1.5 text-xs text-muted">
                   Chưa có tài khoản Manage nào.{" "}
@@ -337,43 +337,43 @@ export function AddProjectForm({
                 </p>
               ) : null}
               {handoverInFuture ? (
-                <p className="mt-1.5 text-xs text-amber-700">
+                <p className="mt-1.5 text-xs text-caution">
                   Chuyển giao từ {formatIsoDate(startDate)}
                   {currentManager ? `, ${managerDisplayName(currentManager)} quản lý tới ngày đó.` : "."}
                 </p>
               ) : managerState?.pending && managerId === managerState.pending.accountId ? (
-                <p className="mt-1.5 text-xs text-amber-700">
+                <p className="mt-1.5 text-xs text-caution">
                   Đã hẹn chuyển giao cho {pendingManager ? managerDisplayName(pendingManager) : "người quản lý mới"} từ{" "}
                   {formatIsoDate(managerState.pending.startDate)}
                   {currentManager ? ` (hiện tại: ${managerDisplayName(currentManager)})` : ""}.
                 </p>
               ) : null}
             </Field>
-            <Field label="NGÀY BẮT ĐẦU">
+            <Field label="Ngày bắt đầu">
               <DatePicker value={startDate} onChange={setStartDate} required ariaLabel="Ngày bắt đầu" />
             </Field>
-            <Field label="EMAIL">
+            <Field label="Email">
               <input
                 value={selectedManager ? selectedManager.email : legacyContact.email}
                 readOnly
                 placeholder="Tự lấy theo người quản lý"
-                className="input bg-canvas text-ink-2"
+                className="input bg-subtle text-ink-2"
               />
             </Field>
-            <Field label="SỐ ĐIỆN THOẠI">
+            <Field label="Số điện thoại">
               <input
                 value={selectedManager ? selectedManager.phone : legacyContact.phone}
                 readOnly
                 placeholder="Tự lấy theo người quản lý"
-                className="input bg-canvas text-ink-2"
+                className="input bg-subtle text-ink-2"
               />
             </Field>
-            <Field label="TRẠNG THÁI">
+            <Field label="Trạng thái">
               <div className="relative">
                 <CustomSelect
                   value={status}
                   onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-                  className="input appearance-none pr-9"
+                  className="input appearance-none pr-9!"
                 >
                   <option value="active">Hoạt động</option>
                   <option value="maintenance">Bảo trì</option>
@@ -385,7 +385,7 @@ export function AddProjectForm({
           </div>
 
           <div className="mt-4">
-            <Field label="ĐỊA CHỈ">
+            <Field label="Địa chỉ">
               <input
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
@@ -396,8 +396,8 @@ export function AddProjectForm({
           </div>
 
           <div className="mt-4">
-            <Field label="LOGO CÔNG TY">
-              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-line-strong bg-canvas/70 p-4">
+            <Field label="Logo công ty">
+              <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-line-strong bg-subtle p-4">
                 <div
                   className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl text-lg font-bold text-white shadow-xs"
                   style={{ backgroundColor: initialProject?.accent ?? "#059669" }}
@@ -409,7 +409,7 @@ export function AddProjectForm({
                   )}
                 </div>
                 <div className="min-w-[220px] flex-1">
-                  <label className="relative inline-flex h-9 cursor-pointer items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas">
+                  <label className="relative inline-flex h-9 cursor-pointer items-center rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-ink hover:bg-subtle shadow-xs transition-colors">
                     Chọn logo công ty
                     <input
                       type="file"
@@ -426,7 +426,7 @@ export function AddProjectForm({
                     <button
                       type="button"
                       onClick={() => setLogoUrl("")}
-                      className="mt-1 text-xs font-semibold text-red-500 hover:underline"
+                      className="mt-1 text-xs font-semibold text-bad hover:underline"
                     >
                       Xóa logo, dùng chữ viết tắt
                     </button>
@@ -437,10 +437,10 @@ export function AddProjectForm({
           </div>
         </section>
 
-        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
+        <section className="rounded-card border border-line/70 bg-surface p-6 lg:p-8 shadow-card">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-ink">Loại điểm đo</h2>
+              <h2 className="text-[17px] leading-6 font-semibold text-ink">Loại điểm đo</h2>
             </div>
           </div>
 
@@ -453,7 +453,7 @@ export function AddProjectForm({
                   className={`flex items-start gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors ${
                     active
                       ? "border-brand bg-brand-soft/70 ring-1 ring-brand/20"
-                      : "border-line bg-surface hover:border-line-strong hover:bg-canvas"
+                      : "border-line bg-surface hover:border-line-strong hover:bg-subtle"
                   }`}
                 >
                   <button
@@ -463,7 +463,7 @@ export function AddProjectForm({
                   >
                     <span
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                        active ? "bg-brand text-white shadow-xs" : "bg-subtle text-muted"
+                        active ? "bg-ok-soft font-semibold text-brand" : "bg-subtle text-muted"
                       }`}
                     >
                       <MeterTypeIcon type={item.icon} className="h-4 w-4" />
@@ -488,15 +488,15 @@ export function AddProjectForm({
           </div>
         </section>
 
-        <section className="rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8">
+        <section className="rounded-card border border-line/70 bg-surface p-6 lg:p-8 shadow-card">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-ink">Người nhận thông báo cảnh báo</h2>
+              <h2 className="text-[17px] leading-6 font-semibold text-ink">Người nhận thông báo cảnh báo</h2>
             </div>
             <button
               type="button"
               onClick={() => setRecipients((current) => [...current, nextRecipient()])}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:border-line-strong hover:bg-canvas transition-colors shadow-xs"
+              className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-ink hover:border-line-strong hover:bg-subtle transition-colors shadow-xs"
             >
               <span className="text-lg leading-none text-brand">+</span>
               Thêm người nhận
@@ -507,9 +507,9 @@ export function AddProjectForm({
             {recipients.map((item, index) => (
               <div
                 key={item.id}
-                className="grid gap-3 rounded-xl border border-line bg-canvas p-4 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                className="grid gap-3 rounded-xl border border-line bg-subtle p-4 sm:grid-cols-[1fr_1fr_1fr_auto]"
               >
-                <Field label={index === 0 ? "HỌ TÊN" : undefined}>
+                <Field label={index === 0 ? "Họ tên" : undefined}>
                   <input
                     value={item.name}
                     onChange={(e) => updateRecipient(item.id, { name: e.target.value })}
@@ -526,7 +526,7 @@ export function AddProjectForm({
                     className="input"
                   />
                 </Field>
-                <Field label={index === 0 ? "SỐ ĐIỆN THOẠI" : undefined}>
+                <Field label={index === 0 ? "Số điện thoại" : undefined}>
                   <input
                     type="tel"
                     value={item.phone}
@@ -543,14 +543,14 @@ export function AddProjectForm({
                         current.length === 1 ? [nextRecipient()] : current.filter((row) => row.id !== item.id),
                       )
                     }
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                    className="flex h-10 w-10 items-center justify-center rounded-control border border-line bg-surface text-muted transition-colors hover:border-bad/40 hover:bg-bad-soft hover:text-bad"
                     aria-label="Xóa người nhận"
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
-                  <span className="text-xs font-semibold tracking-wide text-muted">KÊNH NHẬN</span>
+                  <span className="text-sm font-medium text-ink">Kênh nhận</span>
                   {ALERT_CHANNELS.map((channel) => {
                     const checked = (item.channels ?? []).includes(channel);
                     return (
@@ -568,7 +568,7 @@ export function AddProjectForm({
                         className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                           checked
                             ? "border-brand bg-brand-soft text-brand"
-                            : "border-line bg-surface text-muted hover:bg-canvas"
+                            : "border-line bg-surface text-muted hover:bg-subtle"
                         }`}
                       >
                         <span
@@ -586,7 +586,7 @@ export function AddProjectForm({
                 {(item.channels ?? []).includes("Telegram") || (item.channels ?? []).includes("Zalo") ? (
                   <div className="grid gap-3 sm:col-span-4 sm:grid-cols-2">
                     {(item.channels ?? []).includes("Telegram") ? (
-                      <Field label="TELEGRAM CHAT ID">
+                      <Field label="Telegram Chat ID">
                         <input
                           value={item.telegramChatId ?? ""}
                           onChange={(e) => updateRecipient(item.id, { telegramChatId: e.target.value })}
@@ -596,7 +596,7 @@ export function AddProjectForm({
                       </Field>
                     ) : null}
                     {(item.channels ?? []).includes("Zalo") ? (
-                      <Field label="MÃ NGƯỜI DÙNG ZALO (USER ID)">
+                      <Field label="Mã người dùng Zalo (user ID)">
                         <input
                           value={item.zaloUserId ?? ""}
                           onChange={(e) => updateRecipient(item.id, { zaloUserId: e.target.value })}
@@ -612,7 +612,7 @@ export function AddProjectForm({
           </div>
         </section>
 
-        {error ? <p className="text-sm font-medium text-red-500">{error}</p> : null}
+        {error ? <p className="text-sm font-medium text-bad">{error}</p> : null}
 
         {inModal ? (
           <div className={modalStickyFooter}>
@@ -627,13 +627,13 @@ export function AddProjectForm({
         <div className="flex flex-wrap justify-end gap-3">
           <Link
             href={initialProject ? `/sua-du-an/${encodeURIComponent(initialProject.id)}` : "/"}
-            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
+            className="inline-flex h-10 items-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle transition-colors shadow-xs"
           >
             Hủy
           </Link>
           <button
             type="submit"
-            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
+            className="h-10 rounded-control bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             {initialProject ? "Lưu thay đổi" : "Tạo dự án"}
           </button>
@@ -679,7 +679,7 @@ function Field({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <label className="block">
       {label ? (
-        <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+        <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       ) : null}
       {children}
     </label>

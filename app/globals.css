@@ -4,9 +4,10 @@
    text-ink, text-ink-2, text-muted, bg-brand, hover:bg-brand-hover, bg-brand-soft, rounded-card...
    Chế độ tối: thẻ <html class="dark"> (components/ui/ThemeToggle.tsx) đổi giá trị các biến bên dưới. */
 :root {
-  --background: #f5f7f6;
+  --background: #f0f4f9;
   --foreground: #10201b;
-  --canvas: #f5f7f6;
+  /* Nền vùng nội dung mọi trang (giao diện 3.0): xám xanh nhạt. */
+  --canvas: #f0f4f9;
   --surface: #ffffff;
   --subtle: #f1f4f3;
   --line: #e3e8e6;
@@ -22,19 +23,59 @@
   --danger-soft: #fdecea;
   --warning: #9a4a06;
   --warning-soft: #fef3e2;
-  --sh-card: 0 1px 2px rgb(16 32 27 / 0.04);
+  --sh-card: 0 1px 2px rgb(14 59 45 / 0.04), 0 6px 16px rgb(14 59 45 / 0.08);
   --sh-pop: 0 10px 30px rgb(16 32 27 / 0.08);
+  /* Khung chữ L (đầu trang + thanh bên liền một khối, components/layout/AppFrame.tsx). */
+  --shell-from: #cfe2ff;
+  --shell-to: #e0f3e8;
+  --shell-ink: #23453a;
+  --shell-muted: rgb(35 69 58 / 0.72);
+  --shell-hover: rgb(255 255 255 / 0.55);
+  /* Đầu trang của khách (components/client/ClientShell.tsx): dải màu ngang + viên thuốc menu xanh. */
+  --client-from: #d6e8f7;
+  --client-to: #ddf1e9;
+  --pill-from: #0a8560;
+  --pill-to: #0b7a55;
+  /* Thẻ trắng mờ gom từng nhóm menu trên thanh bên. */
+  --shell-card: rgb(255 255 255 / 0.65);
+  --shell-card-line: #ffffff;
+  --shell-item-hover: rgb(11 122 85 / 0.08);
+  --shell-active: #0b7a55;
+  /* Màu biểu tượng theo nhóm menu: vận hành / cấu hình & thư viện / quản trị. */
+  --nav-ops: #1d5fd1;
+  --nav-ops-soft: #dce9ff;
+  --nav-lib: #b45309;
+  --nav-lib-soft: #ffe6cc;
+  --nav-admin: #6d3fc8;
+  --nav-admin-soft: #eadfff;
+  /* Dòng tiêu đề bảng. */
+  --table-head: #e6f1ff;
+  --table-head-ink: #3e4943;
+  /* Màu nhấn có nền nhạt: thẻ số liệu, thanh tiến độ, nhãn trạng thái, nút thao tác trong bảng. */
+  --ok: #15803d;
+  --ok-bar: #16a34a;
+  --ok-soft: #d8f5e3;
+  --caution: #a84f00;
+  --caution-bar: #ea7a0c;
+  --caution-soft: #ffe9cc;
+  --bad: #dc2626;
+  --bad-soft: #ffe4e6;
+  --info: #1d6fd1;
+  --info-soft: #dcebff;
+  --meter-track: #e3e9ef;
+  /* Chữ / biểu tượng đặt trên nền màu nhấn đặc (ô biểu tượng thẻ số liệu). */
+  --on-accent: #ffffff;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0e1512;
+  --background: #111a20;
   --foreground: #e3ebe7;
-  --canvas: #0e1512;
-  --surface: #151e1a;
-  --subtle: #1c2723;
-  --line: #25322d;
-  --line-strong: #33433c;
+  --canvas: #111a20;
+  --surface: #172129;
+  --subtle: #1d2931;
+  --line: #27343d;
+  --line-strong: #35444e;
   --ink: #e3ebe7;
   --ink-2: #b4c3bc;
   --muted: #8a9a93;
@@ -46,8 +87,41 @@
   --danger-soft: #3b1c19;
   --warning: #f5b25b;
   --warning-soft: #392a14;
-  --sh-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --sh-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px rgb(0 0 0 / 0.22);
   --sh-pop: 0 10px 30px rgb(0 0 0 / 0.45);
+  --shell-from: #0c1826;
+  --shell-to: #0a1a14;
+  --shell-ink: #c9dad3;
+  --shell-muted: rgb(201 218 211 / 0.62);
+  --shell-hover: rgb(255 255 255 / 0.06);
+  --client-from: #0c1826;
+  --client-to: #0a1a14;
+  --pill-from: #0d6246;
+  --pill-to: #0b563e;
+  --shell-card: rgb(255 255 255 / 0.04);
+  --shell-card-line: rgb(255 255 255 / 0.07);
+  --shell-item-hover: rgb(255 255 255 / 0.06);
+  --shell-active: #0f7a54;
+  --nav-ops: #7ab4f5;
+  --nav-ops-soft: #17304a;
+  --nav-lib: #f5a352;
+  --nav-lib-soft: #3d2a14;
+  --nav-admin: #b79cf7;
+  --nav-admin-soft: #2c2348;
+  --table-head: #1b2b33;
+  --table-head-ink: #b4c3bc;
+  --ok: #4fd19c;
+  --ok-bar: #34c77b;
+  --ok-soft: #133a2a;
+  --caution: #f5a352;
+  --caution-bar: #f0913a;
+  --caution-soft: #3d2a14;
+  --bad: #f87171;
+  --bad-soft: #3d1a1d;
+  --info: #7ab4f5;
+  --info-soft: #17304a;
+  --meter-track: #26343d;
+  --on-accent: #0f171d;
   /* Màu Tailwind còn dùng trực tiếp (nhãn trạng thái, nền nhạt...): đảo thang sáng/tối để vẫn đọc được trên nền tối. */
   --color-slate-50: color-mix(in oklab, oklch(12.9% 0.042 264.695) 40%, var(--surface));
   --color-slate-100: color-mix(in oklab, oklch(20.8% 0.042 265.755) 55%, var(--surface));
@@ -318,8 +392,35 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
 
-  --radius-control: 8px;
-  --radius-card: 14px;
+  --color-shell-ink: var(--shell-ink);
+  --color-shell-muted: var(--shell-muted);
+  --color-shell-hover: var(--shell-hover);
+  --color-shell-card: var(--shell-card);
+  --color-shell-card-line: var(--shell-card-line);
+  --color-shell-item-hover: var(--shell-item-hover);
+  --color-nav-ops: var(--nav-ops);
+  --color-nav-ops-soft: var(--nav-ops-soft);
+  --color-nav-lib: var(--nav-lib);
+  --color-nav-lib-soft: var(--nav-lib-soft);
+  --color-nav-admin: var(--nav-admin);
+  --color-nav-admin-soft: var(--nav-admin-soft);
+  --color-table-head: var(--table-head);
+  --color-table-head-ink: var(--table-head-ink);
+  --color-ok: var(--ok);
+  --color-ok-bar: var(--ok-bar);
+  --color-ok-soft: var(--ok-soft);
+  --color-caution: var(--caution);
+  --color-caution-bar: var(--caution-bar);
+  --color-caution-soft: var(--caution-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-meter-track: var(--meter-track);
+  --color-on-accent: var(--on-accent);
+
+  --radius-control: 10px;
+  --radius-card: 16px;
   --shadow-card: var(--sh-card);
   --shadow-pop: var(--sh-pop);
 }
@@ -327,6 +428,28 @@
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Khung chữ L: một dải màu chung cho đầu trang và thanh bên nên hai phần liền nhau, không có đường kẻ. */
+.app-shell {
+  background: linear-gradient(180deg, var(--shell-from) 0%, var(--shell-to) 100%);
+}
+
+.client-header {
+  background: linear-gradient(90deg, var(--client-from) 0%, var(--client-to) 100%);
+}
+.nav-pill {
+  background: linear-gradient(90deg, var(--pill-from) 0%, var(--pill-to) 100%);
+  box-shadow: 0 6px 16px rgb(11 122 85 / 0.25);
+}
+.dark .nav-pill {
+  box-shadow: none;
+}
+
+/* Mục menu đang chọn. */
+.nav-active {
+  background: var(--shell-active);
+  box-shadow: 0 4px 12px rgb(11 122 85 / 0.25);
 }
 
 /* Chữ 16px trên điện thoại (sm trở lên 14px): ô nhập chữ < 16px làm Safari iOS tự phóng to trang khi chạm vào. */
@@ -358,6 +481,50 @@ body {
 
 .diagram-flow .react-flow__attribution {
   display: none;
+}
+
+/* Ô tích lớn: dấu tích luôn trắng trên mọi màu (trình duyệt tự đổi sang đen trên nền cam / xanh sáng). Màu nền lấy từ --check. */
+@utility check-box {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface) center / 14px no-repeat;
+  cursor: pointer;
+  &:checked {
+    border-color: var(--check, var(--brand));
+    background-color: var(--check, var(--brand));
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  }
+  &:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
+    outline-offset: 2px;
+  }
+}
+
+/* Vùng cuộn chứa các thẻ: thanh cuộn mảnh nằm trong lề phải 12px (đi cùng md:-mr-3) để thẻ thẳng mép với khối đứng yên phía trên. */
+@utility card-scroll {
+  &::-webkit-scrollbar {
+    width: 12px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--line-strong) content-box;
+  }
+  @media (width >= 48rem) {
+    scrollbar-gutter: stable;
+  }
+  @media (width < 48rem) {
+    &::-webkit-scrollbar {
+      width: 0;
+    }
+  }
 }
 
 /* Ẩn thanh cuộn (vẫn cuộn được) cho thanh menu / thanh tab ngang. */
@@ -488,17 +655,10 @@ body {
 /* Khung tên dự án ở trang chủ dự án (components/client/ClientDashboard.tsx):
    nền xanh lưới điện + sóng điện 3 pha (L1/L2/L3 lệch 120°) tự vẽ khi mở trang, xung sáng chạy dọc pha L1. */
 .hero-banner {
-  --hero-a: #06281c;
-  --hero-b: #0b4a33;
-  --hero-c: #1f9d55;
-  background:
-    radial-gradient(90% 160% at 105% 50%, rgba(134, 239, 172, 0.28) 0%, rgba(134, 239, 172, 0) 60%),
-    linear-gradient(100deg, var(--hero-a) 0%, var(--hero-b) 45%, var(--hero-c) 100%);
+  background: linear-gradient(90deg, #0b7a55 0%, #14a37a 100%);
 }
 .dark .hero-banner {
-  --hero-a: #041a12;
-  --hero-b: #08382a;
-  --hero-c: #157a45;
+  background: linear-gradient(90deg, #0a5a40 0%, #0f7a5a 100%);
 }
 .hero-waves {
   -webkit-mask-image: linear-gradient(to right, transparent 18%, #000 62%);
@@ -579,4 +739,19 @@ body {
   color: var(--mt-dark);
   background-color: var(--mt-bg-dark);
   border-color: var(--mt-line-dark);
+}
+
+/* Hình trang đăng nhập (components/site/LoginArt.tsx): cánh quạt gió quay chậm. */
+.la-spin {
+  animation: la-spin 14s linear infinite;
+}
+@keyframes la-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .la-spin {
+    animation: none;
+  }
 }

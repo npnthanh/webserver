@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CARD, CardTitle, pillTab, SEG_TRACK, segItem, KIND_TONE } from "@/components/ui/surfaces";
 import { ChartTimeline } from "@/components/client/ChartTimeline";
 import { ChartDataTable } from "@/components/client/ChartViewToolbar";
 import { RefreshingContext, useRefreshFeedback } from "@/components/client/RefreshFeedback";
@@ -143,8 +144,10 @@ function utilityBarsFromSamples(samples: ProjectGatewaySample[], key: string, la
   }));
 }
 
-const POINT_COLORS = ["#059669", "#22c55e", "#a16207", "#ef4444", "#8b5cf6", "#06b6d4", "#f59e0b"];
+// Màu điểm đo theo thứ tự cố định; các màu cạnh nhau phân biệt được cả với người mù màu.
+const POINT_COLORS = ["#12a26c", "#2563eb", "#f97316", "#8b5cf6", "#0ea5b7", "#db2777", "#a16207"];
 
+/** Màu chip và quầng sáng của thẻ lọc theo loại năng lượng (cùng bộ màu với trang chủ dự án). */
 const ENERGY_KIND_META: Record<string, "bolt" | "heat" | "air" | "water" | "steam"> = {
   Điện: "bolt",
   Nhiệt: "heat",
@@ -1141,7 +1144,8 @@ export function EnergyCharts() {
   return (
     <RefreshingContext.Provider value={refresh.refreshing}>
     <ChartSelectionContext.Provider value={chartSelectionValue}>
-      <div className="flex h-full min-h-0 bg-canvas">
+      <div className="h-full min-h-0 bg-canvas">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1920px] md:gap-4 md:p-4 lg:px-8 lg:py-5">
         {pointsOpen ? (
           <button
             type="button"
@@ -1153,12 +1157,12 @@ export function EnergyCharts() {
         <aside
           className={`${
             pointsOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
-          } w-[min(280px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[240px] md:shadow-none lg:w-[280px] overflow-y-auto`}
+          } w-[min(280px,85vw)] shrink-0 flex-col overflow-y-auto border-line/70 bg-surface shadow-xl md:relative md:z-0 md:flex md:w-[230px] md:rounded-card md:border md:shadow-card lg:w-[290px]`}
         >
           {/* Đầu ngăn kéo chỉ cần trên điện thoại (để có nút đóng); màn rộng bắt đầu thẳng bằng danh sách. */}
           <div className="border-b border-line px-5 py-3 md:hidden">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-ink">Điểm đo</h2>
+              <h2 className="text-base font-semibold text-ink">Điểm đo</h2>
               <button
                 type="button"
                 onClick={() => setPointsOpen(false)}
@@ -1169,11 +1173,11 @@ export function EnergyCharts() {
               </button>
             </div>
           </div>
-          <div className="flex flex-1 flex-col px-4 py-3 md:pt-4">
-            <p className="mb-2 text-xs font-semibold tracking-[0.08em] text-muted">
-              DANH SÁCH ĐIỂM ĐO · {energy.toUpperCase()}
-            </p>
-            <label className="relative mb-2 block">
+          <div className="flex flex-1 flex-col p-4 lg:p-5">
+            <h2 className="mb-3 text-[17px] leading-6 font-semibold text-ink">
+              Danh sách điểm đo <span className="text-sm font-normal text-muted">· {energy}</span>
+            </h2>
+            <label className="relative mb-3 block">
               <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
                 <SearchIcon className="h-3.5 w-3.5" />
               </span>
@@ -1181,7 +1185,7 @@ export function EnergyCharts() {
                 value={pointQuery}
                 onChange={(e) => setPointQuery(e.target.value)}
                 placeholder="Tìm điểm đo..."
-                className="h-9 w-full rounded-md border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand"
+                className="h-10 w-full rounded-control border border-line bg-surface pr-3 pl-9 text-sm outline-none placeholder:text-muted focus:border-brand"
               />
             </label>
             <PointSelectionBar
@@ -1191,7 +1195,7 @@ export function EnergyCharts() {
               onSelectAll={selectAllVisible}
               onClear={clearSelection}
             />
-            <ul className="min-h-[176px] flex-1 space-y-1 overflow-y-auto">
+            <ul className="-mx-2 min-h-[176px] flex-1 space-y-0.5 overflow-y-auto">
               {filteredPoints.length === 0 ? (
                 <li className="py-8 text-center text-sm text-muted">
                   Không có điểm đo loại {energy}. Thêm tại Cấu hình → Cụm điểm đo.
@@ -1202,34 +1206,29 @@ export function EnergyCharts() {
                   return (
                     <li key={point.id}>
                       <label
-                        className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors ${
-                          checked
-                            ? "bg-brand text-white shadow-sm"
-                            : "text-ink-2 hover:bg-canvas"
-                        }`}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-subtle"
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => togglePoint(point.id)}
-                          className="h-4 w-4 shrink-0 rounded border border-white/40 bg-surface accent-brand"
+                          style={{ "--check": point.color } as React.CSSProperties}
+                          className="check-box"
                         />
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-[2px] ring-1 ring-black/10"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: point.color }}
                         />
                         <span className="min-w-0 flex-1">
                           <span
-                            className={`block truncate text-[13px] font-medium ${
-                              checked ? "text-white" : "text-ink-2"
+                            className={`block truncate text-sm ${
+                              checked ? "font-medium text-ink" : "text-ink-2"
                             }`}
                           >
                             {index + 1}. {point.name}
                           </span>
                           <span
-                            className={`block truncate text-xs ${
-                              checked ? "text-white/75" : "text-muted"
-                            }`}
+                            className="block truncate text-xs text-muted"
                           >
                             ({point.code})
                           </span>
@@ -1251,14 +1250,18 @@ export function EnergyCharts() {
           </div>
         </aside>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
-          <div className="shrink-0 border-b border-line bg-surface px-3 py-2.5 sm:px-4">
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none sm:flex-wrap">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 md:gap-2 md:overflow-visible md:p-0">
+          <div
+            className={`relative z-10 shrink-0 bg-radial-[ellipse_45%_130%_at_100%_50%] ${
+              KIND_TONE[ENERGY_KIND_META[energy] ?? "bolt"].glow
+            } to-surface px-3 py-3 sm:px-5 ${CARD}`}
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+              <div className={`flex max-w-full items-center gap-1.5 overflow-x-auto scrollbar-none sm:flex-wrap ${energyKinds.length ? "" : "md:hidden"}`}>
                 <button
                   type="button"
                   onClick={() => setPointsOpen(true)}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[13px] font-medium text-ink-2 md:hidden"
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-ink-2 md:hidden"
                 >
                   Điểm đo ({selectedPoints.length})
                 </button>
@@ -1270,19 +1273,20 @@ export function EnergyCharts() {
                       setEnergy(item);
                       setMetric("energy");
                     }}
-                    className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors ${
+                    aria-pressed={energy === item}
+                    className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-control px-3.5 text-sm transition-colors ${
                       energy === item
-                        ? "border-brand bg-brand text-white shadow-xs"
-                        : "border-line bg-surface text-ink-2 hover:bg-canvas"
+                        ? `font-semibold ${KIND_TONE[ENERGY_KIND_META[item] ?? "bolt"].chip}`
+                        : "border border-line bg-surface font-medium text-ink-2 hover:bg-subtle"
                     }`}
                   >
-                    <EnergyGlyph type={ENERGY_KIND_META[item] ?? "bolt"} className="h-3.5 w-3.5" />
+                    <EnergyGlyph type={ENERGY_KIND_META[item] ?? "bolt"} className="h-4 w-4" />
                     {item}
                   </button>
                 ))}
               </div>
               <TimeFilterBar
-                className="w-full"
+                className="sm:w-auto"
                 value={timeFilter}
                 onChange={(next) => {
                   filterTouched.current = true;
@@ -1290,7 +1294,7 @@ export function EnergyCharts() {
                 }}
               />
             </div>
-            <div className="mt-2 flex items-center gap-1 overflow-x-auto border-t border-line pt-2 pb-0.5 scrollbar-none sm:flex-wrap">
+            <div className="mt-3 flex items-center gap-2 overflow-x-auto border-t border-line pt-3 scrollbar-none sm:flex-wrap">
               {!isElectric ? (
                 utilityParams.length ? (
                   utilityParams.map((param) => (
@@ -1299,11 +1303,7 @@ export function EnergyCharts() {
                       type="button"
                       onClick={() => setUtilityParamChoice(param.key)}
                       title={`${param.key}${param.cumulative ? " · cộng dồn (biểu đồ cột)" : " · biểu đồ đường"}`}
-                      className={`h-7 shrink-0 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                        utilityParam?.key === param.key
-                          ? "bg-brand text-white shadow-xs"
-                          : "bg-canvas text-ink-2 ring-1 ring-line hover:bg-surface"
-                      }`}
+                      className={pillTab(utilityParam?.key === param.key)}
                     >
                       {paramTitle(param)}
                       {param.unit ? ` (${param.unit})` : ""}
@@ -1320,11 +1320,8 @@ export function EnergyCharts() {
                     key={item.id}
                     type="button"
                     onClick={() => setMetric(item.id)}
-                    className={`h-7 shrink-0 rounded-full px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                      metric === item.id
-                        ? "bg-brand text-white shadow-xs"
-                        : "bg-canvas text-ink-2 ring-1 ring-line hover:bg-surface"
-                    }`}
+                    aria-pressed={metric === item.id}
+                    className={pillTab(metric === item.id)}
                   >
                     {item.label}
                   </button>
@@ -1333,7 +1330,7 @@ export function EnergyCharts() {
             </div>
           </div>
 
-          <div className="min-w-0 flex-1 md:min-h-0 md:overflow-y-auto p-2 sm:p-3">
+          <div className="min-w-0 flex-1 card-scroll md:-mr-3 md:-ml-3 md:min-h-0 md:overflow-y-auto md:pt-2 md:pb-4 md:pl-3">
           {isPstChart || isUiChart || isFreqChart || isPowerChart || isPfChart || isHarmChart || isUnbChart ? (
             <PointTrends
               items={trendPoints}
@@ -1342,9 +1339,9 @@ export function EnergyCharts() {
                 isPstChart ? (
                   <PstTrend keys={pstKeys} samples={samples} onRefresh={handleRefresh} />
                 ) : isUiChart ? (
-                  <section className="w-full min-w-0 rounded-lg border border-line bg-surface p-2 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-3">
+                  <div className="w-full min-w-0">
                     <UiWaveform timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
-                  </section>
+                  </div>
                 ) : isFreqChart ? (
                   <FrequencyChart timeFilter={timeFilter} samples={samples} onRefresh={handleRefresh} chartParams={chartParams} />
                 ) : isPowerChart ? (
@@ -1359,7 +1356,7 @@ export function EnergyCharts() {
               }
             />
           ) : !isElectric && !utilityParam ? (
-            <section className="rounded-lg border border-line bg-surface p-6 text-center text-sm text-muted shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+            <section className={`p-8 text-center text-sm text-muted ${CARD}`}>
               Đồng hồ loại {energy} chưa có thông số đo. Khai báo ở Danh sách đồng hồ → Hàm nhận dữ liệu từ gateway.
             </section>
           ) : !isElectric && utilityParam && !utilityParam.cumulative ? (
@@ -1373,35 +1370,30 @@ export function EnergyCharts() {
           ) : isConsumptionChart ? (
             <>
               <div className="flex w-full min-w-0 flex-col gap-4">
-                <article className="w-full min-w-0 rounded-lg border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-[15px] font-semibold text-ink">{consumptionTitle}</h2>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
-                        {selectedPoints.length === 0 ? (
+                <article className={`w-full min-w-0 p-4 sm:p-5 ${CARD}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <CardTitle
+                      sub={
+                        selectedPoints.length === 0 ? (
                           <span className="text-muted">Chọn điểm đo bên trái để hiển thị</span>
                         ) : (
-                          selectedPoints.map((point) => (
-                            <span key={point.id} className="inline-flex items-center gap-1.5">
-                              <span
-                                className="h-2.5 w-2.5 rounded-[2px]"
-                                style={{ backgroundColor: point.color }}
-                              />
-                              ({point.code}) {point.name}
-                            </span>
-                          ))
-                        )}
-                        {showSum && selectedPoints.length > 0 ? (
-                          <span className="font-semibold text-brand">
-                            Σ {formatNum(barSum)} {consumptionUnit}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
+                          <>
+                            {selectedPoints.length} điểm đo · {getTimeFilterLabel(timeFilter)}
+                            {showSum ? (
+                              <span className="ml-3 font-semibold text-brand">
+                                Σ {formatNum(barSum)} {consumptionUnit}
+                              </span>
+                            ) : null}
+                          </>
+                        )
+                      }
+                    >
+                      {consumptionTitle}
+                    </CardTitle>
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       {isDayMode ? (
                         <div
-                          className="inline-flex items-center rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold"
+                          className={SEG_TRACK}
                           role="group"
                           aria-label="Khoảng thời gian mỗi cột"
                           title="Khoảng thời gian mỗi cột"
@@ -1411,18 +1403,15 @@ export function EnergyCharts() {
                               key={option}
                               type="button"
                               onClick={() => setSlotInterval(option)}
-                              className={`rounded-md px-2 py-1 transition-colors ${
-                                slotInterval === option
-                                  ? "bg-surface text-brand shadow-sm"
-                                  : "text-muted hover:text-ink"
-                              }`}
+                              aria-pressed={slotInterval === option}
+                              className={segItem(slotInterval === option, "sm")}
                             >
                               {option === 60 ? "1 giờ" : `${option} phút`}
                             </button>
                           ))}
                         </div>
                       ) : null}
-                      <div className="flex items-center">
+                      <div className="flex items-center gap-1">
                       <IconBtn
                         label="Biểu đồ cột"
                         active={view === "chart"}
@@ -1467,6 +1456,14 @@ export function EnergyCharts() {
                         range={range}
                         onRange={setRange}
                       />
+                      <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1.5 border-t border-line pt-3 text-[13px] text-ink">
+                        {selectedPoints.map((point) => (
+                          <li key={point.id} className="inline-flex items-center gap-2">
+                            <span className="h-3 w-3 rounded-[3px]" style={{ backgroundColor: point.color }} />
+                            ({point.code}) {point.name}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   ) : (
                     <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
@@ -1545,51 +1542,48 @@ export function EnergyCharts() {
 
                 {isElectric ? (
                 <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
-                  <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                    <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
-                      TỔNG ĐIỆN NĂNG TIÊU THỤ
-                    </h2>
+                  <article className={`flex min-w-0 flex-col p-4 sm:p-5 ${CARD}`}>
+                    <CardTitle tone="info">Tổng điện năng tiêu thụ</CardTitle>
+                    <div className="flex flex-1 flex-col items-center gap-x-6 gap-y-2 sm:flex-row md:flex-col xl:flex-row">
                     <ConsumptionDonut
                       value={grandTotal}
                       unit={consumptionUnit}
                       segments={pointTotals}
                     />
-                    <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
+                    <ul className="max-h-44 w-full min-w-0 flex-1 space-y-1 overflow-y-auto">
                       {pointTotals.map((item) => {
                         const pct = grandTotal > 0 ? Math.round((item.total / grandTotal) * 100) : 0;
                         return (
-                          <div
-                            key={item.point.id}
-                            className="rounded-md bg-sky-50 px-3 py-2 text-xs text-ink-2"
-                          >
-                            <p className="flex items-start gap-2">
-                              <span
-                                className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: item.point.color }}
-                              />
-                              <span>
-                                ({item.point.code}) {item.point.name}
-                                <span className="mt-0.5 block font-semibold">
-                                  {formatNum(item.total)} {consumptionUnit} (~{pct}%)
-                                </span>
-                              </span>
-                            </p>
-                          </div>
+                          <li key={item.point.id} className="flex items-center gap-2.5 py-1 text-sm text-ink-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: item.point.color }}
+                            />
+                            <span className="min-w-0 flex-1 truncate" title={`(${item.point.code}) ${item.point.name}`}>
+                              ({item.point.code}) {item.point.name}
+                            </span>
+                            <span className="shrink-0 whitespace-nowrap tabular-nums">
+                              <b className="font-semibold text-ink">{formatNum(item.total)}</b> {consumptionUnit} (~{pct}%)
+                            </span>
+                          </li>
                         );
                       })}
                       {pointTotals.length === 0 ? (
-                        <p className="py-4 text-center text-xs text-muted">Chưa chọn điểm đo</p>
+                        <li className="py-4 text-center text-xs text-muted">Chưa chọn điểm đo</li>
                       ) : null}
+                    </ul>
                     </div>
                   </article>
 
                   {isElectric ? (
-                    <article className="min-w-0 rounded-lg border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                      <h2 className="text-center text-[13px] font-bold tracking-wide text-ink-2">
-                        {bandTiered ? "TỔNG HỢP TIÊU THỤ THEO BẬC" : "TỔNG HỢP TIÊU THỤ THEO KHUNG GIỜ"}
-                      </h2>
+                    <article className={`flex min-w-0 flex-col p-4 sm:p-5 ${CARD}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <CardTitle tone="caution">
+                          {bandTiered ? "Tổng hợp tiêu thụ theo bậc" : "Tổng hợp tiêu thụ theo khung giờ"}
+                        </CardTitle>
+                        <p className="shrink-0 text-[13px] leading-6 text-ink-2">Đơn vị: {consumptionUnit}</p>
+                      </div>
                       <TouConsumptionChart items={touItems} />
-                      <p className="mt-1 text-right text-xs text-muted">({consumptionUnit})</p>
                     </article>
                   ) : null}
                 </div>
@@ -1597,13 +1591,13 @@ export function EnergyCharts() {
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink-2 shadow-xs">
+                <div className="inline-flex h-9 items-center gap-2 rounded-control border border-line bg-surface px-3 text-xs font-semibold text-ink-2">
                   <span className="text-muted font-normal">Kỳ lọc:</span>
                   <span className="text-ink">{getTimeFilterLabel(timeFilter)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
                   <p className="flex items-center gap-2">
-                    <span className={`h-2.5 w-2.5 rounded-full ${liveSamples.length ? "bg-emerald-500" : "bg-slate-300"}`} />
+                    <span className={`h-2.5 w-2.5 rounded-full ${liveSamples.length ? "bg-ok-bar" : "bg-line-strong"}`} />
                     {liveSamples.length ? "Đang có số liệu đo" : "Chưa có số liệu đo"}
                   </p>
                   <p>{liveSamples.length ? `Cập nhật: ${formatStoredVietnam(liveSamples[liveSamples.length - 1].at) ?? liveSamples[liveSamples.length - 1].at}` : "Chưa có số liệu"}</p>
@@ -1611,7 +1605,7 @@ export function EnergyCharts() {
               </div>
             </>
           ) : (
-            <section className="rounded-lg border border-line bg-surface p-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-4">
+            <section className={`p-4 sm:p-5 ${CARD}`}>
               <div className="relative">
                 <h1 className="text-center text-[15px] font-semibold text-ink sm:text-[16px]">
                   {meta.title}
@@ -1728,19 +1722,20 @@ export function EnergyCharts() {
           !isConsumptionChart ? null : isConsumptionChart ? null : (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
               <p className="flex items-center gap-3">
-                <span className={`rounded px-2 py-1 text-xs font-bold tracking-wide ${liveSamples.length ? "bg-brand-soft text-brand" : "bg-subtle text-muted"}`}>
-                  {liveSamples.length ? "ĐANG CÓ SỐ LIỆU" : "CHƯA CÓ SỐ LIỆU"}
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${liveSamples.length ? "bg-ok-soft text-ok" : "bg-subtle text-muted"}`}>
+                  {liveSamples.length ? "Đang có số liệu" : "Chưa có số liệu"}
                 </span>
                 <span>{liveSamples.length ? `Cập nhật: ${formatStoredVietnam(liveSamples[liveSamples.length - 1].at) ?? liveSamples[liveSamples.length - 1].at}` : "Chưa có số liệu"}</span>
               </p>
               <p className="inline-flex items-center gap-1.5 font-medium text-muted">
                 <ShieldIcon className="h-4 w-4" />
-                DỮ LIỆU BẢO MẬT
+                Dữ liệu bảo mật
               </p>
             </div>
           )}
           </div>
         </div>
+      </div>
       </div>
     </ChartSelectionContext.Provider>
     </RefreshingContext.Provider>
@@ -1797,7 +1792,14 @@ function MultiConsumptionBarChart({
           const label = axis.format(v);
           return (
             <g key={tickIndex}>
-              <line x1={pad.l} x2={W - pad.r} y1={y} y2={y} stroke="var(--line)" />
+              <line
+                x1={pad.l}
+                x2={W - pad.r}
+                y1={y}
+                y2={y}
+                stroke={tickIndex === 0 ? "var(--line-strong)" : "var(--line)"}
+                strokeDasharray={tickIndex === 0 ? undefined : "4 4"}
+              />
               <text x={pad.l - 8} y={y + 4} textAnchor="end" className="fill-muted" fontSize="11">
                 {label}
               </text>
@@ -1809,6 +1811,8 @@ function MultiConsumptionBarChart({
           if (!base[globalIndex]) return null;
           const x = pad.l + i * groupW + (groupW - colW) / 2;
           let stacked = 0;
+          // Đoạn trên cùng của cột bo góc trên, các đoạn dưới để vuông.
+          const topId = series.findLast((item) => valueAt(item, globalIndex) > 0)?.point.id;
           return (
             <g
               key={`col-${globalIndex}`}
@@ -1824,15 +1828,12 @@ function MultiConsumptionBarChart({
                 stacked += value;
                 const y1 = yAt(stacked);
                 return (
-                  <rect
+                  <path
                     key={item.point.id}
-                    x={x}
-                    y={y1}
-                    width={colW}
-                    height={Math.max(0, y0 - y1)}
+                    d={barPath(x, y1, colW, y0 - y1, item.point.id === topId ? 4 : 0)}
                     fill={item.point.color}
-                    stroke="white"
-                    strokeWidth={series.length > 1 ? 0.5 : 0}
+                    stroke="var(--surface)"
+                    strokeWidth={series.length > 1 ? 0.75 : 0}
                   />
                 );
               })}
@@ -1875,11 +1876,18 @@ function MultiConsumptionBarChart({
               const shortName = (name: string) => (name.length > 16 ? `${name.slice(0, 15)}…` : name);
               return (
                 <g transform={`translate(${tipX}, ${pad.t + 6})`} pointerEvents="none">
-                  <rect width={tipW} height={44 + series.length * 17} rx="6" fill="var(--surface)" stroke="var(--line)" />
+                  <rect
+                    width={tipW}
+                    height={44 + series.length * 17}
+                    rx="10"
+                    fill="var(--surface)"
+                    stroke="var(--line-strong)"
+                    style={{ filter: "drop-shadow(0 6px 14px rgb(15 40 30 / 0.14))" }}
+                  />
                   <text x="10" y="17" className="fill-muted" fontSize="11" fontWeight="600">
                     {base[hover].label}
                   </text>
-                  <text x="10" y="35" className="fill-slate-800" fontSize="12" fontWeight="700">
+                  <text x="10" y="35" fill="var(--ink)" fontSize="12" fontWeight="700">
                     Tổng: {formatKwh(total)} {unit}
                   </text>
                   {series.map((item, i) => {
@@ -1888,11 +1896,11 @@ function MultiConsumptionBarChart({
                     const y = 54 + i * 17;
                     return (
                       <g key={item.point.id}>
-                        <rect x="10" y={y - 9} width="9" height="9" rx="2" fill={item.point.color} />
-                        <text x="24" y={y} fontSize="11" className="fill-slate-600">
+                        <circle cx="14.5" cy={y - 4} r="4" fill={item.point.color} />
+                        <text x="24" y={y} fontSize="11" fill="var(--ink-2)">
                           {shortName(item.point.name || item.point.code)}
                         </text>
-                        <text x={tipW - 10} y={y} fontSize="11" fontWeight="600" textAnchor="end" fill={item.point.color}>
+                        <text x={tipW - 10} y={y} fontSize="11" fontWeight="600" textAnchor="end" fill="var(--ink)">
                           {formatKwh(value)} {unit} ({formatAppNumber(pct, { minDecimals: 1, maxDecimals: 1 })}%)
                         </text>
                       </g>
@@ -1906,6 +1914,12 @@ function MultiConsumptionBarChart({
       ) : null}
     </div>
   );
+}
+
+/** Cột có thể bo hai góc trên (r = 0: cột vuông). */
+function barPath(x: number, y: number, w: number, h: number, r: number) {
+  const c = Math.max(0, Math.min(r, w / 2, h));
+  return `M${x} ${y + h}V${y + c}${c ? `Q${x} ${y} ${x + c} ${y}` : ""}H${x + w - c}${c ? `Q${x + w} ${y} ${x + w} ${y + c}` : ""}V${y + h}Z`;
 }
 
 function ConsumptionDonut({
@@ -1922,7 +1936,7 @@ function ConsumptionDonut({
   let offset = 0;
 
   return (
-    <div className="relative mx-auto my-3 h-[168px] w-[168px]">
+    <div className="relative my-3 h-[168px] w-[168px] shrink-0">
       <svg viewBox="0 0 160 160" className="h-full w-full">
         <circle cx="80" cy="80" r={r} fill="none" stroke="var(--line)" strokeWidth="22" />
         {segments.map((item) => {
@@ -1949,7 +1963,7 @@ function ConsumptionDonut({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center px-2 text-center">
         <p
-          className="font-bold leading-none whitespace-nowrap text-ink"
+          className="leading-none font-semibold whitespace-nowrap text-ink"
           style={{ fontSize: fitTextSize(formatNum(value), 20, 90) }}
         >
           {formatNum(value)}
@@ -1961,20 +1975,21 @@ function ConsumptionDonut({
 }
 
 function TouConsumptionChart({ items }: { items: { id: string; label: string; color: string; value: number }[] }) {
-  const W = Math.max(300, items.length * 70);
+  const W = Math.max(400, items.length * 95);
   const H = 180;
   const pad = { l: 18, r: 18, t: 28, b: 38 };
   const innerW = W - pad.l - pad.r;
   const yMax = Math.max(1, ...items.map((item) => item.value));
   const yAt = (v: number) => pad.t + ((yMax - v) / yMax) * (H - pad.t - pad.b);
   const groupW = innerW / items.length;
-  const barW = 28;
+  const barW = 40;
 
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="mt-1 h-[180px] w-full"
+      className="mt-2 h-[200px] w-full"
     >
+      <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="var(--line-strong)" />
       {items.map((item, i) => {
         const x = pad.l + i * groupW + (groupW - barW) / 2;
         const h = Math.max(item.value === 0 ? 3 : 0, yAt(0) - yAt(item.value));
@@ -1984,19 +1999,14 @@ function TouConsumptionChart({ items }: { items: { id: string; label: string; co
               x={x + barW / 2}
               y={item.value === 0 ? H - pad.b - 10 : yAt(item.value) - 8}
               textAnchor="middle"
-              className="fill-slate-600"
-              fontSize="11"
+              fill="var(--ink)"
+              fontSize="11.5"
+              fontWeight="600"
             >
               {formatNum(item.value)}
             </text>
-            <rect
-              x={x}
-              y={yAt(item.value) - (item.value === 0 ? 3 : 0)}
-              width={barW}
-              height={h}
-              fill={item.color}
-            />
-            <text x={x + barW / 2} y={H - 18} textAnchor="middle" className="fill-slate-600" fontSize="12">
+            <path d={barPath(x, yAt(item.value) - (item.value === 0 ? 3 : 0), barW, h, 5)} fill={item.color} />
+            <text x={x + barW / 2} y={H - 18} textAnchor="middle" fill="var(--ink-2)" fontSize="12">
               {/* Nhãn dài (VD "Không xác định") xuống hai dòng để không chồng lên cột bên cạnh. */}
               {item.label.length > 8 && item.label.includes(" ") ? (
                 <>
@@ -2107,7 +2117,7 @@ function LineChart({
               width="158"
               height={22 + Math.max(names.length, 1) * 14}
               rx="6"
-              fill="white"
+              fill="var(--surface)"
               stroke="var(--line)"
             />
             <text x="10" y="18" className="fill-muted" fontSize="11">
@@ -2156,7 +2166,7 @@ function StatCard({
   color: string;
 }) {
   return (
-    <article className="rounded-lg border border-line bg-surface px-5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+    <article className={`px-5 py-4 ${CARD}`}>
       <p className="text-xs font-semibold tracking-[0.08em] text-muted">{label}</p>
       <p className={`mt-2 text-3xl font-bold ${color}`}>
         {value}
@@ -2188,8 +2198,8 @@ function IconBtn({
       aria-busy={busy || undefined}
       disabled={busy}
       onClick={onClick}
-      className={`flex h-8 w-8 items-center justify-center rounded-md disabled:cursor-wait ${
-        busy ? "bg-brand-soft text-brand" : active ? "bg-subtle text-ink-2" : "text-muted hover:bg-subtle hover:text-ink-2"
+      className={`flex h-9 w-9 items-center justify-center rounded-control transition-colors disabled:cursor-wait ${
+        busy || active ? "bg-ok-soft text-brand" : "text-ink-2 hover:bg-subtle hover:text-ink"
       }`}
     >
       {children}
@@ -2384,7 +2394,7 @@ function PointTrends({
 
   if (items.length === 0) {
     return (
-      <section className="rounded-lg border border-line bg-surface p-6 text-center text-sm text-muted shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <section className={`p-8 text-center text-sm text-muted ${CARD}`}>
         {loading ? "Đang tải số liệu…" : "Chọn điểm đo bên trái để hiển thị"}
       </section>
     );
@@ -2403,7 +2413,7 @@ function PointTrends({
         ))}
       </div>
       <div
-        className="inline-flex shrink-0 items-center rounded-lg border border-line bg-canvas p-0.5 text-xs font-semibold"
+        className={SEG_TRACK}
         role="group"
         aria-label="Cách hiển thị nhiều điểm đo"
       >
@@ -2419,9 +2429,7 @@ function PointTrends({
             data-trend-layout={id}
             aria-pressed={layout === id}
             onClick={() => setLayout(id)}
-            className={`rounded-md px-2.5 py-1 transition-colors ${
-              layout === id ? "bg-surface text-brand shadow-sm" : "text-muted hover:text-ink"
-            }`}
+            className={segItem(layout === id, "sm")}
           >
             {label}
           </button>
@@ -2439,7 +2447,7 @@ function PointTrends({
             {render(merged, { ...withData[0].point, name: "" })}
           </TrendOverlayContext.Provider>
         ) : (
-          <p className="rounded-lg border border-dashed border-line bg-surface py-8 text-center text-sm text-muted">
+          <p className="rounded-card border border-dashed border-line bg-surface py-8 text-center text-sm text-muted">
             Các điểm đo đang chọn chưa có số liệu trong kỳ đang xem
           </p>
         )}
@@ -2452,7 +2460,7 @@ function PointTrends({
       {toolbar}
       {items.map(({ point, samples }) => (
         <div key={point.id} data-point-trend={point.id} className="min-w-0">
-          <h3 className="mb-2 flex items-center gap-2 px-1 text-sm font-bold text-ink">
+          <h3 className="mb-2 flex items-center gap-2 px-1 text-[15px] font-semibold text-ink">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: point.color }} />
             <span className="min-w-0 truncate">{point.name}</span>
             {point.code ? <span className="shrink-0 text-xs font-normal text-muted">({point.code})</span> : null}
@@ -2460,7 +2468,7 @@ function PointTrends({
           {samples.length ? (
             render(samples, point)
           ) : (
-            <p className="rounded-lg border border-dashed border-line bg-surface py-8 text-center text-sm text-muted">
+            <p className="rounded-card border border-dashed border-line bg-surface py-8 text-center text-sm text-muted">
               Điểm đo này chưa có số liệu trong kỳ đang xem
             </p>
           )}
@@ -2538,27 +2546,27 @@ function BidirectionalEnergyTrend({
       onRefresh={onRefresh}
       headerControls={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-ink-2">
-          <div className="inline-flex items-center gap-3 rounded-lg border border-line bg-canvas/70 px-2.5 py-1 shadow-2xs">
+          <div className="inline-flex items-center gap-3 rounded-control border border-line bg-subtle px-3 py-1.5">
             {allowedKinds.map((kind) => (
               <label key={kind} className="inline-flex cursor-pointer items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={kinds.includes(kind)}
                   onChange={() => setKinds(toggleItem(kinds, kind))}
-                  className="accent-brand"
+                  className="check-box"
                 />
                 {kind === "P" ? "P (kWh)" : kind === "Q" ? "Q (kVARh)" : "S (kVAh)"}
               </label>
             ))}
           </div>
-          <div className="inline-flex items-center gap-3 rounded-lg border border-line bg-canvas/70 px-2.5 py-1 shadow-2xs">
+          <div className="inline-flex items-center gap-3 rounded-control border border-line bg-subtle px-3 py-1.5">
             {allowedDirs.map((dir) => (
               <label key={dir} className="inline-flex cursor-pointer items-center gap-1.5">
                 <input
                   type="checkbox"
                   checked={dirs.includes(dir)}
                   onChange={() => setDirs(toggleItem(dirs, dir))}
-                  className="accent-brand"
+                  className="check-box"
                 />
                 {dir === "in" ? "Điện vào" : "Điện ra"}
               </label>

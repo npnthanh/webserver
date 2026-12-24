@@ -1,6 +1,7 @@
 "use client";
 
 import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { CARD, TABLE_HEAD } from "@/components/ui/surfaces";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { EmissionTabs } from "@/components/EmissionTabs";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -258,7 +259,7 @@ export function GhgTemplateConfig() {
         }
       >
         <div className="space-y-5">
-          <Field label="TÊN NGUỒN PHÁT THẢI">
+          <Field label="Tên nguồn phát thải">
             <input
               className="input"
               value={draft.name}
@@ -269,7 +270,7 @@ export function GhgTemplateConfig() {
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="text-xs font-semibold tracking-wide text-muted">CỘT SỐ LIỆU NHẬP</span>
+                <span className="text-sm font-medium text-ink">Cột số liệu nhập</span>
                 <p className="text-xs text-muted">
                   Mỗi cột là một số liệu khách hàng nhập theo tháng (có thể nhiều dòng / tháng). Dùng trong công thức bằng
                   ký hiệu {"{A}"}, {"{B}"}… File Excel mẫu tự có các cột này.
@@ -283,19 +284,19 @@ export function GhgTemplateConfig() {
                     variables: [...draft.variables, { key: nextVariableKey(draft.variables), label: "", unit: "", defaultValue: "" }],
                   })
                 }
-                className="rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-emerald-100 disabled:opacity-50"
+                className="rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand/10 disabled:opacity-50"
               >
                 + Thêm cột
               </button>
             </div>
             <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full min-w-[560px] text-left text-sm">
-                <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
+                <thead className="text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
                   <tr>
-                    <th className="w-16 px-3 py-2">CỘT</th>
-                    <th className="px-3 py-2">TÊN SỐ LIỆU</th>
-                    <th className="w-44 px-3 py-2">GIÁ TRỊ MẶC ĐỊNH</th>
-                    <th className="w-36 px-3 py-2">ĐƠN VỊ</th>
+                    <th className="w-16 px-3 py-2">Cột</th>
+                    <th className="px-3 py-2">Tên số liệu</th>
+                    <th className="w-44 px-3 py-2">Giá trị mặc định</th>
+                    <th className="w-36 px-3 py-2">Đơn vị</th>
                     <th className="w-12 px-3 py-2" />
                   </tr>
                 </thead>
@@ -303,7 +304,7 @@ export function GhgTemplateConfig() {
                   {draft.variables.map((variable) => (
                     <tr key={variable.key}>
                       <td className="px-3 py-2">
-                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand font-mono text-sm font-bold text-white">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-brand tabular-nums text-sm font-bold text-white">
                           {variable.key}
                         </span>
                       </td>
@@ -347,7 +348,7 @@ export function GhgTemplateConfig() {
               </table>
             </div>
           </div>
-          <Field label="HỆ SỐ PHÁT THẢI (TÙY CHỌN)">
+          <Field label="Hệ số phát thải (tùy chọn)">
             <CustomSelect className="input" value={draft.factorGroupId} onChange={(e) => selectGroup(e.target.value)}>
               <option value="">Không dùng hệ số phát thải</option>
               {groups.map((group) => (
@@ -357,11 +358,11 @@ export function GhgTemplateConfig() {
               ))}
             </CustomSelect>
             {selectedGroup ? (
-              <ul className="mt-2 space-y-1 rounded-lg bg-canvas px-3 py-2 text-xs">
+              <ul className="mt-2 space-y-1 rounded-lg bg-subtle px-3 py-2 text-xs">
                 {selectedGroup.gases.map((gas) => (
                   <li key={gas.key} className="flex items-center justify-between gap-3">
                     <span className="font-medium text-ink-2">{plainGasLabel(gas)}</span>
-                    <strong className="font-mono text-ink">
+                    <strong className="tabular-nums text-ink">
                       {formatFactorValue(gas.value)} {gas.unit}
                     </strong>
                   </li>
@@ -372,7 +373,7 @@ export function GhgTemplateConfig() {
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold tracking-wide text-muted">HỆ SỐ NHÂN</span>
+              <span className="text-sm font-medium text-ink">Hệ số nhân</span>
               <button
                 type="button"
                 onClick={() =>
@@ -383,7 +384,7 @@ export function GhgTemplateConfig() {
                     ],
                   })
                 }
-                className="rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-emerald-100"
+                className="rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand/10"
               >
                 + Thêm hệ số nhân
               </button>
@@ -397,13 +398,13 @@ export function GhgTemplateConfig() {
                     <div key={row.id} className="grid grid-cols-[1.4fr_0.8fr_1fr_1fr_auto] items-center gap-2">
                       <input className="input h-9" value={row.label} onChange={(e) => update({ label: e.target.value })} placeholder="Tên (VD: Nhiệt trị)" />
                       <input
-                        className="input h-9 font-mono"
+                        className="input h-9 tabular-nums"
                         value={row.symbol}
                         onChange={(e) => update({ symbol: e.target.value.replace(/[{}[\]]/g, "") })}
                         placeholder="Q"
                       />
                       <input
-                        className="input h-9 font-mono"
+                        className="input h-9 tabular-nums"
                         inputMode="decimal"
                         value={row.value}
                         onChange={(e) => update({ value: formatLiveNumberInput(e.target.value) })}
@@ -424,14 +425,14 @@ export function GhgTemplateConfig() {
             )}
           </div>
 
-          <Field label="CÔNG THỨC TÍNH (TẤN CO₂E)">
+          <Field label="Công thức tính (tấn CO₂e)">
             <div className="overflow-hidden rounded-xl border border-line focus-within:border-brand">
               <textarea
                 ref={formulaRef}
                 rows={3}
                 value={draft.formula}
                 onChange={(e) => patch({ formula: e.target.value })}
-                className="w-full resize-none bg-surface px-3 pt-3 pb-2 font-mono text-sm text-ink outline-none"
+                className="w-full resize-none bg-surface px-3 pt-3 pb-2 tabular-nums text-sm text-ink outline-none"
               />
               <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2">
                 <span className="mr-1 text-xs font-semibold text-muted">Phép tính</span>
@@ -440,7 +441,7 @@ export function GhgTemplateConfig() {
                     key={op.label}
                     type="button"
                     onClick={() => insertToken(op.insert)}
-                    className="h-8 min-w-8 rounded-lg border border-line bg-surface px-2 font-mono text-sm font-bold text-ink-2 hover:bg-canvas"
+                    className="h-8 min-w-8 rounded-lg border border-line bg-surface px-2 tabular-nums text-sm font-bold text-ink hover:bg-subtle transition-colors"
                   >
                     {op.label}
                   </button>
@@ -469,21 +470,21 @@ export function GhgTemplateConfig() {
               </div>
             </div>
             {formulaError ? (
-              <p className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">⚠ {formulaError}</p>
+              <p className="mt-1.5 rounded-xl bg-bad-soft px-3 py-1.5 text-[13px] font-medium text-bad">⚠ {formulaError}</p>
             ) : (
               <p className="mt-1.5 text-xs font-medium text-brand">✓ Công thức hợp lệ</p>
             )}
           </Field>
 
-          {error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p> : null}
+          {error ? <p className="rounded-xl bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad">{error}</p> : null}
         </div>
       </FormModal>
 
-      <section className="overflow-hidden rounded-card border border-line bg-surface shadow-sm">
+      <section className={`overflow-hidden ${CARD}`}>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-xs">
+          <table className="w-full min-w-[720px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
+              <tr className={`h-12 ${TABLE_HEAD}`}>
                 <th className="px-4 py-3">Nguồn phát thải</th>
                 <th className="px-4 py-3">Cột số liệu</th>
                 <th className="px-4 py-3">Hệ số phát thải</th>
@@ -500,7 +501,7 @@ export function GhgTemplateConfig() {
                 </tr>
               ) : (
                 templates.map((template) => (
-                  <tr key={template.id} className="hover:bg-canvas/80">
+                  <tr key={template.id} className="transition-colors hover:bg-subtle/60">
                     <td className="px-4 py-3 font-semibold text-ink">{template.name}</td>
                     <td className="px-4 py-3 text-ink-2">
                       {template.variables.map((variable) => `${variable.key}: ${variable.unit}`).join(" · ")}
@@ -508,19 +509,19 @@ export function GhgTemplateConfig() {
                     <td className="px-4 py-3 text-ink-2">
                       {groupById.get(template.factorGroupId)?.name ?? (template.factorGroupId ? template.factorGroupId : "—")}
                     </td>
-                    <td className="max-w-[320px] truncate px-4 py-3 font-mono text-xs text-ink-2" title={template.formula}>
+                    <td className="max-w-[320px] truncate px-4 py-3 tabular-nums text-xs text-ink-2" title={template.formula}>
                       {template.formula}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => openEdit(template)}
                           title="Sửa"
                           aria-label={`Sửa ${template.name}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-canvas hover:text-ink"
+                          className="flex h-9 w-9 items-center justify-center rounded-control bg-info-soft text-info transition-colors hover:bg-info/20"
                         >
-                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
                             <path d="m15 5 4 4" />
                           </svg>
@@ -530,9 +531,9 @@ export function GhgTemplateConfig() {
                           onClick={() => setToDelete(template)}
                           title="Xóa"
                           aria-label={`Xóa ${template.name}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                          className="flex h-9 w-9 items-center justify-center rounded-control bg-bad-soft text-bad transition-colors hover:bg-bad/20"
                         >
-                          <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
                           </svg>
                         </button>
@@ -564,7 +565,7 @@ export function GhgTemplateConfig() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="block min-w-0">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       {children}
     </div>
   );
@@ -575,7 +576,7 @@ function TokenButton({ onClick, children }: { onClick: () => void; children: Rea
     <button
       type="button"
       onClick={onClick}
-      className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100"
+      className="rounded-lg bg-brand-soft px-2 py-1 tabular-nums text-xs font-semibold text-brand hover:bg-brand/10"
     >
       {children}
     </button>

@@ -117,7 +117,7 @@ export function ChartTimeline({
         onPointerDown={handleTrackClick}
         className={`relative ${
           compact ? "h-7" : "h-8"
-        } w-full cursor-pointer touch-none select-none rounded-[3px] border border-line-strong bg-canvas/80`}
+        } w-full cursor-pointer touch-none select-none rounded-md border border-line bg-subtle`}
       >
         {spark ? (
           <svg
@@ -130,11 +130,11 @@ export function ChartTimeline({
         ) : null}
 
         <div
-          className="pointer-events-none absolute inset-y-0 left-0 bg-slate-200/45"
+          className="pointer-events-none absolute inset-y-0 left-0 bg-canvas/60"
           style={{ width: `${left * 100}%` }}
         />
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 bg-slate-200/45"
+          className="pointer-events-none absolute inset-y-0 right-0 bg-canvas/60"
           style={{ width: `${(1 - right) * 100}%` }}
         />
 
@@ -145,7 +145,7 @@ export function ChartTimeline({
             left: `${left * 100}%`,
             width: `${Math.max((right - left) * 100, 2)}%`,
           }}
-          className="absolute inset-y-0 cursor-grab touch-none border-x border-sky-500 bg-sky-500/25 active:cursor-grabbing"
+          className="absolute inset-y-0 cursor-grab touch-none border-x border-brand bg-brand/15 active:cursor-grabbing"
           title="Kéo để di chuyển vị trí zoom"
         />
 
@@ -156,8 +156,8 @@ export function ChartTimeline({
           className="group absolute -top-0.5 -bottom-0.5 z-10 flex w-6 cursor-ew-resize touch-none items-center justify-center"
           title="Kéo để chỉnh điểm bắt đầu"
         >
-          <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-surface shadow-xs group-hover:bg-sky-50">
-            <span className="h-3.5 w-0.5 bg-sky-600" />
+          <div className="flex h-7 w-3 items-center justify-center rounded-[5px] border border-brand bg-surface shadow-xs group-hover:bg-brand-soft">
+            <span className="h-3.5 w-0.5 bg-brand" />
           </div>
         </div>
 
@@ -168,8 +168,8 @@ export function ChartTimeline({
           className="group absolute -top-0.5 -bottom-0.5 z-10 flex w-6 cursor-ew-resize touch-none items-center justify-center"
           title="Kéo để chỉnh điểm kết thúc"
         >
-          <div className="flex h-7 w-3 items-center justify-center rounded-[2px] border border-sky-600 bg-surface shadow-xs group-hover:bg-sky-50">
-            <span className="h-3.5 w-0.5 bg-sky-600" />
+          <div className="flex h-7 w-3 items-center justify-center rounded-[5px] border border-brand bg-surface shadow-xs group-hover:bg-brand-soft">
+            <span className="h-3.5 w-0.5 bg-brand" />
           </div>
         </div>
       </div>
@@ -183,7 +183,7 @@ export function ChartTimeline({
           <button
             type="button"
             onClick={() => stepZoom(-Math.max(2, Math.round(last * 0.2)))}
-            className="rounded border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-sky-400 hover:text-sky-600"
+            className="rounded-md border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-brand/50 hover:text-brand"
             title="Phóng to (+)"
           >
             +
@@ -191,7 +191,7 @@ export function ChartTimeline({
           <button
             type="button"
             onClick={() => stepZoom(Math.max(2, Math.round(last * 0.2)))}
-            className="rounded border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-sky-400 hover:text-sky-600"
+            className="rounded-md border border-line bg-surface px-2 py-0.5 font-bold text-ink-2 hover:border-brand/50 hover:text-brand"
             title="Thu nhỏ (-)"
           >
             −
@@ -199,9 +199,9 @@ export function ChartTimeline({
           <button
             type="button"
             onClick={() => onRange({ start: 0, end: last })}
-            className={`rounded border px-2 py-0.5 font-semibold ${
+            className={`rounded-md border px-2 py-0.5 font-semibold ${
               isZoomed
-                ? "border-sky-500 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                ? "border-brand/40 bg-brand-soft text-brand"
                 : "border-line bg-canvas text-muted"
             }`}
           >

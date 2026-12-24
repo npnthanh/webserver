@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { BTN_SOFT } from "@/components/ui/buttons";
+import { BTN_WHITE, CARD, CardTitle, ICON, KpiTile, LineIcon } from "@/components/ui/surfaces";
 import { dbFetch } from "@/lib/db-client";
 import {
   formatBytes,
@@ -94,6 +94,7 @@ export function ServerResources() {
             </p>
           )}
           <MeterRow
+            tone="bg-info"
             name="Bộ nhớ RAM"
             hint="Gồm cả database và website"
             ratio={memRatio}
@@ -104,6 +105,7 @@ export function ServerResources() {
           />
           {data.memory.swapTotal > 0 ? (
             <MeterRow
+              tone="bg-nav-admin"
               name="Bộ nhớ ảo (swap)"
               hint="Dùng nhiều nghĩa là RAM đang thiếu"
               ratio={swapRatio}
@@ -118,22 +120,30 @@ export function ServerResources() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
+          tone="brand"
+          icon="database"
           label="Dữ liệu tăng mỗi ngày"
           value={data.growth.dbPerDay == null ? "—" : formatBytes(Math.max(0, data.growth.dbPerDay))}
           note={growthNote(data)}
         />
         <StatTile
+          tone="info"
+          icon="disk"
           label="Ổ đĩa tăng mỗi ngày"
           value={data.growth.diskPerDay == null ? "—" : formatBytes(Math.max(0, data.growth.diskPerDay))}
           note="Gồm database, nhật ký hệ thống và các tệp khác"
         />
         <StatTile
+          tone="caution"
+          icon="calendar"
           label="Dự kiến ổ đĩa đầy sau"
           value={daysLeft == null ? "—" : daysLeft > 3650 ? "Hơn 10 năm" : `${formatNumber(Math.floor(daysLeft), 0)} ngày`}
           note={daysLeft == null ? fullNote(data) : `Khoảng ${formatCivilDate(addDays(Math.floor(daysLeft)))}, nếu tốc độ tăng giữ như hiện nay`}
           level={daysLeft != null && daysLeft < 30 ? "upgrade" : daysLeft != null && daysLeft < 90 ? "watch" : undefined}
         />
         <StatTile
+          tone="violet"
+          icon="cpu"
           label="Tải CPU (5 phút)"
           value={formatPercent(cpuRatio)}
           note={`${formatNumber(data.cpu.load5, 2)} trên ${data.cpu.cores} nhân; dưới 70% là bình thường`}
@@ -141,17 +151,19 @@ export function ServerResources() {
         />
       </div>
 
-      <Card title="Ổ đĩa đã dùng trong 30 ngày">
-        <TrendChart history={data.history} />
-      </Card>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Card title="Ổ đĩa đã dùng trong 30 ngày">
+          <TrendChart history={data.history} />
+        </Card>
 
-      <Card title={`Database: ${formatBytes(data.database.bytes)}`}>
-        <TableBars tables={data.database.tables} total={data.database.bytes} />
-        <p className="mt-4 text-xs leading-5 text-muted">
-          Số liệu đo chi tiết giữ {data.rawRetentionDays} ngày, cũ hơn chỉ còn số liệu tổng hợp 15 phút, nên dung lượng sẽ
-          tăng chậm lại sau mốc này. Dung lượng database là số ước tính của database.
-        </p>
-      </Card>
+        <Card title={`Database: ${formatBytes(data.database.bytes)}`}>
+          <TableBars tables={data.database.tables} total={data.database.bytes} />
+          <p className="mt-5 text-[13px] leading-5 text-ink-2">
+            Số liệu đo chi tiết giữ {data.rawRetentionDays} ngày, cũ hơn chỉ còn số liệu tổng hợp 15 phút, nên dung lượng
+            sẽ tăng chậm lại sau mốc này. Dung lượng database là số ước tính của database.
+          </p>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -162,9 +174,9 @@ function worst(levels: ResourceLevel[]) {
 }
 
 const LEVEL_STYLE: Record<ResourceLevel, { fill: string; track: string; chip: string; text: string }> = {
-  ok: { fill: "bg-brand", track: "bg-brand-soft", chip: "bg-brand-soft text-brand", text: "text-brand" },
-  watch: { fill: "bg-warning", track: "bg-warning-soft", chip: "bg-warning-soft text-warning", text: "text-warning" },
-  upgrade: { fill: "bg-danger", track: "bg-danger-soft", chip: "bg-danger-soft text-danger", text: "text-danger" },
+  ok: { fill: "bg-brand", track: "bg-meter-track", chip: "bg-ok-soft text-ok", text: "text-ink-2" },
+  watch: { fill: "bg-caution-bar", track: "bg-meter-track", chip: "bg-warning-soft text-warning", text: "text-warning" },
+  upgrade: { fill: "bg-danger", track: "bg-meter-track", chip: "bg-danger-soft text-danger", text: "text-danger" },
 };
 
 function addDays(days: number) {
@@ -184,16 +196,16 @@ function fullNote(data: Resources) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <h2 className="mb-4 text-[15px] font-semibold text-ink">{title}</h2>
-      {children}
+    <section className={`min-w-0 p-4 sm:p-6 ${CARD}`}>
+      <CardTitle>{title}</CardTitle>
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
 
 function LevelChip({ level }: { level: ResourceLevel }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${LEVEL_STYLE[level].chip}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${LEVEL_STYLE[level].chip}`}>
       <LevelIcon level={level} className="h-3.5 w-3.5" />
       {LEVEL_LABEL[level]}
     </span>
@@ -226,21 +238,22 @@ function Verdict({
         ? "Chưa cần nâng cấp ngay, nhưng nên theo dõi thường xuyên hơn."
         : "Máy chủ còn đủ tài nguyên.";
   return (
-    <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <section className={`flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5 ${CARD}`}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[15px] font-semibold text-ink">Tình trạng máy chủ</h2>
+          <h2 className="text-[17px] font-semibold text-ink">Tình trạng máy chủ</h2>
           <LevelChip level={level} />
         </div>
         <p className="mt-2 text-sm text-ink-2">
           {sentence} {advice}
         </p>
-        <p className="mt-1 text-xs text-muted">
+        <p className="mt-1 text-[13px] text-ink-2">
           Đo lúc {measured.label.slice(11, 16)} ngày {measured.label.slice(0, 10)}, tự cập nhật mỗi phút.
           {error ? <span className="ml-1 text-danger">Lần cập nhật gần nhất bị lỗi: {error}</span> : null}
         </p>
       </div>
-      <button type="button" className={BTN_SOFT} onClick={onRefresh} disabled={loading}>
+      <button type="button" className={`${BTN_WHITE} disabled:cursor-wait disabled:opacity-80`} onClick={onRefresh} disabled={loading}>
+        <LineIcon d={ICON.refresh} className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
         {loading ? "Đang đo…" : "Làm mới"}
       </button>
     </section>
@@ -255,7 +268,10 @@ function MeterRow({
   used,
   total,
   free,
+  tone,
 }: {
+  /** Màu thanh khi mức bình thường (mức cần theo dõi / nâng cấp dùng màu cảnh báo). */
+  tone?: string;
   name: string;
   hint: string;
   ratio: number;
@@ -267,13 +283,22 @@ function MeterRow({
   const style = LEVEL_STYLE[level];
   const pct = Math.min(100, Math.max(0, ratio * 100));
   return (
-    <div className="grid gap-2 md:grid-cols-[minmax(10rem,14rem)_1fr_minmax(12rem,16rem)] md:items-center md:gap-5">
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-ink">{name}</span>
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="text-[15px] font-medium text-ink">{name}</span>
+          <span className="text-[13px] text-ink-2">{hint}</span>
           {level !== "ok" ? <LevelChip level={level} /> : null}
         </div>
-        <span className="text-xs text-muted">{hint}</span>
+        <div className="flex flex-wrap items-baseline gap-x-3 text-[15px] text-ink tabular-nums">
+          <span>
+            <span className="font-semibold">
+              {formatBytes(used)} / {formatBytes(total)}
+            </span>{" "}
+            <span className={level === "ok" ? "text-ink-2" : `font-semibold ${style.text}`}>({formatPercent(ratio)})</span>
+          </span>
+          <span className="text-[13px] text-ink-2">còn {formatBytes(Math.max(0, free))}</span>
+        </div>
       </div>
       <div
         role="meter"
@@ -282,35 +307,42 @@ function MeterRow({
         aria-valuemax={100}
         aria-valuenow={Math.round(pct)}
         aria-valuetext={`Đã dùng ${formatPercent(ratio)}`}
-        className={`h-2.5 overflow-hidden rounded-full ${style.track}`}
+        className={`mt-2.5 h-3 overflow-hidden rounded-full ${style.track}`}
       >
-        <div className={`h-full rounded-full ${style.fill}`} style={{ width: `${pct}%` }} />
-      </div>
-      <div className="flex items-baseline justify-between gap-3 md:justify-end">
-        <span className="text-sm text-ink">
-          <span className="font-semibold">{formatBytes(used)}</span>
-          <span className="text-muted"> / {formatBytes(total)}</span>
-        </span>
-        <span className="text-xs text-muted">
-          còn {formatBytes(Math.max(0, free))} · <span className={`font-semibold ${style.text}`}>{formatPercent(ratio)}</span>
-        </span>
+        <div className={`h-full rounded-full ${level === "ok" && tone ? tone : style.fill}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
 }
 
-function StatTile({ label, value, note, level }: { label: string; value: string; note: string; level?: ResourceLevel }) {
+function StatTile({
+  label,
+  value,
+  note,
+  level,
+  tone,
+  icon,
+}: {
+  label: string;
+  value: string;
+  note: string;
+  level?: ResourceLevel;
+  tone: "brand" | "info" | "caution" | "violet";
+  icon: keyof typeof ICON;
+}) {
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-medium text-muted">{label}</h3>
-        {level ? <LevelChip level={level} /> : null}
-      </div>
-      <p className="mt-2 text-2xl font-semibold text-ink">{value}</p>
-      <p className="mt-1 text-xs leading-5 text-muted">{note}</p>
-    </section>
+    <KpiTile
+      tone={tone}
+      label={label}
+      value={value}
+      note={note}
+      badge={level ? <LevelChip level={level} /> : null}
+      icon={<LineIcon d={ICON[icon]} />}
+    />
   );
 }
+
+const BAR_TONES = ["bg-brand", "bg-info", "bg-caution-bar", "bg-nav-admin"];
 
 /** Các bảng lớn nhất, xếp từ lớn đến nhỏ; phần còn lại gộp thành một dòng. */
 function TableBars({ tables, total }: { tables: Resources["database"]["tables"]; total: number }) {
@@ -322,24 +354,27 @@ function TableBars({ tables, total }: { tables: Resources["database"]["tables"];
     : shown;
   const max = Math.max(1, ...rows.map((row) => row.bytes));
   return (
-    <ul className="grid gap-3">
-      {rows.map((row) => (
-        <li key={row.name} className="grid gap-1.5 sm:grid-cols-[minmax(12rem,18rem)_1fr_7rem] sm:items-center sm:gap-4">
-          <div className="min-w-0">
-            <span className="block truncate text-sm text-ink" title={row.name === "_rest" ? undefined : row.name}>
+    <ul className="grid gap-4">
+      {rows.map((row, index) => (
+        <li key={row.name}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 text-sm text-ink" title={row.name === "_rest" ? undefined : row.name}>
               {row.label}
+              {row.rows != null ? (
+                <span className="ml-2 text-[13px] whitespace-nowrap text-ink-2">khoảng {formatNumber(row.rows, 0)} dòng</span>
+              ) : null}
             </span>
-            {row.rows != null ? (
-              <span className="text-xs text-muted">khoảng {formatNumber(row.rows, 0)} dòng</span>
-            ) : null}
+            <span className="shrink-0 text-sm font-medium text-ink tabular-nums">
+              {formatBytes(row.bytes)}
+              <span className="ml-1.5 text-[13px] font-normal text-ink-2">{total ? formatPercent(row.bytes / total) : ""}</span>
+            </span>
           </div>
-          <div className="h-2 rounded-full bg-subtle">
-            <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(row.bytes > 0 ? 1 : 0, (row.bytes / max) * 100)}%` }} />
+          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-meter-track">
+            <div
+              className={`h-full rounded-full ${BAR_TONES[index] ?? "bg-slate-400"}`}
+              style={{ width: `${Math.max(row.bytes > 0 ? 1 : 0, (row.bytes / max) * 100)}%` }}
+            />
           </div>
-          <span className="text-sm tabular-nums text-ink sm:text-right">
-            {formatBytes(row.bytes)}
-            <span className="ml-1 text-xs text-muted">{total ? formatPercent(row.bytes / total) : ""}</span>
-          </span>
         </li>
       ))}
     </ul>
@@ -368,7 +403,7 @@ function TrendChart({ history }: { history: ResourceDay[] }) {
     );
   }
   const W = width;
-  const H = 180;
+  const H = W < 480 ? 220 : 400;
   const pad = { left: 64, right: 12, top: 12, bottom: 26 };
   const values = points.map((p) => p.diskUsed);
   let lo = Math.min(...values);
@@ -379,7 +414,9 @@ function TrendChart({ history }: { history: ResourceDay[] }) {
   const x = (i: number) => pad.left + (i / (points.length - 1)) * (W - pad.left - pad.right);
   const y = (v: number) => pad.top + (1 - (v - lo) / (hi - lo)) * (H - pad.top - pad.bottom);
   const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.diskUsed).toFixed(1)}`).join(" ");
-  const ticks = [lo, (lo + hi) / 2, hi];
+  const last = points.length - 1;
+  const area = `${path} L${x(last).toFixed(1)},${H - pad.bottom} L${pad.left},${H - pad.bottom} Z`;
+  const ticks = [0, 1, 2, 3].map((step) => lo + ((hi - lo) * step) / 3);
   const active = hover == null ? null : points[hover];
   return (
     <div ref={boxRef} className="relative">
@@ -412,7 +449,15 @@ function TrendChart({ history }: { history: ResourceDay[] }) {
         <text x={W - pad.right} y={H - 6} textAnchor="end" className="fill-muted text-[11px]">
           {formatCivilDate(points[points.length - 1].day).slice(0, 5)}
         </text>
+        <defs>
+          <linearGradient id="disk-area" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="var(--brand)" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d={area} fill="url(#disk-area)" />
         <path d={path} fill="none" className="stroke-brand" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(last)} cy={y(points[last].diskUsed)} r={4.5} className="fill-brand stroke-surface" strokeWidth={2} />
         {active ? (
           <g>
             <line x1={x(hover!)} x2={x(hover!)} y1={pad.top} y2={H - pad.bottom} className="stroke-line-strong" strokeWidth={1} />
@@ -422,7 +467,7 @@ function TrendChart({ history }: { history: ResourceDay[] }) {
       </svg>
       {active ? (
         <div
-          className="pointer-events-none absolute top-0 rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-md"
+          className="pointer-events-none absolute top-0 rounded-control border border-line bg-surface px-3 py-2 text-[13px] shadow-pop"
           style={{ left: x(hover!), transform: `translateX(${hover! > points.length / 2 ? "calc(-100% - 10px)" : "10px"})` }}
         >
           <div className="font-semibold text-ink">{formatCivilDate(active.day)}</div>

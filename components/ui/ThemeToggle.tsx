@@ -63,7 +63,8 @@ export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(subscribe, readPreference, () => "light");
 }
 
-export function ThemeToggle({ className = "" }: { className?: string }) {
+/** variant "ghost": nút không viền đặt trên dải màu của khung chữ L (đầu trang quản trị). */
+export function ThemeToggle({ className = "", variant = "default" }: { className?: string; variant?: "default" | "ghost" }) {
   const dark = useSyncExternalStore(subscribe, isDark, () => false);
   const label = dark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
   return (
@@ -73,7 +74,11 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       aria-label={label}
       title={label}
       data-theme-toggle
-      className={`flex shrink-0 items-center justify-center rounded-[10px] border border-line bg-surface text-ink-2 transition-colors hover:bg-subtle hover:text-ink ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-[10px] transition-colors ${
+        variant === "ghost"
+          ? "text-shell-ink hover:bg-shell-hover"
+          : "border border-line bg-surface text-ink-2 hover:bg-subtle hover:text-ink"
+      } ${className}`}
     >
       {dark ? (
         <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>

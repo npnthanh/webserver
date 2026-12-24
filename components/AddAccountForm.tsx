@@ -217,7 +217,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
   if (!canManage) {
     return (
       <div className={inModal ? "" : "mx-auto max-w-[640px] p-6 lg:p-8"}>
-        <div className="rounded-card border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        <div className="rounded-card border border-caution/30 bg-caution-soft p-6 text-sm text-caution">
           Vai trò của bạn không có quyền {editingId ? "sửa" : "thêm"} tài khoản người dùng.
           <div className="mt-4">
             <Link href="/" className="font-semibold text-brand hover:underline">
@@ -235,7 +235,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
       <div className={inModal ? "" : "max-w-[980px]"}>
 
       <form
-        className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"}
+        className={inModal ? "" : "rounded-card border border-line/70 bg-surface p-6 lg:p-8 shadow-card"}
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
@@ -243,20 +243,20 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
       >
         {inModal ? null : (
         <div className="mb-6">
-          <h2 className="text-[15px] font-semibold text-ink">
+          <h2 className="text-[17px] leading-6 font-semibold text-ink">
             {isEdit ? "Thông tin tài khoản nội bộ" : "Thêm tài khoản nội bộ mới"}
           </h2>
         </div>
         )}
 
         {error ? (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+          <div className="mb-4 rounded-xl border border-bad/30 bg-bad-soft px-4 py-3 text-[13px] font-medium text-bad">
             {error}
           </div>
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="TÊN NGƯỜI DÙNG">
+          <Field label="Tên người dùng">
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -265,7 +265,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
               required
             />
           </Field>
-          <Field label="EMAIL">
+          <Field label="Email">
             <input
               type="email"
               value={email}
@@ -275,7 +275,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
               required
             />
           </Field>
-          <Field label="HỌ TÊN">
+          <Field label="Họ tên">
             <input
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -284,7 +284,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
               className="input"
             />
           </Field>
-          <Field label="SỐ ĐIỆN THOẠI">
+          <Field label="Số điện thoại">
             <input
               type="tel"
               value={phone}
@@ -294,12 +294,12 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
               className="input"
             />
           </Field>
-          <Field label="VAI TRÒ PHÂN CẤP">
+          <Field label="Vai trò phân cấp">
             <div className="relative">
               <CustomSelect
                 value={role}
                 onChange={(e) => setRole(e.target.value as AccountRole)}
-                className="input appearance-none pr-9"
+                className="input appearance-none pr-9!"
                 disabled={roleLocked}
                 title={roleLockReason || undefined}
               >
@@ -318,10 +318,10 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
               </CustomSelect>
               <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
             </div>
-            {roleLockReason ? <p className="mt-1.5 text-xs font-medium text-amber-700">{roleLockReason}</p> : null}
+            {roleLockReason ? <p className="mt-1.5 text-xs font-medium text-caution">{roleLockReason}</p> : null}
           </Field>
           {!isEdit ? (
-            <Field label="MẬT KHẨU">
+            <Field label="Mật khẩu">
               <input
                 type="password"
                 value={password}
@@ -359,7 +359,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
             </div>
             <div className={`mt-4 grid gap-4 ${resetMode ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
               {!resetMode ? (
-                <Field label="MẬT KHẨU CŨ">
+                <Field label="Mật khẩu cũ">
                   <input
                     type="password"
                     value={currentPassword}
@@ -370,7 +370,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
                   />
                 </Field>
               ) : null}
-              <Field label="MẬT KHẨU MỚI">
+              <Field label="Mật khẩu mới">
                 <input
                   type="password"
                   value={password}
@@ -380,7 +380,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
                   autoComplete="new-password"
                 />
               </Field>
-              <Field label="XÁC NHẬN MẬT KHẨU MỚI">
+              <Field label="Xác nhận mật khẩu mới">
                 <input
                   type="password"
                   value={confirmPassword}
@@ -392,7 +392,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
               </Field>
             </div>
             {confirmPassword && password.trim() !== confirmPassword.trim() ? (
-              <p className="mt-2 text-xs font-medium text-rose-600">Xác nhận mật khẩu mới không khớp.</p>
+              <p className="mt-2 text-xs font-medium text-bad">Xác nhận mật khẩu mới không khớp.</p>
             ) : null}
           </div>
         ) : null}
@@ -406,7 +406,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
               </h3>
             </div>
             {role === "Admin" ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-surface">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-nav-admin-soft px-3 py-1 text-xs font-medium text-nav-admin">
                 Toàn bộ dự án ({projects.length})
               </span>
             ) : (
@@ -418,7 +418,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
 
           {role === "Admin" ? (
             // Admin luôn quản trị mọi dự án: không liệt kê từng dự án (100 dự án sẽ rất dài).
-            <p className="mt-3 rounded-xl border border-line bg-canvas/70 px-4 py-3 text-xs text-ink-2">
+            <p className="mt-3 rounded-xl border border-line bg-subtle px-4 py-3 text-xs text-ink-2">
               {projects.length === 0
                 ? "Hiện chưa có dự án nào trên hệ thống."
                 : "Vai trò Admin quản trị toàn bộ dự án hiện có và các dự án tạo sau này."}
@@ -439,20 +439,20 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
                     onChange={(e) => setProjectSearch(e.target.value)}
                     placeholder="Tìm theo mã, tên dự án hoặc khách hàng"
                     aria-label="Tìm dự án"
-                    className="h-10 w-full rounded-lg border border-line bg-surface pr-3 pl-9 text-sm text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15"
+                    className="h-10 w-full rounded-control border border-line bg-surface pr-3 pl-9 text-sm text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-3 focus:ring-brand/15"
                   />
                 </label>
                 <button
                   type="button"
                   onClick={selectAllFiltered}
-                  className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 transition-colors hover:bg-canvas"
+                  className="h-10 shrink-0 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-subtle shadow-xs"
                 >
                   Chọn tất cả
                 </button>
                 <button
                   type="button"
                   onClick={clearAllProjects}
-                  className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink-2"
+                  className="h-10 shrink-0 rounded-control border border-line bg-surface px-3 text-sm font-medium text-muted transition-colors hover:bg-subtle hover:text-ink-2 shadow-xs"
                 >
                   Bỏ chọn hết
                 </button>
@@ -472,21 +472,21 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
                       <label
                         key={project.id}
                         className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors ${
-                          checked ? "bg-brand-soft/50" : "bg-surface hover:bg-canvas/60"
+                          checked ? "bg-brand-soft/50" : "bg-surface hover:bg-subtle/60"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleProject(project.id)}
-                          className="h-4 w-4 shrink-0 cursor-pointer accent-brand"
+                          className="shrink-0 cursor-pointer check-box"
                         />
                         {/* Màn rộng: Mã | Tên khách · Dự án trên một dòng. Điện thoại: tên khách dòng 1, mã · dự án dòng 2. */}
-                        <span className="hidden w-[72px] shrink-0 font-mono text-xs font-semibold text-muted sm:block">{project.id}</span>
+                        <span className="hidden w-[72px] shrink-0 tabular-nums text-xs font-semibold text-muted sm:block">{project.id}</span>
                         <span className="min-w-0 flex-1 text-sm sm:truncate">
                           <span className="block truncate font-semibold text-ink sm:inline">{title}</span>
                           <span className="block truncate text-xs text-muted sm:inline sm:text-sm">
-                            <span className="font-mono font-semibold sm:hidden">{project.id}</span>
+                            <span className="tabular-nums font-semibold sm:hidden">{project.id}</span>
                             {project.customer && project.name !== project.customer ? (
                               <span> · Dự án: {project.name}</span>
                             ) : null}
@@ -514,14 +514,14 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
         <div className="mt-8 flex flex-wrap justify-end gap-3">
           <Link
             href="/tai-khoan"
-            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
+            className="inline-flex h-10 items-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle transition-colors shadow-xs"
           >
             Quay lại danh sách
           </Link>
           <button
             type="submit"
             disabled={saving}
-            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-60 transition-colors"
+            className="h-10 rounded-control bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-60 transition-colors"
           >
             {saving ? "Đang lưu..." : isEdit ? "Cập nhật tài khoản" : "Lưu tài khoản"}
           </button>
@@ -536,7 +536,7 @@ export function AccountForm({ editId, onClose }: { editId?: string | null; onClo
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
+      <span className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </span>
       {children}

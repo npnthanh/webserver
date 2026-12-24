@@ -33,6 +33,7 @@ import {
   type MeterTypeIconId,
 } from "@/lib/meter-type-style";
 import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
+import { CARD, FIELD_LABEL, TABLE_HEAD } from "@/components/ui/surfaces";
 
 /** icon / color rỗng = tự chọn theo tên loại (cho đến khi quản trị viên tự chọn). */
 type TypeDraft = { name: string; code: string; description: string; icon: MeterTypeIconId | ""; color: string };
@@ -233,14 +234,14 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           ]}
         >
           {typePaging.rows.map((item) => (
-            <tr key={item.name} className={editingType === item.name ? "bg-brand-soft/50" : "hover:bg-canvas/80"}>
-              <td className="px-4 py-3">
+            <tr key={item.name} className={editingType === item.name ? "bg-brand-soft/50" : "hover:bg-subtle/60"}>
+              <td className="px-4 py-3 sm:first:pl-5 sm:last:pr-5">
                 <div className="flex items-center gap-3">
                   <span
-                    className="mt-tint flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                    className="mt-tint flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
                     style={meterTypeTintStyle(item.color, item.name)}
                   >
-                    <MeterTypeIcon type={item.icon} className="h-4 w-4" />
+                    <MeterTypeIcon type={item.icon} className="h-5 w-5" />
                   </span>
                   <div className="min-w-0">
                     <span className="font-semibold text-ink">{item.name}</span>
@@ -255,11 +256,11 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                   </div>
                 </div>
               </td>
-              <td className="px-4 py-3">
-                <CodeBadge code={item.gatewayCode} />
+              <td className="px-4 py-3 sm:first:pl-5 sm:last:pr-5">
+                <CodeBadge code={item.gatewayCode} prefix="MT" emptyText="Chưa đặt" />
               </td>
               <td className="px-4 py-3 text-ink-2">{item.description}</td>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 sm:first:pl-5 sm:last:pr-5">
                 <RowActions
                   onEdit={() => {
                     setEditingType(item.name);
@@ -297,7 +298,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           onPage={typePaging.setPage}
           onSize={typePaging.setSize}
           unit="loại điểm đo"
-          className="mt-3"
+          className="border-t border-line px-4 py-3.5 sm:px-5"
         />
       </Section>
       ) : null}
@@ -314,7 +315,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             "Protocol Version",
             "Thao tác",
           ]}
-          cols={["w-[14%]", "w-[17%]", "", "w-[19%]", "w-[19%]", "w-[104px]"]}
+          cols={["w-[14%]", "w-[17%]", "", "w-[19%]", "w-[19%]", "w-[124px]"]}
         >
           {models.length === 0 ? (
             <tr>
@@ -324,10 +325,10 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             </tr>
           ) : (
             modelPaging.rows.map((item) => (
-              <tr key={item.id} className={editingModel === item.id ? "bg-brand-soft/50" : "hover:bg-canvas/80"}>
-                <td className="px-4 py-3 font-semibold text-ink">{item.meterType}</td>
+              <tr key={item.id} className={editingModel === item.id ? "bg-brand-soft/50" : "hover:bg-subtle/60"}>
+                <td className="px-4 py-3 font-semibold text-ink sm:pl-5">{item.meterType}</td>
                 <td className="px-4 py-3 text-ink-2">{item.brand}</td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 sm:first:pl-5 sm:last:pr-5">
                   <span className="font-medium text-ink">{item.modelName}</span>
                   {item.projects?.length ? (
                     <span
@@ -338,14 +339,14 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
                     </span>
                   ) : null}
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 sm:first:pl-5 sm:last:pr-5">
                   <span className="inline-flex items-center gap-1.5">
                     <CodeBadge code={typeCodeByName.get(item.meterType) ?? null} prefix="MT" />
                     <CodeBadge code={item.modelCode} prefix="MM" />
                   </span>
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-ink-2">{item.protocol || "—"}</td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-3 text-ink-2 tabular-nums">{item.protocol || "—"}</td>
+                <td className="px-4 py-3 sm:first:pl-5 sm:last:pr-5">
                   <RowActions
                     onEdit={() => {
                       setEditingModel(item.id);
@@ -389,7 +390,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
           onPage={modelPaging.setPage}
           onSize={modelPaging.setSize}
           unit="model"
-          className="mt-3"
+          className="border-t border-line px-4 py-3.5 sm:px-5"
         />
       </Section>
       ) : null}
@@ -445,7 +446,7 @@ export function MeterCatalogConfig({ section }: { section: "types" | "models" })
             onColor={(color) => setTypeDraft({ ...typeDraft, color })}
           />
           {typeLocked ? (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <p className="rounded-xl border border-caution/30 bg-caution-soft px-3 py-2 text-[13px] text-caution">
               Loại <strong>{editingType}</strong> đang được dùng trong {editingTypeProjects.length} dự án (
               {editingTypeProjects.join(", ")}) nên không đổi được tên và mã nhận dạng (MT), chỉ sửa được mô tả, biểu tượng và màu.
             </p>
@@ -575,14 +576,14 @@ function TypeAppearancePicker({
 }) {
   const tint = meterTypeTintStyle(color, name);
   return (
-    <div className="space-y-4 rounded-xl border border-line bg-canvas/60 p-4">
+    <div className="space-y-4 rounded-xl border border-line bg-subtle p-4">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold text-ink-2">Biểu tượng & màu</span>
+        <span className="text-sm font-medium text-ink">Biểu tượng & màu</span>
         <span className="flex items-center gap-2" aria-label="Xem trước">
           <span className="mt-tint flex h-9 w-9 items-center justify-center rounded-lg" style={tint}>
             <MeterTypeIcon type={icon} className="h-4 w-4" />
           </span>
-          <span className="mt-tint rounded-full border px-2.5 py-0.5 text-xs font-semibold" style={tint}>
+          <span className="mt-tint rounded-full px-2.5 py-1 text-xs font-medium" style={tint}>
             {name.trim() || "Tên loại"}
           </span>
         </span>
@@ -601,7 +602,7 @@ function TypeAppearancePicker({
               aria-label={METER_TYPE_ICON_LABELS[id]}
               onClick={() => onIcon(id)}
               style={active ? tint : undefined}
-              className={`flex h-10 w-10 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+              className={`flex h-10 w-10 items-center justify-center rounded-control border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                 active ? "mt-tint" : "border-line bg-surface text-muted hover:border-line-strong hover:text-ink"
               }`}
             >
@@ -643,9 +644,9 @@ function TypeAppearancePicker({
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+    <section className={`overflow-hidden ${CARD}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+        <h2 className="text-[17px] leading-6 font-semibold text-ink">{title}</h2>
         {action}
       </div>
       {children}
@@ -669,7 +670,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
     <div className={`block min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+      <span className={FIELD_LABEL}>{label}</span>
       {children}
     </div>
   );
@@ -712,8 +713,8 @@ function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-line">
-      <table className={`w-full ${minWidth} text-left text-xs ${cols ? "table-fixed" : ""}`}>
+    <div className="overflow-x-auto">
+      <table className={`w-full ${minWidth} text-left text-sm ${cols ? "table-fixed" : ""}`}>
         {cols ? (
           <colgroup>
             {cols.map((width, index) => (
@@ -722,9 +723,9 @@ function Table({
           </colgroup>
         ) : null}
         <thead>
-          <tr className="border-b border-line bg-canvas/60 text-xs font-semibold uppercase tracking-wider text-muted">
+          <tr className={TABLE_HEAD}>
             {headers.map((header, index) => (
-              <th key={index} className={`px-4 py-3 ${index === headers.length - 1 ? "text-right" : ""}`}>
+              <th key={index} className={`px-4 py-3 first:pl-4 sm:first:pl-5 sm:last:pr-5 ${index === headers.length - 1 ? "text-right" : ""}`}>
                 {header}
               </th>
             ))}
@@ -791,11 +792,15 @@ function SortIcon({ dir }: { dir: SortDir }) {
   );
 }
 
-function CodeBadge({ code, prefix }: { code: number | null | undefined; prefix?: string }) {
-  if (code == null) return <span className="text-xs text-muted">{prefix ? `${prefix} —` : "Chưa đặt"}</span>;
+function CodeBadge({ code, prefix, emptyText }: { code: number | null | undefined; prefix: "MT" | "MM"; emptyText?: string }) {
+  if (code == null) return <span className="text-[13px] text-muted">{emptyText ?? `${prefix} —`}</span>;
   return (
-    <span className="inline-flex rounded-md bg-ink px-2 py-0.5 font-mono text-xs font-bold text-surface">
-      {prefix ? `${prefix} ${code}` : code}
+    <span
+      className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums ${
+        prefix === "MT" ? "bg-ok-soft text-ok" : "bg-info-soft text-info"
+      }`}
+    >
+      {`${prefix} ${code}`}
     </span>
   );
 }
@@ -816,15 +821,15 @@ function RowActions({
   deleteTitle: string;
 }) {
   return (
-    <div className="flex justify-end gap-1">
+    <div className="flex justify-end gap-2">
       <button
         type="button"
         onClick={onEdit}
         disabled={editDisabled}
         title={editTitle ?? "Sửa"}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-canvas hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted"
+        className="flex items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 h-9 w-9 rounded-control bg-info-soft text-info hover:bg-info/20"
       >
-        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
           <path d="m15 5 4 4" />
         </svg>
@@ -834,9 +839,9 @@ function RowActions({
         onClick={onDelete}
         disabled={deleteDisabled}
         title={deleteTitle}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line disabled:hover:bg-surface disabled:hover:text-muted"
+        className="flex items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 h-9 w-9 rounded-control bg-bad-soft text-bad hover:bg-bad/20"
       >
-        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
         </svg>
       </button>
@@ -845,5 +850,5 @@ function RowActions({
 }
 
 function ErrorText({ text }: { text: string }) {
-  return <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{text}</p>;
+  return <p className="rounded-xl bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad">{text}</p>;
 }

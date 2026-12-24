@@ -2,6 +2,7 @@
 
 import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
+import { SEG_TRACK, TABLE_HEAD } from "@/components/ui/surfaces";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -121,7 +122,7 @@ export function DeviceList() {
           <span className="inline-flex items-center gap-3">
             Danh sách đồng hồ
             <span
-              className="inline-flex h-7 items-center rounded-full border border-line bg-surface px-2.5 text-sm font-semibold tabular-nums text-ink-2"
+              className="inline-flex h-7 items-center rounded-full border border-line bg-surface px-2.5 text-sm font-medium tabular-nums text-ink transition-colors hover:bg-subtle"
               title={isFiltering ? `Theo bộ lọc: ${filtered.length} trên tổng ${devices.length} đồng hồ` : "Tổng đồng hồ"}
             >
               {isFiltering ? `${filtered.length}/${devices.length}` : devices.length}
@@ -143,11 +144,11 @@ export function DeviceList() {
       />
 
       {/* Main Table / Grid Section */}
-      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
+      <section className="rounded-card border border-line/70 bg-surface overflow-hidden shadow-card">
         {/* Điện thoại: 2 hàng (thương hiệu + kiểu xem / loại + dự án). Từ sm: một hàng như cũ. */}
-        <div className="grid grid-cols-2 gap-2 border-b border-line p-3 bg-canvas/40 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+        <div className="grid grid-cols-2 gap-2 border-b border-line p-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:p-4">
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
-            <span className="hidden items-center gap-1 text-xs font-semibold text-muted sm:inline-flex">
+            <span className="hidden items-center gap-1.5 text-sm font-medium text-ink-2 sm:inline-flex">
               <FilterIcon className="h-3.5 w-3.5" />
               Lọc theo:
             </span>
@@ -191,7 +192,7 @@ export function DeviceList() {
           </div>
 
           {/* View Toggle */}
-          <div className="order-2 flex items-center gap-1 justify-self-end rounded-lg border border-line bg-surface p-0.5 sm:order-none">
+          <div className={`order-2 justify-self-end sm:order-none ${SEG_TRACK}`}>
             <ToolbarButton
               label="Dạng danh sách"
               active={view === "list"}
@@ -211,9 +212,9 @@ export function DeviceList() {
 
         {view === "list" ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-xs">
+            <table className="w-full min-w-[680px] text-left text-sm">
               <thead>
-                <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
+                <tr className={TABLE_HEAD}>
                   <th className="px-5 py-3">Tên Model & Chủng loại</th>
                   <th className="px-5 py-3">Serial</th>
                   <th className="px-5 py-3">Thương hiệu</th>
@@ -235,18 +236,18 @@ export function DeviceList() {
                     return (
                       <tr
                         key={device.id}
-                        className="hover:bg-canvas/80 transition-colors"
+                        className="hover:bg-subtle/60 transition-colors"
                       >
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <span
-                              className="mt-tint flex h-9 w-9 shrink-0 overflow-hidden items-center justify-center rounded-xl border"
+                              className="mt-tint flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl"
                               style={look.tint}
                             >
                               {device.image ? (
-                                <img src={device.image} alt="" className="h-9 w-9 object-cover" />
+                                <img src={device.image} alt="" className="h-10 w-10 object-cover" />
                               ) : (
-                                <MeterTypeIcon type={look.icon} className="h-4 w-4" />
+                                <MeterTypeIcon type={look.icon} className="h-5 w-5" />
                               )}
                             </span>
                             <span className="block font-semibold text-ink">
@@ -255,7 +256,7 @@ export function DeviceList() {
                           </div>
                         </td>
                         <td className="px-5 py-3.5">
-                          <span className="font-mono font-semibold text-ink">{device.sn || "—"}</span>
+                          <span className="text-ink tabular-nums">{device.sn || "—"}</span>
                           {linked.length ? (
                             <span
                               className="mt-0.5 block max-w-[220px] truncate text-xs text-muted"
@@ -267,27 +268,27 @@ export function DeviceList() {
                             <span className="mt-0.5 block text-xs text-muted">Chưa gắn dự án</span>
                           )}
                         </td>
-                        <td className="px-5 py-3.5 font-medium text-ink-2">
+                        <td className="px-5 py-3.5 text-ink-2">
                           {device.brand}
                         </td>
                         <td className="px-5 py-3.5">
                           <span
-                            className="mt-tint inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                            className="mt-tint inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
                             style={look.tint}
                           >
                             {device.type}
                           </span>
                         </td>
                         <td className="px-5 py-3.5 text-right">
-                          <div className="flex justify-end gap-1">
+                          <div className="flex justify-end gap-2">
                             {canEdit ? (
                             <button
                               type="button"
                               onClick={() => setFormTarget({ id: device.id })}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
+                              className="flex items-center justify-center transition-colors h-9 w-9 rounded-control bg-info-soft text-info hover:bg-info/20"
                               title="Sửa đồng hồ"
                             >
-                              <EditIcon className="h-3.5 w-3.5" />
+                              <EditIcon className="h-4 w-4" />
                             </button>
                             ) : null}
                             {canDelete ? (
@@ -295,14 +296,14 @@ export function DeviceList() {
                               type="button"
                               onClick={() => setDeviceToDelete(device)}
                               disabled={linked.length > 0}
-                              className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted disabled:hover:border-line"
+                              className="flex items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 h-9 w-9 rounded-control bg-bad-soft text-bad hover:bg-bad/20"
                               title={
                                 linked.length > 0
                                   ? "Đồng hồ đang gắn trong dự án. Gỡ khỏi điểm đo của dự án trước khi xóa."
                                   : "Xóa đồng hồ"
                               }
                             >
-                              <TrashIcon className="h-3.5 w-3.5" />
+                              <TrashIcon className="h-4 w-4" />
                             </button>
                             ) : null}
                           </div>
@@ -315,17 +316,17 @@ export function DeviceList() {
             </table>
           </div>
         ) : (
-          <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-3">
             {rows.map((device) => {
               const look = typeLook(device.type || "");
               return (
                 <article
                   key={device.id}
-                  className="rounded-xl border border-line bg-surface p-4 shadow-xs hover:border-brand/40 transition-colors"
+                  className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-brand/40"
                 >
                   <div className="flex items-start gap-3">
                     <span
-                      className="mt-tint flex h-11 w-11 shrink-0 overflow-hidden items-center justify-center rounded-xl border"
+                      className="mt-tint flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl"
                       style={look.tint}
                     >
                       {device.image ? (
@@ -335,13 +336,13 @@ export function DeviceList() {
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-ink text-xs">
+                      <p className="truncate text-sm font-semibold text-ink">
                         {device.name}
                       </p>
-                      <p className="text-xs text-muted">{device.brand}</p>
-                      <p className="font-mono text-xs font-semibold text-ink-2">SN: {device.sn || "—"}</p>
+                      <p className="text-[13px] text-ink-2">{device.brand}</p>
+                      <p className="text-[13px] text-ink-2 tabular-nums">SN: {device.sn || "—"}</p>
                       <div className="mt-2.5 border-t border-line pt-2 text-xs">
-                        <span className="mt-tint rounded-full border px-2 py-0.5 font-medium" style={look.tint}>
+                        <span className="mt-tint inline-flex rounded-full px-2.5 py-1 font-medium" style={look.tint}>
                           {device.type}
                         </span>
                       </div>
@@ -422,7 +423,7 @@ function FilterSelect({
       <CustomSelect
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 w-full appearance-none sm:w-auto rounded-lg border border-line bg-surface py-0 pr-8 pl-3 text-xs font-medium text-ink-2 outline-none hover:border-line-strong focus:border-brand focus:ring-1 focus:ring-brand transition-colors"
+        className="h-10 w-full appearance-none rounded-control border border-line bg-surface py-0 pr-9 pl-3 text-sm text-ink transition-colors outline-none hover:border-line-strong focus:border-brand sm:w-auto sm:min-w-[170px]"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -451,8 +452,8 @@ function ToolbarButton({
       type="button"
       title={label}
       onClick={onClick}
-      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
-        active ? "bg-brand text-white shadow-xs" : "text-muted hover:bg-subtle hover:text-ink"
+      className={`flex h-8 w-9 items-center justify-center rounded-[7px] transition-colors ${
+        active ? "bg-surface text-brand shadow-xs" : "text-muted hover:bg-subtle hover:text-ink"
       }`}
     >
       {children}

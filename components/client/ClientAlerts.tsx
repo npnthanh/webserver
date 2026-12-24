@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { BTN_WHITE, CARD } from "@/components/ui/surfaces";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import type { Project } from "@/lib/projects";
@@ -73,22 +75,80 @@ function alertState(item: Pick<AlertItem, "parameter" | "cleared">): AlertState 
   return item.parameter === "Kết nối trở lại" || item.cleared ? "normal" : "exceeded";
 }
 
+/** Dòng đang vượt ngưỡng tô nền đỏ rất nhạt. */
+const ROW_BAD = "bg-bad-soft/45";
+
+const FILTER_SELECT =
+  "h-10 w-full rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-ink outline-none hover:border-line-strong focus:border-brand sm:w-auto";
+
 const ALERT_STATE_LABEL: Record<AlertState, string> = { normal: "Bình thường", exceeded: "Vượt ngưỡng" };
 
-function AlertStateBadge({ item, size = "md" }: { item: Pick<AlertItem, "parameter" | "cleared">; size?: "sm" | "md" }) {
+function AlertStateBadge({ item }: { item: Pick<AlertItem, "parameter" | "cleared"> }) {
   const state = alertState(item);
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-bold tracking-wider uppercase ${
-        size === "sm" ? "text-xs" : "text-xs"
-      } ${
-        state === "normal"
-          ? "border border-brand/30 bg-brand-soft text-brand"
-          : "border border-rose-200 bg-rose-100 text-rose-700"
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap ${
+        state === "normal" ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad"
       }`}
     >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {ALERT_STATE_LABEL[state]}
     </span>
+  );
+}
+
+/** Nhãn trạng thái gửi qua từng kênh (Zalo, Telegram, Email). */
+function DeliveryPills({ deliveries }: { deliveries: DeliveryChannelStatus[] }) {
+  const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap";
+  if (deliveries.length === 0) return <span className={`${pill} bg-subtle text-muted`}>Chưa cấu hình kênh gửi</span>;
+  return deliveries.map((d, index) => (
+    <span
+      key={`${d.channel}-${d.recipient}-${index}`}
+      title={`${d.channel}: ${d.recipient}${d.error ? ` – Lỗi: ${d.error}` : ""}`}
+      className={`${pill} ${d.delivered ? "bg-ok-soft text-ok" : "bg-caution-soft text-caution"}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {d.channel}: {d.delivered ? "Đã gửi thành công" : "Gửi thất bại"}
+    </span>
+  ));
+}
+
+const KPI_TONE = {
+  info: { glow: "from-info-soft", bar: "bg-info", chip: "bg-info-soft text-info" },
+  violet: { glow: "from-nav-admin-soft", bar: "bg-nav-admin", chip: "bg-nav-admin-soft text-nav-admin" },
+};
+
+function AlertKpi({
+  tone,
+  label,
+  value,
+  unit,
+  icon,
+}: {
+  tone: keyof typeof KPI_TONE;
+  label: string;
+  value: string;
+  unit: string;
+  icon: ReactNode;
+}) {
+  const t = KPI_TONE[tone];
+  return (
+    <div
+      className={`flex min-w-0 items-center justify-between gap-3 bg-radial-[circle_at_top_right] ${t.glow} to-surface to-65% p-3.5 sm:px-6 sm:py-5 ${CARD}`}
+    >
+      <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
+        <span aria-hidden className={`mt-1 h-10 w-1 shrink-0 rounded-full ${t.bar}`} />
+        <div className="min-w-0">
+          <p className="text-[13px] leading-[18px] font-medium text-ink-2 sm:text-sm">{label}</p>
+          <p className="mt-1 text-xl leading-7 font-semibold text-ink tabular-nums sm:text-[26px] sm:leading-8">
+            {value} <span className="text-sm sm:text-xl">{unit}</span>
+          </p>
+        </div>
+      </div>
+      <span aria-hidden className={`hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl sm:flex ${t.chip}`}>
+        {icon}
+      </span>
+    </div>
   );
 }
 
@@ -400,42 +460,25 @@ export function ClientAlerts({ project }: { project: Project }) {
   };
 
   return (
-    <div className="flex min-h-full flex-col bg-canvas">
-      {/* Top Banner Header */}
-      <div className="shrink-0 border-b border-line bg-surface px-3.5 py-3.5 sm:px-5 sm:py-4 lg:px-8">
+    <div className="min-h-full bg-canvas">
+      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-4 px-3.5 py-4 sm:gap-5 sm:px-5 sm:py-5 lg:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600">
-              <AlertBellIcon className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold text-ink">
-                Nhật ký cảnh báo<span className="hidden sm:inline"> hệ thống · {monthLabel}</span>
-              </h1>
-              {/* Điện thoại: tiêu đề ngắn nên ghi tháng ở dòng dưới. */}
-              <p className="mt-0.5 text-xs text-muted sm:hidden">{monthLabel}</p>
-            </div>
+          <div className="min-w-0">
+            <h1 className="text-xl leading-7 font-semibold tracking-[-0.015em] text-ink sm:text-[26px] sm:leading-9">
+              Nhật ký cảnh báo<span className="hidden sm:inline"> hệ thống</span>
+            </h1>
+            <p className="text-sm text-ink-2">{monthLabel}</p>
           </div>
 
           {/* Điện thoại: 2 nút chia đều một hàng, chữ ngắn */}
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>*]:min-w-0 [&>*]:justify-center">
-            {/* Nút Cấu hình ngưỡng & kênh gửi */}
-            <Link
-              href={`/du-an/${project.id}/cau-hinh?tab=alerts`}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 sm:px-3.5 text-xs font-semibold text-ink-2 shadow-xs transition-colors hover:bg-canvas"
-            >
-              <GearIcon className="h-3.5 w-3.5 shrink-0 text-muted" />
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5 [&>*]:min-w-0">
+            <Link href={`/du-an/${project.id}/cau-hinh?tab=alerts`} className={BTN_WHITE}>
+              <GearIcon className="h-4 w-4 shrink-0 text-ink-2" />
               <span className="truncate sm:hidden">Cấu hình</span>
               <span className="hidden sm:inline">Cấu hình ngưỡng & kênh gửi</span>
             </Link>
-
-            {/* Nút Xuất Excel */}
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand px-2.5 sm:px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
-            >
-              <DownloadIcon className="h-3.5 w-3.5 shrink-0" />
+            <button type="button" onClick={handleExportExcel} className={BTN_PRIMARY}>
+              <DownloadIcon className="h-4 w-4 shrink-0" />
               <span className="truncate sm:hidden">Xuất Excel</span>
               <span className="hidden sm:inline">Xuất Excel (.xlsx)</span>
             </button>
@@ -443,41 +486,31 @@ export function ClientAlerts({ project }: { project: Project }) {
         </div>
 
         {/* Thống kê số lượng cảnh báo trong tháng & trạng thái gửi Zalo/Tele */}
-        <div className="mt-3 sm:mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 lg:max-w-2xl">
-          <div className="rounded-xl border border-line bg-canvas/60 p-2.5 sm:p-3">
-            <span className="text-xs font-semibold tracking-wider text-muted uppercase">
-              Tổng cảnh báo<span className="hidden sm:inline"> ({monthLabel})</span>
-            </span>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold sm:text-2xl text-ink">{stats.total}</span>
-              <span className="text-xs text-muted">lần phát sinh</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-brand/30 bg-brand-soft/50 p-2.5 sm:p-3">
-            <span className="text-xs font-semibold tracking-wider text-brand uppercase">
-              Đã gửi Zalo / Telegram
-            </span>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold sm:text-2xl text-brand">
-                {stats.sentSuccess}/{stats.total}
-              </span>
-              <span className="text-xs font-medium text-brand">thành công</span>
-            </div>
-          </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+          <AlertKpi
+            tone="info"
+            label="Tổng cảnh báo"
+            value={String(stats.total)}
+            unit="lần"
+            icon={<AlertBellIcon className="h-6 w-6" />}
+          />
+          <AlertKpi
+            tone="violet"
+            label="Đã gửi Zalo / Telegram"
+            value={`${stats.sentSuccess}/${stats.total}`}
+            unit="thành công"
+            icon={<SendIcon className="h-6 w-6" />}
+          />
         </div>
-      </div>
 
-      {/* Filter Toolbar */}
-      <div className="shrink-0 border-b border-line bg-surface px-3.5 py-2.5 sm:px-5 sm:py-3 lg:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:w-auto sm:min-w-0 sm:flex-1 sm:flex-wrap sm:items-center">
+        <div className={`md:overflow-hidden ${CARD}`}>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 p-3 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:p-5">
             {/* Chọn Tháng */}
             <CustomSelect
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
               aria-label="Chọn tháng"
-              className="h-9 w-full rounded-xl border border-line bg-surface px-2.5 text-xs font-semibold text-ink outline-none focus:border-brand sm:w-auto"
+              className={FILTER_SELECT}
             >
               <option value="all">Tất cả các tháng</option>
               {availableMonths.map((m) => (
@@ -492,7 +525,7 @@ export function ClientAlerts({ project }: { project: Project }) {
               type="button"
               onClick={() => setFiltersOpen((v) => !v)}
               aria-expanded={filtersOpen}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors sm:hidden ${
+              className={`inline-flex h-10 items-center gap-1.5 rounded-control border px-3 text-[13px] font-medium transition-colors sm:hidden ${
                 filtersOpen || activeFilterCount > 0
                   ? "border-brand bg-brand-soft text-brand"
                   : "border-line bg-surface text-ink-2"
@@ -503,15 +536,15 @@ export function ClientAlerts({ project }: { project: Project }) {
             </button>
 
             {/* Ô tìm kiếm (chữ 16px trên điện thoại để Safari iOS không tự phóng to) */}
-            <div className="relative col-span-2 sm:max-w-[300px] sm:min-w-[180px] sm:flex-1">
+            <div className="relative col-span-2 sm:min-w-[220px] sm:flex-1">
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm điểm đo, thông số, nội dung..."
                 aria-label="Tìm cảnh báo"
-                className="h-9 w-full rounded-xl border border-line bg-canvas/70 pr-3 pl-8 text-base sm:text-xs text-ink transition-all outline-none placeholder:text-muted focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand"
+                className="h-10 w-full rounded-control border border-line bg-surface pr-8 pl-9 text-base text-ink transition-colors outline-none placeholder:text-muted focus:border-brand sm:text-[13px]"
               />
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted" />
               {search ? (
                 <button
                   type="button"
@@ -530,7 +563,7 @@ export function ClientAlerts({ project }: { project: Project }) {
             <CustomSelect
               value={selectedSeverity}
               onChange={(e) => setSelectedSeverity(e.target.value)}
-              className="h-9 w-full rounded-xl border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-brand sm:w-auto"
+              className={FILTER_SELECT}
             >
               <option value="all">Tất cả trạng thái</option>
               <option value="exceeded">Vượt ngưỡng</option>
@@ -541,7 +574,7 @@ export function ClientAlerts({ project }: { project: Project }) {
             <CustomSelect
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="h-9 w-full rounded-xl border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-brand sm:w-auto"
+              className={FILTER_SELECT}
             >
               <option value="all">Tất cả nhóm thông số</option>
               <option value="frequency">Tần số</option>
@@ -557,7 +590,7 @@ export function ClientAlerts({ project }: { project: Project }) {
             <CustomSelect
               value={selectedPoint}
               onChange={(e) => setSelectedPoint(e.target.value)}
-              className="h-9 w-full rounded-xl border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-brand sm:w-auto"
+              className={FILTER_SELECT}
             >
               <option value="all">Tất cả điểm đo</option>
               {points.map((p) => (
@@ -571,7 +604,7 @@ export function ClientAlerts({ project }: { project: Project }) {
             <CustomSelect
               value={selectedDelivery}
               onChange={(e) => setSelectedDelivery(e.target.value)}
-              className="h-9 w-full rounded-xl border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-brand sm:w-auto"
+              className={FILTER_SELECT}
             >
               <option value="all">Tất cả trạng thái gửi</option>
               <option value="sent">Đã gửi Zalo / Telegram thành công</option>
@@ -581,16 +614,11 @@ export function ClientAlerts({ project }: { project: Project }) {
             </div>
           </div>
 
-        </div>
-      </div>
-
-      {/* Bảng / Thẻ danh sách thời điểm cảnh báo & trạng thái gửi Zalo/Telegram */}
-      <div className="flex-1 px-3.5 py-3.5 sm:px-5 sm:py-4 lg:px-8">
         {/* Danh sách thẻ dễ đọc trên Mobile (< md) */}
-        <div className="space-y-2.5 md:hidden">
+        <div className="divide-y divide-line border-t border-line md:hidden">
           {filteredAlerts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-card border border-line bg-surface px-4 py-12 text-center shadow-xs">
-              <CheckCircleIcon className="mb-2 h-9 w-9 text-emerald-500 opacity-80" />
+            <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+              <CheckCircleIcon className="mb-2 h-9 w-9 text-ok-bar" />
               <p className="text-sm font-semibold text-ink-2">
                 Không có cảnh báo nào phát sinh trong {monthLabel.toLowerCase()}
               </p>
@@ -603,70 +631,43 @@ export function ClientAlerts({ project }: { project: Project }) {
               <article
                 key={item.id}
                 title={item.message}
-                className="rounded-xl border border-line bg-surface p-3.5 shadow-xs space-y-2"
+                className={`space-y-2 p-3.5 ${alertState(item) === "exceeded" ? ROW_BAD : ""}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="tabular-nums text-xs font-bold text-ink">
+                  <span className="tabular-nums text-[13px] font-medium text-ink">
                     {item.timestamp}
                   </span>
-                  <AlertStateBadge item={item} size="sm" />
+                  <AlertStateBadge item={item} />
                 </div>
 
-                <div className="flex items-baseline justify-between gap-2 border-t border-line pt-2">
+                <div className="flex items-baseline justify-between gap-2 ">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-ink">
+                    <p className="truncate text-sm font-medium text-ink">
                       {item.pointName}{" "}
                       <span className="font-mono text-xs text-brand">
                         ({item.pointCode})
                       </span>
                     </p>
                     <p className="mt-0.5 text-xs text-muted">
-                      <span className="rounded bg-subtle px-1 py-0.5 tabular-nums font-bold text-ink">
+                      <span className="font-medium text-ink-2">
                         {item.parameter}
                       </span>{" "}
                       {item.paramName}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right tabular-nums">
+                  <div className="max-w-[52%] shrink-0 text-right tabular-nums">
                     <span
-                      className={`text-sm font-bold ${alertState(item) === "exceeded" ? "text-rose-600" : "text-brand"}`}
+                      className={`text-sm font-semibold ${alertState(item) === "exceeded" ? "text-bad" : "text-ok"}`}
                     >
                       {item.actualValue}
                     </span>
-                    <span className="text-xs text-muted"> / {item.thresholdValue}</span>{" "}
-                    <span className="text-xs font-medium text-muted">{item.unit}</span>
+                    {" "}
+                    <span className="text-xs whitespace-nowrap text-muted">/ {item.thresholdValue} {item.unit}</span>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  {item.deliveries.length === 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line bg-canvas px-2.5 py-0.5 text-xs font-medium text-muted">
-                      Chưa cấu hình kênh gửi
-                    </span>
-                  ) : (
-                    item.deliveries.map((d, index) => (
-                      <span
-                        key={`${d.channel}-${d.recipient}-${index}`}
-                        title={`${d.channel}: ${d.recipient}${d.error ? ` – Lỗi: ${d.error}` : ""}`}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
-                          d.delivered
-                            ? d.channel === "Zalo"
-                              ? "border-blue-200 bg-blue-50 text-blue-700"
-                              : d.channel === "Telegram"
-                                ? "border-sky-200 bg-sky-50 text-sky-700"
-                                : "border-brand/30 bg-brand-soft text-brand"
-                            : "border-rose-200 bg-rose-50 text-rose-700"
-                        }`}
-                      >
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            d.delivered ? "bg-emerald-500" : "bg-rose-500"
-                          }`}
-                        />
-                        {d.channel}: {d.delivered ? "Đã gửi thành công" : "Gửi thất bại"}
-                      </span>
-                    ))
-                  )}
+                  <DeliveryPills deliveries={item.deliveries} />
                 </div>
               </article>
             ))
@@ -674,22 +675,22 @@ export function ClientAlerts({ project }: { project: Project }) {
         </div>
 
         {/* Bảng đầy đủ trên Desktop / Tablet (≥ md) */}
-        <div className="hidden md:block overflow-hidden rounded-card border border-line bg-surface shadow-xs">
+        <div className="hidden md:block">
           <div className="overflow-x-auto">
             {/* Độ rộng cột theo lượng chữ: cột ngắn vừa đủ, Điểm đo / Thông số / Giá trị chia phần còn lại.
                 Không có cột Nội dung cảnh báo: nội dung đã có ở các cột này (rê chuột vào dòng để xem nguyên văn). */}
-            <table className="w-full min-w-[900px] table-fixed text-left text-xs">
+            <table className="w-full min-w-[960px] table-fixed text-left text-sm">
               <colgroup>
-                <col className="w-[150px]" />
-                <col className="w-[136px]" />
-                <col className="w-[26%]" />
+                <col className="w-[186px]" />
+                <col className="w-[146px]" />
+                <col className="w-[20%]" />
                 <col className="w-[24%]" />
-                <col className="w-[18%]" />
-                <col className="w-[190px]" />
+                <col className="w-[24%]" />
+                <col className="w-[210px]" />
               </colgroup>
               <thead>
-                <tr className="border-b border-line bg-canvas/80 text-xs font-bold tracking-wider text-muted uppercase">
-                  <th className="px-4 py-3.5">Thời điểm phát sinh</th>
+                <tr className="border-y border-line bg-table-head text-xs font-semibold tracking-wide text-table-head-ink uppercase">
+                  <th className="py-3.5 pr-3 pl-5">Thời điểm phát sinh</th>
                   <th className="px-3 py-3.5">Trạng thái</th>
                   <th className="px-3 py-3.5">Điểm đo</th>
                   <th className="px-3 py-3.5">Thông số vượt ngưỡng</th>
@@ -702,7 +703,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                   <tr>
                     <td colSpan={6} className="py-16 text-center text-muted">
                       <div className="flex flex-col items-center justify-center">
-                        <CheckCircleIcon className="mb-2 h-10 w-10 text-emerald-500 opacity-80" />
+                        <CheckCircleIcon className="mb-2 h-10 w-10 text-ok-bar" />
                         <p className="text-sm font-semibold text-ink-2">
                           Không có cảnh báo nào phát sinh trong {monthLabel.toLowerCase()}
                         </p>
@@ -714,9 +715,11 @@ export function ClientAlerts({ project }: { project: Project }) {
                   </tr>
                 ) : (
                   alertPaging.rows.map((item) => (
-                    <tr key={item.id} title={item.message} className="transition-colors hover:bg-canvas/80">
+                    <tr key={item.id} title={item.message} className={`transition-colors ${
+                        alertState(item) === "exceeded" ? `${ROW_BAD} hover:bg-bad-soft/70` : "hover:bg-canvas/80"
+                      }`}>
                       {/* Thời điểm phát sinh */}
-                      <td className="px-4 py-3.5 tabular-nums text-xs font-semibold whitespace-nowrap text-ink">
+                      <td className="py-3.5 pr-3 pl-5 whitespace-nowrap text-ink tabular-nums">
                         {item.timestamp}
                       </td>
 
@@ -727,7 +730,7 @@ export function ClientAlerts({ project }: { project: Project }) {
 
                       {/* Điểm đo */}
                       <td className="px-3 py-3.5">
-                        <p className="font-semibold text-ink">{item.pointName}</p>
+                        <p className="font-medium text-ink">{item.pointName}</p>
                         <div className="flex items-center gap-1 text-xs text-muted">
                           <span className="font-mono font-medium text-brand">
                             {item.pointCode}
@@ -738,7 +741,7 @@ export function ClientAlerts({ project }: { project: Project }) {
 
                       {/* Thông số vượt ngưỡng */}
                       <td className="px-3 py-3.5">
-                        <span className="rounded bg-subtle px-1.5 py-0.5 tabular-nums font-bold text-ink">
+                        <span className="text-ink">
                           {item.parameter}
                         </span>
                         <span className="mt-0.5 block text-xs text-muted">
@@ -750,51 +753,21 @@ export function ClientAlerts({ project }: { project: Project }) {
                       <td className="px-3 py-3.5">
                         <div className="flex flex-wrap items-baseline gap-x-1 tabular-nums">
                           <span
-                            className={`text-sm font-bold ${alertState(item) === "exceeded" ? "text-rose-600" : "text-brand"}`}
+                            className={`text-sm font-semibold ${alertState(item) === "exceeded" ? "text-bad" : "text-ok"}`}
                           >
                             {item.actualValue}
                           </span>
-                          <span className="text-xs text-muted">
-                            / {item.thresholdValue}
-                          </span>
-                          <span className="text-xs font-medium text-muted">
-                            {item.unit}
-                          </span>
+                          <span className="whitespace-nowrap text-ink-2">
+                            / {item.thresholdValue} {item.unit}
+                            </span>
                         </div>
                       </td>
 
                       {/* Trạng thái gửi thông báo qua Zalo / Telegram / Email */}
                       <td className="px-4 py-3.5">
-                        {item.deliveries.length === 0 ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2.5 py-1 text-xs font-medium whitespace-nowrap text-muted">
-                            Chưa cấu hình kênh gửi
-                          </span>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {item.deliveries.map((d, index) => (
-                              <span
-                                key={`${d.channel}-${d.recipient}-${index}`}
-                                title={`${d.channel}: ${d.recipient}${d.error ? ` – Lỗi: ${d.error}` : ""}`}
-                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${
-                                  d.delivered
-                                    ? d.channel === "Zalo"
-                                      ? "border-blue-200 bg-blue-50 text-blue-700"
-                                      : d.channel === "Telegram"
-                                        ? "border-sky-200 bg-sky-50 text-sky-700"
-                                        : "border-brand/30 bg-brand-soft text-brand"
-                                    : "border-rose-200 bg-rose-50 text-rose-700"
-                                }`}
-                              >
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    d.delivered ? "bg-emerald-500" : "bg-rose-500"
-                                  }`}
-                                />
-                                {d.channel}: {d.delivered ? "Đã gửi thành công" : "Gửi thất bại"}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <DeliveryPills deliveries={item.deliveries} />
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -811,15 +784,25 @@ export function ClientAlerts({ project }: { project: Project }) {
             onPage={alertPaging.setPage}
             onSize={alertPaging.setSize}
             unit="cảnh báo"
-            className="mt-3 rounded-card border border-line bg-surface px-4 py-3"
+            className="border-t border-line px-4 py-3.5 sm:px-5"
           />
         ) : null}
+        </div>
       </div>
     </div>
   );
 }
 
 // Icons
+function SendIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 5.5 20.5 12 4 18.5l2.4-6.5L4 5.5Z" />
+      <path d="M6.4 12h6.6" />
+    </svg>
+  );
+}
+
 function AlertBellIcon({ className }: { className?: string }) {
   return (
     <svg

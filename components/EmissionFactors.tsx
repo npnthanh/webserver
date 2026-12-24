@@ -1,6 +1,7 @@
 "use client";
 
 import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { CARD, TABLE_HEAD } from "@/components/ui/surfaces";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { EmissionTabs } from "@/components/EmissionTabs";
@@ -21,9 +22,9 @@ import {
 
 
 const GAS_META: Record<GasKey, { label: string; className: string }> = {
-  co2: { label: "CO₂", className: "bg-brand-soft text-brand border-brand/30" },
-  ch4: { label: "CH₄", className: "bg-amber-50 text-amber-700 border-amber-200/60" },
-  n2o: { label: "N₂O", className: "bg-violet-50 text-violet-700 border-violet-200/60" },
+  co2: { label: "CO₂", className: "bg-ok-soft text-ok" },
+  ch4: { label: "CH₄", className: "bg-caution-soft text-caution" },
+  n2o: { label: "N₂O", className: "bg-info-soft text-info" },
 };
 
 /** "CO₂" / "co2" / "CO 2" → "co2" để nhận ra khí chuẩn theo tên. */
@@ -85,7 +86,7 @@ export function EmissionFactors() {
       for (const gas of group.gases) {
         const id = gasColumnId(gas);
         if (!cols.some((col) => col.id === id)) {
-          cols.push({ id, label: gasDisplayLabel(gas), className: "bg-canvas text-ink-2 border-line" });
+          cols.push({ id, label: gasDisplayLabel(gas), className: "bg-surface text-ink-2" });
         }
       }
     }
@@ -123,38 +124,38 @@ export function EmissionFactors() {
               }}
               placeholder="Tìm theo tên nguồn hoặc căn cứ..."
               aria-label="Tìm hệ số phát thải"
-              className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-sm text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-1 focus:ring-brand transition-all shadow-xs"
+              className="input pl-9!"
             />
           </div>
         }
       />
 
       {/* Bảng gọn: mỗi nhóm hệ số một dòng, mỗi loại khí một cột. */}
-      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
+      <section className={`overflow-hidden ${CARD}`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
+              <tr className={`h-12 ${TABLE_HEAD}`}>
                 <th className="w-12 px-4 py-3 text-right">#</th>
                 {/* Cột tên dài nhất: giữ đủ rộng, các cột số chỉ vừa con số (bảng cuộn ngang trên điện thoại). */}
                 <th className="min-w-[260px] px-4 py-3">Nguồn / Loại nhiên liệu</th>
                 {gasColumns.map((col) => (
                   <th key={col.id} className="w-[120px] px-4 py-3 text-right whitespace-nowrap">
                     <span
-                      className={`inline-flex min-w-11 justify-center rounded-full border px-2 py-0.5 text-xs font-bold normal-case tracking-normal ${col.className}`}
+                      className={`inline-flex min-w-12 justify-center rounded-full px-2.5 py-1 text-xs font-semibold normal-case tracking-normal ${col.className}`}
                     >
                       {col.label}
                     </span>
                   </th>
                 ))}
                 <th className="min-w-[220px] px-4 py-3">Căn cứ</th>
-                <th className="w-[96px] px-4 py-3 text-right">Thao tác</th>
+                <th className="w-[112px] px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {pageRows.map((group, index) => (
-                <tr key={group.id} className="align-top transition-colors hover:bg-canvas/80">
-                  <td className="px-4 py-2.5 text-right text-xs font-medium text-muted tabular-nums">
+                <tr key={group.id} className="transition-colors hover:bg-subtle/60">
+                  <td className="px-4 py-2.5 text-right text-sm text-ink-2 tabular-nums">
                     {(paging.page - 1) * paging.size + index + 1}
                   </td>
                   <td className="px-4 py-2.5 font-semibold text-ink">{group.name}</td>
@@ -164,10 +165,10 @@ export function EmissionFactors() {
                       <td key={col.id} className="px-4 py-2.5 text-right whitespace-nowrap">
                         {gas ? (
                           <>
-                            <span className="block font-mono text-sm font-semibold text-ink tabular-nums">
+                            <span className="block text-[15px] font-semibold text-ink tabular-nums">
                               {formatFactorValue(gas.value)}
                             </span>
-                            <span className="block font-mono text-xs text-muted">{gas.unit}</span>
+                            <span className="block text-xs text-ink-2">{gas.unit}</span>
                           </>
                         ) : (
                           <span className="text-muted">—</span>
@@ -175,31 +176,31 @@ export function EmissionFactors() {
                       </td>
                     );
                   })}
-                  <td className="max-w-[320px] px-4 py-2.5 text-xs leading-relaxed text-muted">
+                  <td className="max-w-[320px] px-4 py-2.5 text-[13px] leading-5 text-ink-2">
                     <span className="line-clamp-2" title={group.source}>
                       {group.source}
                     </span>
                   </td>
                   <td className="px-4 py-2 text-right">
-                    <div className="flex justify-end gap-1">
+                    <div className="flex justify-end gap-2">
                       {canEdit ? (
                         <button
                           type="button"
                           onClick={() => setFormTarget({ id: group.id })}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
+                          className="flex h-9 w-9 items-center justify-center rounded-control bg-info-soft text-info transition-colors hover:bg-info/20"
                           title={`Chỉnh sửa ${group.name}`}
                         >
-                          <EditIcon className="h-3.5 w-3.5" />
+                          <EditIcon className="h-4 w-4" />
                         </button>
                       ) : null}
                       {canDelete ? (
                         <button
                           type="button"
                           onClick={() => setGroupToDelete(group)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors"
+                          className="flex h-9 w-9 items-center justify-center rounded-control bg-bad-soft text-bad transition-colors hover:bg-bad/20"
                           title={`Xóa ${group.name}`}
                         >
-                          <TrashIcon className="h-3.5 w-3.5" />
+                          <TrashIcon className="h-4 w-4" />
                         </button>
                       ) : null}
                     </div>
@@ -208,7 +209,7 @@ export function EmissionFactors() {
               ))}
               {pageRows.length === 0 && (
                 <tr>
-                  <td colSpan={gasColumns.length + 4} className="px-5 py-12 text-center text-xs text-muted">
+                  <td colSpan={gasColumns.length + 4} className="px-5 py-12 text-center text-sm text-ink-2">
                     Không tìm thấy hệ số phát thải nào phù hợp.
                   </td>
                 </tr>

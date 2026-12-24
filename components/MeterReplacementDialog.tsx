@@ -128,16 +128,16 @@ export function MeterReplacementDialog({
       <div className="fixed inset-0 bg-ink/50 backdrop-blur-xs" />
       <div className="relative flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-card border border-line bg-surface shadow-2xl">
         <div className="border-b border-line px-5 py-4">
-          <h3 className="text-base font-bold text-ink">Thay đồng hồ</h3>
+          <h3 className="text-[17px] leading-6 font-semibold text-ink">Thay đồng hồ</h3>
           <p className="mt-0.5 text-xs text-muted">
             Điểm đo <span className="font-semibold text-ink-2">{point.name}</span> · đồng hồ đang gắn{" "}
-            <span className="font-mono font-semibold text-ink-2">{point.sn}</span>
+            <span className="tabular-nums font-semibold text-ink-2">{point.sn}</span>
           </p>
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {suspect ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
+            <div className="rounded-xl border border-caution/30 bg-caution-soft px-3.5 py-2.5 text-xs leading-relaxed text-caution">
               Hệ thống thấy chỉ số tụt lúc <strong>{formatCivilDateTime(suspect.at)}</strong>:{" "}
               {kwh(suspect.beforeIndex)} → {kwh(suspect.afterIndex)} và không hồi lại. Điện năng đang được tạm nối tiếp
               từ lần đọc {kwh(suspect.afterIndex)}; nhập biên bản để tính đủ phần điện lúc thay.
@@ -146,7 +146,7 @@ export function MeterReplacementDialog({
                   type="button"
                   disabled={busy}
                   onClick={() => void run(() => dismissMeterResetSuspect(projectId, suspect.id), true)}
-                  className="font-semibold text-amber-700 underline-offset-2 hover:underline disabled:opacity-50"
+                  className="font-semibold text-caution underline-offset-2 hover:underline disabled:opacity-50"
                 >
                   Không phải thay đồng hồ — bỏ qua cảnh báo
                 </button>
@@ -155,7 +155,7 @@ export function MeterReplacementDialog({
           ) : null}
 
           <div className="block">
-            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">THỜI ĐIỂM THAY</span>
+            <span className="mb-1.5 block text-sm font-medium text-ink">Thời điểm thay</span>
             <div className="flex items-center gap-2">
               <DatePicker
                 value={replacedAt.slice(0, 10)}
@@ -167,7 +167,7 @@ export function MeterReplacementDialog({
                 value={replacedAt.slice(11, 13) || "00"}
                 onChange={(event) => setReplacedAt(`${replacedAt.slice(0, 10)}T${event.target.value}:${replacedAt.slice(14, 16) || "00"}`)}
                 aria-label="Giờ thay"
-                className="input w-[72px] text-center tabular-nums"
+                className="input w-[76px]! shrink-0 px-2.5! text-center tabular-nums"
               >
                 {HOURS.map((h) => (
                   <option key={h} value={h}>
@@ -175,12 +175,12 @@ export function MeterReplacementDialog({
                   </option>
                 ))}
               </CustomSelect>
-              <span className="font-mono font-bold text-muted">:</span>
+              <span className="tabular-nums font-semibold text-muted">:</span>
               <CustomSelect
                 value={replacedAt.slice(14, 16) || "00"}
                 onChange={(event) => setReplacedAt(`${replacedAt.slice(0, 10)}T${replacedAt.slice(11, 13) || "00"}:${event.target.value}`)}
                 aria-label="Phút thay"
-                className="input w-[72px] text-center tabular-nums"
+                className="input w-[76px]! shrink-0 px-2.5! text-center tabular-nums"
               >
                 {MINUTES.map((m) => (
                   <option key={m} value={m}>
@@ -193,8 +193,8 @@ export function MeterReplacementDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-                CHỈ SỐ CHỐT ĐỒNG HỒ CŨ (kWh)
+              <span className="mb-1.5 block text-sm font-medium text-ink">
+                Chỉ số chốt đồng hồ cũ (kWh)
               </span>
               <input
                 inputMode="decimal"
@@ -210,8 +210,8 @@ export function MeterReplacementDialog({
               </span>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
-                CHỈ SỐ BAN ĐẦU ĐỒNG HỒ MỚI (kWh)
+              <span className="mb-1.5 block text-sm font-medium text-ink">
+                Chỉ số ban đầu đồng hồ mới (kWh)
               </span>
               <input
                 inputMode="decimal"
@@ -224,11 +224,11 @@ export function MeterReplacementDialog({
           </div>
 
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">ĐỒNG HỒ MỚI</span>
+            <span className="mb-1.5 block text-sm font-medium text-ink">Đồng hồ mới</span>
             <CustomSelect
               value={newDeviceId}
               onChange={(event) => setNewDeviceId(event.target.value)}
-              className="input appearance-none pr-9"
+              className="input appearance-none pr-9!"
               searchable
               searchPlaceholder="Tìm serial, model..."
             >
@@ -245,7 +245,7 @@ export function MeterReplacementDialog({
             </span>
           </label>
 
-          <div className="rounded-xl bg-canvas px-3.5 py-2.5 text-xs leading-relaxed text-ink-2">
+          <div className="rounded-xl bg-subtle px-3.5 py-2.5 text-xs leading-relaxed text-ink-2">
             Điện năng kỳ có thay đồng hồ = (chỉ số chốt cũ{finalIndex.trim() ? ` ${finalIndex.trim()}` : ""} − chỉ số
             đầu kỳ) + (chỉ số cuối kỳ của {newSerialLabel || "đồng hồ mới"} − {initialIndex.trim() || "0"}). Các
             biểu đồ, chi phí, khí nhà kính và báo cáo đều tính theo cách này.
@@ -253,7 +253,7 @@ export function MeterReplacementDialog({
 
           {history.length ? (
             <div>
-              <p className="mb-2 text-xs font-semibold tracking-wide text-muted">LỊCH SỬ THAY ĐỒNG HỒ</p>
+              <p className="mb-2 text-sm font-medium text-ink">Lịch sử thay đồng hồ</p>
               <ul className="divide-y divide-line rounded-xl border border-line">
                 {history.map((item) => (
                   <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-xs">
@@ -270,7 +270,7 @@ export function MeterReplacementDialog({
                             type="button"
                             disabled={busy}
                             onClick={() => void run(() => undoMeterReplacement(projectId, item.id), false)}
-                            className="font-semibold text-rose-600 hover:underline disabled:opacity-50"
+                            className="font-semibold text-bad hover:underline disabled:opacity-50"
                           >
                             Xác nhận hoàn tác
                           </button>
@@ -287,7 +287,7 @@ export function MeterReplacementDialog({
                           type="button"
                           disabled={busy}
                           onClick={() => setConfirmUndoId(item.id)}
-                          className="ml-auto font-semibold text-muted hover:text-rose-600 hover:underline disabled:opacity-50"
+                          className="ml-auto font-semibold text-muted hover:text-bad hover:underline disabled:opacity-50"
                         >
                           Hoàn tác
                         </button>
@@ -300,7 +300,7 @@ export function MeterReplacementDialog({
           ) : null}
 
           {error ? (
-            <p className="rounded-xl border border-rose-100 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700">{error}</p>
+            <p className="rounded-xl border border-bad/30 bg-bad-soft px-3.5 py-2 text-xs font-medium text-bad">{error}</p>
           ) : null}
         </div>
 
@@ -309,7 +309,7 @@ export function MeterReplacementDialog({
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 shadow-xs hover:bg-canvas disabled:opacity-50"
+            className="inline-flex h-10 items-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink shadow-xs hover:bg-subtle disabled:opacity-50 transition-colors"
           >
             Hủy bỏ
           </button>
@@ -317,7 +317,7 @@ export function MeterReplacementDialog({
             type="button"
             onClick={submit}
             disabled={busy}
-            className="inline-flex h-10 items-center rounded-xl bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
+            className="inline-flex h-10 items-center rounded-control bg-brand px-4 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50 transition-colors"
           >
             {busy ? "Đang lưu..." : "Lưu biên bản"}
           </button>

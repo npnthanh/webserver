@@ -105,7 +105,7 @@ export function GhgWordTemplateCard() {
     <section className="rounded-card border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-bold text-ink">Mẫu Word báo cáo kiểm kê khí nhà kính</h2>
+          <h2 className="text-[17px] leading-6 font-semibold text-ink">Mẫu Word báo cáo kiểm kê khí nhà kính</h2>
           <p className="mt-0.5 text-xs leading-relaxed text-muted">
             {loading
               ? "Đang tải…"
@@ -129,7 +129,7 @@ export function GhgWordTemplateCard() {
             <>
               <a
                 href={`${API}?download=1`}
-                className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas"
+                className="inline-flex h-9 items-center rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-subtle"
               >
                 Tải mẫu về
               </a>
@@ -137,7 +137,7 @@ export function GhgWordTemplateCard() {
                 type="button"
                 onClick={() => setConfirmDelete(true)}
                 disabled={busy}
-                className="h-9 rounded-lg border border-rose-200 bg-surface px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:border-rose-500/40 dark:hover:bg-rose-500/10"
+                className="h-9 rounded-control border border-bad/30 bg-surface px-3 text-sm font-semibold text-bad hover:bg-bad-soft disabled:opacity-60"
               >
                 Xoá mẫu
               </button>

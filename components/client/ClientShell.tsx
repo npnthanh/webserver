@@ -58,15 +58,14 @@ export function ClientShell({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-canvas font-sans">
-      <header className="flex min-h-14 sm:min-h-16 shrink-0 items-center justify-between gap-2 sm:gap-4 border-b border-line bg-surface px-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2.5 sm:gap-5 min-w-0">
+      <header className="flex client-header h-14 sm:h-16 shrink-0 items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 lg:px-8">
           <Link
             href={base}
             title={resolved.customer}
             aria-label={resolved.customer}
             className="flex items-center gap-2 min-w-0 sm:shrink-0"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-brand text-[13px] font-bold text-white">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-brand text-[13px] font-semibold text-white shadow-xs">
               {resolved.logoUrl ? (
                 <img
                   src={resolved.logoUrl}
@@ -84,7 +83,7 @@ export function ClientShell({
 
           {/* Desktop/Tablet Nav */}
           <nav
-            className="hidden sm:flex min-w-0 items-center gap-0.5 overflow-x-auto py-2 scrollbar-none xl:gap-1"
+            className="nav-pill hidden sm:flex h-12 min-w-0 items-center overflow-x-auto rounded-full px-1.5 scrollbar-none"
             aria-label="Điều hướng dự án"
           >
             {navItems.map((item) => {
@@ -101,41 +100,37 @@ export function ClientShell({
                   href={href}
                   title={item.label}
                   aria-label={item.label}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-control px-2.5 py-2 text-sm whitespace-nowrap transition-colors 2xl:px-3 ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-full h-9 px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 2xl:px-4 ${
                     active
-                      ? "bg-brand-soft text-brand font-semibold"
-                      : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
+                      ? "bg-white text-[#0b7a55] shadow-xs focus-visible:outline-[#0b7a55]"
+                      : "text-white hover:bg-white/15 focus-visible:outline-white"
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand" : "text-muted"}`} />
+                  <Icon className="h-[18px] w-[18px] shrink-0" />
                   {/* Màn hình dưới 1280px: mục đang xem hiện chữ, các mục khác chỉ biểu tượng (rê chuột xem tên). */}
                   <span className={active ? "" : "hidden xl:inline"}>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
-        </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {session?.portal === "admin" ? (
             <Link
               href="/"
               title="Quay lại danh sách dự án"
               aria-label="Quay lại danh sách dự án"
-              className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-surface px-2 sm:px-2.5 text-[13px] font-medium text-ink-2 transition-colors hover:border-brand/30 hover:bg-brand-soft hover:text-brand"
+              className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-control border border-line/70 bg-surface px-2 sm:px-3 text-[13px] font-medium text-ink shadow-xs transition-colors hover:bg-brand-soft hover:text-brand"
             >
               <ArrowLeftIcon className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden 2xl:inline">Quay lại danh sách dự án</span>
-              <span className="hidden sm:inline 2xl:hidden">Dự án</span>
+              <span className="hidden md:inline">Dự án</span>
             </Link>
           ) : null}
 
-          <ThemeToggle className="h-9 w-9" />
+          <ThemeToggle className="h-9 w-9 shadow-xs" />
 
-          <div className="h-8 w-px bg-line hidden sm:block" />
-
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-surface text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line/70 bg-surface font-semibold text-brand text-xs shadow-xs">
               {(session?.displayName ?? session?.username ?? resolved.customer).slice(0, 2).toUpperCase()}
             </div>
             <div className="hidden text-left leading-tight 2xl:block">
@@ -158,14 +153,13 @@ export function ClientShell({
                 if (portal === "admin") router.replace("/");
               }}
               title="Đăng xuất"
-              className="inline-flex h-9 min-w-9 items-center justify-center rounded-control border border-line-strong bg-surface px-2 text-[13px] font-medium text-ink-2 hover:bg-danger-soft hover:text-danger hover:border-danger/30 transition-colors sm:ml-0.5 sm:px-2.5"
+              className="inline-flex h-9 min-w-9 items-center justify-center rounded-control border border-line/70 bg-surface px-2 text-ink-2 shadow-xs hover:bg-danger-soft hover:text-danger transition-colors"
             >
-              {/* Dưới 1536px: chỉ biểu tượng để thanh menu đủ chỗ. */}
-              <svg className="h-4 w-4 2xl:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
                 <path d="m16 17 5-5-5-5M21 12H9" />
               </svg>
-              <span className="sr-only 2xl:not-sr-only">Đăng xuất</span>
+              <span className="sr-only">Đăng xuất</span>
             </button>
           </div>
         </div>
@@ -173,21 +167,17 @@ export function ClientShell({
 
       {/* Điện thoại: một nút ghi tên trang hiện tại, bấm mở lưới chọn đủ 8 trang
           (thanh tab trượt ngang cũ chỉ hiện được ~3/8 mục nên đã bỏ). */}
-      <div className="relative z-40 shrink-0 border-b border-line bg-surface px-3 py-2 sm:hidden">
+      <div className="relative z-40 shrink-0 client-header px-3 pb-2.5 sm:hidden">
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
           aria-expanded={mobileMenuOpen}
           aria-label="Chọn trang"
-          className={`flex h-10 w-full items-center gap-2 rounded-control border px-3 text-sm font-semibold transition-colors ${
-            mobileMenuOpen
-              ? "border-brand bg-brand-soft text-brand"
-              : "border-line bg-canvas text-ink"
-          }`}
+          className={`flex h-10 w-full items-center gap-2 nav-pill rounded-full px-4 text-sm font-semibold text-white`}
         >
-          <CurrentIcon className="h-4 w-4 shrink-0 text-brand" />
+          <CurrentIcon className="h-[18px] w-[18px] shrink-0" />
           <span className="min-w-0 flex-1 truncate text-left">{currentItem.label}</span>
-          <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted">
+          <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-white/85">
             <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <rect x="3" y="3" width="7" height="7" rx="1.5" />
               <rect x="14" y="3" width="7" height="7" rx="1.5" />
@@ -253,7 +243,7 @@ export function ClientShell({
       ) : null}
       <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
 
-      <footer className="hidden sm:flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line bg-surface px-4 text-xs text-muted sm:px-6 lg:px-8">
+      <footer className="hidden sm:flex h-10 shrink-0 items-center justify-between gap-4 border-t border-line bg-canvas px-4 text-xs text-muted sm:px-6 lg:px-8">
         <p className="truncate">
           © {vietnamNow().year} {resolved.customer} • {site.name}
           {site.tagline ? ` – ${site.tagline}` : ""}

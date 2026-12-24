@@ -860,7 +860,8 @@ function SystemDiagramInner() {
 
   return (
     <DiagramActionsContext.Provider value={diagramActions}>
-      <div className="relative flex h-full min-h-0 bg-surface font-sans">
+      <div className="h-full min-h-0 bg-canvas font-sans">
+      <div className="relative mx-auto flex h-full min-h-0 w-full max-w-[1920px] md:gap-4 md:p-4 lg:px-8 lg:py-5">
         {mobileListOpen ? (
           <button
             type="button"
@@ -874,18 +875,18 @@ function SystemDiagramInner() {
         <aside
           className={`${
             mobileListOpen ? "fixed inset-y-0 left-0 z-40 flex" : "hidden"
-          } w-[min(290px,85vw)] shrink-0 flex-col border-r border-line bg-surface shadow-2xl md:relative md:z-0 md:flex md:w-[250px] md:bg-canvas/70 md:shadow-none lg:w-[280px]`}
+          } w-[min(290px,85vw)] shrink-0 flex-col overflow-hidden border-line/70 bg-surface shadow-2xl md:relative md:z-0 md:flex md:w-[240px] md:rounded-card md:border md:shadow-card lg:w-[290px]`}
         >
-          <div className="flex items-center justify-between border-b border-line bg-surface px-5 py-4">
+          <div className="flex items-center justify-between px-4 pt-4 pb-2 lg:px-5 lg:pt-5">
             <div>
-              <h2 className="text-base font-bold text-ink">
+              <h2 className="text-[17px] leading-6 font-semibold text-ink">
                 Danh sách điểm đo
               </h2>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-line text-muted hover:bg-canvas hover:text-ink disabled:opacity-40 transition-colors"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-line text-ink-2 hover:bg-subtle hover:text-ink disabled:opacity-40 transition-colors"
                 aria-label="Cài đặt điểm đo"
                 disabled={!selectedNode}
                 onClick={() => {
@@ -908,7 +909,7 @@ function SystemDiagramInner() {
               </button>
             </div>
           </div>
-          <ul className="min-h-0 flex-1 overflow-y-auto p-2 space-y-1">
+          <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 lg:px-3">
             {listedPoints.length === 0 ? (
               <li className="px-3 py-8 text-center text-xs text-muted">
                 Chưa có điểm đo nào cho loại {energy}.
@@ -921,10 +922,10 @@ function SystemDiagramInner() {
                     <button
                       type="button"
                       onClick={() => selectPoint(point.id)}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition-colors ${
                         active
-                          ? "bg-brand font-semibold text-white shadow-xs"
-                          : "text-ink-2 hover:bg-slate-200/60"
+                          ? "bg-ok-soft text-brand"
+                          : "text-ink-2 hover:bg-subtle"
                       }`}
                     >
                       <span className="min-w-0 truncate pr-2">
@@ -932,8 +933,8 @@ function SystemDiagramInner() {
                           {index + 1}. {point.name}
                         </span>
                         <span
-                          className={`block font-mono text-xs ${
-                            active ? "text-slate-300" : "text-muted"
+                          className={`block tabular-nums text-xs ${
+                            active ? "text-ink-2" : "text-muted"
                           }`}
                         >
                           {point.code}
@@ -947,10 +948,10 @@ function SystemDiagramInner() {
                       <span
                         className={`h-2 w-2 shrink-0 rounded-full ${
                           point.status === "warning"
-                            ? "bg-amber-500 ring-2 ring-amber-200"
+                            ? "bg-caution-bar ring-2 ring-caution/30"
                             : point.status === "normal"
-                              ? "bg-emerald-500"
-                              : "bg-slate-300"
+                              ? "bg-ok-bar"
+                              : "bg-line-strong"
                         }`}
                       />
                     </button>
@@ -962,29 +963,29 @@ function SystemDiagramInner() {
         </aside>
 
         {/* Center: SCADA Canvas */}
-        <section className="flex min-w-0 flex-1 flex-col">
+        <section className="flex min-w-0 flex-1 flex-col overflow-hidden border-line/70 bg-surface md:rounded-card md:border md:shadow-card">
           {/* Top Canvas Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2 sm:px-6 sm:py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2.5 sm:px-5 sm:py-3">
             <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
               <button
                 type="button"
                 onClick={() => setMobileListOpen(true)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink-2 shadow-xs md:hidden"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-ink-2 md:hidden transition-colors hover:bg-subtle"
               >
                 <span>Điểm đo ({listedPoints.length})</span>
               </button>
 
               {/* Energy Utility Selector */}
-              <div className="flex shrink-0 items-center gap-1 rounded-xl border border-line bg-canvas/60 p-1">
+              <div className="flex shrink-0 items-center gap-1.5">
                 {energyFilters.map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setEnergy(item)}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors sm:px-3 ${
+                    className={`h-10 shrink-0 rounded-control px-3.5 text-sm transition-colors ${
                       energy === item
-                        ? "bg-brand text-white shadow-xs"
-                        : "text-ink-2 hover:bg-surface hover:text-ink"
+                        ? "bg-ok-soft font-semibold text-brand"
+                        : "border border-line bg-surface font-medium text-ink-2 hover:bg-subtle"
                     }`}
                   >
                     {item}
@@ -997,7 +998,7 @@ function SystemDiagramInner() {
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-brand/30 bg-brand-soft px-2.5 text-xs font-semibold text-brand md:hidden"
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control border border-brand/30 bg-brand-soft px-3 text-[13px] font-semibold text-brand md:hidden"
               >
                 <GearIcon className="h-3.5 w-3.5" />
                 <span>Tùy chỉnh</span>
@@ -1051,7 +1052,7 @@ function SystemDiagramInner() {
                 {savedNotice && (
                   <Panel position="top-right" className="m-2 sm:m-3">
                     <div className="flex items-center gap-2 rounded-xl bg-ink/90 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md animate-fadeIn">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-ok-bar animate-pulse" />
                       <span>Đã lưu vị trí sơ đồ tự động</span>
                     </div>
                   </Panel>
@@ -1063,7 +1064,7 @@ function SystemDiagramInner() {
 
                 {/* Tên sơ đồ: nhãn phẳng ở góc trái trên. */}
                 <Panel position="top-left" className="m-2 max-w-[calc(100%-24px)] sm:m-4">
-                  <p className="flex h-9 items-center gap-2.5 truncate rounded-lg border border-[var(--sld-panel-border)] bg-[var(--sld-panel)] px-3.5 text-[13px] font-semibold text-[var(--sld-text)] backdrop-blur-md">
+                  <p className="flex h-9 items-center gap-2.5 truncate rounded-control border border-[var(--sld-panel-border)] bg-[var(--sld-panel)] px-3.5 text-[13px] font-semibold text-[var(--sld-text)] backdrop-blur-md">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-[3px] bg-[var(--sld-amber)]" />
                     <span className="truncate">Sơ đồ đơn tuyến · {projectName}</span>
                   </p>
@@ -1092,7 +1093,7 @@ function SystemDiagramInner() {
               {listedPoints.length === 0 ? (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                   <div className="rounded-card border border-line bg-surface/95 px-6 py-5 text-center shadow-xs">
-                    <CloudIcon className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+                    <CloudIcon className="mx-auto mb-2 h-8 w-8 text-line-strong" />
                     <p className="text-xs font-medium text-muted">
                       Chưa có điểm đo nào cho loại {energy}.
                     </p>
@@ -1126,6 +1127,7 @@ function SystemDiagramInner() {
             ) : null}
           </div>
         </section>
+      </div>
       </div>
     </DiagramActionsContext.Provider>
   );
@@ -1165,7 +1167,7 @@ function NodeSettingsPanel({
     <aside className="fixed inset-y-0 right-0 z-40 flex w-[min(320px,88vw)] shrink-0 flex-col border-l border-line bg-surface font-sans shadow-2xl md:relative md:z-0 md:w-[320px] md:shadow-lg">
       <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
         <div>
-          <h2 className="text-xs font-bold uppercase tracking-wide text-ink">Tùy chỉnh điểm đo</h2>
+          <h2 className="text-[17px] leading-6 font-semibold text-ink">Tùy chỉnh điểm đo</h2>
           <p className="text-xs text-muted">Chọn thông số thực hiển thị trên sơ đồ</p>
         </div>
         <button
@@ -1204,15 +1206,15 @@ function NodeSettingsPanel({
           </button>
         </div>
 
-        <SettingsField label="TÊN HIỂN THỊ">
+        <SettingsField label="Tên hiển thị">
           <input
             value={data.title}
             onChange={(e) => onChange({ title: e.target.value })}
-            className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-xs text-ink outline-none focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand"
+            className="w-full rounded-xl border border-line bg-subtle px-3 py-2 text-xs text-ink outline-none focus:border-brand focus:bg-surface focus:ring-1 focus:ring-brand"
           />
         </SettingsField>
 
-        <SettingsField label="GIÁ TRỊ HIỂN THỊ TRÊN THẺ">
+        <SettingsField label="Giá trị hiển thị trên thẻ">
           <p className="mb-2 text-xs leading-relaxed text-muted">
             {customParams
               ? "Tick các thông số đã khai báo ở Hàm nhận dữ liệu của đồng hồ. Thẻ sơ đồ sẽ hiện giá trị gateway thực."
@@ -1231,10 +1233,10 @@ function NodeSettingsPanel({
               </button>
             ))}
           </div>
-          <div className="max-h-[280px] space-y-3 overflow-y-auto rounded-xl border border-line bg-canvas/80 p-2">
+          <div className="max-h-[280px] space-y-3 overflow-y-auto rounded-xl border border-line bg-subtle p-2">
             {groups.map(([group, params]) => (
               <div key={group}>
-                <p className="mb-1 px-1 text-xs font-bold uppercase tracking-wider text-muted">
+                <p className="mb-1 px-1 text-[13px] font-medium text-ink-2">
                   {group}
                 </p>
                 <ul className="space-y-0.5">
@@ -1251,7 +1253,7 @@ function NodeSettingsPanel({
                             type="checkbox"
                             checked={active}
                             onChange={() => toggleKey(param.key)}
-                            className="mt-0.5 h-3.5 w-3.5 rounded border-line-strong text-brand focus:ring-brand"
+                            className="mt-0.5 check-box"
                           />
                           <span className="min-w-0">
                             <span className="block font-medium text-ink-2">{param.name}</span>
@@ -1270,7 +1272,7 @@ function NodeSettingsPanel({
           </div>
         </SettingsField>
 
-        <SettingsField label="BIỂU TƯỢNG HỆ THỐNG">
+        <SettingsField label="Biểu tượng hệ thống">
           <div className="grid grid-cols-4 gap-2">
             {ICON_OPTIONS.map((option) => {
               const active = data.icon === option.id && !data.iconImage;
@@ -1283,7 +1285,7 @@ function NodeSettingsPanel({
                   className={`flex flex-col items-center gap-1 rounded-xl border px-1.5 py-2 text-xs transition-colors ${
                     active
                       ? "border-brand bg-brand-soft/70 font-semibold text-brand"
-                      : "border-line bg-canvas text-ink-2 hover:border-line-strong hover:bg-surface"
+                      : "border-line bg-subtle text-ink-2 hover:border-line-strong hover:bg-surface"
                   }`}
                 >
                   <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface shadow-xs">
@@ -1296,8 +1298,8 @@ function NodeSettingsPanel({
           </div>
         </SettingsField>
 
-        <SettingsField label="ẢNH MINH HỌA TÙY CHỈNH">
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-canvas px-4 py-5 text-center transition-colors hover:border-brand hover:bg-brand-soft/30">
+        <SettingsField label="Ảnh minh họa tùy chỉnh">
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-subtle px-4 py-5 text-center transition-colors hover:border-brand hover:bg-brand-soft/30">
             {data.iconImage ? (
               <img
                 src={data.iconImage}
@@ -1325,7 +1327,7 @@ function NodeSettingsPanel({
             <button
               type="button"
               onClick={() => onChange({ iconImage: undefined })}
-              className="mt-2 text-xs font-medium text-rose-500 hover:underline"
+              className="mt-2 text-xs font-medium text-bad hover:underline"
             >
               Xóa ảnh, dùng icon mặc định
             </button>
@@ -1345,7 +1347,7 @@ function SettingsField({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
+      <span className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </span>
       {children}
@@ -1443,7 +1445,7 @@ function ControlButton({
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={`${className} h-9 w-9 items-center justify-center rounded-lg border border-[var(--sld-panel-border)] bg-[var(--sld-panel)] text-base text-[var(--sld-text)] backdrop-blur-md transition-colors hover:border-[var(--sld-amber)] hover:text-[var(--sld-amber-text)] focus-visible:outline-2 focus-visible:outline-[var(--sld-amber)]`}
+      className={`${className} h-9 w-9 items-center justify-center rounded-control border border-[var(--sld-panel-border)] bg-[var(--sld-panel)] text-base text-[var(--sld-text)] backdrop-blur-md transition-colors hover:border-[var(--sld-amber)] hover:text-[var(--sld-amber-text)] focus-visible:outline-2 focus-visible:outline-[var(--sld-amber)]`}
     >
       {children}
     </button>

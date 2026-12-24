@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { forgetAlertDelays } from "@/lib/server-alert-delay";
-import { alarmCodeDef, alarmTypeDef, alarmTypeName } from "@/lib/alarm-codes";
+import { alarmCodeDef, alarmTimeOr, alarmTypeDef, alarmTypeName } from "@/lib/alarm-codes";
 import { getAlarmCodeConfig, saveAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { NextRequest } from "next/server";
@@ -1050,7 +1050,7 @@ async function getResource(resource: string, request: NextRequest) {
         const minVal = gw.minValue == null ? null : asNumber(gw.minValue);
         const maxVal = gw.maxValue == null ? null : asNumber(gw.maxValue);
         const thresh = maxVal ?? minVal ?? undefined;
-        const rawTime = asString(gw.occurredAt) || asString(gw.createdAt);
+        const rawTime = alarmTimeOr(asString(gw.occurredAt), asString(gw.createdAt));
         const normalizedTime = rawTime.replace("T", " ").replace("Z", "").slice(0, 19);
         mappedEvents.push({
           id: `GW-ALM-${gw.id}`,

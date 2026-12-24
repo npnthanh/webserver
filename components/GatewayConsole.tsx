@@ -1,6 +1,7 @@
 "use client";
 
-import { BTN_SOFT } from "@/components/ui/buttons";
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { BTN_DANGER, BTN_WHITE, CARD, CardTitle, FIELD_LABEL, ICON, KpiTile, LineIcon, StatusPill, TABLE_HEAD, type PillTone } from "@/components/ui/surfaces";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -272,7 +273,7 @@ export function GatewayConsole() {
               onClick={() => void refresh()}
               disabled={refreshing}
               aria-busy={refreshing}
-              className={BTN_SOFT}
+              className={`${BTN_WHITE} disabled:cursor-wait disabled:opacity-80`}
             >
               <svg
                 className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
@@ -292,23 +293,19 @@ export function GatewayConsole() {
         }
       />
 
-      {state.loading && <p className="mb-4 text-xs text-muted">Đang tải trạng thái Gateway...</p>}
-      {state.error && <p className="mb-4 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{state.error}</p>}
+      {state.loading && <p className="mb-4 text-sm text-ink-2">Đang tải trạng thái Gateway...</p>}
+      {state.error && <p className="mb-4 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">{state.error}</p>}
 
       {data && (
         <>
-          <section className="mb-6 grid gap-3 sm:grid-cols-3">
-            <StatCard label="TỔNG GATEWAY" value={summary.total} />
-            <StatCard label="ĐANG TRỰC TUYẾN" value={summary.online} valueClass="text-brand" />
-            <StatCard
-              label="MẤT KẾT NỐI"
-              value={summary.offline}
-              valueClass={summary.offline > 0 ? "text-amber-600" : "text-ink-2"}
-            />
+          <section className="mb-6 grid gap-4 sm:grid-cols-3">
+            <KpiTile tone="info" label="Tổng Gateway" value={summary.total} icon={<LineIcon d={ICON.router} />} />
+            <KpiTile tone="brand" label="Đang trực tuyến" value={summary.online} icon={<LineIcon d={ICON.signal} />} />
+            <KpiTile tone="caution" label="Mất kết nối" value={summary.offline} icon={<LineIcon d={ICON.signalOff} />} />
           </section>
 
           <section className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-            <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
+            <div className={`h-fit p-4 sm:p-5 ${CARD}`}>
               {data.gateways.length === 0 ? (
                 <Empty text="Chưa có thiết bị Gateway nào kết nối lên hệ thống." />
               ) : (
@@ -321,61 +318,51 @@ export function GatewayConsole() {
                         key={device.gatewayId}
                         type="button"
                         onClick={() => chooseGateway(device)}
-                        className={`w-full rounded-card border p-4 text-left transition-colors ${
-                          active
-                            ? "border-brand bg-brand-soft/40 shadow-xs"
-                            : "border-line bg-surface hover:border-line-strong"
+                        className={`w-full rounded-xl border p-4 text-left transition-colors ${
+                          active ? "border-brand bg-ok-soft/60" : "border-line bg-surface hover:border-brand/40"
                         }`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5">
-                            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-xs font-bold text-surface">
-                              GW
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              aria-hidden
+                              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                                online ? "bg-ok-soft text-ok" : "bg-caution-soft text-caution"
+                              }`}
+                            >
+                              <LineIcon d={ICON.router} />
                             </span>
                             <div>
-                              <p className="text-sm font-bold text-ink">
+                              <p className="text-[15px] font-semibold text-ink">
                                 Gateway #{device.gatewayId}
                               </p>
-                              <p className="text-xs text-muted">
+                              <p className="text-[13px] text-ink-2">
                                 Cập nhật gần nhất: {formatStamp(device.lastSeenAt) ?? "Chưa xác định"}
                               </p>
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
                             <InternetBadge internet={device.internet} />
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                online
-                                  ? "bg-brand-soft text-brand"
-                                  : "bg-subtle text-ink-2"
-                              }`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  online ? "bg-emerald-500" : "bg-slate-400"
-                                }`}
-                              />
-                              {online ? "Trực tuyến" : "Ngoại tuyến"}
-                            </span>
+                            <StatusPill tone={online ? "ok" : "bad"}>{online ? "Trực tuyến" : "Ngoại tuyến"}</StatusPill>
                           </div>
                         </div>
 
                         {device.meters && device.meters.length > 0 ? (
-                          <div className="mt-4 border-t border-line pt-3 text-xs">
-                            <p className="mb-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
+                          <div className="mt-4 border-t border-line pt-3">
+                            <p className="mb-2 text-[13px] font-medium text-ink-2">
                               Đồng hồ đang đọc ({device.meters.length})
                             </p>
                             <ul className="space-y-1.5">
                               {device.meters.map((meter) => (
                                 <li
                                   key={`${meter.meterModel}-${meter.meterId}`}
-                                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-lg bg-canvas px-2.5 py-1.5"
+                                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-control border border-line/70 bg-canvas px-3 py-2"
                                 >
-                                  <span className="min-w-0 font-medium text-ink">
+                                  <span className="min-w-0 text-[13px] font-medium text-ink">
                                     {meter.meterModelName || meter.meterModel} (SN: {meter.meterId})
                                   </span>
-                                  <span className="flex items-center gap-2 text-xs text-muted">
-                                    <span className="rounded bg-surface px-1.5 py-0.5 font-semibold text-ink-2 ring-1 ring-line">
+                                  <span className="flex items-center gap-2 text-[13px] text-ink-2 tabular-nums">
+                                    <span className="rounded-full bg-info-soft px-2 py-0.5 text-xs font-medium text-info">
                                       {meter.meterTypeName || meterTypeText(meter.meterType)}
                                     </span>
                                     {formatStamp(meter.lastAt) ?? ""}
@@ -386,7 +373,7 @@ export function GatewayConsole() {
                           </div>
                         ) : null}
 
-                        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-line pt-3 text-xs sm:grid-cols-3">
+                        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line pt-3 sm:grid-cols-3">
                           {device.meters && device.meters.length > 0 ? null : (
                             <>
                               <Field
@@ -432,60 +419,65 @@ export function GatewayConsole() {
               )}
             </div>
 
-            <div className="rounded-card border border-line bg-surface p-5 shadow-sm">
-              <h2 className="text-sm font-bold text-ink">Cấu hình từ xa cho Gateway</h2>
+            <div className={`h-fit p-4 sm:p-6 ${CARD}`}>
+              <CardTitle tone="info">Cấu hình từ xa cho Gateway</CardTitle>
 
-              <div className="mt-4 grid gap-3.5">
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <TextField label="Mã Gateway (GID)" value={draftId} onChange={setDraftId} placeholder="VD: 1" />
-                <TextField
-                  label="Tên mạng Wifi (SSID)"
-                  value={wifi}
-                  onChange={setWifi}
-                  placeholder="Để trống nếu giữ nguyên Wifi hiện tại trên mạch"
-                />
-                <label className="text-xs font-medium text-ink-2">
-                  Mật khẩu Wifi
-                  <input
-                    type={showPass ? "text" : "password"}
-                    value={passWifi}
-                    onChange={(event) => setPassWifi(event.target.value)}
-                    placeholder="Nhập mật khẩu Wifi mới (nếu đổi)"
-                    className="mt-1 block h-10 w-full rounded-xl border border-line px-3 text-xs outline-none focus:border-brand"
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-xs text-muted">
-                  <input
-                    type="checkbox"
-                    checked={showPass}
-                    onChange={(event) => setShowPass(event.target.checked)}
-                  />
-                  Hiện mật khẩu Wifi
-                </label>
                 <TextField
                   label="Chu kỳ gửi dữ liệu (giây)"
                   value={timeUpdate}
                   onChange={setTimeUpdate}
                   placeholder="Mặc định 30 giây"
                 />
+                <TextField
+                  className="sm:col-span-2"
+                  label="Tên mạng Wifi (SSID)"
+                  value={wifi}
+                  onChange={setWifi}
+                  placeholder="Để trống nếu giữ nguyên Wifi hiện tại trên mạch"
+                />
+                <div className="sm:col-span-2">
+                  <label className="block">
+                    <span className={FIELD_LABEL}>Mật khẩu Wifi</span>
+                    <input
+                      type={showPass ? "text" : "password"}
+                      value={passWifi}
+                      onChange={(event) => setPassWifi(event.target.value)}
+                      placeholder="Nhập mật khẩu Wifi mới (nếu đổi)"
+                      className="input"
+                    />
+                  </label>
+                  <label className="mt-2.5 flex w-fit cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+                    <input
+                      type="checkbox"
+                      checked={showPass}
+                      onChange={(event) => setShowPass(event.target.checked)}
+                      className="check-box"
+                    />
+                    Hiện mật khẩu Wifi
+                  </label>
+                </div>
 
-                <details className="rounded-xl border border-line bg-canvas/80 p-3">
-                  <summary className="cursor-pointer text-xs font-semibold text-ink-2">
+                <details className="rounded-xl border border-line bg-subtle px-4 py-3 sm:col-span-2">
+                  <summary className="cursor-pointer text-sm font-medium text-ink">
                     Cấu hình bảo mật nâng cao (Chữ ký HMAC)
                   </summary>
                   <div className="mt-3">
-                    <label className="block text-xs font-medium text-ink-2">
-                      Khóa bí mật (secretKey)
+                    <label className="block">
+                      <span className={FIELD_LABEL}>Khóa bí mật (secretKey)</span>
                       <input
                         type={showHmac ? "text" : "password"}
                         value={hmacSecret}
                         onChange={(event) => setHmacSecret(event.target.value)}
                         placeholder="Để trống = tắt kiểm tra HMAC"
-                        className="mt-1 block h-10 w-full rounded-xl border border-line bg-surface px-3 font-mono text-xs outline-none focus:border-brand"
+                        className="input"
                       />
                     </label>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <label className="flex items-center gap-2 text-xs text-muted">
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
                         <input
+                          className="check-box"
                           type="checkbox"
                           checked={showHmac}
                           onChange={(event) => setShowHmac(event.target.checked)}
@@ -495,40 +487,33 @@ export function GatewayConsole() {
                       <button
                         type="button"
                         onClick={() => setHmacSecret(generateClientSecret())}
-                        className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 hover:bg-canvas"
+                        className={`${BTN_WHITE} h-9! px-3! text-[13px]!`}
                       >
                         Tạo khóa mới
                       </button>
                       <button
                         type="button"
                         onClick={() => setHmacSecret("")}
-                        className="h-8 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-muted hover:bg-canvas"
+                        className={`${BTN_WHITE} h-9! px-3! text-[13px]!`}
                       >
                         Xóa khóa
                       </button>
                       {selected?.hmacEnabled ? (
-                        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand">
-                          Đang bật HMAC
-                        </span>
+                        <StatusPill tone="ok">Đang bật HMAC</StatusPill>
                       ) : (
-                        <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold text-muted">
-                          Đang tắt HMAC
-                        </span>
+                        <StatusPill tone="muted">Đang tắt HMAC</StatusPill>
                       )}
                     </div>
                   </div>
                 </details>
 
-                <button
-                  type="button"
-                  onClick={() => void saveConfig()}
-                  disabled={savingConfig}
-                  className="mt-1 h-10 rounded-xl bg-brand text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-60 transition-colors"
-                >
-                  {savingConfig ? "Đang lưu..." : "Lưu cấu hình Gateway"}
-                </button>
-                {configMessage && <p className="text-xs font-medium text-brand">{configMessage}</p>}
-                {configError && <p className="text-xs font-medium text-rose-700">{configError}</p>}
+                <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 sm:col-span-2">
+                  {configMessage && <p className="min-w-0 flex-1 text-[13px] font-medium text-brand">{configMessage}</p>}
+                  {configError && <p className="min-w-0 flex-1 text-[13px] font-medium text-bad">{configError}</p>}
+                  <button type="button" onClick={() => void saveConfig()} disabled={savingConfig} className={`${BTN_PRIMARY} max-sm:w-full`}>
+                    {savingConfig ? "Đang lưu..." : "Lưu cấu hình Gateway"}
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -595,37 +580,37 @@ function RejectPanel({
   }
 
   return (
-    <section className="mt-6 rounded-card border border-line bg-surface p-5 shadow-sm" data-reject-panel>
+    <section className={`mt-6 p-4 sm:p-6 ${CARD}`} data-reject-panel>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-ink">Vùng bản tin lỗi</h2>
-        <span className="text-xs font-semibold text-ink-2" data-reject-usage>
+        <CardTitle tone="caution">Vùng bản tin lỗi</CardTitle>
+        <span className="text-sm font-semibold text-ink tabular-nums" data-reject-usage>
           {formatMb(info.usedBytes)} / {capMb} MB · {info.count.toLocaleString("vi-VN")} bản tin
         </span>
       </div>
-      <p className="mt-1 text-xs text-muted">
+      <p className="mt-2 max-w-[95ch] text-[13px] leading-5 text-ink-2">
         Bản tin không được lưu số liệu (sai CRC, sai hoặc thiếu MAC, sai định dạng, trùng, đồng hồ chưa khai báo…) nằm
         riêng ở đây, không chung với bản tin hợp lệ. Đầy giới hạn thì tự xoá dần bản cũ nhất.
         {info.oldestAt ? ` Bản cũ nhất: ${formatStamp(info.oldestAt)}.` : ""}
       </p>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-subtle">
+      <div className="mt-4 h-3 overflow-hidden rounded-full bg-meter-track">
         <div
-          className={`h-full rounded-full ${pct > 90 ? "bg-amber-500" : "bg-emerald-500"}`}
+          className={`h-full rounded-full ${pct > 90 ? "bg-caution-bar" : "bg-brand"}`}
           style={{ width: `${pct}%` }}
         />
       </div>
       {groups.length ? (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-4 flex flex-wrap gap-2">
           {groups.map(([key, n]) => (
-            <span key={key} className="rounded-full bg-subtle px-2.5 py-0.5 text-xs text-ink-2">
+            <span key={key} className="rounded-full bg-subtle px-3 py-1 text-[13px] text-ink-2">
               {DISPOSITION_LABEL[key]?.replace(/^Bỏ qua: /, "") ?? key}: <b>{n.toLocaleString("vi-VN")}</b>
             </span>
           ))}
         </div>
       ) : null}
 
-      <div className="mt-4 flex flex-wrap items-end gap-2">
-        <label className="text-xs font-medium text-ink-2">
-          Giới hạn dung lượng (MB)
+      <div className="mt-5 flex flex-wrap items-end gap-3">
+        <label className="block">
+          <span className={FIELD_LABEL}>Giới hạn dung lượng (MB)</span>
           <input
             type="number"
             min={100}
@@ -641,18 +626,14 @@ function RejectPanel({
             }}
             onBlur={() => setCapOver(false)}
             aria-invalid={capOver || (cap !== "" && Number(cap) < CAP_MIN_MB)}
-            className={`mt-1 block h-10 w-32 rounded-xl border px-3 text-xs outline-none ${
-              capOver || (cap !== "" && Number(cap) < CAP_MIN_MB)
-                ? "border-rose-400 focus:border-rose-500"
-                : "border-line focus:border-brand"
-            }`}
+            className={`input max-w-40 ${capOver || (cap !== "" && Number(cap) < CAP_MIN_MB) ? "border-bad!" : ""}`}
           />
         </label>
         <button
           type="button"
           disabled={saving || cap === "" || Number(cap) === capMb || Number(cap) < CAP_MIN_MB}
           onClick={() => void run({ action: "reject-cap", mb: Number(cap) }, "Đã lưu giới hạn vùng bản tin lỗi")}
-          className="h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+          className={BTN_PRIMARY}
         >
           Lưu giới hạn
         </button>
@@ -660,34 +641,35 @@ function RejectPanel({
           type="button"
           disabled={saving || info.count === 0}
           onClick={() => setConfirmClear(true)}
-          className="h-10 rounded-xl border border-rose-200 bg-surface px-4 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50"
+          className={BTN_DANGER}
         >
           Xoá toàn bộ
         </button>
         {capOver ? (
-          <span role="alert" className="text-xs font-semibold text-rose-600">
+          <span role="alert" className="pb-2.5 text-[13px] font-medium text-bad">
             Vượt mức tối đa: chỉ được nhập tối đa {CAP_MAX_MB} MB (5 GB), đã đưa về {CAP_MAX_MB}.
           </span>
         ) : cap !== "" && Number(cap) < CAP_MIN_MB ? (
-          <span role="alert" className="text-xs font-semibold text-rose-600">
+          <span role="alert" className="pb-2.5 text-[13px] font-medium text-bad">
             Tối thiểu {CAP_MIN_MB} MB, chưa lưu được.
           </span>
         ) : (
-          <span className="text-xs text-muted">Từ {CAP_MIN_MB} đến {CAP_MAX_MB} MB (tối đa 5 GB).</span>
+          <span className="pb-2.5 text-[13px] text-ink-2">Từ {CAP_MIN_MB} đến {CAP_MAX_MB} MB (tối đa 5 GB).</span>
         )}
       </div>
 
       {info.latest.length ? (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-xs">
-            <thead className="text-xs uppercase tracking-wider text-muted">
+        <>
+        <div className="mt-5 overflow-x-auto rounded-xl border border-line">
+          <table className="w-full min-w-[760px] text-left text-sm">
+            <thead className={TABLE_HEAD}>
               <tr>
-                <th className="py-2 pr-3">Thời gian</th>
-                <th className="py-2 pr-3">Gateway</th>
-                <th className="py-2 pr-3">Serial</th>
-                <th className="py-2 pr-3">Lý do</th>
-                <th className="py-2 pr-3">IP gửi</th>
-                <th className="py-2" />
+                <th className="px-4 py-3">Thời gian</th>
+                <th className="px-4 py-3">Gateway</th>
+                <th className="px-4 py-3">Serial</th>
+                <th className="px-4 py-3">Lý do</th>
+                <th className="px-4 py-3">IP gửi</th>
+                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -696,6 +678,7 @@ function RejectPanel({
               ))}
             </tbody>
           </table>
+        </div>
           <Pagination
             page={info.page}
             total={info.viewable}
@@ -704,9 +687,9 @@ function RejectPanel({
             onSize={onSize}
             unit="bản tin lỗi"
             note={info.count > REJECT_VIEW_LIMIT ? `chỉ xem được ${REJECT_VIEW_LIMIT.toLocaleString("vi-VN")} bản mới nhất` : undefined}
-            className="mt-3 border-t border-line pt-3"
+            className="mt-4"
           />
-        </div>
+        </>
       ) : (
         <Empty text="Chưa có bản tin lỗi nào." />
       )}
@@ -729,25 +712,25 @@ function RejectPanel({
 function RejectRow({ row, open, onToggle }: { row: RejectView; open: boolean; onToggle: () => void }) {
   return (
     <>
-      <tr className="align-top">
-        <td className="whitespace-nowrap py-2 pr-3 text-ink-2">{formatStamp(row.receivedAt) ?? row.receivedAt}</td>
-        <td className="py-2 pr-3 font-medium text-ink">{row.gatewayId ?? "—"}</td>
-        <td className="py-2 pr-3 text-ink-2">{row.meterId ?? "—"}</td>
-        <td className="py-2 pr-3 text-ink-2">
-          <span className="mr-1 rounded bg-rose-50 px-1.5 py-0.5 text-xs font-semibold text-rose-700">{row.disposition}</span>
+      <tr className="transition-colors hover:bg-subtle/60">
+        <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">{formatStamp(row.receivedAt) ?? row.receivedAt}</td>
+        <td className="px-4 py-3 font-medium text-ink">{row.gatewayId ?? "—"}</td>
+        <td className="px-4 py-3 text-ink-2">{row.meterId ?? "—"}</td>
+        <td className="px-4 py-3 text-ink-2">
+          <span className="mr-2 rounded-full bg-bad-soft px-2.5 py-1 text-xs font-medium text-bad">{row.disposition}</span>
           {row.reason}
         </td>
-        <td className="py-2 pr-3 text-muted">{row.sourceIp ?? "—"}</td>
-        <td className="py-2 text-right">
-          <button type="button" onClick={onToggle} className="text-xs font-semibold text-brand hover:underline">
+        <td className="px-4 py-3 text-muted">{row.sourceIp ?? "—"}</td>
+        <td className="px-4 py-3 text-right whitespace-nowrap">
+          <button type="button" onClick={onToggle} className="text-[13px] font-medium text-brand hover:underline">
             {open ? "Ẩn" : "Bản tin"}
           </button>
         </td>
       </tr>
       {open ? (
         <tr>
-          <td colSpan={6} className="pb-3">
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-canvas p-2 font-mono text-xs text-ink-2">
+          <td colSpan={6} className="px-4 pb-3">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-subtle p-3 font-mono text-xs text-ink-2">
               {row.rawText || "(trống)"}
               {row.rawLength > row.rawText.length ? `\n… (đã cắt, bản gốc ${row.rawLength} ký tự)` : ""}
             </pre>
@@ -790,44 +773,44 @@ function MacPanel({ info, onSaved }: { info: MacInfo; onSaved: () => void }) {
     }
   }
 
-  const status =
+  const status: { text: string; tone: PillTone } =
     info.mode === "required"
-      ? { text: "Đang bắt buộc MAC", cls: "bg-brand-soft text-brand" }
+      ? { text: "Đang bắt buộc MAC", tone: "ok" }
       : info.mode === "verify"
-        ? { text: "Đang kiểm khi có MAC", cls: "bg-sky-50 text-sky-700" }
-        : { text: "Đang tắt", cls: "bg-subtle text-muted" };
+        ? { text: "Đang kiểm khi có MAC", tone: "info" }
+        : { text: "Đang tắt", tone: "muted" };
 
   return (
-    <section className="mt-6 rounded-card border border-line bg-surface p-5 shadow-sm" data-mac-panel>
+    <section className={`mt-6 p-4 sm:p-6 ${CARD}`} data-mac-panel>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-ink">Xác thực bản tin (MAC)</h2>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${status.cls}`} data-mac-status={info.mode}>
-          {status.text}
+        <CardTitle>Xác thực bản tin (MAC)</CardTitle>
+        <span data-mac-status={info.mode}>
+          <StatusPill tone={status.tone}>{status.text}</StatusPill>
         </span>
       </div>
-      <p className="mt-1 text-xs text-muted">
+      <p className="mt-2 max-w-[95ch] text-[13px] leading-5 text-ink-2">
         Firmware mới gửi thêm trường MAC = HMAC-SHA256(khoá, toàn bộ JSON đã có CRC), lấy 32 ký tự hex đầu. Khoá dùng
         chung cho mọi gateway, phải giống khoá trong firmware. Bản tin không hợp lệ vẫn ghi vào nhật ký để tra lỗi nhưng
         không lưu số liệu.
       </p>
       {!canEdit ? (
-        <p className="mt-3 text-xs text-muted">Bạn không có quyền xem hoặc đổi khoá MAC.</p>
+        <p className="mt-3 text-sm text-ink-2">Bạn không có quyền xem hoặc đổi khoá MAC.</p>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="mt-5 grid gap-5 lg:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-ink-2">
-              Khoá mạng (NETWORK_SECRET_KEY)
+            <label className="block">
+              <span className={FIELD_LABEL}>Khoá mạng (NETWORK_SECRET_KEY)</span>
               <input
                 type={showKey ? "text" : "password"}
                 value={key}
                 onChange={(event) => setKey(event.target.value)}
                 placeholder="Nhập đúng khoá đã nạp trong firmware"
                 autoComplete="off"
-                className="mt-1 block h-10 w-full rounded-xl border border-line bg-surface px-3 font-mono text-xs outline-none focus:border-brand"
+                className="input"
               />
             </label>
-            <label className="mt-2 flex items-center gap-2 text-xs text-muted">
-              <input type="checkbox" checked={showKey} onChange={(event) => setShowKey(event.target.checked)} />
+            <label className="mt-2.5 flex w-fit cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+              <input className="check-box" type="checkbox" checked={showKey} onChange={(event) => setShowKey(event.target.checked)} />
               Hiện khoá
             </label>
           </div>
@@ -835,8 +818,8 @@ function MacPanel({ info, onSaved }: { info: MacInfo; onSaved: () => void }) {
             {MAC_MODES.map((item) => (
               <label
                 key={item.id}
-                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
-                  mode === item.id ? "border-brand bg-brand-soft/50" : "border-line hover:bg-canvas"
+                className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-[13px] leading-5 transition-colors ${
+                  mode === item.id ? "border-brand bg-ok-soft/60" : "border-line hover:border-brand/40"
                 }`}
               >
                 <input
@@ -845,25 +828,25 @@ function MacPanel({ info, onSaved }: { info: MacInfo; onSaved: () => void }) {
                   value={item.id}
                   checked={mode === item.id}
                   onChange={() => setMode(item.id)}
-                  className="mt-0.5"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
                 />
                 <span>
-                  <span className="block font-semibold text-ink">{item.label}</span>
-                  <span className="text-muted">{item.hint}</span>
+                  <span className="block text-sm font-semibold text-ink">{item.label}</span>
+                  <span className="text-ink-2">{item.hint}</span>
                 </span>
               </label>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-3 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4 lg:col-span-2">
             <button
               type="button"
               onClick={() => void save()}
               disabled={saving || !dirty}
-              className="h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+              className={BTN_PRIMARY}
             >
               {saving ? "Đang lưu..." : "Lưu cấu hình MAC"}
             </button>
-            {error ? <p className="text-xs font-medium text-rose-700">{error}</p> : null}
+            {error ? <p className="text-[13px] font-medium text-bad">{error}</p> : null}
           </div>
         </div>
       )}
@@ -874,8 +857,8 @@ function MacPanel({ info, onSaved }: { info: MacInfo; onSaved: () => void }) {
 function Field({ label, value, className = "" }: { label: string; value: string | null | undefined; className?: string }) {
   return (
     <div className={`min-w-0 ${className}`}>
-      <dt className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</dt>
-      <dd className="mt-0.5 break-all text-xs font-medium text-ink">
+      <dt className="text-xs text-ink-2">{label}</dt>
+      <dd className="mt-0.5 text-sm font-medium break-words text-ink">
         {value == null || value === "" ? "—" : value}
       </dd>
     </div>
@@ -887,61 +870,38 @@ function TextField({
   value,
   onChange,
   placeholder,
+  className = "",
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  className?: string;
 }) {
   return (
-    <label className="text-xs font-medium text-ink-2">
-      {label}
+    <label className={`block min-w-0 ${className}`}>
+      <span className={FIELD_LABEL}>{label}</span>
       <input
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="mt-1 block h-10 w-full rounded-xl border border-line px-3 text-xs text-ink outline-none focus:border-brand"
+        className="input"
       />
     </label>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  hint,
-  valueClass = "text-ink",
-}: {
-  label: string;
-  value: number;
-  hint?: string;
-  valueClass?: string;
-}) {
-  return (
-    <div className="rounded-card border border-line bg-surface px-5 py-4 shadow-sm">
-      <p className="text-xs font-bold tracking-wider uppercase text-muted">{label}</p>
-      <p className={`mt-1.5 text-2xl font-bold tracking-tight ${valueClass}`}>{value}</p>
-      {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
-    </div>
-  );
-}
-
 function InternetBadge({ internet }: { internet: string | null }) {
   const label = internet ? INTERNET_LABEL[internet] ?? internet : "Chưa rõ";
-  const wifi = internet === "W";
   return (
-    <span
-      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-        wifi ? "bg-sky-100 text-sky-800" : internet === "S" ? "bg-violet-100 text-violet-800" : "bg-subtle text-muted"
-      }`}
-    >
+    <StatusPill dot={false} tone={internet === "W" ? "info" : internet === "S" ? "violet" : "muted"}>
       {label}
-    </span>
+    </StatusPill>
   );
 }
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-muted">{text}</p>;
+  return <p className="rounded-xl border border-dashed border-line px-3 py-8 text-center text-sm text-ink-2">{text}</p>;
 }
 
 function meterTypeText(value: string | null) {

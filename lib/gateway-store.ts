@@ -1,5 +1,5 @@
 import "server-only";
-import { alarmCodeName, alarmTimeToStored, alarmTypeName } from "@/lib/alarm-codes";
+import { alarmCodeName, alarmTimeOr, alarmTimeToStored, alarmTypeName } from "@/lib/alarm-codes";
 import { getAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { alertDelayOfMeter, exceededLongEnough } from "@/lib/server-alert-delay";
@@ -2035,9 +2035,10 @@ async function insertAcceptedAlarms(
   receivedAt: string,
   rules: AlarmRules,
 ) {
+  const readingAt = alarmTimeOr(packet.readingTime, receivedAt);
   if (rules.codes) {
     const alarmConfig = rules.codes;
-    const occurredAt = alarmTimeToStored(packet.dateTimeAlarm) ?? alarmTimeToStored(packet.readingTime);
+    const occurredAt = alarmTimeOr(packet.dateTimeAlarm, readingAt);
     // Cùng đồng hồ + loại + mã + thời điểm cảnh báo = một cảnh báo (firmware lặp lại trong các bản tin sau).
     const alarmKey = packet.dateTimeAlarm
       ? [packet.gatewayId, packet.meterId, packet.alarmType ?? "", packet.idAlarm ?? "", packet.dateTimeAlarm].join("|").slice(0, 191)
@@ -2073,7 +2074,7 @@ async function insertAcceptedAlarms(
         packet.gatewayId,
         packet.meterModel,
         packet.meterId,
-        packet.readingTime,
+        readingAt,
         below ? "Thấp hơn Min" : "Cao hơn Max",
         name,
         value,
@@ -2165,7 +2166,7 @@ function mapAlarm(row: RowDataPacket): GatewayAlarmView {
     gatewayId: String(row.gateway_id),
     meterModel: textOrNull(row.meter_model),
     meterId: textOrNull(row.meter_id),
-    occurredAt: textOrNull(row.occurred_at),
+    occurredAt: alarmTimeToStored(textOrNull(row.occurred_at)),
     alarmCode: row.alarm_code == null ? null : Number(row.alarm_code),
     alarmName: textOrNull(row.alarm_name),
     alarmValue: row.alarm_value == null ? null : Number(row.alarm_value),

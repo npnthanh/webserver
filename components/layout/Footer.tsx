@@ -14,7 +14,7 @@ export function Footer() {
     { label: site.email, href: site.email ? `mailto:${site.email}` : "" },
   ].filter((item) => item.label && item.href);
   return (
-    <footer className="flex flex-col sm:flex-row shrink-0 items-center justify-between gap-2 py-3 sm:py-0 sm:min-h-12 border-t border-line bg-surface px-4 sm:px-6 lg:px-8 text-xs text-muted text-center sm:text-left">
+    <footer className="flex flex-col sm:flex-row shrink-0 items-center justify-between gap-2 py-3 sm:py-0 sm:min-h-12 border-t border-line px-4 sm:px-6 text-xs text-muted text-center sm:text-left">
       <p>{copyrightText(site, vietnamNow().year)}</p>
       {links.length ? (
         <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs">

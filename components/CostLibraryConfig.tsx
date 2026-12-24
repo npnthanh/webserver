@@ -1,10 +1,13 @@
 "use client";
 
+import { BTN_DASHED, CARD, pickItem } from "@/components/ui/surfaces";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CostPanel, tariffInputs, type Slot, type TouPriceInputs } from "@/components/client/ClientConfig";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormModal, modalButton } from "@/components/ui/FormModal";
+import { TypeTabs } from "@/components/ui/TypeTabs";
+import { utilityIcon } from "@/components/AlertConfig";
 import { loadCostTemplates, saveCostTemplates, type CostTemplate } from "@/lib/cost-library";
 import { DEFAULT_VOLTAGE_LEVEL, evnTouSlots, type VoltageLevelId } from "@/lib/industrial-electricity";
 import { DEFAULT_SLOT_GROUPS } from "@/lib/price-tiers";
@@ -213,7 +216,7 @@ export function CostLibraryConfig() {
       {message ? (
         <p
           className={`rounded-xl border px-4 py-2.5 text-sm font-medium ${
-            message.kind === "ok" ? "border-brand/30 bg-brand-soft text-brand" : "border-rose-200 bg-rose-50 text-rose-700"
+            message.kind === "ok" ? "border-brand/30 bg-brand-soft text-brand" : "border-bad/30 bg-bad-soft text-bad"
           }`}
         >
           {message.text}
@@ -221,45 +224,25 @@ export function CostLibraryConfig() {
       ) : null}
 
       {error ? (
-        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
+        <p className="rounded-xl border border-bad/30 bg-bad-soft px-4 py-3 text-sm text-bad">{error}</p>
       ) : types === null ? (
         <p className="text-sm text-muted">Đang tải…</p>
       ) : types.length === 0 ? (
         <p className="text-sm text-muted">Chưa có loại điểm đo nào. Thêm tại Cấu hình → Cấu hình loại đồng hồ (MT).</p>
       ) : (
         <>
-          <section className="rounded-card border border-line bg-canvas/70 p-3">
-            <div className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.16em] text-muted">Loại điểm đo</div>
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Loại điểm đo">
-              {types.map((type) => {
-                const count = templates.filter((item) => item.meterType === type).length;
-                const selected = type === activeType;
-                return (
-                  <button
-                    key={type}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => selectType(type)}
-                    className={`inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-bold transition-all ${
-                      selected
-                        ? "border-brand bg-surface text-brand shadow-sm ring-1 ring-brand/20"
-                        : "border-line bg-surface text-ink-2 hover:border-brand/40 hover:text-brand"
-                    }`}
-                  >
-                    {type}
-                    <span className="rounded-md bg-subtle px-1.5 text-xs font-semibold text-muted">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          <TypeTabs
+            label="Loại điểm đo"
+            types={types}
+            active={activeType}
+            onSelect={selectType}
+            iconOf={utilityIcon}
+            countOf={(type) => templates.filter((item) => item.meterType === type).length}
+          />
 
-          <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-            <aside className="h-fit space-y-2 rounded-card border border-line bg-surface p-3">
-              <span className="block px-1 pb-1 text-xs font-bold uppercase tracking-wider text-muted">
-                Mẫu · {activeType}
-              </span>
+          <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)]">
+            <aside className={`h-fit space-y-2.5 p-4 ${CARD}`}>
+              <h2 className="px-1 pb-1 text-[17px] font-semibold text-ink">Mẫu · {activeType}</h2>
               {typeTemplates.length === 0 ? (
                 <p className="px-1 py-4 text-sm text-muted">Chưa có mẫu nào cho loại này.</p>
               ) : (
@@ -268,14 +251,10 @@ export function CostLibraryConfig() {
                     key={item.id}
                     type="button"
                     onClick={() => guard(() => open(item))}
-                    className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                      draft?.id === item.id
-                        ? "border-brand bg-brand-soft font-semibold text-brand"
-                        : "border-line text-ink-2 hover:bg-canvas"
-                    }`}
+                    className={pickItem(draft?.id === item.id)}
                   >
                     {item.name}
-                    <span className="mt-0.5 block text-xs font-normal text-muted">
+                    <span className="mt-0.5 block text-[13px] font-normal text-ink-2">
                       {item.electricity
                         ? item.electricity.pricingMode === "tiered"
                           ? `Bậc thang ${item.electricity.tiers?.length ?? 0} bậc`
@@ -288,7 +267,7 @@ export function CostLibraryConfig() {
               <button
                 type="button"
                 onClick={() => guard(() => setNameForm({ name: "", base: null, error: "" }))}
-                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
+                className={`${BTN_DASHED} disabled:opacity-50`}
               >
                 <span className="text-brand">+</span> Thêm mẫu
               </button>
@@ -296,9 +275,9 @@ export function CostLibraryConfig() {
 
             {draft ? (
               <div className="min-w-0 space-y-4">
-                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line bg-surface/95 p-4 shadow-sm backdrop-blur sm:p-5">
+                <section className="sticky top-2 z-20 flex flex-wrap items-end justify-between gap-3 rounded-card border border-line/70 bg-surface/95 p-4 shadow-card backdrop-blur sm:p-5">
                   <label className="block w-full min-w-0 flex-1 sm:w-auto sm:min-w-[260px]">
-                    <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CHI PHÍ</span>
+                    <span className="mb-1.5 block text-sm font-medium text-ink">Tên mẫu chi phí</span>
                     <input
                       className="input"
                       value={draft.name}
@@ -312,14 +291,14 @@ export function CostLibraryConfig() {
                         <button
                           type="button"
                           onClick={() => guard(() => setNameForm({ name: `${draft.name} (bản sao)`, base: draft, error: "" }))}
-                          className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas"
+                          className="h-10 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-subtle shadow-xs transition-colors"
                         >
                           Nhân bản
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(true)}
-                          className="h-10 rounded-lg border border-rose-200 bg-surface px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                          className="h-10 rounded-control border border-bad/30 bg-surface px-3 text-sm font-semibold text-bad hover:bg-bad-soft"
                         >
                           Xoá mẫu
                         </button>
@@ -328,7 +307,7 @@ export function CostLibraryConfig() {
                             type="button"
                             onClick={discard}
                             disabled={saving}
-                            className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50"
+                            className="h-10 rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink hover:bg-subtle disabled:opacity-50 shadow-xs transition-colors"
                           >
                             Huỷ thay đổi
                           </button>
@@ -337,7 +316,7 @@ export function CostLibraryConfig() {
                           type="button"
                           onClick={() => void saveDraft()}
                           disabled={saving || !dirty}
-                          className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                          className="h-10 rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 shadow-xs transition-colors"
                         >
                           {saving ? "Đang lưu..." : "Lưu thay đổi"}
                         </button>
@@ -346,7 +325,7 @@ export function CostLibraryConfig() {
                       <button
                         type="button"
                         onClick={() => void create()}
-                        className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
+                        className="h-10 rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover shadow-xs transition-colors"
                       >
                         Tạo mẫu
                       </button>
@@ -355,13 +334,13 @@ export function CostLibraryConfig() {
                   {!draft.id ? (
                     <p className="w-full text-xs text-muted">Đặt tên rồi bấm Tạo mẫu để lưu vào thư viện.</p>
                   ) : dirty ? (
-                    <p className="w-full text-xs font-semibold text-amber-700">● Có thay đổi chưa lưu, bấm Lưu thay đổi.</p>
+                    <p className="w-full text-xs font-semibold text-caution">● Có thay đổi chưa lưu, bấm Lưu thay đổi.</p>
                   ) : savedAt ? (
                     <p className="w-full text-xs font-semibold text-brand">✓ Đã lưu lúc {savedAt}.</p>
                   ) : null}
                 </section>
 
-                <section className="rounded-card border border-line bg-surface p-4 sm:p-5">
+                <section className="rounded-card border border-line/70 bg-surface p-4 sm:p-5 shadow-card">
                   <CostPanel
                     libraryMode
                     utility={draft.meterType}
@@ -436,7 +415,7 @@ export function CostLibraryConfig() {
           }}
         >
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">TÊN MẪU CHI PHÍ</span>
+            <span className="mb-1.5 block text-sm font-medium text-ink">Tên mẫu chi phí</span>
             <input
               autoFocus
               className="input"
@@ -446,7 +425,7 @@ export function CostLibraryConfig() {
             />
           </label>
           {nameForm?.error ? (
-            <p className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{nameForm.error}</p>
+            <p className="mt-3 rounded-xl bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad">{nameForm.error}</p>
           ) : null}
         </form>
       </FormModal>

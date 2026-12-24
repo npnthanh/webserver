@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD } from "@/components/ui/surfaces";
 import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { Pagination, usePagination } from "@/components/ui/Pagination";
 import { useEffect, useMemo, useState } from "react";
@@ -21,8 +22,8 @@ import { hydrateRoles, roleDisplayName, type RoleDefinition } from "@/lib/roles"
 
 
 const ROLE_STYLE: Record<"Admin" | "other", string> = {
-  Admin: "bg-ink text-surface shadow-xs",
-  other: "bg-brand-soft text-brand border border-brand/30",
+  Admin: "bg-nav-admin-soft text-nav-admin",
+  other: "bg-ok-soft text-ok",
 };
 
 export function AccountList() {
@@ -88,7 +89,7 @@ export function AccountList() {
   return (
     <div className="font-sans">
       {deleteError ? (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+        <div className="mb-4 rounded-xl border border-bad/30 bg-bad-soft px-4 py-3 text-[13px] font-medium text-bad">
           {deleteError}
         </div>
       ) : null}
@@ -106,7 +107,7 @@ export function AccountList() {
             setPage(1);
           }}
           placeholder="Tìm kiếm tài khoản, email hoặc vai trò..."
-          className="h-10 w-full rounded-xl border border-line bg-surface pr-3 pl-9 text-xs text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-1 focus:ring-brand transition-all shadow-xs"
+          className="h-10 w-full rounded-control border border-line bg-surface pr-3 pl-9 text-sm text-ink outline-none placeholder:text-muted focus:border-brand"
         />
       </div>
         {canCreate ? (
@@ -122,11 +123,11 @@ export function AccountList() {
       </div>
 
       {/* Main Table */}
-      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
+      <section className="rounded-card border border-line/70 bg-surface overflow-hidden shadow-card">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-xs">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
+              <tr className={TABLE_HEAD}>
                 <th className="px-5 py-3">Tên người dùng</th>
                 <th className="px-5 py-3">Địa chỉ Email</th>
                 <th className="px-5 py-3">Vai trò phân cấp</th>
@@ -142,17 +143,17 @@ export function AccountList() {
                 return (
                 <tr
                   key={account.id}
-                  className="hover:bg-canvas/80 transition-colors"
+                  className="hover:bg-subtle/60 transition-colors"
                 >
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-subtle text-ink-2 font-semibold text-xs border border-line uppercase">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ok-soft text-xs font-semibold text-ok uppercase">
                         {account.username.slice(0, 2)}
                       </div>
                       <span className="font-semibold text-ink">{account.username}</span>
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-ink-2 font-mono text-xs">
+                  <td className="px-5 py-3.5 text-ink-2 tabular-nums">
                     {account.email}
                   </td>
                   <td className="px-5 py-3.5">
@@ -178,7 +179,7 @@ export function AccountList() {
                               key={pid}
                               className="inline-flex items-center gap-1 rounded-md border border-brand/30 bg-brand-soft/70 px-2 py-0.5 text-xs font-medium text-brand"
                             >
-                              <span className="font-mono font-semibold">{pid}</span>
+                              <span className="tabular-nums font-semibold">{pid}</span>
                               {proj ? <span className="text-brand">· {proj.customer || proj.name}</span> : null}
                             </span>
                           );
@@ -186,17 +187,17 @@ export function AccountList() {
                       </div>
                     )}
                   </td>
-                  <td className="px-5 py-3.5 text-muted font-mono text-xs">
+                  <td className="px-5 py-3.5 text-ink-2 tabular-nums">
                     {account.createdAt}
                   </td>
                   <td className="px-5 py-3.5 text-right">
                     {canEdit || canDelete ? (
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-2">
                         {canEdit ? (
                         <button
                           type="button"
                           onClick={() => setFormTarget({ id: account.id })}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
+                          className="flex items-center justify-center transition-colors h-9 w-9 rounded-control bg-info-soft text-info hover:bg-info/20"
                           title={`Sửa tài khoản ${account.username}`}
                         >
                           <EditIcon className="h-3.5 w-3.5" />
@@ -207,7 +208,7 @@ export function AccountList() {
                           type="button"
                           onClick={() => setAccountToDelete(account)}
                           disabled={!canManageAccountRole(session, account)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted disabled:hover:border-line"
+                          className="flex items-center justify-center transition-colors disabled:cursor-not-allowed disabled:opacity-40 h-9 w-9 rounded-control bg-bad-soft text-bad hover:bg-bad/20"
                           title={
                             canManageAccountRole(session, account)
                               ? `Xóa tài khoản ${account.username}`

@@ -13,8 +13,8 @@ import { formatCivilDate, vietnamNow } from "@/lib/vietnam-time";
 
 const KIND: Record<ChangeKind, { label: string; className: string }> = {
   new: { label: "Mới", className: "bg-brand-soft text-brand" },
-  improve: { label: "Cải tiến", className: "bg-sky-50 text-sky-700" },
-  fix: { label: "Sửa lỗi", className: "bg-amber-50 text-amber-700" },
+  improve: { label: "Cải tiến", className: "bg-info-soft text-info" },
+  fix: { label: "Sửa lỗi", className: "bg-caution-soft text-caution" },
 };
 /** Số bản hiện lúc đầu. */
 const FIRST = 5;
@@ -55,7 +55,7 @@ export function AboutPage() {
       {/* Cùng độ rộng các trang khác: thông tin bên trái, lịch sử cập nhật bên phải (màn hình rộng). */}
       <div className={`grid items-start gap-5 ${admin && history ? "xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]" : ""}`}>
 
-      <section className="rounded-card border border-line bg-surface p-5 shadow-sm">
+      <section className="rounded-card border border-line/70 bg-surface p-5 shadow-card">
         <div className="flex flex-wrap items-center gap-4">
           {logo ? (
             <img src={logo} alt={site.name} className="h-14 max-w-[160px] shrink-0 object-contain" />
@@ -65,10 +65,10 @@ export function AboutPage() {
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-lg leading-tight font-bold break-words text-ink">{site.name}</p>
+            <p className="text-lg leading-tight font-semibold break-words text-ink">{site.name}</p>
             {site.tagline ? <p className="text-sm text-muted">{site.tagline}</p> : null}
           </div>
-          <span className="rounded-full bg-ink px-3 py-1 text-sm font-semibold text-surface tabular-nums">v{APP_VERSION}</span>
+          <span className="rounded-full bg-ok-soft px-3 py-1 text-sm font-semibold text-ok tabular-nums">v{APP_VERSION}</span>
         </div>
         {site.description ? <p className="mt-4 text-sm leading-relaxed text-ink-2">{site.description}</p> : null}
         <dl className={`mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3 ${admin && history ? "xl:grid-cols-2" : ""}`}>
@@ -83,16 +83,16 @@ export function AboutPage() {
       </section>
 
       {admin && history ? (
-      <section className="rounded-card border border-line bg-surface p-5 shadow-sm">
-        <h2 className="mb-4 text-[15px] font-semibold text-ink">Lịch sử cập nhật</h2>
+      <section className="rounded-card border border-line/70 bg-surface p-5 shadow-card">
+        <h2 className="mb-4 text-[17px] leading-6 font-semibold text-ink">Lịch sử cập nhật</h2>
         <ol className="divide-y divide-line">
           {releases.map((release, index) => (
             <li key={release.version} className="grid gap-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[130px_minmax(0,1fr)]">
               <div>
-                <p className="flex items-center gap-2 text-sm font-bold text-ink tabular-nums">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink tabular-nums">
                   v{release.version}
                   {index === 0 ? (
-                    <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-white">Đang dùng</span>
+                    <span className="rounded-full bg-ok-soft px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ok">Đang dùng</span>
                   ) : null}
                 </p>
                 <p className="text-xs text-muted tabular-nums">{formatCivilDate(release.date)}</p>
@@ -101,7 +101,7 @@ export function AboutPage() {
                 {release.changes.map((change) => (
                   <li key={change.text} className="flex items-start gap-2 text-sm leading-relaxed text-ink-2">
                     <span
-                      className={`mt-0.5 w-16 shrink-0 rounded-md px-1.5 py-0.5 text-center text-xs leading-4 font-semibold ${KIND[change.kind].className}`}
+                      className={`mt-0.5 w-16 shrink-0 rounded-full px-1.5 py-0.5 text-center text-xs leading-4 font-semibold ${KIND[change.kind].className}`}
                     >
                       {KIND[change.kind].label}
                     </span>
@@ -116,7 +116,7 @@ export function AboutPage() {
           <button
             type="button"
             onClick={() => setAll((value) => !value)}
-            className="mt-4 h-9 rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-canvas"
+            className="mt-4 h-9 rounded-control border border-line px-3 text-[13px] font-medium text-ink hover:bg-subtle bg-surface shadow-xs"
           >
             {all ? "Thu gọn" : `Xem tất cả ${history.length} phiên bản`}
           </button>

@@ -155,7 +155,7 @@ export function AlarmCodeConfig() {
       {message ? (
         <p
           className={`rounded-lg border px-3 py-2 text-sm ${
-            message.ok ? "border-brand/30 bg-brand-soft text-brand" : "border-rose-200 bg-rose-50 text-rose-700"
+            message.ok ? "border-brand/30 bg-brand-soft text-brand" : "border-bad/30 bg-bad-soft text-bad"
           }`}
         >
           {message.text}
@@ -170,7 +170,7 @@ export function AlarmCodeConfig() {
             data-alarm-types
           >
             <table className="w-full min-w-[560px] text-left text-sm">
-              <thead className="bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
+              <thead className="text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
                 <tr>
                   <th className={`w-40 whitespace-nowrap ${th}`}>Mã (Alarm_T)</th>
                   <th className={th}>Tên hiển thị</th>
@@ -183,7 +183,7 @@ export function AlarmCodeConfig() {
                   <EmptyRow cols={4} text="Chưa có loại cảnh báo nào." />
                 ) : (
                   types.map((row) => (
-                    <tr key={row.key} data-alarm-type-row className="hover:bg-canvas/80">
+                    <tr key={row.key} data-alarm-type-row className="hover:bg-subtle/60">
                       <td className={td}>
                         <CodeBadge code={row.code} />
                       </td>
@@ -223,7 +223,7 @@ export function AlarmCodeConfig() {
             }
           >
             <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-canvas/60 text-xs font-semibold tracking-wider text-muted uppercase">
+              <thead className="text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
                 <tr>
                   <th className={`w-40 whitespace-nowrap ${th}`}>Mã (Alarm_C)</th>
                   <th className={th}>Tên cảnh báo</th>
@@ -237,7 +237,7 @@ export function AlarmCodeConfig() {
                   <EmptyRow cols={5} text="Chưa có mã cảnh báo nào." />
                 ) : (
                   codes.map((row) => (
-                    <tr key={row.key} data-alarm-code-row className="hover:bg-canvas/80">
+                    <tr key={row.key} data-alarm-code-row className="hover:bg-subtle/60">
                       <td className={td}>
                         <CodeBadge code={row.code} />
                       </td>
@@ -299,7 +299,7 @@ export function AlarmCodeConfig() {
               <Field label="Mã (Alarm_T)">
                 <input
                   autoFocus
-                  className="input font-mono"
+                  className="input tabular-nums"
                   inputMode="numeric"
                   value={editing.row.code}
                   onChange={(e) => setEditing({ ...editing, row: { ...editing.row, code: e.target.value } })}
@@ -334,7 +334,7 @@ export function AlarmCodeConfig() {
               <Field label="Mã (Alarm_C)">
                 <input
                   autoFocus
-                  className="input font-mono"
+                  className="input tabular-nums"
                   inputMode="numeric"
                   value={editing.row.code}
                   onChange={(e) => setEditing({ ...editing, row: { ...editing.row, code: e.target.value } })}
@@ -367,7 +367,7 @@ export function AlarmCodeConfig() {
             </>
           ) : null}
           {formError ? (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 sm:col-span-2">{formError}</p>
+            <p className="rounded-xl bg-bad-soft px-3 py-2 text-[13px] font-medium text-bad sm:col-span-2">{formError}</p>
           ) : null}
           <button type="submit" hidden aria-hidden />
         </form>
@@ -408,10 +408,10 @@ function Section({
   [data: `data-${string}`]: boolean | undefined;
 }) {
   return (
-    <section className="space-y-3 rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5" {...rest}>
+    <section className="space-y-3 rounded-card border border-line/70 bg-surface p-4 sm:p-5 shadow-card" {...rest}>
       <div className={`flex flex-wrap justify-between gap-3 ${hint ? "items-start" : "items-center"}`}>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+          <h2 className="text-[17px] leading-6 font-semibold text-ink">{title}</h2>
           {hint ? <p className="mt-0.5 max-w-3xl text-xs text-muted">{hint}</p> : null}
         </div>
         {action}
@@ -438,7 +438,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
     <div className={`block min-w-0 ${wide ? "sm:col-span-2" : ""}`}>
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       {children}
     </div>
   );
@@ -446,7 +446,7 @@ function Field({ label, wide, children }: { label: string; wide?: boolean; child
 
 function CodeBadge({ code }: { code: string }) {
   return (
-    <span className="inline-flex rounded-md bg-ink px-2 py-0.5 font-mono text-xs font-bold text-surface">{code}</span>
+    <span className="inline-flex min-w-8 justify-center rounded-lg bg-info-soft px-2.5 py-1 text-xs font-semibold text-info tabular-nums">{code}</span>
   );
 }
 
@@ -462,15 +462,15 @@ function EmptyRow({ cols, text }: { cols: number; text: string }) {
 
 function RowActions({ label, onEdit, onDelete }: { label: string; onEdit: () => void; onDelete: () => void }) {
   return (
-    <div className="flex justify-end gap-1">
+    <div className="flex justify-end gap-2">
       <button
         type="button"
         onClick={onEdit}
         title={`Sửa ${label}`}
         aria-label={`Sửa ${label}`}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:bg-canvas hover:text-ink"
+        className="flex items-center justify-center transition-colors h-9 w-9 rounded-control bg-info-soft text-info hover:bg-info/20"
       >
-        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
           <path d="m15 5 4 4" />
         </svg>
@@ -480,9 +480,9 @@ function RowActions({ label, onEdit, onDelete }: { label: string; onEdit: () => 
         onClick={onDelete}
         title={`Xóa ${label}`}
         aria-label={`Xóa ${label}`}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+        className="flex items-center justify-center transition-colors h-9 w-9 rounded-control bg-bad-soft text-bad hover:bg-bad/20"
       >
-        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
         </svg>
       </button>

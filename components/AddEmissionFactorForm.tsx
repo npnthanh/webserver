@@ -151,7 +151,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
       <div className={inModal ? "" : "max-w-[980px]"}>
 
       <form
-        className={inModal ? "" : "rounded-xl border border-line bg-surface p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:p-8"}
+        className={inModal ? "" : "rounded-card border border-line/70 bg-surface p-6 lg:p-8 shadow-card"}
         onSubmit={(e) => {
           e.preventDefault();
           handleSubmit();
@@ -159,14 +159,14 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
       >
         {inModal ? null : (
         <div className="mb-6">
-          <h2 className="text-[15px] font-semibold text-ink">
+          <h2 className="text-[17px] leading-6 font-semibold text-ink">
             {isEdit ? "Cập nhật hệ số phát thải" : "Thêm hệ số phát thải mới"}
           </h2>
         </div>
         )}
 
         <div className="space-y-4">
-          <Field label="TÊN HỆ SỐ PHÁT THẢI">
+          <Field label="Tên hệ số phát thải">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -175,7 +175,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
               required
             />
           </Field>
-          <Field label="TÀI LIỆU VIỆN DẪN (NGUỒN)">
+          <Field label="Tài liệu viện dẫn (nguồn)">
             <input
               value={source}
               onChange={(e) => setSource(e.target.value)}
@@ -196,7 +196,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
             <button
               type="button"
               onClick={addRow}
-              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand hover:bg-emerald-100 hover:border-brand/40 transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-brand/30 bg-brand-soft px-3.5 py-2 text-xs font-semibold text-brand hover:bg-brand/10 hover:border-brand/40 transition-colors shadow-xs"
             >
               <span className="text-sm font-bold leading-none">+</span>
               Thêm thành phần
@@ -204,11 +204,11 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
           </div>
 
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
-            <div className="hidden grid-cols-[1.3fr_1fr_1fr_48px] items-center gap-3 border-b border-line bg-canvas px-4 py-2.5 text-xs font-semibold tracking-wide text-muted uppercase sm:grid">
-              <span>THÀNH PHẦN (KHÍ)</span>
-              <span>GIÁ TRỊ</span>
-              <span>ĐƠN VỊ</span>
-              <span className="text-center">XÓA</span>
+            <div className="hidden grid-cols-[1.3fr_1fr_1fr_48px] items-center gap-3 border-b border-line px-4 py-2.5 text-xs sm:grid bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
+              <span>Thành phần (khí)</span>
+              <span>Giá trị</span>
+              <span>Đơn vị</span>
+              <span className="text-center">Xóa</span>
             </div>
 
             {rows.length === 0 ? (
@@ -229,10 +229,10 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
                 // Điện thoại: thẻ 2 hàng (tên khí + nút xoá / giá trị + đơn vị). Từ sm: một hàng 4 cột như bảng.
                 <div
                   key={row.id}
-                  className="grid grid-cols-[1fr_auto] items-center gap-2 border-b border-line px-3 py-3 last:border-0 transition-colors hover:bg-canvas/50 sm:grid-cols-[1.3fr_1fr_1fr_48px] sm:gap-3 sm:px-4"
+                  className="grid grid-cols-[1fr_auto] items-center gap-2 border-b border-line px-3 py-3 last:border-0 transition-colors hover:bg-subtle/60 sm:grid-cols-[1.3fr_1fr_1fr_48px] sm:gap-3 sm:px-4"
                 >
                   <div>
-                    <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase sm:hidden">
+                    <span className="mb-1 block sm:hidden text-[13px] font-medium text-ink-2">
                       Thành phần (khí)
                     </span>
                     <input
@@ -248,7 +248,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
                     <button
                       type="button"
                       onClick={() => setRowToDelete(row)}
-                      className="flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:text-red-600 hover:bg-red-50 transition-colors sm:h-9 sm:w-9"
+                      className="flex h-10 w-10 items-center justify-center rounded-control text-muted hover:text-bad hover:bg-bad-soft transition-colors sm:h-9 sm:w-9"
                       title="Xóa thành phần này"
                       aria-label="Xóa thành phần này"
                     >
@@ -258,7 +258,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
                   {/* sm:contents: từ sm hai ô này nằm thẳng trong lưới 4 cột của hàng */}
                   <div className="col-span-2 grid grid-cols-2 gap-2 sm:contents">
                     <div>
-                      <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase sm:hidden">
+                      <span className="mb-1 block sm:hidden text-[13px] font-medium text-ink-2">
                         Giá trị
                       </span>
                       <input
@@ -271,7 +271,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
                       />
                     </div>
                     <div>
-                      <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase sm:hidden">
+                      <span className="mb-1 block sm:hidden text-[13px] font-medium text-ink-2">
                         Đơn vị
                       </span>
                       <input
@@ -302,13 +302,13 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
         <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Link
             href="/he-so-phat-thai"
-            className="inline-flex h-10 items-center justify-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
+            className="inline-flex h-10 items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle transition-colors shadow-xs"
           >
             Quay lại thư viện
           </Link>
           <button
             type="submit"
-            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
+            className="h-10 rounded-control bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             {isEdit ? "Cập nhật hệ số" : "Lưu hệ số"}
           </button>
@@ -337,7 +337,7 @@ export function EmissionFactorForm({ editId, onClose }: { editId?: string | null
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
+      <span className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </span>
       {children}

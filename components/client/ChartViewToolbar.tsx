@@ -68,7 +68,7 @@ export function ChartViewToolbar({
   onToggleSum?: () => void;
 }) {
   return (
-    <div className="flex items-center">
+    <div className="flex items-center gap-1">
       <ToolbarIconBtn
         label="Biểu đồ"
         active={view === "chart"}
@@ -141,7 +141,7 @@ export function ChartDataTable({
         <button
           type="button"
           onClick={handleExport}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
+          className="inline-flex h-9 items-center gap-1.5 rounded-control bg-brand px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
         >
           <ExcelIcon className="h-3.5 w-3.5" />
           Xuất Excel (.xlsx)
@@ -151,10 +151,10 @@ export function ChartDataTable({
       {rows.length === 0 ? (
         <p className="py-12 text-center text-sm text-muted">{emptyMessage}</p>
       ) : (
-        <div className="max-h-[420px] overflow-auto rounded-lg border border-line bg-surface">
+        <div className="max-h-[420px] overflow-auto rounded-xl border border-line bg-surface">
           <table className="w-full min-w-[480px] text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-canvas/95 backdrop-blur-xs">
-              <tr className="border-b border-line text-xs font-semibold text-muted">
+            <thead className="sticky top-0 z-10 bg-table-head">
+              <tr className="border-b border-line text-xs font-semibold text-table-head-ink">
                 {columns.map((col, idx) => (
                   <th
                     key={`${col.header}-${idx}`}
@@ -218,8 +218,8 @@ function ToolbarIconBtn({
       type="button"
       title={label}
       onClick={onClick}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors ${
-        active ? "bg-subtle text-ink" : "hover:bg-subtle hover:text-ink-2"
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-control transition-colors ${
+        active ? "bg-ok-soft text-brand" : "text-ink-2 hover:bg-subtle hover:text-ink"
       }`}
     >
       {children}

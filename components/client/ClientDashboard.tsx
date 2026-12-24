@@ -58,10 +58,10 @@ export function ClientDashboard({ project }: { project: Project }) {
 
   return (
     <div className="min-h-full bg-canvas">
-      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-4 px-3 py-4 sm:px-6 sm:py-7 lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-4 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         {/* Khung tên dự án: nền xanh lưới điện + sóng điện 3 pha (chỉ trang trí, không đổi nội dung). */}
-        <div className="relative isolate flex min-h-[104px] flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-6 shadow-[0_14px_34px_-18px_rgba(6,40,28,0.7)] sm:min-h-[120px] sm:px-8">
-          <div aria-hidden className="hero-banner pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+        <div className="relative isolate flex min-h-[88px] flex-wrap items-center justify-between gap-3 rounded-card px-5 py-5 shadow-card sm:px-7">
+          <div aria-hidden className="hero-banner pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-card">
             <svg className="hero-waves absolute inset-0 h-full w-full" viewBox="0 0 1200 160" preserveAspectRatio="none" fill="none">
               <line x1="0" y1="80" x2="1200" y2="80" stroke="rgba(255,255,255,0.08)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               <g className="hero-phases">
@@ -79,13 +79,13 @@ export function ClientDashboard({ project }: { project: Project }) {
                 className="hero-pulse"
                 d={PHASE_PATHS[0]}
                 style={{ "--hero-len": `${PULSE_LEN}px` } as React.CSSProperties}
-                stroke="#86efac"
-                strokeWidth="2.2"
+                stroke="#ffffff"
+                strokeWidth="1.8"
                 strokeLinecap="round"
               />
             </svg>
           </div>
-          <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-[32px]">
+          <h1 className="min-w-0 text-[22px] leading-8 font-semibold tracking-[-0.015em] text-white sm:text-[28px] sm:leading-9">
             {project.customer}
           </h1>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -93,7 +93,7 @@ export function ClientDashboard({ project }: { project: Project }) {
           </div>
         </div>
         {failed || error ? (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          <p className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning">
             Không tải được số liệu mới nhất. Hệ thống sẽ tự thử lại.
           </p>
         ) : null}

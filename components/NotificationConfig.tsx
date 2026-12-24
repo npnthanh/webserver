@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { BTN_WHITE, CARD, CardTitle, FIELD_LABEL } from "@/components/ui/surfaces";
 import { useAuth } from "@/components/auth/useAuth";
 import { useUnsaved } from "@/components/site/WebsiteTabs";
 import { hasPermission } from "@/lib/permissions";
@@ -130,13 +132,13 @@ export function NotificationConfig() {
             type="button"
             onClick={() => void test(channel)}
             disabled={state?.busy || !testTarget[channel].trim()}
-            className="h-10 rounded-lg border border-line bg-surface px-4 text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-50"
+            className={`${BTN_WHITE} disabled:opacity-50`}
           >
             {state?.busy ? "Đang gửi..." : "Gửi thử"}
           </button>
         </div>
         {state?.text ? (
-          <p className={`mt-2 text-xs font-medium ${state.ok ? "text-brand" : "text-rose-600"}`}>{state.text}</p>
+          <p className={`mt-2 text-[13px] font-medium ${state.ok ? "text-brand" : "text-bad"}`}>{state.text}</p>
         ) : null}
       </div>
     );
@@ -149,15 +151,15 @@ export function NotificationConfig() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          {dirty ? <span className="font-medium text-amber-700">Có thay đổi chưa lưu.</span> : "Tài khoản gửi cảnh báo qua Email, Telegram, Zalo, SMS."}
+        <p className="text-sm text-ink-2">
+          {dirty ? <span className="font-medium text-caution">Có thay đổi chưa lưu.</span> : "Tài khoản gửi cảnh báo qua Email, Telegram, Zalo, SMS."}
         </p>
         {canEdit ? (
         <button
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-sm hover:bg-brand-hover disabled:opacity-60"
+          className={BTN_PRIMARY}
         >
           {saving ? "Đang lưu..." : "Lưu cấu hình"}
         </button>
@@ -167,8 +169,8 @@ export function NotificationConfig() {
       </div>
       {message ? (
         <p
-          className={`rounded-lg px-3 py-2 text-xs font-medium ${
-            message.type === "ok" ? "bg-brand-soft text-brand" : "bg-rose-50 text-rose-700"
+          className={`rounded-xl px-4 py-3 text-sm font-medium ${
+            message.type === "ok" ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad"
           }`}
         >
           {message.text}
@@ -211,7 +213,7 @@ export function NotificationConfig() {
           <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink-2">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-emerald-600"
+              className="check-box"
               checked={settings.email.secure}
               onChange={(e) => update("email", { secure: e.target.checked })}
             />
@@ -240,16 +242,16 @@ export function NotificationConfig() {
           <button
             type="button"
             onClick={() => void fetchTelegramChats()}
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
+            className={BTN_WHITE}
           >
             Lấy Chat ID của người đã nhắn bot
           </button>
-          {telegramError ? <p className="mt-2 text-xs font-medium text-rose-600">{telegramError}</p> : null}
+          {telegramError ? <p className="mt-2 text-[13px] font-medium text-bad">{telegramError}</p> : null}
           {telegramChats ? (
             telegramChats.length === 0 ? (
-              <p className="mt-2 text-xs text-muted">Chưa có ai nhắn bot. Người nhận cần mở bot và gửi /start trước.</p>
+              <p className="mt-2 text-[13px] text-ink-2">Chưa có ai nhắn bot. Người nhận cần mở bot và gửi /start trước.</p>
             ) : (
-              <ul className="mt-2 divide-y divide-line rounded-lg border border-line text-xs">
+              <ul className="mt-2 divide-y divide-line rounded-xl border border-line text-[13px]">
                 {telegramChats.map((chat) => (
                   <li key={chat.chatId} className="flex items-center justify-between gap-3 px-3 py-2">
                     <span className="text-ink-2">{chat.name}</span>
@@ -328,7 +330,7 @@ export function NotificationConfig() {
           <label className="flex items-center gap-2 text-sm text-ink-2 sm:col-span-2">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-emerald-600"
+              className="check-box"
               checked={settings.sms.unicode}
               onChange={(e) => update("sms", { unicode: e.target.checked })}
             />
@@ -353,19 +355,19 @@ function ChannelCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+    <section className={`p-4 sm:p-6 ${CARD}`}>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <CardTitle>{title}</CardTitle>
         <button
           type="button"
           role="switch"
           aria-checked={enabled}
           onClick={() => onToggle(!enabled)}
-          className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-semibold transition-colors ${
-            enabled ? "bg-brand text-white" : "bg-subtle text-muted"
+          className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-[13px] font-medium transition-colors ${
+            enabled ? "bg-brand text-white" : "bg-subtle text-ink-2"
           }`}
         >
-          <span className={`h-2 w-2 rounded-full ${enabled ? "bg-surface" : "bg-slate-400"}`} />
+          <span className={`h-2 w-2 rounded-full ${enabled ? "bg-surface" : "bg-muted"}`} />
           {enabled ? "Đang bật" : "Đang tắt"}
         </button>
       </div>
@@ -377,7 +379,7 @@ function ChannelCard({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">{label}</span>
+      <span className={FIELD_LABEL}>{label}</span>
       {children}
     </label>
   );

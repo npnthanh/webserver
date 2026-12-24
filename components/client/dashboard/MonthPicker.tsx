@@ -32,7 +32,7 @@ export function MonthPicker({
         aria-expanded={open}
         aria-label="Chọn tháng"
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-semibold whitespace-nowrap text-ink shadow-xs transition-colors hover:border-line-strong"
+        className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-line/70 bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink shadow-xs transition-colors hover:border-line-strong"
       >
         <CalendarSmallIcon className="h-4 w-4 shrink-0 text-brand" />
         Tháng {String(month).padStart(2, "0")}/{year}

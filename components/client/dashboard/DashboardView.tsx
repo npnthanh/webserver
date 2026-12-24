@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { useChartSize } from "@/components/client/useChartSize";
 import type { DashboardBase } from "@/components/client/dashboard/useDashboardData";
+import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { alertValueText } from "@/lib/alert-events";
 import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
-import { ALL_UTILITIES, donutDisplayTitle, type DashboardConfig, type DashList } from "@/lib/dashboard-config";
+import { ALL_UTILITIES, donutDisplayTitle, type DashboardConfig, type DashCard, type DashList } from "@/lib/dashboard-config";
 import {
   evalCard,
   evalDays,
@@ -28,16 +29,40 @@ import {
   type Metric,
   type Tone,
 } from "@/lib/dashboard-eval";
+import { inferMeterTypeIcon } from "@/lib/meter-type-style";
 import { METER_PARAMETERS } from "@/lib/meter-parameters";
 import { formatAppNumber } from "@/lib/number-format";
 import { formatStoredVietnam } from "@/lib/vietnam-time";
 
 const TONE: Record<Tone, string> = {
-  good: "bg-brand-soft text-brand",
-  bad: "bg-orange-50 text-orange-800",
+  good: "bg-ok-soft text-ok",
+  bad: "bg-caution-soft text-caution",
   neutral: "bg-subtle text-ink-2",
 };
-const CARD = "rounded-card border border-line bg-surface";
+const CARD = "rounded-card border border-line/70 bg-surface shadow-card";
+
+/** Màu thẻ chỉ số: quầng sáng góc phải, vạch đứng và ô biểu tượng. Màu theo ý nghĩa chỉ số, không theo thứ tự thẻ. */
+const CARD_TONE = {
+  info: { glow: "from-info-soft", bar: "bg-info", chip: "bg-info-soft text-info" },
+  caution: { glow: "from-caution-soft", bar: "bg-caution-bar", chip: "bg-caution-soft text-caution" },
+  violet: { glow: "from-nav-admin-soft", bar: "bg-nav-admin", chip: "bg-nav-admin-soft text-nav-admin" },
+  ok: { glow: "from-ok-soft", bar: "bg-ok-bar", chip: "bg-ok-soft text-ok" },
+  bad: { glow: "from-bad-soft", bar: "bg-bad", chip: "bg-bad-soft text-bad" },
+};
+
+function cardStyle(card: DashCard): { tone: keyof typeof CARD_TONE; icon: string } {
+  if (card.source.kind === "raw") return { tone: "violet", icon: "gauge" };
+  const id = card.source.id;
+  if (id.startsWith("cost") || id === "avg_price") return { tone: "info", icon: "money" };
+  if (id.startsWith("amount")) {
+    const icon = inferMeterTypeIcon(card.utility);
+    return { tone: icon === "drop" ? "info" : icon === "thermo" ? "bad" : icon === "air" ? "violet" : "caution", icon };
+  }
+  if (id === "peak") return { tone: "violet", icon: "gauge" };
+  if (id === "alerts") return { tone: "bad", icon: "alert" };
+  if (id === "ghg") return { tone: "ok", icon: "leaf" };
+  return { tone: "ok", icon: id === "online" ? "signal" : "meter" };
+}
 
 /** Phần tử đang chọn trong trang cấu hình: "card:<id>" hoặc tên khối. */
 export type DashEdit = { selected: string; onSelect: (id: string) => void; footer?: ReactNode };
@@ -62,20 +87,53 @@ export function DashboardView({
         {visible ? children : <p className="py-10 text-center text-sm text-muted">Khối này đang ẩn</p>}
       </Selectable>
     ) : null;
+  // Từ 5 thẻ trở lên: hai thẻ đầu to như bản vẽ, các thẻ sau nhỏ hơn ở hàng dưới. Ít hơn thì một hàng đều nhau.
+  const bigCount = config.cards.length >= 5 ? 2 : 0;
+  const kpi = (card: DashCard, big: boolean) => {
+    const { tone, icon } = cardStyle(card);
+    const t = CARD_TONE[tone];
+    const chip = (className: string) => (
+      <span aria-hidden className={`h-12 w-12 shrink-0 items-center justify-center rounded-xl ${t.chip} ${className}`}>
+        <CardIcon name={icon} className="h-6 w-6" />
+      </span>
+    );
+    return (
+      <Selectable
+        key={card.id}
+        id={`card:${card.id}`}
+        edit={edit}
+        className={`flex min-w-0 gap-3 bg-radial-[circle_at_top_right] ${t.glow} to-surface to-65% ${
+          big ? "items-start p-5 sm:gap-3.5 sm:p-6" : "items-start justify-between p-3.5 max-sm:last:odd:col-span-2 sm:px-5 sm:py-[18px]"
+        }`}
+      >
+        <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
+          <span aria-hidden className={`mt-1 w-1 shrink-0 rounded-full ${big ? "h-11" : "h-10"} ${t.bar}`} />
+          {big ? chip("flex") : null}
+          <div className="min-w-0">
+            <p className={`font-medium text-ink-2 ${big ? "text-sm" : "text-[13px] leading-[18px]"}`}>{card.title || "Chưa đặt tên"}</p>
+            {context ? <CardValue {...evalCard(context, card)} big={big} /> : <Skeleton className="mt-1.5 h-8 w-28" />}
+          </div>
+        </div>
+        {big ? null : chip("hidden md:flex")}
+      </Selectable>
+    );
+  };
   const lower = [config.ghg.visible, config.devices.visible, config.alerts.visible];
 
   return (
     <div className="flex flex-col gap-4">
       {config.cards.length || edit ? (
-        <section aria-label="Chỉ số chính" className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] sm:gap-3.5">
-          {config.cards.map((card) => (
-            <Selectable key={card.id} id={`card:${card.id}`} edit={edit} className="flex min-w-0 flex-col gap-2.5 px-3.5 py-3.5 sm:px-5 sm:py-[18px]">
-              <span className="text-[13px] font-semibold text-ink-2 sm:text-sm">{card.title || "Chưa đặt tên"}</span>
-              {context ? <CardValue {...evalCard(context, card)} /> : <Skeleton className="h-8 w-28" />}
-            </Selectable>
-          ))}
-          {edit?.footer}
-        </section>
+        <div role="group" aria-label="Chỉ số chính" className="flex flex-col gap-4">
+          {bigCount ? (
+            <div className="grid gap-4 sm:grid-cols-2">{config.cards.slice(0, bigCount).map((card) => kpi(card, true))}</div>
+          ) : null}
+          {config.cards.length > bigCount || edit ? (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] sm:gap-4">
+              {config.cards.slice(bigCount).map((card) => kpi(card, false))}
+              {edit?.footer}
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {config.bar.visible || config.donut.visible || edit ? (
@@ -163,21 +221,27 @@ function Skeleton({ className }: { className: string }) {
 
 function ChipView({ chip }: { chip: Chip }) {
   return (
-    <span title={chip.title} className={`rounded-xl px-2.5 py-0.5 text-xs font-bold ${TONE[chip.tone]}`}>
+    <span title={chip.title} className={`rounded-full px-2.5 py-0.5 text-xs leading-[18px] font-medium ${TONE[chip.tone]}`}>
       {chip.text}
     </span>
   );
 }
 
-function CardValue({ text, unit, chips }: { text: string; unit: string; chips: Chip[] }) {
+function CardValue({ text, unit, chips, big }: { text: string; unit: string; chips: Chip[]; big: boolean }) {
   return (
     <>
-      <div className="flex flex-wrap items-baseline gap-1.5">
-        <span className="text-2xl leading-none font-extrabold break-words sm:text-[32px] tracking-[-0.03em] text-ink tabular-nums">{text}</span>
-        {unit ? <span className="text-sm font-semibold text-ink-2">{unit}</span> : null}
-      </div>
+      <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+        <span
+          className={`font-semibold tracking-[-0.02em] break-words text-ink tabular-nums ${
+            big ? "text-[32px] leading-10 sm:text-4xl sm:leading-11" : "text-xl leading-7 sm:text-2xl sm:leading-8"
+          }`}
+        >
+          {text}
+        </span>
+        {unit ? <span className={`font-semibold text-ink ${big ? "text-xl" : "text-sm sm:text-base"}`}>{unit}</span> : null}
+      </p>
       {chips.length ? (
-        <div className="flex flex-wrap gap-1.5">
+        <div className={`flex flex-wrap gap-1.5 ${big ? "mt-2" : "mt-1.5"}`}>
           {chips.map((chip) => (
             <ChipView key={chip.text} chip={chip} />
           ))}
@@ -187,10 +251,26 @@ function CardValue({ text, unit, chips }: { text: string; unit: string; chips: C
   );
 }
 
+function CardIcon({ name, className }: { name: string; className: string }) {
+  const paths: Record<string, string> = {
+    money: "M3 6.5h18v11H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM6.2 12h.01M17.8 12h.01",
+    alert: "M12 4 3.5 19h17L12 4ZM12 10v4.2M12 16.8v.01",
+    leaf: "M5 19c3-1 8-6 8-13 6 2 8 8 6 13-4 0-9 1-14 0ZM9 16c2-3 4-7 5-11",
+    signal: "M12 13.2v.01M8.8 15.4a4.6 4.6 0 0 1 0-6.8M15.2 8.6a4.6 4.6 0 0 1 0 6.8M6 18.2a8.7 8.7 0 0 1 0-12.4M18 5.8a8.7 8.7 0 0 1 0 12.4",
+    meter: "M12 18.5a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15ZM9 18v3M15 18v3M8.5 8h7M12.6 10.2 10.8 13h2.6l-1.8 2.6",
+  };
+  if (!paths[name]) return <MeterTypeIcon type={name} className={className} />;
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={paths[name]} />
+    </svg>
+  );
+}
+
 function Title({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-      <h2 className="text-[17px] font-bold text-ink">{children}</h2>
+      <h2 className="text-[17px] leading-6 font-semibold text-ink">{children}</h2>
       {right}
     </div>
   );
@@ -231,11 +311,11 @@ function BarBlock({ config, context }: { config: DashboardConfig; context: DashC
   const legend = bar.compare ? (
     <div className="flex items-center gap-4 text-xs text-ink-2">
       <span className="flex items-center gap-1.5">
-        <span className="h-2 w-3.5 rounded-sm bg-slate-700" />
+        <span className="h-3 w-3 rounded-[3px] bg-ink-2" />
         Tháng này
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="h-2 w-3.5 rounded-sm bg-slate-300" />
+        <span className="h-3 w-3 rounded-[3px] bg-ink-2/25" />
         Tháng trước
       </span>
     </div>
@@ -253,6 +333,9 @@ function BarBlock({ config, context }: { config: DashboardConfig; context: DashC
     </>
   );
 }
+
+/** "Tháng trước" dùng cùng màu nhưng nhạt đi, đúng cả giao diện sáng lẫn tối. */
+const PREV_OPACITY = 0.28;
 
 const trendOf = (config: DashboardConfig) =>
   config.bar.source.kind === "calc" ? ("down" as const) : ("none" as const);
@@ -282,7 +365,7 @@ function HorizontalBars({ config, context }: { config: DashboardConfig; context:
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: row.color }} />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-bold text-ink" title={row.name}>
+                  <span className="block truncate text-sm font-semibold text-ink" title={row.name}>
                     {row.name}
                   </span>
                   <span className="block text-xs text-muted">{row.sub}</span>
@@ -294,18 +377,18 @@ function HorizontalBars({ config, context }: { config: DashboardConfig; context:
                     className="h-3.5 shrink-0 rounded-r"
                     style={{ width: width(row.cur.value, row.max), backgroundColor: row.color }}
                   />
-                  <span className="text-[13px] font-bold whitespace-nowrap text-ink tabular-nums">{metricText(row.cur)}</span>
+                  <span className="text-[13px] font-semibold whitespace-nowrap text-ink tabular-nums">{metricText(row.cur)}</span>
                 </div>
                 {bar.compare ? (
                   <div className="flex items-center gap-2">
-                    <span className="h-2 shrink-0 rounded-r bg-slate-300" style={{ width: width(row.prev.value, row.max) }} />
+                    <span className="h-2 shrink-0 rounded-r" style={{ width: width(row.prev.value, row.max), backgroundColor: row.color, opacity: PREV_OPACITY }} />
                     <span className="text-xs whitespace-nowrap text-muted tabular-nums">{metricText(row.prev)}</span>
                   </div>
                 ) : null}
               </div>
               {bar.compare ? (
                 <span
-                  className={`justify-self-end rounded-full px-2.5 py-1 text-[13px] font-bold whitespace-nowrap ${
+                  className={`justify-self-end rounded-full px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap ${
                     TONE[pct === null ? "neutral" : toneOf(Math.abs(pct) < 0.05 ? 0 : pct, trendOf(config))]
                   }`}
                 >
@@ -357,7 +440,7 @@ function ColumnChart({ config, context }: { config: DashboardConfig; context: Da
           </span>
         ) : null}
         {pct !== null ? (
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[toneOf(Math.abs(pct) < 0.05 ? 0 : pct, trendOf(config))]}`}>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${TONE[toneOf(Math.abs(pct) < 0.05 ? 0 : pct, trendOf(config))]}`}>
             {percentText(pct)}
           </span>
         ) : null}
@@ -368,6 +451,7 @@ function ColumnChart({ config, context }: { config: DashboardConfig; context: Da
 }
 
 function Columns({ series, compare, month }: { series: DaySeries; compare: boolean; month: number }) {
+  const gradient = `cot-${useId().replace(/[^\w-]/g, "")}`;
   const { ref, width, height: boxHeight } = useChartSize();
   const [hover, setHover] = useState<number | null>(null);
   const height = Math.max(250, boxHeight);
@@ -407,6 +491,12 @@ function Columns({ series, compare, month }: { series: DaySeries; compare: boole
           onMouseLeave={() => setHover(null)}
           className="absolute inset-0 block"
         >
+          <defs>
+            <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={top} y2={y(0)}>
+              <stop offset="0%" stopColor={series.color} stopOpacity={0.72} />
+              <stop offset="100%" stopColor={series.color} />
+            </linearGradient>
+          </defs>
           <text x={0} y={10} className="fill-muted text-[11px] font-semibold">
             {unit}
           </text>
@@ -417,7 +507,8 @@ function Columns({ series, compare, month }: { series: DaySeries; compare: boole
                 x2={width}
                 y1={y(tick * scale)}
                 y2={y(tick * scale)}
-                className={tick === 0 ? "stroke-slate-200" : "stroke-slate-100"}
+                className={tick === 0 ? "stroke-line-strong" : "stroke-line"}
+                strokeDasharray={tick === 0 ? undefined : "4 4"}
               />
               <text x={left - 6} y={y(tick * scale) + 4} textAnchor="end" className="fill-muted text-[11px] tabular-nums">
                 {tick === 0 || y(tick * scale) > 16 ? axis.format(tick) : ""}
@@ -432,14 +523,14 @@ function Columns({ series, compare, month }: { series: DaySeries; compare: boole
             const prevTop = item.prev !== null && item.prev > 0 ? Math.min(y(item.prev), y(0) - 2) : y(0);
             return (
               <g key={item.day} onMouseEnter={() => setHover(index)} onClick={() => setHover(index)}>
-                <rect x={x} y={top} width={step} height={inner + bottom} fill={hover === index ? "#f1f5f9" : "transparent"} />
+                <rect x={x} y={top} width={step} height={inner + bottom} fill={hover === index ? "var(--subtle)" : "transparent"} />
                 <rect
                   x={center - total / 2}
                   y={curTop}
                   width={curW}
                   height={y(0) - curTop}
                   rx={Math.min(2, curW / 2)}
-                  fill={series.color}
+                  fill={`url(#${gradient})`}
                 />
                 {compare ? (
                   <rect
@@ -448,7 +539,8 @@ function Columns({ series, compare, month }: { series: DaySeries; compare: boole
                     width={prevW}
                     height={y(0) - prevTop}
                     rx={Math.min(2, prevW / 2)}
-                    fill="#cbd5e1"
+                    fill={series.color}
+                    fillOpacity={PREV_OPACITY}
                   />
                 ) : null}
                 {index % labelEvery === 0 ? (
@@ -553,7 +645,7 @@ function DonutBlock({ config, context, href }: { config: DashboardConfig; contex
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
               <span className="max-w-full truncate text-xs text-muted">{hit ? hit.name : "Tổng"}</span>
               <span
-                className="font-extrabold tracking-[-0.02em] text-ink tabular-nums"
+                className="font-semibold tracking-[-0.02em] text-ink tabular-nums"
                 style={{ fontSize: fitTextSize(center.text, 24, 108) }}
               >
                 {center.text}
@@ -577,11 +669,11 @@ function DonutBlock({ config, context, href }: { config: DashboardConfig; contex
                   <span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: item.color }} />
                   <span
                     title={item.name}
-                    className={`min-w-0 flex-1 truncate text-ink ${active === item.id ? "font-bold" : "font-medium"}`}
+                    className={`min-w-0 flex-1 truncate text-ink ${active === item.id ? "font-semibold" : "font-medium"}`}
                   >
                     {item.name}
                   </span>
-                  <span className="shrink-0 font-bold whitespace-nowrap text-ink tabular-nums">{shortText(metric(item.value))}</span>
+                  <span className="shrink-0 font-semibold whitespace-nowrap text-ink tabular-nums">{shortText(metric(item.value))}</span>
                   <span className="w-9 shrink-0 text-right text-xs text-muted tabular-nums">
                     {formatAppNumber(item.share * 100, { maxDecimals: 0 })}%
                   </span>
@@ -602,7 +694,7 @@ function DonutBlock({ config, context, href }: { config: DashboardConfig; contex
                     <b
                       title={`Tháng trước: ${metricText(data.prev)}`}
                       className={
-                        pct === null ? "text-muted" : toneOf(pct, "down") === "good" ? "text-brand" : "text-orange-800"
+                        pct === null ? "text-muted" : toneOf(pct, "down") === "good" ? "text-ok" : "text-caution"
                       }
                     >
                       {pct === null ? "Chưa có dữ liệu" : percentText(pct)}
@@ -669,7 +761,7 @@ function GhgBlock({ config, context, href }: { config: DashboardConfig; context:
     <>
       {title}
       <div className="flex flex-wrap items-baseline gap-1.5">
-        <span className="text-[40px] leading-none font-extrabold tracking-[-0.03em] text-ink tabular-nums">
+        <span className="text-[32px] leading-9 font-semibold tracking-[-0.02em] text-ink tabular-nums">
           {formatAppNumber(cur.total, { maxDecimals: cur.total >= 100 ? 1 : cur.total >= 1 ? 2 : 4 })}
         </span>
         <span className="text-sm font-semibold text-ink-2">tấn CO₂tđ</span>
@@ -686,7 +778,7 @@ function GhgBlock({ config, context, href }: { config: DashboardConfig; context:
         </div>
       ) : null}
       {cur.total > 0 ? (
-        <div className="mt-1 flex h-3 gap-0.5 overflow-hidden rounded-full">
+        <div className="mt-1 flex h-3.5 gap-0.5 overflow-hidden rounded-full">
           {rows.map((row, index) => (
             <span key={row.id} style={{ width: `${(row.tons / cur.total) * 100}%`, backgroundColor: GHG_COLORS[index] }} />
           ))}
@@ -726,17 +818,16 @@ function DeviceBlock({ list, base }: { list: DashList; base: DashboardBase }) {
   const meters = base.meters.filter((meter) => list.points === null || list.points.includes(meter.id));
   const count = (status: string) => meters.filter((meter) => base.status[meter.id] === status).length;
   const items = [
-    { label: "Bình thường", count: count("normal"), color: "#059669", text: "text-brand" },
-    { label: "Cảnh báo", count: count("warning"), color: "#ea580c", text: "text-orange-800" },
-    { label: "Ngoại tuyến", count: count("offline"), color: "#94a3b8", text: "text-ink-2" },
+    { label: "Bình thường", count: count("normal"), box: "border-ok/20 bg-ok-soft/50", dot: "bg-ok-bar", text: "text-ok" },
+    { label: "Cảnh báo", count: count("warning"), box: "border-caution/20 bg-caution-soft/50", dot: "bg-caution-bar", text: "text-caution" },
+    { label: "Ngoại tuyến", count: count("offline"), box: "border-line-strong bg-subtle", dot: "bg-muted", text: "text-ink" },
   ];
-  const max = Math.max(...items.map((item) => item.count), 1);
   return (
     <>
       <Title
         right={
-          <span className="text-[13px] text-ink-2">
-            Tổng <b className="text-ink">{meters.length}</b>
+          <span className="rounded-full bg-subtle px-3 py-0.5 text-[13px] text-ink-2">
+            Tổng <b className="font-semibold text-ink">{meters.length}</b>
           </span>
         }
       >
@@ -745,23 +836,14 @@ function DeviceBlock({ list, base }: { list: DashList; base: DashboardBase }) {
       <div
         role="img"
         aria-label={`${meters.length} thiết bị: ${items.map((item) => `${item.count} ${item.label.toLowerCase()}`).join(", ")}`}
-        className="mt-auto flex h-[170px] items-end justify-around gap-4 border-b border-line px-2"
+        className="my-auto grid grid-cols-3 gap-2.5 py-2"
       >
         {items.map((item) => (
-          <div key={item.label} className="flex h-full max-w-16 flex-1 flex-col items-center justify-end gap-1.5">
-            <span className="text-xl font-extrabold text-ink">{item.count}</span>
-            <div
-              className="w-full rounded-t"
-              style={{ height: item.count ? `${Math.max((item.count / max) * 75, 4)}%` : "2px", backgroundColor: item.color }}
-            />
+          <div key={item.label} className={`flex min-w-0 flex-col rounded-xl border px-3 py-4 ${item.box}`}>
+            <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
+            <span className={`mt-2.5 text-[28px] leading-9 font-semibold tabular-nums ${item.text}`}>{item.count}</span>
+            <span className="text-xs leading-4 font-medium text-ink-2">{item.label}</span>
           </div>
-        ))}
-      </div>
-      <div className="-mt-1.5 flex justify-around gap-4 px-2">
-        {items.map((item) => (
-          <span key={item.label} className={`max-w-24 flex-1 text-center text-xs font-semibold ${item.text}`}>
-            {item.label}
-          </span>
         ))}
       </div>
     </>
@@ -805,7 +887,7 @@ function AlertBlock({ list, base, href }: { list: DashList; base: DashboardBase;
       <Title right={<More href={href}>Xem tất cả</More>}>{list.title}</Title>
       <div className="flex flex-wrap gap-2">
         <label className="flex h-10 flex-[1_1_220px] items-center gap-2 rounded-[10px] border border-line px-3 focus-within:border-brand">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
@@ -838,7 +920,7 @@ function AlertBlock({ list, base, href }: { list: DashList; base: DashboardBase;
         <>
           <div className="hidden max-h-[300px] overflow-auto rounded-[10px] border border-line sm:block">
             <table className="w-full text-left text-[13px]">
-              <thead className="sticky top-0 bg-canvas text-xs text-muted">
+              <thead className="sticky top-0 bg-table-head text-xs text-table-head-ink">
                 <tr>
                   <th className="px-3 py-2.5 font-semibold">Thời gian</th>
                   <th className="px-3 py-2.5 font-semibold">Điểm đo</th>
@@ -857,7 +939,7 @@ function AlertBlock({ list, base, href }: { list: DashList; base: DashboardBase;
                         {row.name}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-right font-bold whitespace-nowrap tabular-nums">{row.value}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums">{row.value}</td>
                   </tr>
                 ))}
               </tbody>
@@ -871,7 +953,7 @@ function AlertBlock({ list, base, href }: { list: DashList; base: DashboardBase;
                     <Dot severity={row.severity} />
                     <span className="truncate">{row.name}</span>
                   </span>
-                  <span className="shrink-0 text-[13px] font-bold text-ink tabular-nums">{row.value}</span>
+                  <span className="shrink-0 text-[13px] font-semibold text-ink tabular-nums">{row.value}</span>
                 </div>
                 <p className="mt-0.5 truncate text-xs text-muted">
                   {row.point} · <span className="tabular-nums">{row.time}</span>
@@ -886,7 +968,7 @@ function AlertBlock({ list, base, href }: { list: DashList; base: DashboardBase;
 }
 
 function Dot({ severity }: { severity: string }) {
-  return <span className={`h-2 w-2 shrink-0 rounded-full ${severity === "critical" ? "bg-red-600" : "bg-orange-600"}`} />;
+  return <span className={`h-2 w-2 shrink-0 rounded-full ${severity === "critical" ? "bg-bad" : "bg-caution-bar"}`} />;
 }
 
 /** Một dòng tóm tắt giá trị (dùng ở trang cấu hình). */

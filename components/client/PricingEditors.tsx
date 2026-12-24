@@ -91,12 +91,12 @@ export function TierEditor({
     <div className="space-y-2" data-tier-editor>
       <div className="overflow-x-auto rounded-md border border-line">
         <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted">
+          <thead className="text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
             <tr>
-              <th className="w-24 px-3 py-2">BẬC</th>
-              <th className="w-36 px-3 py-2">TỪ ({unit})</th>
-              <th className="w-44 px-3 py-2">ĐẾN ({unit})</th>
-              <th className="px-3 py-2">ĐƠN GIÁ ({priceUnit})</th>
+              <th className="w-24 px-3 py-2">Bậc</th>
+              <th className="w-36 px-3 py-2">Từ ({unit})</th>
+              <th className="w-44 px-3 py-2">Đến ({unit})</th>
+              <th className="px-3 py-2">Đơn giá ({priceUnit})</th>
               <th className="w-12 px-3 py-2" />
             </tr>
           </thead>
@@ -117,7 +117,7 @@ export function TierEditor({
                         inputMode="decimal"
                         onChange={(e) => patch(index, { upTo: e.target.value })}
                         placeholder="VD: 100"
-                        className="h-9 w-full rounded-md border border-line px-2.5 text-right text-sm text-ink outline-none focus:border-brand"
+                        className="h-9 w-full rounded-control border border-line px-2.5 text-right text-sm text-ink outline-none focus:border-brand bg-surface"
                       />
                     )}
                   </td>
@@ -128,7 +128,7 @@ export function TierEditor({
                       inputMode="decimal"
                       onChange={(e) => patch(index, { price: e.target.value })}
                       placeholder="VD: 1.984"
-                      className="h-9 w-full rounded-md border border-line px-2.5 text-right text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-brand"
+                      className="h-9 w-full rounded-control border border-line px-2.5 text-right text-sm font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:border-brand bg-surface"
                     />
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -148,11 +148,11 @@ export function TierEditor({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5 text-xs">
           {issues.problems.map((problem) => (
-            <p key={problem} className="text-rose-600">
+            <p key={problem} className="text-bad">
               {problem}
             </p>
           ))}
-          {issues.missing ? <p className="text-amber-700">Có {issues.missing} bậc chưa đặt đơn giá (tính 0).</p> : null}
+          {issues.missing ? <p className="text-caution">Có {issues.missing} bậc chưa đặt đơn giá (tính 0).</p> : null}
         </div>
         <button
           type="button"
@@ -187,7 +187,7 @@ export function SlotGroupEditor({
     onGroups(groups.map((group) => (group.id === id ? { ...group, ...change } : group)));
   return (
     <div className="rounded-md border border-line p-3" data-slot-groups>
-      <p className="text-xs font-semibold tracking-wide text-muted">NHÓM KHUNG GIỜ (THỐNG KÊ)</p>
+      <p className="text-sm font-medium text-ink">Nhóm khung giờ (thống kê)</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {groups.map((group) => {
           const used = usedIds.includes(group.id);
@@ -208,7 +208,7 @@ export function SlotGroupEditor({
                 value={group.name}
                 aria-label="Tên nhóm"
                 onChange={(e) => patch(group.id, { name: e.target.value })}
-                className="h-7 w-32 rounded border border-line px-2 text-[13px] text-ink outline-none focus:border-brand"
+                className="h-7 w-32 rounded-lg border border-line px-2 text-[13px] text-ink outline-none focus:border-brand"
               />
               <DeleteButton
                 label="Xóa nhóm"

@@ -19,7 +19,7 @@ export function EmissionTabs({ right }: { right?: ReactNode }) {
   const current = pathname.startsWith("/he-so-phat-thai/cong-thuc") ? TABS[1].href : TABS[0].href;
   return (
     <div className="mb-5 flex min-h-10 flex-wrap items-center justify-between gap-3">
-    <div className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-xs">
+    <div className="flex flex-wrap gap-2.5">
       {TABS.map((tab) => {
         const active = tab.href === current;
         return (
@@ -27,8 +27,10 @@ export function EmissionTabs({ right }: { right?: ReactNode }) {
             key={tab.href}
             href={tab.href}
             aria-current={active ? "page" : undefined}
-            className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
-              active ? "bg-brand text-white shadow-xs" : "text-ink-2 hover:bg-canvas hover:text-ink"
+            className={`inline-flex h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors sm:px-5 ${
+              active
+                ? "border-brand bg-brand text-white shadow-xs"
+                : "border-line bg-surface text-ink shadow-xs hover:border-brand/40 hover:text-brand"
             }`}
           >
             {tab.label}

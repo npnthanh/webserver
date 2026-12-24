@@ -1,5 +1,6 @@
 "use client";
 
+import { ICON_DELETE, ICON_EDIT, TABLE_HEAD } from "@/components/ui/surfaces";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -547,7 +548,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               key={scope.id}
               className={`inline-flex h-9 items-center rounded-xl pl-3.5 text-sm font-semibold transition-all ${
                 active
-                  ? "bg-brand text-white shadow-xs"
+                  ? "bg-ok-soft font-semibold text-brand"
                   : "bg-surface text-ink-2 ring-1 ring-line hover:text-ink"
               }`}
             >
@@ -555,7 +556,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                 {scope.label}
               </button>
               <span
-                className={`px-2 text-base leading-none ${active ? "text-white/80" : "text-muted"}`}
+                className={`px-2 text-base leading-none ${active ? "text-brand/70" : "text-muted"}`}
                 aria-hidden
               >
                 ×
@@ -581,7 +582,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             const group = groups.find((item) => item.id === id);
             if (group) applyGroup(group);
           }}
-          className={`rounded-xl transition-colors ${dropHover ? "ring-2 ring-brand/15" : ""}`}
+          className={`min-w-0 rounded-xl transition-colors ${dropHover ? "ring-2 ring-brand/15" : ""}`}
         >
 
           <form
@@ -591,7 +592,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               handleSave();
             }}
           >
-            <Field label="TÊN NGUỒN PHÁT THẢI">
+            <Field label="Tên nguồn phát thải">
               <input
                 value={name}
                 onChange={(e) => {
@@ -603,9 +604,9 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               />
             </Field>
 
-            <fieldset>
-              <legend className="mb-2 text-xs font-semibold tracking-wide text-muted">
-                PHƯƠNG THỨC NHẬP SỐ LIỆU
+            <fieldset className="min-w-0">
+              <legend className="mb-2 text-sm font-medium text-ink">
+                Phương thức nhập số liệu
               </legend>
               <div className={`grid gap-3 ${method === "file" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 {/* "Tải file" đã bỏ: chỉ còn hiện khi sửa nguồn cũ tạo bằng phương thức này. */}
@@ -625,7 +626,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     >
                       <span
                         className={`flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
-                          selected ? "bg-brand text-white shadow-xs" : "bg-canvas text-muted"
+                          selected ? "bg-ok-soft font-semibold text-brand" : "bg-subtle text-muted"
                         }`}
                       >
                         <Icon className="h-4 w-4" />
@@ -647,7 +648,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             </fieldset>
 
             {method === "meter" ? (
-              <Field label="CHỌN ĐIỂM ĐO">
+              <Field label="Chọn điểm đo">
                 <div className="relative">
                   <CustomSelect
                     value={meterPointId}
@@ -657,7 +658,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     }}
                     required
                     disabled={metersLoading || meters.length === 0}
-                    className="input appearance-none pr-9 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted"
+                    className="input appearance-none pr-9! disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted"
                   >
                     <option value="">
                       {metersLoading
@@ -696,12 +697,12 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             ) : null}
 
             {method === "manual" ? (
-              <Field label="CÔNG THỨC PHÁT THẢI">
+              <Field label="Công thức phát thải">
                 <div className="relative">
                   <CustomSelect
                     value={templateId}
                     onChange={(e) => applyTemplate(e.target.value)}
-                    className="input appearance-none pr-9"
+                    className="input appearance-none pr-9!"
                   >
                     <option value="">
                       {templates.length ? "Chọn công thức phát thải đã cấu hình" : "Chưa có công thức phát thải nào được cấu hình"}
@@ -741,7 +742,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     ) : null}
                     <div className="sm:col-span-2">
                       <span className="block text-muted">Công thức</span>
-                      <code className="mt-0.5 block break-all font-mono text-ink">{formula}</code>
+                      <code className="mt-0.5 block break-all tabular-nums text-ink">{formula}</code>
                     </div>
                   </div>
                 ) : null}
@@ -749,7 +750,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             ) : null}
 
             {method === "file" ? (
-              <Field label="ĐƠN VỊ ĐO CỐ ĐỊNH & GIÁ TRỊ MẶC ĐỊNH (TÙY CHỌN)">
+              <Field label="Đơn vị đo cố định & giá trị mặc định (tùy chọn)">
                 <div className="grid gap-2 sm:grid-cols-[180px_minmax(0,1fr)]">
                   <div>
                     <input
@@ -782,7 +783,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 
             {method !== "manual" ? (
             <>
-            <Field label="LỰA CHỌN HỆ SỐ PHÁT THẢI (TÙY CHỌN)">
+            <Field label="Lựa chọn hệ số phát thải (tùy chọn)">
               <div className="relative">
                 <CustomSelect
                   value={factorGroupId}
@@ -793,7 +794,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     else if (nextId !== factorSnapshot?.id) setFactorSnapshot(null);
                     if (formError) setFormError("");
                   }}
-                  className="input appearance-none pr-9"
+                  className="input appearance-none pr-9!"
                 >
                   <option value="">Không dùng hệ số phát thải</option>
                   {factorSnapshot && !groups.some((group) => group.id === factorSnapshot.id) ? (
@@ -808,13 +809,13 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                 <SelectChevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
               </div>
               {selectedGroup ? (
-                <div className="mt-2 rounded-lg bg-canvas px-3 py-2 text-xs">
+                <div className="mt-2 rounded-lg bg-subtle px-3 py-2 text-xs">
                   <span className="text-muted">Giá trị đã áp dụng (sao chép từ thư viện lúc chọn, sửa thư viện không ảnh hưởng)</span>
                   <ul className="mt-1.5 space-y-1">
                     {selectedGroup.gases.map((gas) => (
                       <li key={gas.key} className="flex items-center justify-between gap-3">
                         <span className="font-medium text-ink-2">{plainGasLabel(gas)}</span>
-                        <strong className="font-mono text-ink">
+                        <strong className="tabular-nums text-ink">
                           {formatFactorValue(gas.value)} {gas.unit}
                         </strong>
                       </li>
@@ -826,21 +827,21 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 
             <div>
               <div className="mb-2 flex items-center justify-between gap-3">
-                <span className="text-xs font-semibold tracking-wide text-muted">
-                  HỆ SỐ NHÂN
+                <span className="text-sm font-medium text-ink">
+                  Hệ số nhân
                 </span>
                 <button
                   type="button"
                   onClick={addMultiplier}
-                  className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand/10"
                 >
                   <span aria-hidden>+</span>
                   Thêm hệ số nhân
                 </button>
               </div>
               <div className="overflow-x-auto rounded-xl border border-line">
-                <table className="w-full min-w-[560px] text-left text-xs">
-                  <thead className="border-b border-line bg-canvas text-xs font-semibold uppercase tracking-wide text-muted">
+                <table className="w-full min-w-[560px] text-left text-[13px]">
+                  <thead className="border-b border-line text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
                     <tr>
                       <th className="px-3 py-2">Hệ số</th>
                       <th className="px-3 py-2">Ký hiệu</th>
@@ -857,7 +858,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                             value={row.label}
                             onChange={(e) => updateMultiplier(row.id, { label: e.target.value })}
                             placeholder="VD: Nhiệt trị"
-                            className="h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
+                            className="h-9 w-full rounded-control border border-line px-2 text-sm outline-none focus:border-brand bg-surface"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -869,7 +870,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                               })
                             }
                             placeholder="Q"
-                            className="h-9 w-full rounded-lg border border-line px-2 font-mono text-sm outline-none focus:border-brand"
+                            className="h-9 w-full rounded-control border border-line px-2 tabular-nums text-sm outline-none focus:border-brand bg-surface"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -887,7 +888,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                             }
                             inputMode="decimal"
                             placeholder="43 215"
-                            className="h-9 w-full rounded-lg border border-line px-2 font-mono text-sm outline-none focus:border-brand"
+                            className="h-9 w-full rounded-control border border-line px-2 tabular-nums text-sm outline-none focus:border-brand bg-surface"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -895,14 +896,14 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                             value={row.unit}
                             onChange={(e) => updateMultiplier(row.id, { unit: e.target.value })}
                             placeholder="kJ/kg"
-                            className="h-9 w-full rounded-lg border border-line px-2 text-sm outline-none focus:border-brand"
+                            className="h-9 w-full rounded-control border border-line px-2 text-sm outline-none focus:border-brand bg-surface"
                           />
                         </td>
                         <td className="px-2 py-2">
                           <button
                             type="button"
                             onClick={() => removeMultiplier(row.id)}
-                            className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-red-50 hover:text-red-500"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-bad-soft hover:text-bad"
                             aria-label={`Xóa ${row.label || "hệ số nhân"}`}
                           >
                             <TrashIcon className="h-4 w-4" />
@@ -922,7 +923,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               </div>
             </div>
 
-            <Field label="NHẬP CÔNG THỨC TÍNH (TẤN CO₂E)">
+            <Field label="Nhập công thức tính (tấn CO₂e)">
               <div className="overflow-hidden rounded-xl border border-line focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15 transition-all">
                 <textarea
                   ref={formulaRef}
@@ -930,7 +931,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                   onChange={(e) => setFormula(e.target.value)}
                   rows={4}
                   placeholder={`${activityToken(method)} * [CO2] * {kCO2}`}
-                  className="w-full resize-none bg-surface px-3 pt-3 pb-2 font-mono text-sm text-ink outline-none placeholder:text-muted"
+                  className="w-full resize-none bg-surface px-3 pt-3 pb-2 tabular-nums text-sm text-ink outline-none placeholder:text-muted"
                 />
                 <div className="flex flex-wrap items-center justify-end gap-2 px-3 pb-3">
                   {FORMULA_OPERATORS.map((op) => (
@@ -938,18 +939,18 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                       key={op.label}
                       type="button"
                       onClick={() => insertToken(op.insert)}
-                      className="h-7 min-w-7 rounded-lg border border-line bg-surface px-2 font-mono text-sm font-bold text-ink-2 hover:bg-canvas"
+                      className="h-7 min-w-7 rounded-lg border border-line bg-surface px-2 tabular-nums text-sm font-bold text-ink hover:bg-subtle transition-colors"
                     >
                       {op.label}
                     </button>
                   ))}
-                  <span className="mx-1 h-5 w-px bg-slate-200" />
+                  <span className="mx-1 h-5 w-px bg-line-strong" />
                   {(selectedGroup?.gases ?? []).map((gas) => (
                     <button
                       key={gas.key}
                       type="button"
                       onClick={() => insertToken(gasToken(gas))}
-                      className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
+                      className="rounded-lg bg-brand-soft px-2 py-1 tabular-nums text-xs font-semibold text-brand hover:bg-brand/10 transition-colors"
                     >
                       {gasToken(gas)}
                     </button>
@@ -961,7 +962,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         key={row.id}
                         type="button"
                         onClick={() => insertToken(`{${row.symbol.trim()}}`)}
-                        className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
+                        className="rounded-lg bg-brand-soft px-2 py-1 tabular-nums text-xs font-semibold text-brand hover:bg-brand/10 transition-colors"
                       >
                         [{row.symbol.trim()}]
                       </button>
@@ -970,7 +971,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                     <button
                       type="button"
                       onClick={() => insertToken(activityToken(method))}
-                      className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
+                      className="rounded-lg bg-brand-soft px-2 py-1 tabular-nums text-xs font-semibold text-brand hover:bg-brand/10 transition-colors"
                     >
                       [Điểm đo]
                     </button>
@@ -980,7 +981,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         key={variable.key}
                         type="button"
                         onClick={() => insertToken(`{${variable.key}}`)}
-                        className="rounded-lg bg-brand-soft px-2 py-1 font-mono text-xs font-semibold text-brand hover:bg-emerald-100 transition-colors"
+                        className="rounded-lg bg-brand-soft px-2 py-1 tabular-nums text-xs font-semibold text-brand hover:bg-brand/10 transition-colors"
                       >
                         [{variable.key}]
                       </button>
@@ -989,7 +990,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                 </div>
               </div>
               {formulaError ? (
-                <p className="mt-1.5 rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700">⚠ {formulaError}</p>
+                <p className="mt-1.5 rounded-xl bg-bad-soft px-3 py-1.5 text-[13px] font-medium text-bad">⚠ {formulaError}</p>
               ) : (
                 <p className="mt-1.5 text-xs font-medium text-brand">✓ Công thức hợp lệ</p>
               )}
@@ -998,12 +999,12 @@ export function GhgConfig({ projectId }: { projectId: string }) {
             ) : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="NGÀY BẮT ĐẦU ÁP DỤNG">
+              <Field label="Ngày bắt đầu áp dụng">
                 <DatePicker value={appliedAt} onChange={setAppliedAt} ariaLabel="Ngày bắt đầu áp dụng" />
               </Field>
             </div>
 
-            <section className="rounded-xl border border-line bg-canvas/70 p-4">
+            <section className="rounded-xl border border-line bg-subtle p-4">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-ink">Lịch sử áp dụng hệ số</h3>
@@ -1018,8 +1019,8 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               {factorHistoryRows.length ? (
                 <>
                   <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-                    <table className="w-full min-w-[560px] text-left text-xs">
-                      <thead className="border-b border-line bg-canvas text-xs font-semibold uppercase tracking-wide text-muted">
+                    <table className="w-full min-w-[560px] text-left text-[13px]">
+                      <thead className="border-b border-line text-xs bg-table-head font-semibold tracking-wide text-table-head-ink uppercase">
                         <tr>
                           <th className="px-3 py-2">Phiên bản</th>
                           <th className="px-3 py-2">Giá trị</th>
@@ -1031,7 +1032,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         {factorHistoryRows.map((row) => (
                           <tr key={row.id} className="border-b border-subtle last:border-0">
                             <td className="px-3 py-2.5 font-medium text-ink-2">{row.label}</td>
-                            <td className="px-3 py-2.5 font-mono text-ink-2">
+                            <td className="px-3 py-2.5 tabular-nums text-ink-2">
                               {formatFactorValue(row.value)} {row.unit}
                             </td>
                             <td className="px-3 py-2.5 text-ink-2">{row.validFrom}</td>
@@ -1055,7 +1056,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
               )}
             </section>
 
-            {formError ? <p className="text-sm font-medium text-red-500">{formError}</p> : null}
+            {formError ? <p className="text-sm font-medium text-bad">{formError}</p> : null}
 
             <div className={modalStickyFooter}>
               <button type="button" onClick={handleCancel} className={modalButton.secondary}>
@@ -1072,9 +1073,9 @@ export function GhgConfig({ projectId }: { projectId: string }) {
       </div>
       </FormModal>
 
-      <section className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <section className="rounded-card border border-line/70 bg-surface shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-ink">
+          <h2 className="text-[17px] leading-6 font-semibold text-ink">
             Danh sách nguồn phát thải
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -1102,12 +1103,12 @@ export function GhgConfig({ projectId }: { projectId: string }) {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
-                <th className="px-5 py-3">PHẠM VI</th>
-                <th className="px-5 py-3">TÊN NGUỒN PHÁT THẢI</th>
-                <th className="px-5 py-3">PHƯƠNG THỨC</th>
-                <th className="px-5 py-3">GIÁ TRỊ HỆ SỐ</th>
-                <th className="px-5 py-3 text-right">THAO TÁC</th>
+              <tr className={TABLE_HEAD}>
+                <th className="px-5 py-3">Phạm vi</th>
+                <th className="px-5 py-3">Tên nguồn phát thải</th>
+                <th className="px-5 py-3">Phương thức</th>
+                <th className="px-5 py-3">Giá trị hệ số</th>
+                <th className="px-5 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -1117,23 +1118,23 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                 return (
                   <tr
                     key={source.id}
-                    className="border-b border-subtle last:border-0 hover:bg-canvas/80"
+                    className="border-b border-line transition-colors last:border-0 hover:bg-subtle/60"
                   >
                     <td className="px-5 py-3.5">
-                      <span className="inline-flex rounded-md bg-brand-soft px-2 py-1 text-xs font-semibold text-brand">
+                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${SCOPE_PILL[source.scope] ?? "bg-subtle text-ink-2"}`}>
                         Scope {source.scope}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 font-medium text-ink">{source.name}</td>
                     <td className="px-5 py-3.5">
                       <span className="inline-flex items-center gap-2 text-ink-2">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-canvas text-muted">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-md bg-subtle text-muted">
                           <MethodIcon className="h-3.5 w-3.5" />
                         </span>
                         <span>{METHOD_LABEL[source.method]}</span>
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-xs font-semibold text-ink">
+                    <td className="px-5 py-3.5 text-[13px] text-ink tabular-nums">
                       {sourceGases.length
                         ? sourceGases
                             .map((gas) => `${plainGasLabel(gas)} ${formatFactorValue(gas.value)}`)
@@ -1145,11 +1146,11 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                           : "—"}
                     </td>
                     <td className="px-5 py-3.5">
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => handleEdit(source)}
-                          className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-brand"
+                          className={ICON_EDIT}
                           aria-label={`Chỉnh sửa ${source.name}`}
                         >
                           <EditIcon className="h-4 w-4" />
@@ -1159,7 +1160,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                           onClick={() =>
                             persistSources(sources.filter((item) => item.id !== source.id))
                           }
-                          className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-red-50 hover:text-red-500"
+                          className={ICON_DELETE}
                           aria-label={`Xóa ${source.name}`}
                         >
                           <TrashIcon className="h-4 w-4" />
@@ -1198,7 +1199,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
+      <span className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </span>
       {children}
@@ -1219,16 +1220,23 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`h-8 rounded-full px-3 text-sm font-semibold transition-colors ${
+      className={`h-9 rounded-full px-3.5 text-sm font-medium transition-colors ${
         active
-          ? "bg-brand text-white shadow-xs"
-          : "bg-surface text-ink-2 ring-1 ring-line hover:bg-canvas"
+          ? "bg-ok-soft font-semibold text-brand"
+          : "bg-surface text-ink-2 ring-1 ring-line hover:bg-subtle"
       }`}
     >
       {children}
     </button>
   );
 }
+
+/** Màu phạm vi 1 / 2 / 3, giống trang Khí nhà kính của khách. */
+const SCOPE_PILL: Record<number, string> = {
+  1: "bg-ok-soft text-ok",
+  2: "bg-info-soft text-info",
+  3: "bg-caution-soft text-caution",
+};
 
 const methodIcons: Record<InputMethod, (props: { className?: string }) => ReactNode> = {
   meter: GaugeIcon,

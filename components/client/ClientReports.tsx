@@ -12,7 +12,9 @@ import {
   timeFilterSpan,
   type TimeFilterValue,
 } from "@/components/client/TimeFilterBar";
+import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { BTN_WHITE, CARD, pillTab } from "@/components/ui/surfaces";
 import { normalizeAlertConfig, resolveConfiguredSeverity } from "@/lib/alert-config";
 import { alertCategory, alertValueText, hydrateAlertEvents, isConnectivityEvent, type AlertEvent } from "@/lib/alert-events";
 import { hydrateClientMeters, type ClientMeter } from "@/lib/client-meters";
@@ -199,9 +201,15 @@ function formatVnd(value: number) {
 
 /** Cụm nút nhỏ "Chọn tất cả / Mặc định" (cùng kiểu cụm "Chọn tất cả / Bỏ chọn" ở trang Biểu đồ, Chi phí). */
 const SEG_GROUP =
-  "inline-flex h-7 shrink-0 items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5 text-xs font-medium whitespace-nowrap";
+  "inline-flex shrink-0 items-center gap-2.5 text-[13px] font-medium whitespace-nowrap";
 const SEG_BTN =
-  "h-6 rounded-md px-2 text-ink-2 transition-colors hover:bg-surface hover:text-ink hover:shadow-xs focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
+  "rounded px-0.5 text-brand transition-colors hover:underline focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
+
+const CHECK_LIST = "-mx-2 grid max-h-[340px] overflow-y-auto sm:max-xl:grid-cols-2";
+const CHECK_ROW =
+  "flex min-w-0 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm text-ink transition-colors hover:bg-subtle";
+/** Nút phụ đang bật (Xem trước, Đầu trang & chân trang). */
+const BTN_ON = "border-brand/40! bg-ok-soft! text-brand!";
 
 export function ClientReports({
   initialId = "overview",
@@ -1761,8 +1769,8 @@ export function ClientReports({
   if (reportConfigured === false) {
     return (
       <div className="flex h-full min-h-0 items-center justify-center bg-canvas p-6">
-        <div className="max-w-md rounded-card border border-line bg-surface px-6 py-8 text-center shadow-xs">
-          <h1 className="text-base font-bold text-ink">Dự án chưa có mẫu báo cáo</h1>
+        <div className="max-w-md rounded-card border border-line/70 bg-surface px-6 py-8 text-center shadow-card">
+          <h1 className="text-[17px] leading-6 font-semibold text-ink">Dự án chưa có mẫu báo cáo</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Quản trị viên chưa chọn mẫu báo cáo cho dự án này. Vui lòng liên hệ quản trị viên để được cấu hình
             (Sửa dự án → Cấu hình báo cáo → chọn mẫu từ Thư viện báo cáo).
@@ -1773,83 +1781,65 @@ export function ClientReports({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col md:flex-row bg-canvas">
-      {/* Thanh chọn 6 loại báo cáo & mẫu trên Mobile */}
+    <div className="h-full min-h-0 bg-canvas">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1920px] flex-col md:flex-row md:gap-4 md:p-4 lg:px-8 lg:py-5">
+      {/* Thanh chọn loại báo cáo & mẫu trên Mobile */}
       <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-surface px-3 py-2.5 md:hidden">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-ink">Danh sách báo cáo</span>
+          <span className="text-sm font-semibold text-ink">Danh sách báo cáo</span>
           <span className="max-w-[210px] truncate text-xs text-muted" title={templateLabel}>
             Mẫu: {templateLabel}
           </span>
         </div>
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-          {visibleReports.map((item, index) => {
-            const active = item.id === reportId;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => pickReport(item.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  active
-                    ? "bg-brand text-white shadow-xs"
-                    : "bg-subtle/80 text-ink-2 hover:bg-slate-200/70"
-                }`}
-              >
-                <span>
-                  {index + 1}. {item.name}
-                </span>
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
+          {visibleReports.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={item.id === reportId}
+              onClick={() => pickReport(item.id)}
+              className={pillTab(item.id === reportId)}
+            >
+              {item.name}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Sidebar Danh sách 6 loại báo cáo trên Desktop / Tablet */}
-      <aside className="hidden md:flex w-[256px] shrink-0 flex-col border-r border-line bg-surface">
-        <div className="border-b border-line px-5 py-4">
-          <h1 className="text-base font-bold text-ink">Danh sách báo cáo</h1>
-        </div>
-        <div className="px-4 py-3">
-          {/* Mẫu do quản trị viên chọn (Sửa dự án → Cấu hình báo cáo), đã chép vào cấu hình của dự án. */}
-          <p className="mb-1.5 text-xs font-bold tracking-wider text-muted uppercase">
-            Mẫu báo cáo áp dụng
-          </p>
-          <p className="rounded-md border border-line bg-canvas px-3 py-2 text-xs font-medium text-ink-2">
-            {templateLabel}
-          </p>
-        </div>
-        <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
-          <p className="mb-1.5 px-2 text-xs font-bold tracking-wider text-muted uppercase">
-            {visibleReports.length} loại báo cáo
-          </p>
-          {visibleReports.map((item, index) => {
+      {/* Danh sách loại báo cáo trên Desktop / Tablet */}
+      <aside className={`hidden max-h-full w-[232px] shrink-0 flex-col self-start overflow-y-auto p-4 md:flex lg:w-[272px] lg:p-5 ${CARD}`}>
+        <h1 className="text-[17px] leading-6 font-semibold text-ink">Danh sách báo cáo</h1>
+        {/* Mẫu do quản trị viên chọn (Sửa dự án → Cấu hình báo cáo), đã chép vào cấu hình của dự án. */}
+        <p className="mt-1 text-xs leading-5 text-muted">
+          {visibleReports.length} loại báo cáo · Mẫu báo cáo áp dụng:{" "}
+          <span className="font-medium text-ink-2">{templateLabel}</span>
+        </p>
+        <nav className="mt-3 space-y-1">
+          {visibleReports.map((item) => {
             const active = item.id === reportId;
             return (
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? "page" : undefined}
                 onClick={() => pickReport(item.id)}
-                className={`mb-1 flex h-10 w-full items-center justify-between rounded-lg px-3 text-left text-[13px] font-medium transition-colors ${
-                  active
-                    ? "bg-brand text-white shadow-xs"
-                    : "text-ink-2 hover:bg-canvas"
+                className={`flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors ${
+                  active ? "bg-ok-soft" : "hover:bg-subtle"
                 }`}
               >
-                <span>
-                  {index + 1}. {item.name}
-                </span>
-                <span
-                  className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
-                    active ? "bg-white/20 text-white" : "bg-subtle text-muted"
-                  }`}
-                >
-                  {item.id === reportId
-                    ? visibleColumns.length
-                    : (fieldsByReport[item.id] ?? reportConfig.allowedFields[item.id]).filter(
-                        (key) => key !== PARAM_FIELD_PREFIX && !key.startsWith(`${BAND_FIELD_PREFIX}*`),
-                      ).length}{" "}
-                  trường
+                <ReportTypeIcon id={item.id} active={active} />
+                <span className="min-w-0">
+                  <span className={`block text-sm leading-5 ${active ? "font-semibold text-brand" : "font-medium text-ink"}`}>
+                    {item.name}
+                  </span>
+                  <span className="block text-xs text-ink-2">
+                    {item.id === reportId
+                      ? visibleColumns.length
+                      : (fieldsByReport[item.id] ?? reportConfig.allowedFields[item.id]).filter(
+                          (key) => key !== PARAM_FIELD_PREFIX && !key.startsWith(`${BAND_FIELD_PREFIX}*`),
+                        ).length}{" "}
+                    trường
+                  </span>
                 </span>
               </button>
             );
@@ -1857,68 +1847,54 @@ export function ClientReports({
         </nav>
       </aside>
 
-      {/* Main Content */}
-      <div className="min-w-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-4 lg:p-6">
-        {/* Khung Cấu hình tham số & trường dữ liệu báo cáo */}
-        <section className="rounded-xl border border-line bg-surface px-3.5 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:px-6 sm:py-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">
-                Mã mẫu: {headerFooter.formCode}
-              </span>
-              <h2 className="mt-1 text-[20px] font-bold text-ink">{report.name}</h2>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {canDesign ? (
-                <button
-                  type="button"
-                  onClick={() => setDesigning(true)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand/40 bg-brand-soft px-3 text-xs font-semibold text-brand hover:bg-emerald-100"
-                >
-                  ✎ Thiết kế mẫu
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setShowHeaderFooterEditor((v) => !v)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
-                  showHeaderFooterEditor
-                    ? "border-brand/40 bg-brand-soft text-brand"
-                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
-                }`}
-              >
-                Thiết lập Header & Footer
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPreview((v) => !v)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
-                  showPreview
-                    ? "border-brand bg-brand text-white"
-                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
-                }`}
-              >
-                {showPreview ? "Đang bật Xem trước" : "Xem trước báo cáo"}
-              </button>
-              <ActionMenu
-                label="Xuất báo cáo"
-                icon={<DownloadIcon />}
-                items={[
-                  { label: "Excel (.xlsx)", hint: "Bảng tính để xử lý tiếp", icon: <DownloadIcon />, onClick: handleExportExcel },
-                  { label: "PDF (.pdf)", hint: "Bản in theo mẫu báo cáo", icon: <FileIcon />, onClick: handleExportPdf },
-                ]}
-              />
-            </div>
+      {/* Nội dung chính; lề âm để bóng của thẻ không bị cắt khi cuộn */}
+      <div className="min-w-0 flex-1 space-y-4 overflow-y-auto p-3 card-scroll md:-mt-2 md:-mr-3 md:-ml-3 md:pt-2 md:pr-0 md:pb-4 md:pl-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="text-xl leading-8 font-semibold tracking-[-0.015em] text-ink sm:text-[26px] sm:leading-9">{report.name}</h2>
+            <span className="rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink-2">
+              Mã mẫu: {headerFooter.formCode}
+            </span>
           </div>
 
-          {/* Chọn thời gian báo cáo (TimeFilterBar: Ngày, Tháng, Năm, Tùy chọn từ giờ đến ngày/năm) */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas/70 px-4 py-3">
-            <div>
-              <p className="text-xs font-bold tracking-wider text-muted uppercase">
-                1. Chọn khoảng thời gian trích xuất báo cáo
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            {canDesign ? (
+              <button type="button" onClick={() => setDesigning(true)} className={BTN_WHITE}>
+                <DesignIcon />
+                Thiết kế mẫu
+              </button>
+            ) : null}
+            <button
+              type="button"
+              aria-pressed={showHeaderFooterEditor}
+              onClick={() => setShowHeaderFooterEditor((v) => !v)}
+              className={`${BTN_WHITE} ${showHeaderFooterEditor ? BTN_ON : ""}`}
+            >
+              <HeaderFooterIcon />
+              Đầu trang & chân trang
+            </button>
+            <button
+              type="button"
+              aria-pressed={showPreview}
+              onClick={() => setShowPreview((v) => !v)}
+              className={`${BTN_WHITE} ${showPreview ? BTN_ON : ""}`}
+            >
+              <EyeIcon />
+              Xem trước
+            </button>
+            <ActionMenu
+              label="Xuất báo cáo"
+              icon={<DownloadIcon />}
+              items={[
+                { label: "Excel (.xlsx)", hint: "Bảng tính để xử lý tiếp", icon: <DownloadIcon />, onClick: handleExportExcel },
+                { label: "PDF (.pdf)", hint: "Bản in theo mẫu báo cáo", icon: <FileIcon />, onClick: handleExportPdf },
+              ]}
+            />
+          </div>
+        </div>
+
+        {/* Kỳ báo cáo (Ngày, Tháng, Năm, Tùy chọn từ giờ đến ngày/năm) */}
+        <section aria-label="Khoảng thời gian trích xuất báo cáo" className={`relative z-10 flex flex-wrap items-center gap-3 p-3 sm:px-5 sm:py-4 ${CARD}`}>
                 <TimeFilterBar
                   value={timeFilter}
                   onChange={(next) => {
@@ -1928,13 +1904,13 @@ export function ClientReports({
                 />
                 {reportId === "comparison" ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-ink-2">Kỳ đối chiếu:</span>
+                    <span className="text-[13px] text-ink-2">Kỳ đối chiếu:</span>
                     <CustomSelect
                       value={comparisonBaseline}
                       onChange={(e) =>
                         setComparisonBaseline(e.target.value as ComparisonBaseline)
                       }
-                      className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-brand"
+                      className="h-10 rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-ink outline-none focus:border-brand"
                     >
                       <option value="prev_period">Kỳ liền kề trước đó</option>
                       <option value="prev_month">Cùng kỳ tháng trước</option>
@@ -1943,26 +1919,136 @@ export function ClientReports({
                     </CustomSelect>
                   </div>
                 ) : null}
+        </section>
+
+        {/* Khung Thiết lập Header & Footer của mẫu báo cáo (mở khi bấm nút) */}
+          {showHeaderFooterEditor ? (
+            <div className={`relative p-4 sm:p-5 ${CARD}`}>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[17px] leading-6 font-semibold text-ink">
+                    Đầu trang & chân trang mẫu báo cáo
+                  </p>
+                  <p className="text-xs text-ink-2">
+                    Dùng cho bản xem trước và file PDF/Excel. Tùy chỉnh tên đơn vị, mã biểu mẫu, bộ phận lập và các chức danh ký duyệt ở chân báo cáo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSaveTemplateConfig()}
+                  disabled={savingTemplate}
+                  className={BTN_PRIMARY}
+                >
+                  {savingTemplate ? "Đang lưu..." : "Lưu đầu trang & chân trang"}
+                </button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-ink-2">
+                    Tên đơn vị / Header trên
+                  </span>
+                  <input
+                    value={headerFooter.companyName}
+                    onChange={(e) =>
+                      setHeaderFooter((prev) => ({ ...prev, companyName: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-ink-2">
+                    Bộ phận / Phòng ban lập
+                  </span>
+                  <input
+                    value={headerFooter.department}
+                    onChange={(e) =>
+                      setHeaderFooter((prev) => ({ ...prev, department: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-ink-2">
+                    Mã biểu mẫu (Header phải)
+                  </span>
+                  <input
+                    value={headerFooter.formCode}
+                    onChange={(e) =>
+                      setHeaderFooter((prev) => ({ ...prev, formCode: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm tabular-nums font-semibold text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-ink-2">
+                    Chức danh cột ký 1 (Footer)
+                  </span>
+                  <input
+                    value={headerFooter.preparedByTitle}
+                    onChange={(e) =>
+                      setHeaderFooter((prev) => ({ ...prev, preparedByTitle: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-ink-2">
+                    Chức danh cột ký 2 (Footer)
+                  </span>
+                  <input
+                    value={headerFooter.reviewedByTitle}
+                    onChange={(e) =>
+                      setHeaderFooter((prev) => ({ ...prev, reviewedByTitle: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[13px] font-medium text-ink-2">
+                    Chức danh cột ký 3 (Footer)
+                  </span>
+                  <input
+                    value={headerFooter.approvedByTitle}
+                    onChange={(e) =>
+                      setHeaderFooter((prev) => ({ ...prev, approvedByTitle: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
+                <label className="block sm:col-span-2 lg:col-span-3">
+                  <span className="mb-1.5 block text-[13px] font-medium text-ink-2">
+                    Ghi chú chân trang (Footer Note)
+                  </span>
+                  <input
+                    value={headerFooter.footerNote}
+                    onChange={(e) =>
+                      setHeaderFooter((prev) => ({ ...prev, footerNote: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                  />
+                </label>
               </div>
             </div>
+          ) : null}
 
-          </div>
+          {saveNotice ? (
+            <p className="mt-2 text-right text-xs font-semibold text-brand">{saveNotice}</p>
+          ) : null}
 
+        <div className={showPreview ? "grid items-start gap-4 xl:grid-cols-[320px_minmax(0,1fr)]" : ""}>
+          <div className={`grid gap-4 ${showPreview ? "lg:max-xl:grid-cols-2" : "lg:grid-cols-2"} items-start`}>
           {/* Chọn điểm đo: hiển thị sẵn để tích chọn (không cần mở ô chọn) */}
-          <div className="mt-4 rounded-xl border border-line p-4">
+          <section className={`min-w-0 p-4 sm:p-5 ${CARD}`}>
             {projectMeterTypes.length > 1 ? (
               <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-line pb-3">
-                <span className="text-xs font-bold tracking-wider text-ink-2 uppercase">Loại điểm đo</span>
+                <span className="text-[13px] font-medium text-ink-2">Loại điểm đo</span>
                 {projectMeterTypes.map((type) => (
                   <button
                     key={type}
                     type="button"
                     onClick={() => changeUtility(type)}
-                    className={`h-8 rounded-lg border px-3 text-xs font-semibold transition-colors ${
-                      type === reportUtility
-                        ? "border-brand bg-brand text-white shadow-xs"
-                        : "border-line bg-surface text-ink-2 hover:bg-canvas"
-                    }`}
+                    aria-pressed={type === reportUtility}
+                    className={pillTab(type === reportUtility)}
                   >
                     {type}
                   </button>
@@ -1970,9 +2056,12 @@ export function ClientReports({
               </div>
             ) : null}
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
-                Điểm đo đưa vào báo cáo ({selectedMeters.length}/{utilityMeters.length} điểm đo)
-              </p>
+              <h3 className="text-[17px] leading-6 font-semibold text-ink">
+                Điểm đo{" "}
+                <span className="text-[13px] font-normal text-ink-2 tabular-nums">
+                  {selectedMeters.length}/{utilityMeters.length}
+                </span>
+              </h3>
               <div className={SEG_GROUP}>
                 <button
                   type="button"
@@ -1989,24 +2078,20 @@ export function ClientReports({
             {utilityMeters.length === 0 ? (
               <p className="py-2 text-xs text-muted">Dự án chưa có điểm đo loại {reportUtility}.</p>
             ) : (
-              <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              <div className={CHECK_LIST}>
                 {utilityMeters.map((item) => {
                   const checked = selectedMeterIds.includes(item.id);
                   return (
                     <label
                       key={item.id}
                       title={`(${item.code}) ${item.name}`}
-                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                        checked
-                          ? "border-brand/30 bg-brand-soft/70 font-semibold text-brand-deep"
-                          : "border-line bg-surface text-ink-2 hover:bg-canvas"
-                      }`}
+                      className={CHECK_ROW}
                     >
                       <input
                         type="checkbox"
                         checked={checked}
                         onChange={() => toggleMeter(item.id)}
-                        className="h-3.5 w-3.5 rounded accent-brand"
+                        className="check-box"
                       />
                       <span className="truncate">
                         <span className="font-normal text-muted">({item.code})</span> {item.name}
@@ -2016,17 +2101,20 @@ export function ClientReports({
                 })}
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Chọn các trường dữ liệu (cột) xuất vào file mẫu */}
-          <div className="mt-4 rounded-xl border border-line p-4">
+          {/* Chọn các trường dữ liệu (cột) xuất vào file mẫu, và bố cục báo cáo */}
+          <section className={`min-w-0 p-4 sm:p-5 ${CARD}`}>
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold tracking-wider text-ink-2 uppercase">
-                2. Chọn trường dữ liệu xuất vào mẫu báo cáo ({activeFields.filter((f) => selectedFieldKeys.includes(f.key)).length}/{activeFields.length} trường)
-              </p>
+              <h3 className="text-[17px] leading-6 font-semibold text-ink">
+                Trường dữ liệu{" "}
+                <span className="text-[13px] font-normal text-ink-2 tabular-nums">
+                  {activeFields.filter((f) => selectedFieldKeys.includes(f.key)).length}/{activeFields.length}
+                </span>
+              </h3>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {fieldsNotice ? (
-                  <span className={`font-semibold ${fieldsNotice.ok ? "text-brand" : "text-rose-600"}`} role="status">
+                  <span className={`font-semibold ${fieldsNotice.ok ? "text-ok" : "text-bad"}`} role="status">
                     {fieldsNotice.text}
                   </span>
                 ) : null}
@@ -2048,7 +2136,7 @@ export function ClientReports({
                   onClick={() => void handleSaveFields()}
                   disabled={savingFields}
                   title="Lưu các trường đang tích để lần sau mở báo cáo không phải chọn lại"
-                  className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-brand/30 bg-brand-soft px-2.5 font-semibold text-brand transition-colors hover:border-brand/60 hover:bg-brand/10 disabled:cursor-wait disabled:opacity-70"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-wait disabled:opacity-70"
                 >
                   <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
                     <path d="M5 4h11l3 3v13H5z" />
@@ -2059,233 +2147,105 @@ export function ClientReports({
               </div>
             </div>
             {!electricReport && (declaredParams.length === 0 || !declaredParams.some((p) => p.cumulative)) ? (
-              <p className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs leading-relaxed text-amber-900">
+              <p className="mb-2.5 rounded-xl bg-caution-soft px-3 py-2 text-[13px] leading-relaxed text-caution">
                 {declaredParams.length === 0
                   ? `Đồng hồ loại ${reportUtility} chưa khai báo thông số đo nào. `
                   : `Đồng hồ loại ${reportUtility} chưa có thông số đánh dấu "Cộng dồn" nên chưa tính được sản lượng tiêu thụ. `}
                 Khai báo ở Danh sách đồng hồ → đồng hồ loại {reportUtility} → Hàm nhận dữ liệu từ gateway.
               </p>
             ) : null}
-            <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            <div className={CHECK_LIST}>
               {activeFields.map((field) => {
                 const checked = selectedFieldKeys.includes(field.key);
                 return (
                   <label
                     key={field.key}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                      checked
-                        ? "border-brand/30 bg-brand-soft/70 font-semibold text-brand-deep"
-                        : "border-line bg-surface text-ink-2 hover:bg-canvas"
-                    }`}
+                    className={CHECK_ROW}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleField(field.key)}
-                      className="h-3.5 w-3.5 rounded accent-brand"
+                      className="check-box"
                     />
                     <span className="truncate">{field.label}</span>
                   </label>
                 );
               })}
             </div>
+            <div className="mt-4 space-y-3.5 border-t border-line pt-4">
+              <label className="block">
+                <span className="mb-1.5 block text-sm text-ink">Tiêu đề báo cáo</span>
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm font-medium text-ink outline-none focus:border-brand"
+                />
+              </label>
+              <YesNoSwitch label="Hiển thị biểu đồ" value={chart} onChange={setChart} />
+              <YesNoSwitch label="Bảng dữ liệu tổng hợp" value={summary} onChange={setSummary} />
+              <YesNoSwitch label="Bảng dữ liệu chi tiết" value={detail} onChange={setDetail} />
+              <div>
+                <span className="mb-1.5 block text-sm text-ink">Định dạng xuất mặc định</span>
+                <div className="flex flex-wrap items-center gap-2 [&>*]:flex-1">
+                  <CustomSelect
+                    value={format}
+                    onChange={(e) => setFormat(e.target.value as Format)}
+                    aria-label="Định dạng xuất mặc định"
+                    className="h-10 min-w-[190px] rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
+                  >
+                    <option value=".pdf">.pdf (Bản in chuẩn A4)</option>
+                    <option value=".xlsx">.xlsx (Bảng tính Excel)</option>
+                  </CustomSelect>
+                  <button type="button" onClick={handlePrimaryExport} className={`${BTN_PRIMARY} whitespace-nowrap`}>
+                    <DownloadIcon />
+                    Xuất báo cáo ({format})
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
           </div>
 
-          {/* Khung Thiết lập Header & Footer của mẫu báo cáo (mở khi bấm nút) */}
-          {showHeaderFooterEditor ? (
-            <div className="mt-4 rounded-xl border border-brand/30 bg-brand-soft/30 p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold tracking-wider text-brand-deep uppercase">
-                    Cấu hình Header & Footer mẫu báo cáo (Dùng cho bản xem trước & xuất PDF/Excel)
-                  </p>
-                  <p className="text-xs text-ink-2">
-                    Tùy chỉnh tên đơn vị, mã biểu mẫu, bộ phận lập và các chức danh ký duyệt ở chân báo cáo.
-                  </p>
+          {/* Bản xem trước báo cáo trước khi xuất */}
+          {showPreview ? (
+            <section className="min-w-0 rounded-card border border-line bg-subtle/70 p-3 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
+                <h3 className="text-[17px] leading-6 font-semibold text-ink">
+                  Xem trước <span className="text-[13px] font-normal text-muted">({templateLabel})</span>
+                </h3>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportExcel}
+                    className="h-8 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle transition-colors"
+                  >
+                    Tải file .xlsx
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    className="h-8 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink hover:bg-subtle transition-colors"
+                  >
+                    In / Xuất .pdf
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleSaveTemplateConfig()}
-                  disabled={savingTemplate}
-                  className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
-                >
-                  {savingTemplate ? "Đang lưu..." : "Lưu mẫu Header / Footer"}
-                </button>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
-                    Tên đơn vị / Header trên
-                  </span>
-                  <input
-                    value={headerFooter.companyName}
-                    onChange={(e) =>
-                      setHeaderFooter((prev) => ({ ...prev, companyName: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink outline-none focus:border-brand"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
-                    Bộ phận / Phòng ban lập
-                  </span>
-                  <input
-                    value={headerFooter.department}
-                    onChange={(e) =>
-                      setHeaderFooter((prev) => ({ ...prev, department: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
-                    Mã biểu mẫu (Header phải)
-                  </span>
-                  <input
-                    value={headerFooter.formCode}
-                    onChange={(e) =>
-                      setHeaderFooter((prev) => ({ ...prev, formCode: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs tabular-nums font-semibold text-ink outline-none focus:border-brand"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
-                    Chức danh cột ký 1 (Footer)
-                  </span>
-                  <input
-                    value={headerFooter.preparedByTitle}
-                    onChange={(e) =>
-                      setHeaderFooter((prev) => ({ ...prev, preparedByTitle: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
-                    Chức danh cột ký 2 (Footer)
-                  </span>
-                  <input
-                    value={headerFooter.reviewedByTitle}
-                    onChange={(e) =>
-                      setHeaderFooter((prev) => ({ ...prev, reviewedByTitle: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
-                    Chức danh cột ký 3 (Footer)
-                  </span>
-                  <input
-                    value={headerFooter.approvedByTitle}
-                    onChange={(e) =>
-                      setHeaderFooter((prev) => ({ ...prev, approvedByTitle: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
-                  />
-                </label>
-                <label className="block sm:col-span-2 lg:col-span-3">
-                  <span className="mb-1 block text-xs font-bold text-muted uppercase">
-                    Ghi chú chân trang (Footer Note)
-                  </span>
-                  <input
-                    value={headerFooter.footerNote}
-                    onChange={(e) =>
-                      setHeaderFooter((prev) => ({ ...prev, footerNote: e.target.value }))
-                    }
-                    className="h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-xs text-ink outline-none focus:border-brand"
-                  />
-                </label>
-              </div>
-            </div>
-          ) : null}
-
-          {saveNotice ? (
-            <p className="mt-2 text-right text-xs font-semibold text-brand">{saveNotice}</p>
-          ) : null}
-
-          {/* Các tùy chọn bố cục báo cáo */}
-          <ol className="mt-3 divide-y divide-line">
-            <SettingRow index={1} label="Tiêu đề báo cáo:">
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="h-9 w-full max-w-[440px] rounded-md border border-line px-3 text-sm font-semibold tracking-wide text-ink outline-none focus:border-brand"
-              />
-            </SettingRow>
-            <SettingRow index={2} label="Hiển thị Biểu đồ trong báo cáo:">
-              <YesNoSelect value={chart} onChange={setChart} />
-            </SettingRow>
-            <SettingRow index={3} label="Bảng dữ liệu tổng hợp:">
-              <YesNoSelect value={summary} onChange={setSummary} />
-            </SettingRow>
-            <SettingRow index={4} label="Bảng dữ liệu chi tiết:">
-              <YesNoSelect value={detail} onChange={setDetail} />
-            </SettingRow>
-            <SettingRow index={5} label="Định dạng xuất mặc định:">
-              <div className="flex flex-wrap items-center gap-2">
-                <CustomSelect
-                  value={format}
-                  onChange={(e) => setFormat(e.target.value as Format)}
-                  className="h-9 min-w-[140px] rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
-                >
-                  <option value=".pdf">.pdf (Bản in chuẩn A4)</option>
-                  <option value=".xlsx">.xlsx (Bảng tính Excel)</option>
-                </CustomSelect>
-                <button
-                  type="button"
-                  onClick={handlePrimaryExport}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-hover"
-                >
-                  <DownloadIcon />
-                  Xuất báo cáo ({format})
-                </button>
-              </div>
-            </SettingRow>
-          </ol>
-        </section>
-
-        {/* BẢN XEM TRƯỚC BÁO CÁO (LIVE PREVIEW TRƯỚC KHI XUẤT) */}
-        {showPreview ? (
-          <section className="rounded-xl border border-line-strong bg-surface p-3.5 shadow-sm sm:p-6 lg:p-8">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-line pb-3">
-              <span className="inline-flex items-center gap-2 text-xs sm:text-xs font-bold tracking-wider text-muted uppercase">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                Xem trước mẫu báo cáo ({templateLabel})
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleExportExcel}
-                  className="rounded-md border border-line bg-canvas px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-subtle"
-                >
-                  Tải file .xlsx
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportPdf}
-                  className="rounded-md bg-brand px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-hover"
-                >
-                  In / Xuất .pdf
-                </button>
-              </div>
-            </div>
 
             {design ? (
-              <div className="overflow-auto rounded-lg bg-subtle p-3">
+              <div className="overflow-auto">
                 <ReportPaper html={renderReportHtml(design, renderData, { screen: true })} design={design} zoom={80} />
               </div>
             ) : (
-            <>
-            {/* HEADER MẪU BÁO CÁO */}
-            <header className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-brand pb-4">
-              <div>
-                <p className="text-xs sm:text-sm font-extrabold tracking-wide text-brand uppercase">
+            <div className="rounded-xl border border-line/70 bg-surface p-4 shadow-card sm:p-7">
+            {/* Đầu trang mẫu báo cáo */}
+            <header className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
+              <div className="min-w-0 flex-[1_1_240px]">
+                <p className="text-sm font-semibold text-brand">
                   {headerFooter.companyName}
                 </p>
                 <p className="mt-0.5 text-xs font-semibold text-ink-2">
-                  Cơ sở / Dự án: <span className="font-bold text-ink">{projectName}</span>
+                  Cơ sở / Dự án: <span className="font-semibold text-ink">{projectName}</span>
                 </p>
                 <p className="mt-0.5 text-xs text-muted">
                   Bộ phận lập: {headerFooter.department}
@@ -2294,7 +2254,7 @@ export function ClientReports({
               <div className="text-left sm:text-right text-xs text-ink-2">
                 <p>
                   <span className="font-semibold text-ink">Mã biểu mẫu:</span>{" "}
-                  <span className="font-mono font-bold text-brand">
+                  <span className="tabular-nums font-semibold text-brand">
                     {headerFooter.formCode}
                   </span>
                 </p>
@@ -2309,7 +2269,7 @@ export function ClientReports({
 
             {/* TIÊU ĐỀ CHÍNH */}
             <div className="my-4 sm:my-5 text-center">
-              <h3 className="text-base sm:text-xl font-extrabold tracking-wide text-ink uppercase">
+              <h3 className="text-base sm:text-xl font-semibold text-ink">
                 {title}
               </h3>
               <p className="mt-1 text-xs text-muted">
@@ -2321,24 +2281,24 @@ export function ClientReports({
             </div>
 
             {/* KPI TỔNG QUAN */}
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 2xl:grid-cols-4">
               {builtReportData.kpis.map((kpi) => (
                 <div
                   key={kpi.label}
-                  className="rounded-xl border border-line bg-canvas/70 px-3 py-2 sm:px-3.5 sm:py-2.5"
+                  className="rounded-xl border border-line bg-subtle/60 px-3 py-2 sm:px-3.5 sm:py-2.5"
                 >
-                  <p className="text-xs sm:text-xs font-semibold tracking-wider text-muted uppercase">
+                  <p className="text-xs font-medium text-ink-2">
                     {kpi.label}
                   </p>
-                  <p className="mt-1 text-sm sm:text-base font-bold text-brand">{kpi.value}</p>
+                  <p className="mt-1 text-sm font-semibold text-ink tabular-nums sm:text-base">{kpi.value}</p>
                 </div>
               ))}
             </div>
 
             {/* BIỂU ĐỒ TRONG BẢN XEM TRƯỚC */}
             {chart === "Có" && builtReportData.chartBars.length > 0 ? (
-              <div className="mt-5 rounded-xl border border-line bg-canvas/40 p-3 sm:p-4">
-                <p className="mb-3 text-xs font-bold tracking-wider text-ink-2 uppercase">
+              <div className="mt-5 rounded-xl border border-line bg-ok-soft/25 p-3 sm:p-4">
+                <p className="mb-3 text-[17px] leading-6 font-semibold text-ink">
                   Biểu đồ trực quan theo kỳ báo cáo
                 </p>
                 <div className="space-y-2">
@@ -2349,7 +2309,7 @@ export function ClientReports({
                         <span className="w-24 sm:w-36 shrink-0 truncate font-medium text-ink-2">
                           {bar.label}
                         </span>
-                        <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-slate-200/70">
+                        <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-meter-track">
                           <div
                             className="h-full rounded-md bg-brand transition-all"
                             style={{ width: `${pct}%` }}
@@ -2368,7 +2328,7 @@ export function ClientReports({
             {/* BẢNG DỮ LIỆU TỔNG HỢP */}
             {summary === "Có" ? (
               <div className="mt-5">
-                <h4 className="mb-2 text-xs font-bold tracking-wider text-ink uppercase">
+                <h4 className="mb-2 text-[17px] leading-6 font-semibold text-ink">
                   I. Bảng dữ liệu tổng hợp ({builtReportData.summaryRows.length} dòng)
                 </h4>
                 <PreviewDataTable
@@ -2381,7 +2341,7 @@ export function ClientReports({
             {/* BẢNG DỮ LIỆU CHI TIẾT */}
             {detail === "Có" ? (
               <div className="mt-5">
-                <h4 className="mb-2 text-xs font-bold tracking-wider text-ink uppercase">
+                <h4 className="mb-2 text-[17px] leading-6 font-semibold text-ink">
                   II. Bảng dữ liệu chi tiết ({builtReportData.detailRows.length} dòng)
                 </h4>
                 <PreviewDataTable
@@ -2412,13 +2372,15 @@ export function ClientReports({
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line pt-3 text-xs text-muted">
                 <span>{headerFooter.footerNote}</span>
-                <span className="font-mono">{headerFooter.formCode}</span>
+                <span className="tabular-nums">{headerFooter.formCode}</span>
               </div>
             </footer>
-            </>
+            </div>
             )}
-          </section>
-        ) : null}
+            </section>
+          ) : null}
+        </div>
+      </div>
       </div>
       {designing ? (
         <ReportDesigner
@@ -2445,15 +2407,15 @@ function PreviewDataTable({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="rounded-lg border border-line bg-canvas py-8 text-center text-xs text-muted">
+      <p className="rounded-lg border border-line bg-subtle py-8 text-center text-xs text-muted">
         Chưa có dữ liệu trong khoảng thời gian đã chọn.
       </p>
     );
   }
   return (
-    <div className="max-h-[380px] overflow-auto rounded-lg border border-line">
-      <table className="w-full min-w-[640px] text-left text-xs">
-        <thead className="sticky top-0 bg-subtle text-xs font-bold text-ink-2">
+    <div className="max-h-[380px] overflow-auto rounded-xl border border-line">
+      <table className="w-full min-w-[640px] text-left text-[13px]">
+        <thead className="sticky top-0 bg-table-head text-xs font-semibold text-table-head-ink">
           <tr>
             {columns.map((col) => (
               <th
@@ -2469,7 +2431,7 @@ function PreviewDataTable({
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((row, idx) => (
-            <tr key={idx} className="hover:bg-canvas/80">
+            <tr key={idx} className="hover:bg-subtle/60">
               {columns.map((col) => (
                 <td
                   key={col.key}
@@ -2488,43 +2450,54 @@ function PreviewDataTable({
   );
 }
 
-function SettingRow({
-  index,
-  label,
-  children,
-}: {
-  index: number;
-  label: string;
-  children: React.ReactNode;
-}) {
+/** Công tắc Có / Không của một phần trong báo cáo. */
+function YesNoSwitch({ label, value, onChange }: { label: string; value: YesNo; onChange: (value: YesNo) => void }) {
+  const on = value === "Có";
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <p className="text-[13.5px] font-medium text-ink-2">
-        {index}. {label}
-      </p>
-      {children}
-    </li>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(on ? "Không" : "Có")}
+      className="flex w-full items-center justify-between gap-3 rounded text-left text-sm text-ink focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:outline-none"
+    >
+      {label}
+      <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong"}`}>
+        <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${on ? "translate-x-5" : ""}`} />
+      </span>
+    </button>
   );
 }
 
-function YesNoSelect({
-  value,
-  onChange,
-}: {
-  value: YesNo;
-  onChange: (value: YesNo) => void;
-}) {
+const REPORT_ICON: Record<ReportTypeId, { chip: string; path: string }> = {
+  overview: { chip: "bg-ok-soft text-ok", path: "M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 16h6" },
+  energy: { chip: "bg-caution-soft text-caution", path: "M13 3 5.5 13.5H11L10 21l8-11h-5.5z" },
+  cost: { chip: "bg-info-soft text-info", path: "M6 3.5h12v17l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" },
+  ghg: { chip: "bg-ok-soft text-ok", path: "M5 19c0-9 5-14 14-14 0 9-4.5 13.5-11 13.5M5 19c2-4 5-7 9-8.5" },
+  alerts: { chip: "bg-bad-soft text-bad", path: "M6.5 9.5a5.5 5.5 0 0 1 11 0c0 5.5 2 7 2 7h-15s2-1.5 2-7M10 19.5a2 2 0 0 0 4 0" },
+  comparison: { chip: "bg-info-soft text-info", path: "M4 8h13M13.5 4.5 17 8l-3.5 3.5M20 16H7M10.5 12.5 7 16l3.5 3.5" },
+};
+
+function ReportTypeIcon({ id, active }: { id: ReportTypeId; active: boolean }) {
+  const { chip, path } = REPORT_ICON[id];
   return (
-    <CustomSelect
-      value={value}
-      onChange={(e) => onChange(e.target.value as YesNo)}
-      className="h-9 min-w-[140px] rounded-md border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
-    >
-      <option value="Có">Có</option>
-      <option value="Không">Không</option>
-    </CustomSelect>
+    <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${active ? "bg-surface text-brand" : chip}`}>
+      <LineIcon path={path} className="h-5 w-5" />
+    </span>
   );
 }
+
+function LineIcon({ path, className = "h-4 w-4 shrink-0 text-ink-2" }: { path: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={path} />
+    </svg>
+  );
+}
+
+const DesignIcon = () => <LineIcon path="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />;
+const HeaderFooterIcon = () => <LineIcon path="M5 4h14v5H5zM5 15h14v5H5z" />;
+const EyeIcon = () => <LineIcon path="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />;
 
 function DownloadIcon() {
   return (

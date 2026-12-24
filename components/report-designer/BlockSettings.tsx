@@ -8,7 +8,7 @@ import { toast } from "@/lib/toast";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const inputClass =
-  "h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand";
+  "h-8 rounded-lg border border-line bg-surface px-2 text-xs text-ink outline-none focus:border-brand";
 
 function Setting({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -64,14 +64,14 @@ function ColorInput({
         type="color"
         value={value ?? fallback}
         onChange={(event) => onChange(event.target.value)}
-        className="h-7 w-8 cursor-pointer rounded border border-line bg-surface p-0.5"
+        className="h-7 w-8 cursor-pointer rounded-lg border border-line bg-surface p-0.5"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange(undefined)}
           title="Bỏ màu"
-          className="text-muted hover:text-rose-600"
+          className="text-muted hover:text-bad"
         >
           ×
         </button>
@@ -134,13 +134,13 @@ function TableColumns({
     onChange(next);
   };
   return (
-    <div className="w-full rounded-lg border border-line bg-canvas/60 p-2">
+    <div className="w-full rounded-lg border border-line bg-subtle p-2">
       <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
         <input
           type="checkbox"
           checked={custom}
           onChange={() => onChange(custom ? [] : fields.map((field) => ({ key: field.key })))}
-          className="h-3.5 w-3.5 accent-emerald-600"
+          className="check-box"
         />
         Tự chọn cột (thứ tự, tên cột)
       </label>
@@ -174,7 +174,7 @@ function TableColumns({
                     setDragged(null);
                   }}
                   className={`flex items-center gap-1.5 rounded-md border bg-surface px-1.5 py-1 ${
-                    dragged === index ? "border-emerald-400 opacity-60" : "border-line"
+                    dragged === index ? "border-brand/30 opacity-60" : "border-line"
                   }`}
                 >
                   <span className="cursor-grab text-muted" title="Kéo để đổi thứ tự cột">
@@ -345,7 +345,7 @@ export function BlockSettings({
             <ColorInput value={block.headColor} fallback="#1e293b" onChange={(headColor) => onChange({ ...block, headColor })} />
           </Setting>
           <Setting label="">
-            <input type="checkbox" checked={block.index === true} onChange={(event) => onChange({ ...block, index: event.target.checked })} className="h-3.5 w-3.5 accent-emerald-600" />
+            <input type="checkbox" checked={block.index === true} onChange={(event) => onChange({ ...block, index: event.target.checked })} className="check-box" />
             Cột STT
           </Setting>
           <TableColumns columns={block.columns} fields={fields} onChange={(columns) => onChange({ ...block, columns })} />
@@ -382,7 +382,7 @@ export function BlockSettings({
       ) : null}
       {block.type === "image" ? (
         <>
-          <label className="inline-flex h-8 cursor-pointer items-center rounded-md border border-brand/40 bg-brand-soft px-2.5 text-xs font-semibold text-brand hover:bg-emerald-100">
+          <label className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-brand/40 bg-brand-soft px-2.5 text-xs font-semibold text-brand hover:bg-brand/10">
             {block.src ? "Đổi ảnh" : "Tải ảnh lên"}
             <input
               type="file"

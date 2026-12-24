@@ -1,5 +1,8 @@
 "use client";
 
+import { LoginArt } from "@/components/site/LoginArt";
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { BTN_WHITE, CARD, CardTitle, FIELD_LABEL, ICON, LineIcon } from "@/components/ui/surfaces";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { BoltIcon, SidebarBrand } from "@/components/site/SiteProvider";
@@ -163,16 +166,20 @@ export function GeneralConfig() {
   const year = vietnamNow().year;
 
   return (
-    <div className="space-y-5">
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-xs">
+    <div className="flow-root space-y-5">
+      {/* Màn hình rộng: hai nút nằm ngang hàng tiêu đề trang, cuộn xuống thì đứng yên ở góc trên bên phải. */}
+      <div
+        className={`sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5 lg:-mt-[137px]! lg:-mr-1.5 lg:mb-[85px]! lg:ml-auto lg:w-fit lg:rounded-xl lg:border-0 lg:bg-canvas lg:p-1.5 lg:shadow-none ${CARD}`}
+        data-savebar
+      >
         <p className="text-sm text-ink-2">
           {problems.length ? (
-            <span className="font-medium text-rose-600">{problems[0]}</span>
+            <span className="font-medium text-bad">{problems[0]}</span>
           ) : dirty ? (
-            <span className="font-medium text-amber-700">Có thay đổi chưa lưu.</span>
+            <span className="font-medium text-caution">Có thay đổi chưa lưu.</span>
           ) : null}
         </p>
-        <div className="flex gap-2">
+        <div className="ml-auto flex gap-2.5">
           <button
             type="button"
             disabled={!dirty || saving}
@@ -180,7 +187,7 @@ export function GeneralConfig() {
               setDraft(settingsOf(saved));
               setChanges({});
             }}
-            className="h-9 rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-canvas disabled:opacity-40"
+            className={`${BTN_WHITE} disabled:cursor-not-allowed disabled:opacity-50`}
           >
             Hoàn tác
           </button>
@@ -188,7 +195,7 @@ export function GeneralConfig() {
             type="button"
             disabled={!dirty || saving || problems.length > 0}
             onClick={() => void save()}
-            className="h-9 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+            className={BTN_PRIMARY}
           >
             {saving ? "Đang lưu..." : "Lưu cấu hình"}
           </button>
@@ -218,15 +225,15 @@ export function GeneralConfig() {
             type="checkbox"
             checked={draft.showName}
             onChange={(event) => set({ showName: event.target.checked })}
-            className="mt-0.5 h-4 w-4 accent-emerald-600"
+            className="check-box mt-0.5"
           />
           <span>
             <span className="block text-sm font-medium text-ink">Hiện tên website cạnh logo</span>
-            <span className="block text-xs text-muted">Bỏ tích nếu logo đã có sẵn chữ: logo hiện to, không kèm tên.</span>
+            <span className="block text-[13px] text-ink-2">Bỏ tích nếu logo đã có sẵn chữ: logo hiện to, không kèm tên.</span>
           </span>
         </label>
 
-        <p className="mt-5 mb-2 text-xs font-semibold text-muted">Xem trước</p>
+        <p className="mt-6 mb-2 text-sm font-medium text-ink">Xem trước</p>
         <div className="grid gap-3 sm:grid-cols-3" data-preview>
           <PreviewBox label="Menu quản trị">
             <SidebarBrand site={preview} logoSrc={src("logo")} subtitle={preview.tagline} />
@@ -245,19 +252,19 @@ export function GeneralConfig() {
 
       <Section title="Trang đăng nhập">
         <div className="grid gap-4 sm:grid-cols-2">
-          {text("loginTitle", "Nhãn khẩu hiệu – phần 1")}
-          {text("loginHighlight", "Nhãn khẩu hiệu – phần 2", "", "Hai phần ghép thành nhãn xanh dưới logo.")}
-          <div className="sm:col-span-2">{text("loginText", "Mô tả (dòng nhỏ dưới nhãn)")}</div>
+          {text("loginTitle", "Khẩu hiệu – phần 1")}
+          {text("loginHighlight", "Khẩu hiệu – phần 2", "", "Hai phần ghép thành khẩu hiệu trên ảnh trang đăng nhập.")}
+          <div className="sm:col-span-2">{text("loginText", "Mô tả (dòng nhỏ dưới khẩu hiệu)")}</div>
           <div className="sm:col-span-2">
             <ImageField
               id="loginImage"
-              label="Ảnh nền"
-              hint="Ảnh ngang, tự thu nhỏ về 1920 px. Trống = ảnh mặc định."
+              label="Ảnh trang đăng nhập"
+              hint="Ảnh ngang, tự thu nhỏ về 1920 px. Trống = hình minh hoạ mặc định."
               src={src("loginImage")}
               tall
               onChange={change}
             >
-              <img src="/images/login-hero.jpg" alt="" className="h-full w-full rounded-lg object-cover" />
+              <LoginArt className="relative aspect-[6/5] h-full rounded-lg" />
             </ImageField>
           </div>
         </div>
@@ -292,9 +299,9 @@ export function GeneralConfig() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <h2 className="mb-4 text-[15px] font-semibold text-ink">{title}</h2>
-      {children}
+    <section className={`p-4 sm:p-6 ${CARD}`}>
+      <CardTitle>{title}</CardTitle>
+      <div className="mt-5">{children}</div>
     </section>
   );
 }
@@ -316,7 +323,7 @@ function TextField({
 }) {
   return (
     <label className="block min-w-0">
-      <span className="mb-1.5 block text-xs font-semibold text-ink-2">{label}</span>
+      <span className={FIELD_LABEL}>{label}</span>
       <input
         className="input"
         value={value}
@@ -325,7 +332,7 @@ function TextField({
         aria-label={label}
         onChange={(event) => onChange(event.target.value)}
       />
-      {hint ? <span className="mt-1 block text-xs leading-relaxed text-muted">{hint}</span> : null}
+      {hint ? <span className="mt-1.5 block text-[13px] leading-5 text-ink-2">{hint}</span> : null}
     </label>
   );
 }
@@ -369,19 +376,19 @@ function ImageField({
 
   return (
     <div
-      className="min-w-0"
+      className="relative min-w-0"
       onDragOver={(event) => event.preventDefault()}
       onDrop={(event) => {
         event.preventDefault();
         void pick(event.dataTransfer.files[0]);
       }}
     >
-      <span className="mb-1.5 block text-xs font-semibold text-ink-2">{label}</span>
+      <span className={FIELD_LABEL}>{label}</span>
       <div
         data-asset={id}
         className={`flex items-center justify-center overflow-hidden rounded-xl border border-dashed border-line-strong p-2 ${
           tall ? "h-44" : "h-24"
-        } bg-canvas`}
+        } bg-subtle`}
       >
         {src ? <img src={src} alt={label} className={`max-h-full max-w-full object-contain ${tall ? "rounded-lg" : ""}`} /> : children}
       </div>
@@ -396,17 +403,18 @@ function ImageField({
         />
         <label
           htmlFor={inputId}
-          className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink-2 hover:bg-canvas"
+          className={`${BTN_WHITE} h-9! cursor-pointer px-3! text-[13px]!`}
         >
+          <LineIcon d={ICON.upload} className="h-4 w-4" />
           {busy ? "Đang đọc..." : src ? "Đổi ảnh" : "Tải ảnh lên"}
         </label>
         {src ? (
-          <button type="button" onClick={() => onChange(id, null)} className="h-8 px-1 text-xs font-semibold text-rose-600 hover:underline">
+          <button type="button" onClick={() => onChange(id, null)} className="h-9 px-1.5 text-[13px] font-medium text-bad hover:underline">
             Về mặc định
           </button>
         ) : null}
       </div>
-      {error ? <p className="mt-1 text-xs font-medium text-rose-600">{error}</p> : <p className="mt-1 text-xs text-muted">{hint}</p>}
+      {error ? <p className="mt-1.5 text-[13px] font-medium text-bad">{error}</p> : <p className="mt-1.5 text-[13px] text-ink-2">{hint}</p>}
     </div>
   );
 }
@@ -438,7 +446,7 @@ function PreviewBox({ label, children }: { label: string; children: ReactNode })
       <div className="flex h-20 items-center overflow-hidden rounded-xl border border-line bg-surface px-4">
         <div className="w-full min-w-0">{children}</div>
       </div>
-      <p className="mt-1 text-xs text-muted">{label}</p>
+      <p className="mt-1.5 text-[13px] text-ink-2">{label}</p>
     </div>
   );
 }

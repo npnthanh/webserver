@@ -12,22 +12,36 @@ import { matchProjectConfig, projectConfigPath, type ProjectConfigModule } from 
 import { APP_VERSION } from "@/lib/version";
 import { getProject, hydrateProjects, type Project } from "@/lib/projects";
 
+type NavTone = "ops" | "lib" | "admin";
+
+/** Ô biểu tượng: màu theo nhóm menu (biến --nav-* trong globals.css). */
+const TONE_ICON: Record<NavTone, string> = {
+  ops: "bg-nav-ops-soft text-nav-ops",
+  lib: "bg-nav-lib-soft text-nav-lib",
+  admin: "bg-nav-admin-soft text-nav-admin",
+};
+
 const navGroups: {
   group: string;
+  /** Tên nhóm ngắn hiện trên đầu trang: "Vận hành / Danh sách dự án". */
+  crumb: string;
+  tone: NavTone;
   items: { href: string; label: string; icon: typeof ChartIcon; permission?: Permission; staffHref?: string; badge?: string }[];
 }[] = [
   {
     group: "VẬN HÀNH & GIÁM SÁT",
+    crumb: "Vận hành",
+    tone: "ops",
     items: [
       {
         href: "/",
-        label: "Danh sách Dự án",
-        icon: ChartIcon,
+        label: "Danh sách dự án",
+        icon: FolderIcon,
       },
       {
         href: "/thiet-bi",
         label: "Danh sách đồng hồ",
-        icon: DeviceIcon,
+        icon: GaugeIcon,
         permission: "devices.view",
       },
       {
@@ -40,23 +54,25 @@ const navGroups: {
   },
   {
     group: "CẤU HÌNH & THƯ VIỆN",
+    crumb: "Cấu hình & thư viện",
+    tone: "lib",
     items: [
       {
         href: "/cau-hinh/loai-diem-do",
-        label: "Cấu hình loại đồng hồ (MT)",
-        icon: EditProjectIcon,
+        label: "Loại đồng hồ (MT)",
+        icon: ShapesIcon,
         permission: "meterTypes.view",
       },
       {
         href: "/cau-hinh/loai-dong-ho",
         label: "Thư viện đồng hồ (MM)",
-        icon: MeterConfigIcon,
+        icon: BookIcon,
         permission: "libraries.view",
       },
       {
         href: "/cau-hinh/ma-canh-bao",
         label: "Mã cảnh báo gateway",
-        icon: AlertLibraryIcon,
+        icon: CodeIcon,
         permission: "libraries.view",
       },
       {
@@ -87,6 +103,8 @@ const navGroups: {
   },
   {
     group: "QUẢN TRỊ",
+    crumb: "Quản trị",
+    tone: "admin",
     items: [
       {
         href: "/tai-khoan",
@@ -121,6 +139,26 @@ const configItems: { module: ProjectConfigModule; label: string; icon: typeof Ch
   { module: "cost", label: "Cấu hình chi phí", icon: CostLibraryIcon },
   { module: "reports", label: "Cấu hình báo cáo", icon: ReportConfigIcon },
 ];
+
+function isNavActive(href: string, pathname: string) {
+  return href === "/"
+    ? pathname === "/" || pathname.startsWith("/tao-du-an")
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Vị trí trang hiện tại theo menu (nhóm / trang), hiện trên đầu trang. Không khớp mục nào thì trả null. */
+export function navCrumb(pathname: string): { group: string; page: string } | null {
+  const config = matchProjectConfig(pathname);
+  if (config) {
+    const item = configItems.find((entry) => entry.module === config.module);
+    return item ? { group: config.module === "project-info" ? "Quản lý dự án" : "Cấu hình dự án", page: item.label } : null;
+  }
+  for (const group of navGroups) {
+    const item = group.items.find((entry) => isNavActive(entry.href, pathname));
+    if (item) return { group: group.crumb, page: item.label };
+  }
+  return null;
+}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -168,7 +206,7 @@ export function Sidebar() {
 
       {/* Mobile Drawer */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col border-r border-line bg-surface font-sans shadow-2xl transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`app-shell fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col font-sans shadow-2xl transition-transform duration-300 ease-in-out lg:hidden ${
           mobileOpen ? "translate-x-0" : "-translate-x-full pointer-events-none"
         }`}
       >
@@ -187,8 +225,8 @@ export function Sidebar() {
 
       {/* Desktop / Laptop Static Sidebar */}
       <aside
-        className={`hidden lg:flex h-full shrink-0 flex-col border-r border-line bg-surface font-sans transition-[width] duration-200 ease-in-out ${
-          collapsed ? "w-[72px]" : "w-[260px]"
+        className={`hidden lg:flex h-full shrink-0 flex-col font-sans transition-[width] duration-200 ease-in-out ${
+          collapsed ? "w-[72px]" : "w-[272px]"
         }`}
       >
         <SidebarBody
@@ -232,173 +270,146 @@ function SidebarBody({
   onLinkClick: () => void;
   onLogout: () => void;
 }) {
-  const site = useSite();
+  const card = `flex shrink-0 flex-col gap-[calc(var(--sb)*2)] rounded-2xl border border-shell-card-line bg-shell-card py-[calc(var(--sb)*10)] shadow-[0_2px_8px_rgb(15_31_26_/_0.04)] ${
+    collapsed ? "px-1.5" : "px-2.5"
+  }`;
+  const groupLabel = "px-2 pb-[calc(var(--sb)*6)] text-[clamp(10px,calc(var(--sb)*11),11px)] leading-[calc(var(--sb)*18)] font-semibold tracking-[0.03em] text-shell-muted";
+  const link = (item: { href: string; label: string; icon: typeof ChartIcon }, active: boolean, tone: NavTone) => {
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={onLinkClick}
+        title={collapsed ? item.label : undefined}
+        aria-current={active ? "page" : undefined}
+        className={`flex h-[calc(var(--sb)*40)] items-center rounded-xl text-[clamp(12px,calc(var(--sb)*15.5),14px)] transition-colors ${
+          collapsed ? "justify-center" : "gap-2.5 px-2"
+        } ${active ? "nav-active font-medium text-white" : "text-shell-ink hover:bg-shell-item-hover"}`}
+      >
+        <span
+          className={`flex size-[min(28px,calc(var(--sb)*32))] shrink-0 items-center justify-center rounded-lg ${active ? "bg-white/20 text-white" : TONE_ICON[tone]}`}
+        >
+          <Icon className="size-[60%]" />
+        </span>
+        {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+      </Link>
+    );
+  };
   return (
     <div className="flex h-full flex-col">
-      {/* Brand Header */}
-      <div
-        // Cao đúng bằng thanh header (h-16) và cùng màu đường kẻ để hai đường ngang thẳng hàng.
-        className={`flex h-16 shrink-0 items-center border-b border-line ${
-          collapsed ? "justify-center px-2" : "justify-between px-5"
-        }`}
-      >
-        <Link href="/" onClick={onLinkClick} aria-label={`${site.name} – về trang chủ`} className="min-w-0 rounded-lg transition-opacity hover:opacity-80">
-          <SidebarBrand
-            site={site}
-            collapsed={collapsed}
-            subtitle={
-              config?.module === "project-info" ? "QUẢN LÝ DỰ ÁN" : config ? "CẤU HÌNH DỰ ÁN" : site.tagline
-            }
-          />
-        </Link>
-
-        {/* Close Button on Mobile Drawer */}
-        {isMobile && (
+      {/* Menu điện thoại: logo + nút đóng. Máy tính: logo nằm trên đầu trang (Header). */}
+      {isMobile ? (
+        <div className="flex h-16 shrink-0 items-center justify-between pl-6 pr-3">
+          <ShellBrand onClick={onLinkClick} />
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-control text-muted hover:bg-subtle hover:text-ink transition-colors"
+            className="flex h-10 w-10 items-center justify-center rounded-control text-shell-ink hover:bg-shell-hover transition-colors"
             aria-label="Đóng menu"
           >
             <CloseIcon className="h-5 w-5" />
           </button>
-        )}
-      </div>
+        </div>
+      ) : null}
 
-      {/* Navigation */}
-      <div className={`flex-1 overflow-y-auto ${collapsed ? "px-2 py-4 space-y-4" : "px-3.5 py-5 space-y-5"}`}>
+      {/* Menu cố định, không cuộn: --sb là "1px co giãn" theo chiều cao còn lại (container size), mọi kích thước dọc nhân với nó.
+          Chỉ khi màn hình quá thấp (dưới khoảng 490px) mới cho cuộn để không mất mục nào. */}
+      <div className="min-h-0 flex-1 [container-type:size]">
+      <div className="flex h-full flex-col [--sb:clamp(0.5px,calc((100cqh-32px)/775),1.1px)]">
+      {/* Navigation: mỗi nhóm một thẻ trắng mờ */}
+      <div className={`flex min-h-0 flex-1 flex-col gap-[calc(var(--sb)*12)] overflow-y-auto scrollbar-none pt-1 pb-[calc(var(--sb)*8)] ${collapsed ? "px-2" : "px-3"}`}>
         {config ? (
-          <div>
+          <>
             {!collapsed && project && (
-              <div className="mb-4 rounded-xl border border-brand/20 bg-brand-soft/60 p-3">
+              <div className={`${card} px-4! py-3!`}>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-brand">Dự án hiện tại</span>
-                  <span className="font-mono text-xs text-muted">{project.id}</span>
+                  <span className="font-mono text-xs text-shell-muted">{project.id}</span>
                 </div>
-                <p className="mt-1 truncate text-sm font-semibold text-ink">{project.name}</p>
+                <p className="mt-0.5 truncate text-sm font-semibold text-shell-ink">{project.name}</p>
               </div>
             )}
-
-            {!collapsed && (
-              <p className="px-2.5 mb-1.5 text-xs font-semibold text-muted">
-              {config.module === "project-info" ? "Quản lý dự án" : "Module cấu hình"}
-              </p>
-            )}
-            <nav className="flex flex-col gap-0.5">
-              {configItems.map((item) => {
-                const href = projectConfigPath(config.projectId, item.module);
-                const active = config.module === item.module;
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.module}
-                    href={href}
-                    onClick={onLinkClick}
-                    title={collapsed ? item.label : undefined}
-                    className={`flex items-center rounded-control text-sm transition-colors ${
-                      collapsed
-                        ? "h-10 w-10 mx-auto justify-center"
-                        : "gap-2.5 px-2.5 py-2"
-                    } ${
-                      active
-                        ? "bg-brand-soft text-brand font-semibold"
-                        : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
-                    }`}
-                  >
-                    <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? "text-brand" : "text-muted"}`} />
-                    {!collapsed && <span>{item.label}</span>}
-                  </Link>
-                );
-              })}
+            <nav className={card} aria-label={config.module === "project-info" ? "Quản lý dự án" : "Module cấu hình"}>
+              {!collapsed && (
+                <p className={groupLabel}>{config.module === "project-info" ? "QUẢN LÝ DỰ ÁN" : "MODULE CẤU HÌNH"}</p>
+              )}
+              {configItems.map((item) =>
+                link(
+                  { ...item, href: projectConfigPath(config.projectId, item.module) },
+                  config.module === item.module,
+                  "lib",
+                ),
+              )}
             </nav>
-          </div>
+          </>
         ) : (
           navGroups.map((group) => {
+            // About nằm riêng ở chân thanh bên.
             const items = group.items.filter(
-              (item) =>
-                !item.permission || hasPermission(session, item.permission),
+              (item) => !item.badge && (!item.permission || hasPermission(session, item.permission)),
             );
             if (!items.length) return null;
             return (
-            <div key={group.group}>
-              {!collapsed && (
-                <p className="px-2.5 mb-1.5 text-xs font-semibold text-muted">
-                  {group.group}
-                </p>
-              )}
-              <nav className="flex flex-col gap-0.5">
-                {items.map((item) => {
-                  const active =
-                    item.href === "/"
-                      ? pathname === "/" || pathname.startsWith("/tao-du-an")
-                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
-                  const Icon = item.icon;
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.staffHref && !isAdminRole(session) ? item.staffHref : item.href}
-                      onClick={onLinkClick}
-                      title={collapsed ? item.label : undefined}
-                      className={`flex items-center rounded-control text-sm transition-colors ${
-                        collapsed
-                          ? "h-10 w-10 mx-auto justify-center"
-                          : "gap-2.5 px-2.5 py-2"
-                      } ${
-                        active
-                          ? "bg-brand-soft text-brand font-semibold"
-                          : "font-medium text-ink-2 hover:bg-subtle hover:text-ink"
-                      }`}
-                    >
-                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? "text-brand" : "text-muted"}`} />
-                      {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
-                      {!collapsed && item.badge ? (
-                        <span className={`ml-auto text-xs font-semibold tabular-nums ${active ? "text-brand" : "text-muted"}`}>
-                          {item.badge}
-                        </span>
-                      ) : null}
-                    </Link>
-                  );
-                })}
+              <nav key={group.group} className={card} aria-label={group.crumb}>
+                {!collapsed && <p className={groupLabel}>{group.group}</p>}
+                {items.map((item) =>
+                  link(
+                    { ...item, href: item.staffHref && !isAdminRole(session) ? item.staffHref : item.href },
+                    isNavActive(item.href, pathname),
+                    group.tone,
+                  ),
+                )}
               </nav>
-            </div>
             );
           })
         )}
       </div>
 
-      {/* Footer Navigation & User Card */}
-      <div className={`border-t border-line ${collapsed ? "p-2 space-y-2" : "p-3.5 space-y-2"}`}>
-        {config ? (
-          <Link
-            href="/"
-            onClick={onLinkClick}
-            title={collapsed ? "Về danh sách dự án" : undefined}
-            className={`flex items-center rounded-control text-sm font-medium text-ink-2 hover:bg-subtle hover:text-ink transition-colors ${
-              collapsed ? "h-9 w-9 mx-auto justify-center" : "gap-2.5 px-3 py-2"
-            }`}
-          >
-            <ChartIcon className="h-[18px] w-[18px] text-muted shrink-0" />
-            {!collapsed && <span>Về danh sách dự án</span>}
-          </Link>
-        ) : null}
+      {/* Chân thanh bên: About + phiên bản (hoặc nút về danh sách khi đang cấu hình dự án), thẻ tài khoản */}
+      <div className={`flex shrink-0 flex-col gap-[calc(var(--sb)*8)] pb-[calc(var(--sb)*12)] ${collapsed ? "px-2" : "px-3"}`}>
+        {(() => {
+          const foot = config
+            ? { href: "/", label: "Về danh sách dự án", icon: FolderIcon, badge: undefined }
+            : navGroups.flatMap((group) => group.items).find((item) => item.badge);
+          if (!foot) return null;
+          const active = !config && isNavActive(foot.href, pathname);
+          const Icon = foot.icon;
+          return (
+            <Link
+              href={foot.href}
+              onClick={onLinkClick}
+              title={collapsed ? foot.label : undefined}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-[calc(var(--sb)*36)] items-center rounded-xl text-[clamp(12px,calc(var(--sb)*14.5),13px)] transition-colors ${collapsed ? "justify-center" : "gap-2 px-3"} ${
+                active ? "nav-active font-medium text-white" : "text-shell-ink hover:bg-shell-hover"
+              }`}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              {!collapsed && <span>{foot.label}</span>}
+              {!collapsed && foot.badge ? (
+                <span className={`ml-auto text-xs tabular-nums ${active ? "text-white/85" : "text-shell-muted"}`}>{foot.badge}</span>
+              ) : null}
+            </Link>
+          );
+        })()}
 
         {/* User Card with One-Click Logout */}
         <div
-          className={`flex items-center rounded-xl bg-canvas border border-line ${
-            collapsed ? "justify-center p-1.5" : "justify-between p-2.5"
+          className={`flex items-center rounded-2xl border border-shell-card-line bg-shell-card ${
+            collapsed ? "justify-center p-[calc(var(--sb)*6)]" : "justify-between px-2.5 py-[calc(var(--sb)*8)]"
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft font-bold text-brand text-xs uppercase">
+            <div className="flex size-[clamp(24px,calc(var(--sb)*34),32px)] shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white text-xs uppercase">
               {session?.username ? session.username.slice(0, 2) : "AD"}
             </div>
             {!collapsed && (
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-ink leading-tight">
+                <p className="truncate text-[13px] font-semibold text-shell-ink leading-tight">
                   {session?.username ?? "Quản trị viên"}
                 </p>
-                <p className="truncate text-xs text-muted">
+                <p className="truncate text-xs leading-tight text-shell-muted">
                   {session?.role ?? "Hệ thống EMS"}
                 </p>
               </div>
@@ -408,15 +419,34 @@ function SidebarBody({
             <button
               type="button"
               onClick={onLogout}
-              className="flex h-8 w-8 items-center justify-center rounded-control text-muted hover:bg-danger-soft hover:text-danger transition-colors"
+              className="flex size-[clamp(24px,calc(var(--sb)*34),32px)] items-center justify-center rounded-control text-shell-muted hover:bg-danger-soft hover:text-danger transition-colors"
               title="Đăng xuất"
+              aria-label="Đăng xuất"
             >
               <LogoutIcon className="h-4 w-4" />
             </button>
           )}
         </div>
       </div>
+      </div>
+      </div>
     </div>
+  );
+}
+
+/** Logo + tên website (bấm về danh sách dự án). Dòng phụ đổi theo khu đang mở: quản lý / cấu hình dự án. */
+export function ShellBrand({ collapsed = false, onClick }: { collapsed?: boolean; onClick?: () => void }) {
+  const site = useSite();
+  const pathname = usePathname();
+  const config = matchProjectConfig(pathname);
+  return (
+    <Link href="/" onClick={onClick} aria-label={`${site.name} – về trang chủ`} className="min-w-0 rounded-lg transition-opacity hover:opacity-80">
+      <SidebarBrand
+        site={site}
+        collapsed={collapsed}
+        subtitle={config?.module === "project-info" ? "QUẢN LÝ DỰ ÁN" : config ? "CẤU HÌNH DỰ ÁN" : site.tagline}
+      />
+    </Link>
   );
 }
 
@@ -436,6 +466,51 @@ function ChartIcon({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M3 3v18h18" />
       <path d="m19 9-5 5-4-4-3 3" />
+    </svg>
+  );
+}
+
+function FolderIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+    </svg>
+  );
+}
+
+function GaugeIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5.6 18.5a9 9 0 1 1 12.8 0" />
+      <path d="m12 13.5 4-4.5" />
+      <circle cx="12" cy="13.5" r="1.4" />
+    </svg>
+  );
+}
+
+function ShapesIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m12 3 4.2 7H7.8L12 3Z" />
+      <rect x="4" y="14" width="6.5" height="6.5" rx="1" />
+      <circle cx="17" cy="17.25" r="3.4" />
+    </svg>
+  );
+}
+
+function BookIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 6.5C10 5 7 4.6 3 5v13c4-.4 7 0 9 1.5 2-1.5 5-1.9 9-1.5V5c-4-.4-7 0-9 1.5Z" />
+      <path d="M12 6.5v13" />
+    </svg>
+  );
+}
+
+function CodeIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5" />
     </svg>
   );
 }
@@ -508,19 +583,9 @@ function ReportConfigIcon({ className }: { className?: string }) {
 function GatewayIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="8" width="18" height="8" rx="2" />
-      <path d="M7 12h.01M12 12h.01M17 12h.01" strokeWidth="2.4" />
-      <path d="M12 8V4M8 16v3M16 16v3" />
-    </svg>
-  );
-}
-
-function DeviceIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="5" width="16" height="12" rx="2" />
-      <path d="M8 21h8M12 17v4" />
-      <path d="M8 9h.01M12 9h.01M16 9h.01" strokeWidth="2.4" />
+      <rect x="3" y="13" width="18" height="7" rx="2" />
+      <path d="M7 16.5h.01M10.5 16.5h.01" strokeWidth="2.4" />
+      <path d="M16.5 13V9.5M13.8 7.6a3.8 3.8 0 0 1 5.4 0M11.8 5a6.7 6.7 0 0 1 9.4 0" />
     </svg>
   );
 }

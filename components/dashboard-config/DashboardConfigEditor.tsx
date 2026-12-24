@@ -117,19 +117,19 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
         <p className="text-sm text-ink-2">
           Bấm vào một khối trong bản xem trước để chỉnh.{" "}
-          {saved === null ? <b className="text-amber-700">Đang dùng bố cục mặc định.</b> : dirty ? <b className="text-amber-700">Có thay đổi chưa lưu.</b> : null}
+          {saved === null ? <b className="text-caution">Đang dùng bố cục mặc định.</b> : dirty ? <b className="text-caution">Có thay đổi chưa lưu.</b> : null}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href={`/du-an/${encodeURIComponent(project.id)}`}
-            className="inline-flex h-9 items-center rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-canvas"
+            className="inline-flex h-9 items-center rounded-control border border-line px-3 text-[13px] font-medium text-ink hover:bg-subtle bg-surface shadow-xs"
           >
             Mở trang chủ
           </Link>
           <button
             type="button"
             onClick={() => setResetting(true)}
-            className="h-9 rounded-lg border border-line px-3 text-sm font-medium text-ink-2 hover:bg-canvas"
+            className="h-9 rounded-control border border-line px-3 text-[13px] font-medium text-ink hover:bg-subtle bg-surface shadow-xs"
           >
             Về mặc định
           </button>
@@ -137,13 +137,13 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
             type="button"
             onClick={() => void save()}
             disabled={saving || !dirty || problems.length > 0}
-            className="h-9 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-9 rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 shadow-xs transition-colors"
           >
             {saving ? "Đang lưu..." : "Lưu trang chủ"}
           </button>
         </div>
         {problems.length ? (
-          <ul className="w-full space-y-0.5 text-xs font-medium text-rose-600">
+          <ul className="w-full space-y-0.5 text-xs font-medium text-bad">
             {problems.map((item) => (
               <li key={item.id + item.text}>
                 <button type="button" className="text-left hover:underline" onClick={() => select(item.id)}>
@@ -156,8 +156,8 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 rounded-card border border-line bg-canvas p-3 sm:p-5">
-          {error ? <p className="mb-3 text-xs text-amber-700">Chưa tải được số liệu, hệ thống sẽ tự thử lại.</p> : null}
+        <div className="min-w-0 rounded-card border border-line bg-subtle p-3 sm:p-5">
+          {error ? <p className="mb-3 text-xs text-caution">Chưa tải được số liệu, hệ thống sẽ tự thử lại.</p> : null}
           <p className="mb-3 text-xs text-muted">
             Xem trước bằng số liệu thật tháng {String(period.month).padStart(2, "0")}/{period.year}
           </p>
@@ -175,7 +175,7 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
                     <button
                       type="button"
                       onClick={addCard}
-                      className="min-h-[120px] rounded-card border-2 border-dashed border-line-strong text-sm font-semibold text-muted hover:border-emerald-400 hover:text-brand"
+                      className="min-h-[120px] rounded-card border-2 border-dashed border-line-strong text-sm font-semibold text-muted hover:border-brand/40 hover:text-brand"
                     >
                       + Thêm card
                     </button>
@@ -186,7 +186,7 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
         </div>
 
         <div ref={panelRef} className="space-y-4 xl:sticky xl:top-4 xl:max-h-[calc(100vh-110px)] xl:overflow-y-auto">
-          <section className="scroll-mt-4 rounded-xl border border-line bg-surface p-4" aria-label="Thiết lập khối đang chọn">
+          <section className="scroll-mt-4 rounded-card border border-line/70 bg-surface p-4 shadow-card" aria-label="Thiết lập khối đang chọn">
             {card ? (
               <CardPanel
                 key={card.id}
@@ -249,8 +249,8 @@ export function DashboardConfigEditor({ project }: { project: Project }) {
             )}
           </section>
 
-          <section className="rounded-xl border border-line bg-surface p-4">
-            <h2 className="mb-3 text-sm font-bold text-ink">Chung cho cả trang</h2>
+          <section className="rounded-card border border-line/70 bg-surface p-4 shadow-card">
+            <h2 className="mb-3 text-[17px] leading-6 font-semibold text-ink">Chung cho cả trang</h2>
             <Field
               label="Cách so với tháng trước"
               hint={
@@ -314,7 +314,7 @@ function findProblems(config: DashboardConfig, base: DashboardBase) {
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="space-y-4">
-      <h2 className="text-sm font-bold text-ink">{title}</h2>
+      <h2 className="text-[17px] leading-6 font-semibold text-ink">{title}</h2>
       {children}
     </div>
   );
@@ -374,7 +374,7 @@ function CardPanel({
     onChange(next);
   }
 
-  const button = "h-8 rounded-lg border border-line px-2.5 text-xs font-semibold text-ink-2 hover:bg-canvas disabled:opacity-40";
+  const button = "h-8 rounded-lg border border-line px-2.5 text-xs font-medium text-ink hover:bg-subtle disabled:opacity-40 bg-surface";
   return (
     <Panel title={`Card ${index + 1}`}>
       <div className="flex flex-wrap gap-1.5">
@@ -389,7 +389,7 @@ function CardPanel({
         </button>
         <button
           type="button"
-          className="h-8 rounded-lg border border-rose-200 px-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+          className="h-8 rounded-lg border border-bad/30 px-2.5 text-xs font-semibold text-bad hover:bg-bad-soft"
           onClick={onRemove}
         >
           Xoá card
@@ -445,7 +445,7 @@ function CardPanel({
             onChange={(event) =>
               card.target && onChange({ ...card, target: { ...card.target, op: event.target.value as "gte" | "lte" } })
             }
-            className="h-9 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-sm text-ink-2"
+            className="h-9 w-28 shrink-0 rounded-control border border-line bg-surface px-2 text-[13px] text-ink shadow-xs transition-colors hover:bg-subtle"
           >
             <option value="gte">Ít nhất ≥</option>
             <option value="lte">Tối đa ≤</option>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { BTN_DANGER, BTN_WHITE, CARD, CardTitle, FIELD_LABEL, StatusPill, TABLE_HEAD, type PillTone } from "@/components/ui/surfaces";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -147,7 +148,7 @@ export function DataPurgeConfig() {
   return (
     <div className="space-y-5">
       <Section title="Tạo yêu cầu xoá dữ liệu">
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+        <div className="mb-5 rounded-xl bg-bad-soft px-4 py-3 text-[13px] leading-5 text-bad">
           <p className="font-semibold">Dữ liệu đã xoá không khôi phục được.</p>
           <p className="mt-1">
             Yêu cầu chỉ được thực hiện khi <b>một Admin khác</b> xác nhận (gõ lại mã dự án). Xoá: số liệu đo của các
@@ -163,7 +164,7 @@ export function DataPurgeConfig() {
               searchable
               searchPlaceholder="Tìm dự án..."
               aria-label="Dự án"
-              className="input appearance-none pr-9"
+              className="input appearance-none pr-9!"
             >
               <option value="">Chọn dự án</option>
               {projects.map((project) => (
@@ -185,11 +186,11 @@ export function DataPurgeConfig() {
             type="checkbox"
             checked={includeAlerts}
             onChange={(event) => setIncludeAlerts(event.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-emerald-600"
+            className="check-box mt-0.5"
           />
           <span>
             <span className="block text-sm font-medium text-ink">Xoá cả lịch sử cảnh báo trong khoảng này</span>
-            <span className="block text-xs text-muted">Không tích: lịch sử cảnh báo của dự án được giữ lại.</span>
+            <span className="block text-[13px] text-ink-2">Không tích: lịch sử cảnh báo của dự án được giữ lại.</span>
           </span>
         </label>
         <Field label="Lý do xoá *" className="mt-4">
@@ -203,9 +204,9 @@ export function DataPurgeConfig() {
           />
         </Field>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-ink-2">
+          <p className="text-[13px] text-ink-2">
             {!rangeReady ? (
-              <span className="text-muted">Chọn dự án và khoảng ngày để xem ước tính số dữ liệu sẽ xoá.</span>
+              <span className="text-ink-2">Chọn dự án và khoảng ngày để xem ước tính số dữ liệu sẽ xoá.</span>
             ) : estimating && !estimate ? (
               "Đang ước tính..."
             ) : estimate ? (
@@ -222,12 +223,12 @@ export function DataPurgeConfig() {
             ) : null}
           </p>
           <div className="flex items-center gap-3">
-            {problem ? <span className="text-xs text-muted">{problem}</span> : null}
+            {problem ? <span className="text-[13px] text-ink-2">{problem}</span> : null}
             <button
               type="button"
               disabled={Boolean(problem) || sending}
               onClick={() => void submit()}
-              className="h-10 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              className="h-10 shrink-0 rounded-control bg-danger px-4 text-sm font-semibold text-on-accent shadow-xs transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {sending ? "Đang gửi..." : "Gửi yêu cầu xoá"}
             </button>
@@ -236,14 +237,14 @@ export function DataPurgeConfig() {
       </Section>
 
       <Section title="Yêu cầu xoá dữ liệu">
-        {loadError ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{loadError}</p> : null}
+        {loadError ? <p className="rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">{loadError}</p> : null}
         {requests === null ? (
           <p className="py-6 text-sm text-muted">Đang tải...</p>
         ) : requests.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">Chưa có yêu cầu xoá dữ liệu nào.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] table-fixed text-left text-xs">
+          <div className="overflow-x-auto rounded-xl border border-line">
+            <table className="w-full min-w-[960px] table-fixed text-left text-sm">
               <colgroup>
                 <col className="w-[18%]" />
                 <col className="w-[14%]" />
@@ -253,46 +254,46 @@ export function DataPurgeConfig() {
                 <col className="w-[150px]" />
               </colgroup>
               <thead>
-                <tr className="border-b border-line text-[11px] font-semibold tracking-wide text-muted uppercase">
-                  <th className="py-2 pr-3">Dự án</th>
-                  <th className="py-2 pr-3">Khoảng ngày</th>
-                  <th className="py-2 pr-3">Người gửi</th>
-                  <th className="py-2 pr-3">Lý do</th>
-                  <th className="py-2 pr-3">Trạng thái</th>
-                  <th className="py-2 text-right">Thao tác</th>
+                <tr className={TABLE_HEAD}>
+                  <th className="px-4 py-3">Dự án</th>
+                  <th className="px-4 py-3">Khoảng ngày</th>
+                  <th className="px-4 py-3">Người gửi</th>
+                  <th className="px-4 py-3">Lý do</th>
+                  <th className="px-4 py-3">Trạng thái</th>
+                  <th className="px-4 py-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {requests.map((item) => (
                   <tr key={item.id} className="align-top">
-                    <td className="py-3 pr-3">
+                    <td className="px-4 py-3">
                       <p className="truncate font-semibold text-ink" title={item.projectName}>
                         {item.projectName}
                       </p>
-                      <p className="text-muted">{item.projectId}</p>
+                      <p className="text-[13px] text-ink-2">{item.projectId}</p>
                     </td>
-                    <td className="py-3 pr-3 tabular-nums text-ink-2">
+                    <td className="px-4 py-3 tabular-nums text-ink-2">
                       <p>
                         {formatDay(item.fromDay)} → {formatDay(item.toDay)}
                       </p>
-                      <p className="text-muted">
+                      <p className="text-[13px] text-ink-2">
                         ~{item.estimateSamples.toLocaleString("vi-VN")} bản ghi
                         {item.includeAlerts ? ` · ${item.estimateAlerts.toLocaleString("vi-VN")} cảnh báo` : ""}
                       </p>
                     </td>
-                    <td className="py-3 pr-3 text-ink-2">
+                    <td className="px-4 py-3 text-ink-2">
                       <p className="truncate font-medium">{item.requestedByName}</p>
-                      <p className="tabular-nums text-muted">{formatStoredVietnam(item.createdAt) ?? item.createdAt}</p>
+                      <p className="text-[13px] text-ink-2 tabular-nums">{formatStoredVietnam(item.createdAt) ?? item.createdAt}</p>
                     </td>
-                    <td className="py-3 pr-3 text-ink-2">
+                    <td className="px-4 py-3 text-ink-2">
                       <p className="line-clamp-3 break-words" title={item.reason}>
                         {item.reason}
                       </p>
                     </td>
-                    <td className="py-3 pr-3">
+                    <td className="px-4 py-3">
                       <StatusCell item={item} />
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="px-4 py-3 text-right">
                       <div className="flex flex-col items-end gap-1.5">
                         {item.canDecide ? (
                           <>
@@ -303,7 +304,7 @@ export function DataPurgeConfig() {
                                 setConfirmCode("");
                                 setApproving(item);
                               }}
-                              className="rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                              className="h-9 rounded-control bg-danger px-3 text-[13px] font-semibold text-on-accent hover:opacity-90 disabled:opacity-50"
                             >
                               Xác nhận xoá
                             </button>
@@ -311,7 +312,7 @@ export function DataPurgeConfig() {
                               type="button"
                               disabled={busyId === item.id}
                               onClick={() => setRejecting(item)}
-                              className="rounded-lg border border-line px-3 py-1.5 font-semibold text-ink-2 hover:bg-subtle disabled:opacity-50"
+                              className={`${BTN_WHITE} h-9! px-3! text-[13px]! disabled:opacity-50`}
                             >
                               Từ chối
                             </button>
@@ -322,7 +323,7 @@ export function DataPurgeConfig() {
                             type="button"
                             disabled={busyId === item.id}
                             onClick={() => void act(item, "cancel")}
-                            className="rounded-lg border border-line px-3 py-1.5 font-semibold text-ink-2 hover:bg-subtle disabled:opacity-50"
+                            className={`${BTN_WHITE} h-9! px-3! text-[13px]! disabled:opacity-50`}
                           >
                             Huỷ yêu cầu
                           </button>
@@ -332,7 +333,7 @@ export function DataPurgeConfig() {
                             type="button"
                             disabled={busyId === item.id}
                             onClick={() => void act(item, "retry")}
-                            className="rounded-lg border border-rose-200 px-3 py-1.5 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                            className={`${BTN_DANGER} h-9! px-3! text-[13px]!`}
                           >
                             Chạy tiếp
                           </button>
@@ -414,38 +415,38 @@ function formatDay(day: string) {
   return `${d}/${m}/${y}`;
 }
 
-const STATUS_TONE: Record<DataPurgeRequest["status"], string> = {
-  pending: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
-  approved: "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",
-  running: "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",
-  done: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
-  failed: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
-  rejected: "bg-subtle text-muted",
-  cancelled: "bg-subtle text-muted",
+const STATUS_TONE: Record<DataPurgeRequest["status"], PillTone> = {
+  pending: "caution",
+  approved: "info",
+  running: "info",
+  done: "ok",
+  failed: "bad",
+  rejected: "muted",
+  cancelled: "muted",
 };
 
 function StatusCell({ item }: { item: DataPurgeRequest }) {
   const decided = item.decidedByName ? (
-    <p className="mt-1 text-muted">
+    <p className="mt-1 text-[13px] text-ink-2">
       {item.status === "rejected" ? "Từ chối" : item.status === "cancelled" ? "Huỷ" : "Xác nhận"} bởi{" "}
       <span className="font-medium text-ink-2">{item.decidedByName}</span>
     </p>
   ) : null;
   return (
     <div className="min-w-0">
-      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_TONE[item.status]}`}>
+      <StatusPill tone={STATUS_TONE[item.status]}>
         {DATA_PURGE_STATUS_LABEL[item.status]}
         {item.status === "running" && item.progress != null ? ` ${Math.round(item.progress * 100)}%` : ""}
-      </span>
+      </StatusPill>
       {decided}
       {item.status === "running" || item.status === "done" || item.status === "failed" ? (
-        <p className="mt-1 tabular-nums text-muted">
+        <p className="mt-1 text-[13px] text-ink-2 tabular-nums">
           Đã xoá {item.deletedRows.toLocaleString("vi-VN")} dòng
           {item.status === "done" && item.finishedAt ? ` · ${formatStoredVietnam(item.finishedAt) ?? ""}` : ""}
         </p>
       ) : null}
       {item.status === "failed" && item.error ? (
-        <p className="mt-1 line-clamp-2 break-words text-rose-600" title={item.error}>
+        <p className="mt-1 line-clamp-2 break-words text-bad" title={item.error}>
           {item.error}
         </p>
       ) : null}
@@ -455,8 +456,10 @@ function StatusCell({ item }: { item: DataPurgeRequest }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-card border border-line bg-surface p-4 shadow-sm sm:p-5">
-      <h2 className="mb-4 text-[15px] font-semibold text-ink">{title}</h2>
+    <section className={`p-4 sm:p-6 ${CARD}`}>
+      <div className="mb-5">
+        <CardTitle>{title}</CardTitle>
+      </div>
       {children}
     </section>
   );
@@ -465,7 +468,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Field({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <div className={`block min-w-0 ${className}`}>
-      <span className="mb-1.5 block text-xs font-semibold text-ink-2">{label}</span>
+      <span className={FIELD_LABEL}>{label}</span>
       {children}
     </div>
   );

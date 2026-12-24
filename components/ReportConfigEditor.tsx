@@ -177,9 +177,9 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
     }
   }
 
-  const cardClass = "rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]";
+  const cardClass = "rounded-card border border-line/70 bg-surface p-5 shadow-card";
   const inputClass =
-    "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand";
+    "h-9 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand";
   const electricFields = isElectricMeterType(fieldUtility);
   const declaredParams = electricFields ? [] : configuredParamsForType(devices, fieldUtility, paramSources);
   const fieldReports = REPORTS.filter((item) => reportsForMeterType(fieldUtility).includes(item.id));
@@ -192,7 +192,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
     <div className="space-y-5">
       {/* 0. Mẫu từ Thư viện báo cáo (chép vào dự án) */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-ink">Mẫu từ Thư viện báo cáo</h2>
+        <h2 className="text-[17px] leading-6 font-semibold text-ink">Mẫu từ Thư viện báo cáo</h2>
         <p className="mt-0.5 text-sm text-muted">
           Chọn mẫu để điền sẵn loại báo cáo, tiêu đề, trường dữ liệu, header / footer và bố cục. Mẫu được chép vào dự án:
           khách hàng sửa trong dự án không ảnh hưởng mẫu, sửa mẫu trong thư viện cũng không ảnh hưởng dự án.
@@ -202,7 +202,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
             <CustomSelect
               value={pickedTemplate}
               onChange={(event) => setPickedTemplate(event.target.value)}
-              className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
+              className="h-10 w-full rounded-control border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-brand"
             >
               <option value="">
                 {templates.length ? "-- Chọn mẫu báo cáo --" : "Thư viện báo cáo chưa có mẫu"}
@@ -220,7 +220,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
             type="button"
             onClick={applyTemplate}
             disabled={!pickedTemplate}
-            className="h-10 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-10 rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 shadow-xs transition-colors"
           >
             Điền theo mẫu
           </button>
@@ -232,7 +232,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
 
       {/* 1. Loại báo cáo + tiêu đề */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-ink">Loại báo cáo khách hàng được xem</h2>
+        <h2 className="text-[17px] leading-6 font-semibold text-ink">Loại báo cáo khách hàng được xem</h2>
         <p className="mt-0.5 text-sm text-muted">
           Loại báo cáo bỏ tích sẽ không hiện ở trang Báo cáo của khách. Đặt tiêu đề in trên báo cáo (bỏ trống = tiêu đề
           chuẩn).
@@ -247,13 +247,13 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                     type="checkbox"
                     checked={enabled}
                     onChange={() => toggleReport(item.id)}
-                    className="h-4 w-4 accent-emerald-600"
+                    className="check-box"
                   />
                   <span>
                     <span className={`block text-sm font-semibold ${enabled ? "text-ink" : "text-muted"}`}>
                       {index + 1}. {item.name}
                     </span>
-                    <span className="block font-mono text-xs text-muted">{item.formCode}</span>
+                    <span className="block tabular-nums text-xs text-muted">{item.formCode}</span>
                   </span>
                 </label>
                 <input
@@ -261,7 +261,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                   disabled={!enabled}
                   onChange={(event) => update({ titles: { ...config.titles, [item.id]: event.target.value } })}
                   placeholder={item.title}
-                  className={`${inputClass} font-semibold tracking-wide disabled:bg-canvas disabled:text-muted`}
+                  className={`${inputClass} font-semibold tracking-wide disabled:bg-subtle disabled:text-muted`}
                 />
               </div>
             );
@@ -271,7 +271,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
 
       {/* 2. Bố cục mặc định */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-ink">Bố cục mặc định</h2>
+        <h2 className="text-[17px] leading-6 font-semibold text-ink">Bố cục mặc định</h2>
         <p className="mt-0.5 text-sm text-muted">Khách hàng vẫn đổi được khi xuất từng báo cáo.</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
           {(
@@ -286,7 +286,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                 type="checkbox"
                 checked={config.layout[key]}
                 onChange={() => update({ layout: { ...config.layout, [key]: !config.layout[key] } })}
-                className="h-4 w-4 accent-emerald-600"
+                className="check-box"
               />
               {label}
             </label>
@@ -298,7 +298,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
               onChange={(event) =>
                 update({ layout: { ...config.layout, format: event.target.value === ".xlsx" ? ".xlsx" : ".pdf" } })
               }
-              className="h-9 min-w-[170px] rounded-lg border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
+              className="h-9 min-w-[170px] rounded-control border border-line bg-surface px-3 text-sm text-ink-2 outline-none focus:border-brand"
             >
               <option value=".pdf">.pdf (Bản in chuẩn A4)</option>
               <option value=".xlsx">.xlsx (Bảng tính Excel)</option>
@@ -309,12 +309,12 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
 
       {/* 3. Header & Footer */}
       <section className={cardClass}>
-        <h2 className="text-base font-bold text-ink">Header & Footer</h2>
+        <h2 className="text-[17px] leading-6 font-semibold text-ink">Header & Footer</h2>
         <p className="mt-0.5 text-sm text-muted">In ở đầu và cuối mọi báo cáo của dự án (bản xem trước, PDF, Excel).</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {HEADER_FIELDS.map((field) => (
             <label key={field.key} className="block">
-              <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase">{field.label}</span>
+              <span className="mb-1 block text-[13px] font-medium text-ink-2">{field.label}</span>
               <input
                 value={config.headerFooter[field.key]}
                 onChange={(event) =>
@@ -325,7 +325,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
             </label>
           ))}
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-xs font-semibold tracking-wide text-muted uppercase">Ghi chú cuối trang</span>
+            <span className="mb-1 block text-[13px] font-medium text-ink-2">Ghi chú cuối trang</span>
             <textarea
               value={config.headerFooter.footerNote}
               onChange={(event) => update({ headerFooter: { ...config.headerFooter, footerNote: event.target.value } })}
@@ -340,7 +340,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
       <section className={cardClass}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-ink">Trường dữ liệu khách hàng được xem</h2>
+            <h2 className="text-[17px] leading-6 font-semibold text-ink">Trường dữ liệu khách hàng được xem</h2>
             <p className="mt-0.5 text-sm text-muted">
               Trường bỏ tích sẽ ẩn hẳn ở trang Báo cáo của khách (cả bản xem trước và file xuất). Khách chỉ chọn trong các
               trường được tích ở đây.
@@ -375,7 +375,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                 className={`h-8 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   type === fieldUtility
                     ? "border-brand bg-brand-soft text-brand"
-                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
+                    : "border-line bg-surface text-ink-2 hover:bg-subtle"
                 }`}
               >
                 {type}
@@ -384,7 +384,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
           </div>
         ) : null}
         {electricFields ? null : (
-          <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs leading-relaxed text-amber-900">
+          <p className="mt-2 rounded-xl border border-caution/30 bg-caution-soft px-3 py-2 text-[13px] leading-relaxed text-caution">
             Loại {fieldUtility} không có báo cáo chi phí 3 giá / khí nhà kính và các trường riêng của điện. Trường cùng tên
             (điểm đo, tổng tiêu thụ, chỉ số đầu / cuối kỳ…) dùng chung quyền xem với Điện; trường thông số đo (VD Qm3s) chỉ
             áp cho loại này.
@@ -398,8 +398,8 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
               onClick={() => setFieldTab(item.id)}
               className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors ${
                 activeFieldTab === item.id
-                  ? "bg-brand text-white shadow-xs"
-                  : "bg-surface text-ink-2 ring-1 ring-line hover:bg-brand-soft"
+                  ? "bg-ok-soft font-semibold text-brand"
+                  : "bg-subtle text-ink-2 hover:text-ink"
               }`}
             >
               {item.name}
@@ -419,7 +419,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                 className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
                   checked
                     ? "border-brand/30 bg-brand-soft/70 font-semibold text-brand-deep"
-                    : "border-line bg-surface text-ink-2 hover:bg-canvas"
+                    : "border-line bg-surface text-ink-2 hover:bg-subtle"
                 }`}
               >
                 <input
@@ -428,7 +428,7 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
                   onChange={() =>
                     isParam ? toggleParamField(activeFieldTab, field.key) : toggleField(activeFieldTab, field.key)
                   }
-                  className="h-3.5 w-3.5 accent-emerald-600"
+                  className="check-box"
                 />
                 <span className="truncate">{field.label}</span>
               </label>
@@ -437,15 +437,15 @@ export function ReportConfigEditor({ projectId }: { projectId: string }) {
         </div>
       </section>
 
-      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-surface/95 px-1 py-3 backdrop-blur">
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-line bg-canvas/95 px-1 py-3 backdrop-blur">
         {notice ? (
-          <span className={`text-sm font-medium ${notice.ok ? "text-brand" : "text-rose-600"}`}>{notice.text}</span>
+          <span className={`text-sm font-medium ${notice.ok ? "text-brand" : "text-bad"}`}>{notice.text}</span>
         ) : null}
         <button
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="inline-flex h-10 items-center rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50"
+          className="inline-flex h-10 items-center rounded-control bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover disabled:opacity-50 transition-colors"
         >
           {saving ? "Đang lưu..." : "Lưu cấu hình báo cáo"}
         </button>

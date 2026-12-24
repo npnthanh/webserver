@@ -53,17 +53,17 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
 function Forbidden({ role }: { role: string }) {
   return (
-    <div className="flex h-dvh w-full items-center justify-center bg-slate-50 px-6">
-      <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-        <p className="text-xs font-semibold tracking-[0.14em] text-amber-600 uppercase">Phân quyền</p>
-        <h1 className="mt-2 text-xl font-bold text-slate-900">Không có quyền truy cập</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Vai trò <span className="font-semibold text-slate-700">{role}</span> không được phép mở trang này.
+    <div className="flex h-dvh w-full items-center justify-center bg-canvas px-6">
+      <div className="max-w-md rounded-card border border-line/70 bg-surface p-8 text-center shadow-card">
+        <p className="text-sm font-medium text-caution">Phân quyền</p>
+        <h1 className="mt-2 text-xl font-semibold text-ink">Không có quyền truy cập</h1>
+        <p className="mt-2 text-sm text-muted">
+          Vai trò <span className="font-semibold text-ink-2">{role}</span> không được phép mở trang này.
           Liên hệ Quản trị viên nếu cần cấp quyền.
         </p>
         <Link
           href="/"
-          className="mt-6 inline-flex h-10 items-center justify-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="mt-6 inline-flex h-10 items-center justify-center rounded-control bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
         >
           Về danh sách dự án
         </Link>
@@ -74,10 +74,10 @@ function Forbidden({ role }: { role: string }) {
 
 function AuthSplash({ message }: { message: string }) {
   return (
-    <div className="flex h-dvh w-full items-center justify-center bg-[#0b1120]">
+    <div className="flex h-dvh w-full items-center justify-center bg-canvas">
       <div className="text-center">
-        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-slate-800 border-t-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]" />
-        <p className="mt-4 text-xs font-medium tracking-wide text-slate-400">{message}</p>
+        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-line-strong border-t-brand" />
+        <p className="mt-4 text-xs font-medium text-muted">{message}</p>
       </div>
     </div>
   );

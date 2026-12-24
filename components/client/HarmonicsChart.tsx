@@ -104,7 +104,7 @@ export function HarmonicsChart({
                     type="checkbox"
                     checked={orderGroup === group.id}
                     onChange={() => setOrderGroup(group.id)}
-                    className="accent-brand"
+                    className="check-box"
                   />
                   {group.label}
                 </label>

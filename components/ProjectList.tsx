@@ -29,18 +29,18 @@ const statusMeta: Record<
 > = {
   active: {
     label: "Hoạt động",
-    dot: "bg-emerald-500",
-    pill: "bg-brand-soft text-brand border-brand/30",
+    dot: "bg-ok-bar",
+    pill: "bg-ok-soft text-ok",
   },
   maintenance: {
     label: "Bảo trì",
-    dot: "bg-amber-500",
-    pill: "bg-amber-50 text-amber-700 border-amber-200/80",
+    dot: "bg-caution-bar",
+    pill: "bg-caution-soft text-caution",
   },
   paused: {
     label: "Tạm dừng",
-    dot: "bg-slate-400",
-    pill: "bg-subtle text-ink-2 border-line",
+    dot: "bg-muted",
+    pill: "bg-subtle text-ink-2",
   },
 };
 
@@ -51,7 +51,7 @@ export function ProjectList() {
   const canEditProjects = hasPermission(session, "projects.update");
   const canDeleteProjects = hasPermission(session, "projects.delete");
   const [items, setItems] = useState<Project[]>([]);
-  const [telemetry, setTelemetry] = useState<Record<string, ProjectTelemetry>>({});
+  const [telemetry, setTelemetry] = useState<Record<string, ProjectTelemetry> | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   /** "all" | "none" (chưa phân công) | id tài khoản Manage. */
   const [technician, setTechnician] = useState("all");
@@ -136,6 +136,23 @@ export function ProjectList() {
   }, [technician, status, searchQuery, accessibleItems]);
 
   const paging = usePagination(filtered, "projects", 20);
+
+  /** Ba thẻ số liệu đầu trang, tính từ các dự án người dùng được xem. */
+  const summary = useMemo(() => {
+    let meters = 0;
+    let online = 0;
+    let offlineProjects = 0;
+    for (const project of accessibleItems) {
+      const telem = telemetry?.[project.id];
+      if (!telem || telem.meterCount === 0) continue;
+      meters += telem.meterCount;
+      if (!telem.hasGatewayData) continue;
+      online += telem.onlineCount;
+      if (telem.onlineCount < telem.meterCount) offlineProjects += 1;
+    }
+    return { meters, online, offlineProjects };
+  }, [accessibleItems, telemetry]);
+  const telemetryReady = telemetry !== null;
   const { rows, setPage } = paging;
 
   async function confirmDelete() {
@@ -178,20 +195,36 @@ export function ProjectList() {
               onClick={() => setProjectForm({ project: null })}
               className={BTN_PRIMARY}
             >
-              <span className="text-base leading-none font-bold">+</span>
-              Thêm Dự Án Mới
+              <PlusIcon className="h-[18px] w-[18px]" />
+              Thêm dự án mới
             </button>
           ) : null
         }
       />
 
-      {/* 4. INDUSTRIAL PROJECT DIRECTORY TABLE WITH LIVE TELEMETRY */}
-      <section className="rounded-card border border-line bg-surface shadow-sm overflow-hidden">
+      {/* Thẻ số liệu */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:gap-5" aria-label="Tổng quan">
+        <KpiCard tone="info" label="Tổng dự án" value={accessibleItems.length.toLocaleString("vi-VN")} icon={<BuildingIcon className="h-6 w-6" />} />
+        <KpiCard
+          tone="ok"
+          label="Điểm đo trực tuyến"
+          value={!telemetryReady ? "…" : summary.meters === 0 ? "0" : `${summary.online.toLocaleString("vi-VN")}/${summary.meters.toLocaleString("vi-VN")}`}
+          icon={<SignalIcon className="h-6 w-6" />}
+        />
+        <KpiCard
+          tone="caution"
+          label="Dự án có điểm đo mất kết nối"
+          value={!telemetryReady ? "…" : summary.offlineProjects.toLocaleString("vi-VN")}
+          icon={<WifiOffIcon className="h-6 w-6" />}
+        />
+      </section>
+
+      {/* Bảng dự án */}
+      <section className="rounded-card border border-line/70 bg-surface shadow-card overflow-hidden">
         {/* Search & Filter Bar */}
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 border-b border-line p-3.5 sm:p-4 bg-canvas/50">
-          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0 max-w-3xl">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3 p-4 sm:p-5">
             {/* Search Input */}
-            <div className="relative flex-1 min-w-0">
+            <div className="relative w-full min-w-0 sm:min-w-[260px] sm:max-w-md sm:flex-1">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">
                 <SearchIcon className="h-4 w-4" />
               </span>
@@ -202,10 +235,13 @@ export function ProjectList() {
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Tìm kiếm dự án, khách hàng hoặc mã PRJ..."
-                className="h-10 w-full rounded-xl border border-line bg-surface pl-10 pr-4 text-xs text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all shadow-xs"
+                placeholder="Tìm dự án, khách hàng hoặc mã PRJ..."
+                aria-label="Tìm dự án"
+                className="h-10 w-full rounded-control border border-line-strong bg-surface pl-10 pr-4 text-base sm:text-sm text-ink placeholder:text-muted outline-none focus:border-brand focus:ring-3 focus:ring-brand/15 transition-all"
               />
             </div>
+
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
 
             {/* Lọc theo kỹ thuật phụ trách */}
             <FilterSelect
@@ -240,14 +276,14 @@ export function ProjectList() {
 
         {/* Project Table */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-left text-xs">
+          <table className="w-full min-w-[820px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line bg-canvas/80 text-xs font-semibold tracking-wider text-muted uppercase">
+              <tr className="bg-table-head text-[11px] font-semibold tracking-[0.03em] text-table-head-ink uppercase">
                 <th className="px-5 py-3.5">Cơ sở / Dự án</th>
                 <th className="px-5 py-3.5">Kỹ thuật phụ trách</th>
                 <th className="px-5 py-3.5">Hạ tầng đo</th>
                 <th className="px-5 py-3.5">Trạng thái</th>
-                <th className="px-5 py-3.5 text-right">Điều hành</th>
+                <th className="px-5 py-3.5 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -259,31 +295,17 @@ export function ProjectList() {
                 </tr>
               ) : (
                 rows.map((project) => {
-                  const telem = telemetry[project.id] ?? emptyTelemetry(project.id);
-                  const meterDot =
-                    telem.meterCount === 0
-                      ? "bg-slate-300"
-                      : telem.onlineCount === 0
-                        ? "bg-slate-400"
-                        : telem.onlineCount >= telem.meterCount
-                          ? "bg-emerald-500"
-                          : "bg-amber-500";
-                  const meterLabel =
-                    telem.meterCount === 0
-                      ? "Chưa có điểm đo"
-                      : telem.hasGatewayData
-                        ? `${telem.onlineCount}/${telem.meterCount} online`
-                        : `${telem.meterCount} điểm đo`;
+                  const telem = telemetry?.[project.id] ?? emptyTelemetry(project.id);
                   return (
                     <tr
                       key={project.id}
-                      className="hover:bg-canvas/90 transition-colors group"
+                      className="hover:bg-canvas/70 transition-colors group"
                     >
                       {/* Project Name & Code */}
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3.5">
                           <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs font-bold text-white shadow-xs"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-control text-sm font-bold text-white"
                             style={{ backgroundColor: project.accent || "#059669" }}
                           >
                             {project.logoUrl ? (
@@ -296,13 +318,13 @@ export function ProjectList() {
                               project.initials
                             )}
                           </span>
-                          <div>
+                          <div className="min-w-0">
                             {canEditProjects ? (
                               <button
                                 type="button"
                                 onClick={() => setProjectForm({ project })}
                                 title="Sửa thông tin dự án"
-                                className="text-left font-bold text-ink group-hover:text-brand transition-colors text-[13px]"
+                                className="block text-left text-sm font-semibold text-ink group-hover:text-brand transition-colors"
                               >
                                 {project.name}
                               </button>
@@ -310,11 +332,13 @@ export function ProjectList() {
                               <Link
                                 href={`/du-an/${project.id}`}
                                 title="Xem dự án"
-                                className="font-bold text-ink group-hover:text-brand transition-colors text-[13px]"
+                                className="block text-sm font-semibold text-ink group-hover:text-brand transition-colors"
                               >
                                 {project.name}
                               </Link>
                             )}
+                            {/* Mã dự án */}
+                            <span className="mt-0.5 block text-xs text-muted">{project.id}</span>
                           </div>
                         </div>
                       </td>
@@ -331,7 +355,7 @@ export function ProjectList() {
                                 ) : (
                                   managers.map((m) => (
                                     <div key={m.id} className="min-w-0">
-                                      <span className="block truncate text-xs font-bold text-ink" title={m.fullName || m.username}>
+                                      <span className="block truncate text-sm text-ink" title={m.fullName || m.username}>
                                         {m.fullName || m.username}
                                       </span>
                                       <span className="block truncate font-mono text-xs text-muted" title={m.email}>
@@ -359,20 +383,20 @@ export function ProjectList() {
 
                       {/* Meters status */}
                       <td className="px-5 py-4">
-                        <span className="inline-flex items-center gap-1.5 font-medium text-ink-2">
-                          <span className={`h-1.5 w-1.5 rounded-full ${meterDot}`} />
-                          {meterLabel}
-                        </span>
+                        <MeterBar telem={telem} />
                       </td>
 
                       {/* Status */}
                       <td className="px-5 py-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta[project.status].pill}`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${statusMeta[project.status].dot}`} />
-                          {statusMeta[project.status].label}
-                        </span>
+                        {/* Đang chờ duyệt xoá: nhãn cam thay cho trạng thái thường. */}
+                        {project.pendingDeletion ? null : (
+                          <span
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusMeta[project.status].pill}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${statusMeta[project.status].dot}`} />
+                            {statusMeta[project.status].label}
+                          </span>
+                        )}
                         {project.pendingDeletion ? (
                           isAdmin || isRequesterOf(project) ? (
                             <button
@@ -381,20 +405,22 @@ export function ProjectList() {
                                 setReviewError("");
                                 setReviewing(project);
                               }}
-                              className="mt-1 block text-xs font-semibold text-rose-600 underline decoration-rose-300 decoration-dotted underline-offset-2 hover:text-rose-700 hover:decoration-solid"
+                              className={`${PENDING_PILL} cursor-pointer transition-colors hover:bg-caution-bar/25 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-caution-bar/40`}
                               title={
                                 isRequesterOf(project)
                                   ? "Bạn đã yêu cầu xoá dự án này. Bấm để xem hoặc huỷ yêu cầu."
                                   : `${project.pendingDeletion.requestedByName} đã yêu cầu xoá. Bấm để duyệt hoặc từ chối.`
                               }
                             >
+                              <span className="h-1.5 w-1.5 rounded-full bg-caution-bar" />
                               Chờ duyệt xoá
                             </button>
                           ) : (
                             <span
-                              className="mt-1 block text-xs font-semibold text-rose-600"
+                              className={PENDING_PILL}
                               title={`${project.pendingDeletion.requestedByName} đã yêu cầu xoá, đang chờ Admin duyệt`}
                             >
+                              <span className="h-1.5 w-1.5 rounded-full bg-caution-bar" />
                               Chờ duyệt xoá
                             </span>
                           )
@@ -403,22 +429,23 @@ export function ProjectList() {
 
                       {/* Actions */}
                       <td className="px-5 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/du-an/${project.id}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-brand/30 bg-brand-soft text-brand hover:bg-emerald-100 hover:text-brand transition-colors"
+                            className={`${ACTION_BTN} bg-info-soft text-info hover:bg-info hover:text-on-accent`}
                             title="Xem chi tiết dự án"
+                            aria-label={`Xem dự án ${project.name}`}
                           >
                             <EyeSmallIcon className="h-4 w-4" />
                           </Link>
                           {canEditProjects ? (
                           <Link
                             href={`/sua-du-an/${encodeURIComponent(project.id)}`}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:bg-canvas hover:text-ink transition-colors"
+                            className={`${ACTION_BTN} bg-ok-soft text-brand hover:bg-brand hover:text-white`}
                             title="Cấu hình dự án (thông tin, trang chủ, điểm đo, cảnh báo, chi phí, báo cáo)"
                             aria-label={`Cấu hình dự án ${project.name}`}
                           >
-                            <EditIcon className="h-3.5 w-3.5" />
+                            <EditIcon className="h-4 w-4" />
                           </Link>
                           ) : null}
                           {canDeleteProjects ? (
@@ -435,7 +462,8 @@ export function ProjectList() {
                             }}
                             // Đang chờ duyệt: Admin khác bấm để duyệt / từ chối, người gửi bấm để huỷ yêu cầu.
                             disabled={Boolean(project.pendingDeletion) && !isAdmin && !isRequesterOf(project)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface disabled:hover:text-muted disabled:hover:border-line"
+                            aria-label={`Xoá dự án ${project.name}`}
+                            className={`${ACTION_BTN} bg-bad-soft text-bad hover:bg-bad hover:text-on-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-bad-soft disabled:hover:text-bad`}
                             title={
                               project.pendingDeletion
                                 ? isRequesterOf(project)
@@ -446,7 +474,7 @@ export function ProjectList() {
                                 : "Gửi yêu cầu xoá dự án"
                             }
                           >
-                            <TrashIcon className="h-3.5 w-3.5" />
+                            <TrashIcon className="h-4 w-4" />
                           </button>
                           ) : null}
                         </div>
@@ -585,6 +613,82 @@ export function ProjectList() {
 
 // ---------------- Helpers & Subcomponents ----------------
 
+/** Nút thao tác vuông trong bảng: nền nhạt theo màu, rê chuột thì tô đặc. */
+const ACTION_BTN = "flex h-8 w-8 items-center justify-center rounded-lg transition-colors";
+const PENDING_PILL =
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-caution-soft px-2.5 py-1 text-xs font-medium text-caution";
+
+const KPI_TONE = {
+  info: { glow: "from-info-soft", bar: "bg-info", chip: "bg-info-soft text-info" },
+  ok: { glow: "from-ok-soft", bar: "bg-ok-bar", chip: "bg-ok-soft text-ok" },
+  caution: { glow: "from-caution-soft", bar: "bg-caution-bar", chip: "bg-caution-soft text-caution" },
+} as const;
+
+function KpiCard({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  icon: ReactNode;
+  tone: keyof typeof KPI_TONE;
+}) {
+  const t = KPI_TONE[tone];
+  return (
+    <div
+      className={`flex items-center justify-between gap-4 rounded-card border border-line/70 bg-radial-[circle_at_top_right] ${t.glow} to-surface to-65% p-5 shadow-card`}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <span className={`h-11 w-1 shrink-0 rounded-full ${t.bar}`} aria-hidden />
+        <div className="min-w-0">
+          <p className="text-[13px] leading-[18px] font-medium text-ink-2">{label}</p>
+          <p className="mt-0.5 text-2xl leading-8 font-semibold tracking-[-0.015em] text-ink tabular-nums">{value}</p>
+        </div>
+      </div>
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${t.chip}`} aria-hidden>
+        {icon}
+      </span>
+    </div>
+  );
+}
+
+/** Cột Hạ tầng đo: số điểm đo trực tuyến / tổng và thanh tỷ lệ. Chưa có bản tin gateway thì chỉ ghi số điểm đo. */
+function MeterBar({ telem }: { telem: ProjectTelemetry }) {
+  if (telem.meterCount === 0) return <span className="text-sm text-muted">Chưa có điểm đo</span>;
+  if (!telem.hasGatewayData) return <span className="text-sm text-ink-2">{telem.meterCount} điểm đo</span>;
+  const percent = Math.round((telem.onlineCount / telem.meterCount) * 100);
+  const tone =
+    telem.onlineCount === 0
+      ? { text: "text-bad", bar: "bg-bad", track: "bg-bad-soft" }
+      : telem.onlineCount >= telem.meterCount
+        ? { text: "text-ok", bar: "bg-ok-bar", track: "bg-meter-track" }
+        : { text: "text-caution", bar: "bg-caution-bar", track: "bg-meter-track" };
+  return (
+    <div className="w-44">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+        <span className={`font-semibold tabular-nums ${tone.text}`}>
+          {telem.onlineCount}/{telem.meterCount}
+          {telem.onlineCount === 0 ? " mất kết nối" : ""}
+        </span>
+        <span className="tabular-nums text-muted">{percent}%</span>
+      </div>
+      <div
+        className={`h-2 w-full overflow-hidden rounded-full ${tone.track}`}
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={telem.meterCount}
+        aria-valuenow={telem.onlineCount}
+        aria-label={`${telem.onlineCount} trên ${telem.meterCount} điểm đo trực tuyến`}
+      >
+        {/* Mất kết nối hết: cả thanh đỏ để dễ thấy. */}
+        <div className={`h-full rounded-full ${tone.bar}`} style={{ width: `${telem.onlineCount === 0 ? 100 : percent}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function copyCustomerInvite(project: Project, setCopiedId: (id: string) => void) {
   const account = ensureCustomerAccount(project);
   const link = `${window.location.origin}/du-an/${project.id}`;
@@ -614,7 +718,7 @@ function FilterSelect({
       <CustomSelect
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full sm:w-auto appearance-none rounded-xl border border-line bg-surface py-0 pr-8 pl-3 text-xs font-medium text-ink-2 outline-none hover:border-line-strong focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all shadow-xs"
+        className="h-10 w-full sm:w-auto appearance-none rounded-control border border-line-strong bg-surface py-0 pr-9 pl-3.5 text-sm text-ink outline-none hover:border-brand/40 focus:border-brand focus:ring-3 focus:ring-brand/15 transition-all"
       >
         {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -629,6 +733,40 @@ function FilterSelect({
 
 
 // ---------------- SVG Icons ----------------
+
+function PlusIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function BuildingIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="3" width="16" height="18" rx="2" />
+      <path d="M9 21v-4h6v4M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01" strokeWidth="2.2" />
+    </svg>
+  );
+}
+
+function SignalIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14" />
+    </svg>
+  );
+}
+
+function WifiOffIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m2 2 20 20M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M12 20h.01" />
+    </svg>
+  );
+}
 
 function SearchIcon({ className }: { className?: string }) {
   return (

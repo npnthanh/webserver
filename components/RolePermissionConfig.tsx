@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BTN_PRIMARY } from "@/components/ui/buttons";
+import { BTN_DANGER, BTN_DASHED, CARD, FIELD_LABEL, TABLE_HEAD, pickItem } from "@/components/ui/surfaces";
 import { useAuth } from "@/components/auth/useAuth";
 import { useUnsaved } from "@/components/site/WebsiteTabs";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -198,7 +200,7 @@ export function RolePermissionConfig() {
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-[640px] p-6 lg:p-8">
-        <div className="rounded-card border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+        <div className="rounded-card bg-caution-soft p-6 text-sm text-caution">
           Chỉ Admin được cấu hình phân quyền.
         </div>
       </div>
@@ -212,8 +214,8 @@ export function RolePermissionConfig() {
     <div className="space-y-5">
       {notice ? (
         <p
-          className={`rounded-lg px-3 py-2 text-xs font-medium ${
-            notice.ok ? "bg-brand-soft text-brand" : "bg-rose-50 text-rose-700"
+          className={`rounded-xl px-4 py-3 text-sm font-medium ${
+            notice.ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad"
           }`}
         >
           {notice.text}
@@ -222,12 +224,12 @@ export function RolePermissionConfig() {
 
       <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* Danh sách vai trò */}
-        <aside className="self-start rounded-card border border-line bg-surface p-3 shadow-xs">
-          <p className="px-1 pb-2 text-xs font-bold tracking-wider text-muted uppercase">Vai trò</p>
+        <aside className={`self-start p-4 ${CARD}`}>
+          <h2 className="px-1 pb-3 text-[17px] font-semibold text-ink">Vai trò</h2>
           {loading ? (
             <p className="px-1 py-4 text-sm text-muted">Đang tải...</p>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-2.5">
               {roles.map((role) => (
                 <button
                   key={role.id}
@@ -235,14 +237,10 @@ export function RolePermissionConfig() {
                   onClick={() => {
                     if (role.id !== draft?.id) guard(() => open(draftOf(role)));
                   }}
-                  className={`block w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                    draft?.id === role.id
-                      ? "border-brand bg-brand-soft font-semibold text-brand"
-                      : "border-line text-ink-2 hover:bg-canvas"
-                  }`}
+                  className={pickItem(draft?.id === role.id)}
                 >
                   {role.name}
-                  <span className="mt-0.5 block text-xs font-normal text-muted">
+                  <span className="mt-0.5 block text-[13px] font-normal text-ink-2">
                     {role.permissions.length}/{totalPermissions} quyền · {role.accountCount} tài khoản
                   </span>
                 </button>
@@ -251,21 +249,21 @@ export function RolePermissionConfig() {
               <button
                 type="button"
                 onClick={() => guard(() => setNewRole({ name: "", description: "", error: "" }))}
-                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong py-2.5 text-sm font-semibold text-ink-2 hover:border-brand hover:text-brand"
+                className={BTN_DASHED}
               >
-                <span className="text-brand">+</span> Thêm vai trò
+                <span className="text-lg leading-none">+</span> Thêm vai trò
               </button>
             </div>
           )}
         </aside>
 
         {draft ? (
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-5">
             {/* Tên + mô tả + thao tác */}
-            <section className="rounded-card border border-line bg-surface p-4 shadow-xs sm:p-5">
+            <section className={`p-4 sm:p-6 ${CARD}`}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">
+                  <span className={FIELD_LABEL}>
                     Tên vai trò
                   </span>
                   <input
@@ -273,11 +271,11 @@ export function RolePermissionConfig() {
                     onChange={(e) => patch({ name: e.target.value })}
                     placeholder="VD: Kỹ thuật viên, Kế toán"
                     maxLength={120}
-                    className="h-10 w-full rounded-xl border border-line px-3 text-sm text-ink outline-none focus:border-brand"
+                    className="input"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">
+                  <span className={FIELD_LABEL}>
                     Mô tả
                   </span>
                   <input
@@ -285,14 +283,14 @@ export function RolePermissionConfig() {
                     onChange={(e) => patch({ description: e.target.value })}
                     placeholder="VD: Chỉ xem dự án và đồng hồ"
                     maxLength={255}
-                    className="h-10 w-full rounded-xl border border-line px-3 text-sm text-ink outline-none focus:border-brand"
+                    className="input"
                   />
                 </label>
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 {/* Chỉ báo khi có thay đổi chưa lưu; lưu xong đã có thông báo riêng. */}
                 {dirty ? (
-                  <p className="text-xs font-medium text-amber-700">● Có thay đổi chưa lưu, bấm Lưu vai trò.</p>
+                  <p className="text-[13px] font-medium text-caution">● Có thay đổi chưa lưu, bấm Lưu vai trò.</p>
                 ) : null}
                 <div className="ml-auto flex flex-wrap gap-2">
                   {draft.id ? (
@@ -305,7 +303,7 @@ export function RolePermissionConfig() {
                           ? "Đổi vai trò các tài khoản đang dùng trước khi xoá"
                           : "Xoá vai trò"
                       }
-                      className="h-10 rounded-xl border border-rose-200 bg-surface px-4 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      className={BTN_DANGER}
                     >
                       Xoá vai trò
                     </button>
@@ -314,7 +312,7 @@ export function RolePermissionConfig() {
                     type="button"
                     onClick={() => void save()}
                     disabled={saving || (!dirty && Boolean(draft.id))}
-                    className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+                    className={BTN_PRIMARY}
                   >
                     {saving ? "Đang lưu..." : "Lưu vai trò"}
                   </button>
@@ -323,10 +321,10 @@ export function RolePermissionConfig() {
             </section>
 
             {/* Ma trận phân quyền */}
-            <section className="overflow-hidden rounded-card border border-line bg-surface shadow-xs">
+            <section className={`overflow-hidden ${CARD}`}>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead className="bg-canvas text-xs font-semibold tracking-wide text-muted uppercase">
+                  <thead className={TABLE_HEAD}>
                     <tr>
                       <th className="px-4 py-3">Chức năng</th>
                       {PERMISSION_ACTIONS.map((action) => {
@@ -345,7 +343,7 @@ export function RolePermissionConfig() {
                                 checked={all}
                                 onChange={() => toggleAction(action.id)}
                                 title={`Chọn / bỏ cột ${action.label}`}
-                                className="h-4 w-4 accent-emerald-600"
+                                className="check-box"
                               />
                             </label>
                           </th>
@@ -359,10 +357,10 @@ export function RolePermissionConfig() {
                       const actions = module.actions as readonly PermissionAction[];
                       const all = actions.every((action) => draft.permissions.includes(permissionOf(module.id, action)));
                       return (
-                        <tr key={module.id} className="hover:bg-canvas/60">
+                        <tr key={module.id} className="transition-colors hover:bg-subtle/60">
                           <td className="px-4 py-3">
                             <p className="font-semibold text-ink">{module.label}</p>
-                            <p className="mt-0.5 text-xs text-muted">{module.description}</p>
+                            <p className="mt-0.5 text-[13px] text-ink-2">{module.description}</p>
                           </td>
                           {PERMISSION_ACTIONS.map((action) =>
                             actions.includes(action.id) ? (
@@ -372,11 +370,11 @@ export function RolePermissionConfig() {
                                   checked={draft.permissions.includes(permissionOf(module.id, action.id))}
                                   onChange={() => toggle(module.id, action.id)}
                                   aria-label={`${action.label} ${module.label}`}
-                                  className="h-4 w-4 cursor-pointer accent-emerald-600"
+                                  className="check-box align-middle"
                                 />
                               </td>
                             ) : (
-                              <td key={action.id} className="px-2 py-3 text-center text-slate-300">
+                              <td key={action.id} className="px-2 py-3 text-center text-muted">
                                 —
                               </td>
                             ),
@@ -387,7 +385,7 @@ export function RolePermissionConfig() {
                               checked={all}
                               onChange={() => toggleModule(module.id, actions)}
                               aria-label={`Tất cả quyền ${module.label}`}
-                              className="h-4 w-4 cursor-pointer accent-emerald-600"
+                              className="check-box align-middle"
                             />
                           </td>
                         </tr>
@@ -430,7 +428,7 @@ export function RolePermissionConfig() {
           }}
         >
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">Tên vai trò</span>
+            <span className={FIELD_LABEL}>Tên vai trò</span>
             <input
               autoFocus
               value={newRole?.name ?? ""}
@@ -441,7 +439,7 @@ export function RolePermissionConfig() {
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted uppercase">Mô tả</span>
+            <span className={FIELD_LABEL}>Mô tả</span>
             <input
               value={newRole?.description ?? ""}
               onChange={(e) => newRole && setNewRole({ ...newRole, description: e.target.value })}
@@ -451,7 +449,7 @@ export function RolePermissionConfig() {
             />
           </label>
           {newRole?.error ? (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{newRole.error}</p>
+            <p className="rounded-lg bg-bad-soft px-3 py-2 text-xs font-medium text-bad">{newRole.error}</p>
           ) : null}
           <button type="submit" hidden aria-hidden />
         </form>

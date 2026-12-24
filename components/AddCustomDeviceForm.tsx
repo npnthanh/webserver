@@ -1,5 +1,6 @@
 "use client";
 
+import { TABLE_HEAD } from "@/components/ui/surfaces";
 import { BTN_ADD_SM } from "@/components/ui/buttons";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -256,7 +257,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
         actions={
           <Link
             href="/thiet-bi"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 text-sm font-semibold text-ink-2 shadow-xs transition-colors hover:bg-canvas hover:text-brand"
+            className="inline-flex h-10 items-center gap-1.5 rounded-control border border-line bg-surface px-3.5 text-sm font-medium text-ink shadow-xs transition-colors hover:bg-subtle hover:text-brand"
             aria-label="Quay lại danh sách thiết bị"
           >
             <BackIcon className="h-4 w-4" />
@@ -267,7 +268,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
       )}
 
       {locked ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="rounded-xl border border-caution/30 bg-caution-soft px-4 py-3 text-sm text-caution">
           <p className="font-semibold">
             Đồng hồ đang được gắn vào dự án nên không thể sửa loại, model, serial. Vẫn sửa được phần Hàm nhận dữ
             liệu (mô tả, đơn vị…).
@@ -283,7 +284,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-xs text-amber-800">
+          <p className="mt-1.5 text-xs text-caution">
             Muốn sửa thông tin, hãy gỡ đồng hồ khỏi điểm đo (Cấu hình dự án → Cụm điểm đo) trước. Thay đồng hồ khác
             cho điểm đo thì dùng chức năng thay đồng hồ của dự án.
           </p>
@@ -292,9 +293,9 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
 
       {/* Khoá toàn bộ ô nhập / nút bên trong khi đồng hồ đang gắn vào dự án. */}
       <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0 disabled:opacity-70">
-      <section className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <section className="rounded-card border border-line/70 bg-surface p-5 shadow-card">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide text-ink-2 uppercase">
+          <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold text-ink">
             <InfoIcon className="h-4 w-4 text-brand" />
             Thông số chung
           </h2>
@@ -310,7 +311,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
 
         <div className="grid gap-4 sm:grid-cols-2">
           {catalog.length === 0 ? (
-            <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div className="sm:col-span-2 rounded-xl border border-caution/30 bg-caution-soft px-4 py-3 text-sm text-caution">
               Chưa có model đồng hồ nào.{" "}
               <Link href="/cau-hinh/loai-dong-ho" className="font-semibold text-brand hover:underline">
                 Mở Thư viện đồng hồ (MM)
@@ -319,7 +320,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
             </div>
           ) : null}
           {legacyLabel && !selectedModel ? (
-            <div className="sm:col-span-2 rounded-xl border border-line bg-canvas px-4 py-3 text-xs text-ink-2">
+            <div className="sm:col-span-2 rounded-xl border border-line bg-subtle px-4 py-3 text-xs text-ink-2">
               Đồng hồ này đang lưu theo kiểu cũ: <span className="font-semibold">{legacyLabel}</span>. Hãy chọn lại
               loại, thương hiệu và model từ danh mục cấu hình.
             </div>
@@ -408,7 +409,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
           </Field>
           {extraFields.map((field) => (
             <div key={field.id} className="sm:col-span-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] items-end gap-2">
-              <Field label="TÊN TRƯỜNG">
+              <Field label="Tên trường">
                 <input
                   value={field.label}
                   onChange={(e) =>
@@ -422,7 +423,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
                   className="input"
                 />
               </Field>
-              <Field label="GIÁ TRỊ">
+              <Field label="Giá trị">
                 <input
                   value={field.value}
                   onChange={(e) =>
@@ -438,7 +439,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
               </Field>
               <button
                 type="button"
-                className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-line bg-surface text-muted hover:border-bad/40 hover:bg-bad-soft hover:text-bad transition-colors"
                 onClick={() =>
                   setExtraFields((current) => current.filter((item) => item.id !== field.id))
                 }
@@ -454,9 +455,9 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
       </fieldset>
 
       {/* Không khoá khi đồng hồ đang gắn dự án: chỉ là mô tả / đơn vị hiển thị, không ảnh hưởng dữ liệu đã đo. */}
-      <section className="rounded-xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
+      <section className="rounded-card border border-line/70 bg-surface p-5 shadow-card">
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide text-ink-2 uppercase">
+          <h2 className="flex items-center gap-2 text-[17px] leading-6 font-semibold text-ink">
             <DocIcon className="h-4 w-4 text-brand" />
             Hàm nhận dữ liệu từ gateway
           </h2>
@@ -473,17 +474,17 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-xs font-semibold tracking-wide text-muted">
+              <tr className={TABLE_HEAD}>
                 {/* Dữ liệu lưu giữ nguyên: cột "Tên" ở trường address (VD: EPaed), "Mô tả" ở trường name. */}
-                <th className="px-2 py-2">TÊN</th>
-                <th className="px-2 py-2">MÔ TẢ</th>
-                <th className="w-32 px-2 py-2">ĐƠN VỊ</th>
+                <th className="px-2 py-2">Tên</th>
+                <th className="px-2 py-2">Mô tả</th>
+                <th className="w-32 px-2 py-2">Đơn vị</th>
                 <th className="w-24 px-2 py-2 text-center" title="Chỉ số tích lũy (VD tổng m³): báo cáo dùng để tính sản lượng tiêu thụ theo kỳ">
-                  CỘNG DỒN
+                  Cộng dồn
                 </th>
-                <th className="w-32 px-2 py-2 whitespace-nowrap">KIỂU DỮ LIỆU</th>
-                <th className="w-28 px-2 py-2 whitespace-nowrap">HỆ SỐ NHÂN</th>
-                <th className="w-20 px-2 py-2 text-right whitespace-nowrap">THAO TÁC</th>
+                <th className="w-32 px-2 py-2 whitespace-nowrap">Kiểu dữ liệu</th>
+                <th className="w-28 px-2 py-2 whitespace-nowrap">Hệ số nhân</th>
+                <th className="w-20 px-2 py-2 text-right whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -523,7 +524,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
                       onChange={(e) => setCumulative(row.id, e.target.checked)}
                       aria-label="Chỉ số cộng dồn"
                       title="Chỉ số tích lũy (VD tổng m³): báo cáo dùng để tính sản lượng tiêu thụ theo kỳ"
-                      className="h-4 w-4 accent-emerald-600"
+                      className="check-box"
                     />
                   </td>
                   <td className="px-2 py-2">
@@ -547,7 +548,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
                   <td className="px-2 py-2 text-right">
                     <button
                       type="button"
-                      className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                      className="ml-auto flex items-center justify-center transition-colors h-9 w-9 rounded-control bg-bad-soft text-bad hover:bg-bad/20"
                       onClick={() =>
                         setRows((current) => current.filter((item) => item.id !== row.id))
                       }
@@ -565,7 +566,7 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
 
       {inModal ? (
         <div className={modalStickyFooter}>
-          {error ? <p className="mr-auto text-sm font-medium text-red-500">{error}</p> : null}
+          {error ? <p className="mr-auto text-sm font-medium text-bad">{error}</p> : null}
           <button type="button" onClick={() => finish(false)} className={modalButton.secondary}>
             Hủy bỏ
           </button>
@@ -580,16 +581,16 @@ export function DeviceForm({ editId, onClose }: { editId?: string | null; onClos
           Chỉnh sửa lần cuối: {lastEdited}
         </p>
         <div className="flex items-center gap-3">
-          {error ? <p className="text-sm font-medium text-red-500">{error}</p> : null}
+          {error ? <p className="text-sm font-medium text-bad">{error}</p> : null}
           <Link
             href="/thiet-bi"
-            className="inline-flex h-10 items-center rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-canvas transition-colors shadow-xs"
+            className="inline-flex h-10 items-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle transition-colors shadow-xs"
           >
             Hủy bỏ
           </Link>
           <button
             type="submit"
-            className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
+            className="h-10 rounded-control bg-brand px-5 text-sm font-semibold text-white shadow-xs hover:bg-brand-hover transition-colors"
           >
             {locked ? "Lưu hàm nhận dữ liệu" : isEdit ? "Cập nhật đồng hồ" : "Lưu đồng hồ"}
           </button>
@@ -638,7 +639,7 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold tracking-wide text-muted">
+      <span className="mb-1.5 block text-sm font-medium text-ink">
         {label}
       </span>
       {children}

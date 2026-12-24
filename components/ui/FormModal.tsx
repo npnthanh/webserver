@@ -82,7 +82,7 @@ export function FormModal({ open, title, description, size = "md", onClose, foot
       >
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            <h2 className="text-base font-bold leading-6 text-ink">{title}</h2>
+            <h2 className="text-[17px] font-semibold leading-6 text-ink">{title}</h2>
             {description ? <div className="mt-0.5 text-xs leading-relaxed text-muted">{description}</div> : null}
           </div>
           <button
@@ -128,7 +128,7 @@ export const modalButton = {
   secondary:
     "inline-flex h-10 items-center justify-center rounded-control border border-line-strong bg-surface px-4 text-sm font-semibold text-ink-2 transition-colors hover:bg-subtle hover:text-ink",
   primary:
-    "inline-flex h-10 items-center justify-center rounded-control bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex h-10 items-center justify-center rounded-control bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 shadow-xs",
 };
 
 /**

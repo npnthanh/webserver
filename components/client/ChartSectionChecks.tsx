@@ -78,14 +78,14 @@ export function SectionChecks({
 }) {
   if (modes.length <= 1) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border border-line bg-canvas/70 px-2.5 py-1 text-xs font-medium text-ink-2 shadow-2xs">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-control border border-line bg-subtle px-3 py-1.5 text-xs font-medium text-ink-2">
       {modes.map((mode) => (
         <label key={mode.section.id} className="inline-flex cursor-pointer items-center gap-1.5">
           <input
             type="checkbox"
             checked={selectedIds.includes(mode.section.id)}
             onChange={() => onToggle(mode.section.id)}
-            className="accent-brand"
+            className="check-box"
           />
           {sectionOptionLabel(mode.section)}
         </label>
