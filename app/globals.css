@@ -65,6 +65,11 @@
   --meter-track: #e3e9ef;
   /* Chữ / biểu tượng đặt trên nền màu nhấn đặc (ô biểu tượng thẻ số liệu). */
   --on-accent: #ffffff;
+  /* Thẻ số liệu màu nóng (vàng cam, đỏ): sắc trầm hơn màu cảnh báo chung để nhìn lâu không chói. */
+  --kpi-caution: #d47d2c;
+  --kpi-caution-tint: #eda25a;
+  --kpi-bad: #cf5a5a;
+  --kpi-bad-tint: #e88585;
 }
 
 .dark {
@@ -122,6 +127,10 @@
   --info-soft: #17304a;
   --meter-track: #26343d;
   --on-accent: #0f171d;
+  --kpi-caution: #dda066;
+  --kpi-caution-tint: #dd9450;
+  --kpi-bad: #df8a8a;
+  --kpi-bad-tint: #dc7575;
   /* Màu Tailwind còn dùng trực tiếp (nhãn trạng thái, nền nhạt...): đảo thang sáng/tối để vẫn đọc được trên nền tối. */
   --color-slate-50: color-mix(in oklab, oklch(12.9% 0.042 264.695) 40%, var(--surface));
   --color-slate-100: color-mix(in oklab, oklch(20.8% 0.042 265.755) 55%, var(--surface));
@@ -504,13 +513,13 @@ body {
   }
 }
 
-/* Thẻ số liệu tổng quan: cả thẻ nhuộm màu theo ý nghĩa chỉ số, đậm dần về góc phải. Màu đặt qua --kpi; --kpi-tint là màu nền tươi hơn khi --kpi quá sẫm. */
+/* Thẻ số liệu tổng quan: cả thẻ nhuộm màu theo ý nghĩa chỉ số, đậm dần về góc phải. Màu đặt qua --kpi; --kpi-tint là màu nền tươi hơn khi --kpi quá sẫm; --kpi-from / --kpi-to là độ đậm hai đầu (màu nóng đặt nhạt hơn). */
 @utility kpi-tile {
-  border-color: color-mix(in srgb, var(--kpi-tint, var(--kpi)) 34%, var(--surface)) !important;
+  border-color: color-mix(in srgb, var(--kpi-tint, var(--kpi)) var(--kpi-edge, 34%), var(--surface)) !important;
   background-image: linear-gradient(
     105deg,
-    color-mix(in srgb, var(--kpi-tint, var(--kpi)) 9%, var(--surface)),
-    color-mix(in srgb, var(--kpi-tint, var(--kpi)) 38%, var(--surface))
+    color-mix(in srgb, var(--kpi-tint, var(--kpi)) var(--kpi-from, 9%), var(--surface)),
+    color-mix(in srgb, var(--kpi-tint, var(--kpi)) var(--kpi-to, 38%), var(--surface))
   );
 }
 /* Ô biểu tượng trong thẻ số liệu: nền đặc cùng màu thẻ. */

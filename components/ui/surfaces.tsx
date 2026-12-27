@@ -103,14 +103,17 @@ export function StatusPill({ tone, dot = true, children }: { tone: PillTone; dot
   );
 }
 
+/** Vàng cam và đỏ chói hơn các màu khác ở cùng độ đậm nên nền chỉ nhuộm nhẹ. */
+const KPI_WARM = "[--kpi-from:8%] [--kpi-to:22%] [--kpi-edge:30%]";
+
 /** Màu thẻ số liệu tổng quan, dùng chung mọi trang: đi cùng `kpi-tile` (nền), `kpi-chip` (ô biểu tượng), KPI_BAR (vạch). */
 export const KPI_HUE = {
   brand: "[--kpi:var(--brand)] [--kpi-tint:var(--ok-bar)]",
   ok: "[--kpi:var(--ok-bar)]",
   info: "[--kpi:var(--info)] [--kpi-tint:#3b82f6]",
-  caution: "[--kpi:var(--caution-bar)]",
+  caution: `[--kpi:var(--kpi-caution)] [--kpi-tint:var(--kpi-caution-tint)] ${KPI_WARM}`,
   violet: "[--kpi:var(--nav-admin)] [--kpi-tint:#8b5cf6]",
-  bad: "[--kpi:var(--bad)]",
+  bad: `[--kpi:var(--kpi-bad)] [--kpi-tint:var(--kpi-bad-tint)] ${KPI_WARM}`,
 };
 export const KPI_BAR = "w-1.5 shrink-0 rounded-full bg-(--kpi)";
 /** Con số chính của thẻ số liệu. */
