@@ -131,7 +131,7 @@ export function ServerResources() {
           icon="disk"
           label="Ổ đĩa tăng mỗi ngày"
           value={data.growth.diskPerDay == null ? "—" : formatBytes(Math.max(0, data.growth.diskPerDay))}
-          note="Gồm database, nhật ký hệ thống và các tệp khác"
+          note="Mức thường ngày, gồm database và nhật ký; không tính những lần cập nhật website"
         />
         <StatTile
           tone="caution"

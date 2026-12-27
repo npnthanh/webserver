@@ -171,23 +171,33 @@ async function loadHistory(): Promise<ResourceDay[]> {
     .reverse();
 }
 
-/** Mức tăng trung bình mỗi ngày: so dòng đầu và dòng cuối trong tối đa 30 ngày gần nhất. */
+/**
+ * Mức tăng thường ngày = trung vị của mức tăng từng ngày trong tối đa 30 ngày gần nhất. Không lấy (cuối - đầu) / số
+ * ngày: một lần cập nhật website hay dọn ổ đĩa làm dung lượng nhảy vài GB sẽ thành "mỗi ngày tăng vài trăm MB" và
+ * báo sai ngày đầy ổ.
+ */
 function dailyGrowth(history: ResourceDay[], pick: (day: ResourceDay) => number) {
   const points = history.filter((day) => pick(day) > 0);
-  if (points.length < 2) return null;
-  const first = points[0];
-  const last = points[points.length - 1];
-  const days = (Date.parse(`${last.day}T00:00:00Z`) - Date.parse(`${first.day}T00:00:00Z`)) / 86_400_000;
-  if (days < 1) return null;
-  return (pick(last) - pick(first)) / days;
+  const rates: number[] = [];
+  for (let i = 1; i < points.length; i += 1) {
+    const days = (Date.parse(`${points[i].day}T00:00:00Z`) - Date.parse(`${points[i - 1].day}T00:00:00Z`)) / 86_400_000;
+    // Máy chủ nghỉ vài ngày: chia đều cho số ngày trống.
+    for (let d = 0; d < days; d += 1) rates.push((pick(points[i]) - pick(points[i - 1])) / days);
+  }
+  if (!rates.length) return null;
+  rates.sort((a, b) => a - b);
+  const mid = rates.length >> 1;
+  return rates.length % 2 ? rates[mid] : (rates[mid - 1] + rates[mid]) / 2;
 }
 
 export async function getServerResources(): Promise<ServerResources> {
   const [disk, memory, database] = await Promise.all([measureDisk(), measureMemory(), measureDatabase()]);
   await saveSnapshot(disk, database.bytes).catch((error) => console.error("[resources] snapshot failed", error));
   const history = await loadHistory().catch(() => []);
-  const diskGrowth = dailyGrowth(history, (day) => day.diskUsed);
   const dbGrowth = dailyGrowth(history, (day) => day.dbBytes);
+  const diskMedian = dailyGrowth(history, (day) => day.diskUsed);
+  // Ổ đĩa tăng ít nhất bằng database: ngày có dọn tệp không được làm dự báo lạc quan quá.
+  const diskGrowth = diskMedian == null ? null : Math.max(diskMedian, dbGrowth ?? 0);
   const daysUntilFull = disk && diskGrowth && diskGrowth > 0 ? disk.free / diskGrowth : null;
   const [load1, load5, load15] = os.loadavg();
   return {

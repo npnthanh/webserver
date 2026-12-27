@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "3.0.2",
+    date: "2026-12-27",
+    changes: [
+      fix("Tài nguyên máy chủ: mức tăng mỗi ngày và ngày dự kiến đầy ổ đĩa tính theo ngày bình thường, không còn bị thổi phồng bởi những ngày cập nhật website hoặc dọn ổ đĩa."),
+    ],
+  },
+  {
     version: "3.0.1",
     date: "2026-12-25",
     changes: [
