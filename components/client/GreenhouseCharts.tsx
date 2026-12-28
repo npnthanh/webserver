@@ -6,6 +6,7 @@ import { BTN_WHITE, CARD, CardTitle, KPI_BAR, KPI_HUE, KPI_NUMBER, TABLE_HEAD } 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/useAuth";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { CHART_GOLD, CHART_ORANGE } from "@/lib/chart-colors";
 import { canEditCustomerConfig } from "@/lib/customer-accounts";
 import { hasPermission } from "@/lib/permissions";
 import { hydrateFactorGroups } from "@/lib/emission-factors";
@@ -114,17 +115,17 @@ type ComputedRow = GhgEmissionSource & {
 const SCOPE_COLORS: Record<ScopeId, { bar: string; badgeBg: string; badgeText: string; dot: string; hue: string }> = {
   1: { bar: "#10b981", badgeBg: "var(--ok-soft)", badgeText: "var(--ok)", dot: "#10b981", hue: KPI_HUE.ok },
   2: { bar: "#3b82f6", badgeBg: "var(--info-soft)", badgeText: "var(--info)", dot: "#3b82f6", hue: KPI_HUE.info },
-  3: { bar: "#f59e0b", badgeBg: "var(--caution-soft)", badgeText: "var(--caution)", dot: "#f59e0b", hue: KPI_HUE.caution },
+  3: { bar: CHART_ORANGE, badgeBg: "var(--caution-soft)", badgeText: "var(--caution)", dot: CHART_ORANGE, hue: KPI_HUE.caution },
 };
 
 const SOURCE_PALETTE = [
   "#10b981",
   "#3b82f6",
-  "#f59e0b",
+  CHART_GOLD,
   "#8b5cf6",
   "#ec4899",
   "#14b8a6",
-  "#f97316",
+  CHART_ORANGE,
   "#06b6d4",
 ];
 

@@ -7,6 +7,7 @@ import { useChartSize } from "@/components/client/useChartSize";
 import type { DashboardBase } from "@/components/client/dashboard/useDashboardData";
 import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { CHART_GOLD, CHART_ORANGE } from "@/lib/chart-colors";
 import { alertValueText } from "@/lib/alert-events";
 import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
 import { ALL_UTILITIES, donutDisplayTitle, type DashboardConfig, type DashCard, type DashList } from "@/lib/dashboard-config";
@@ -709,7 +710,7 @@ function shortText(metric: Metric) {
 /* ---------------- Khí nhà kính, thiết bị, cảnh báo ---------------- */
 
 const tons = (value: number) => `${formatAppNumber(value, { maxDecimals: value >= 100 ? 1 : value >= 1 ? 2 : 4 })} tấn`;
-const GHG_COLORS = ["#257de0", "#f2a600", "#00b894", "#f47230", "#94a3b8"];
+const GHG_COLORS = ["#257de0", CHART_GOLD, "#00b894", CHART_ORANGE, "#94a3b8"];
 
 function GhgBlock({ config, context, href }: { config: DashboardConfig; context: DashContext | null; href: string }) {
   const { ghg } = config;

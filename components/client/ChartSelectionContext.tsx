@@ -53,7 +53,7 @@ export function SaveSelectionButton({
         onClick={() => void handleClick()}
         disabled={state === "saving"}
         title="Lưu điểm đo đã chọn, lần sau mở trang không phải tích lại"
-        className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-control border text-[13px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-70 ${
+        className={`inline-flex h-10 w-full items-center justify-center gap-2 rounded-control border text-[13px] font-semibold transition-colors disabled:opacity-70 ${
           state === "error"
             ? "border-danger/40 bg-danger/5 text-danger"
             : "border-brand/30 bg-brand-soft text-brand hover:border-brand/60 hover:bg-brand/10"

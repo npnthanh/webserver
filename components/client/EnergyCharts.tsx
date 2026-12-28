@@ -37,6 +37,7 @@ import {
 import { UiWaveform } from "@/components/client/UiWaveform";
 import { UnbalanceChart } from "@/components/client/UnbalanceChart";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { POINT_COLORS } from "@/lib/chart-colors";
 import { hydrateClientMeters, loadClientMeters, orderMetersByTree } from "@/lib/client-meters";
 import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
@@ -143,9 +144,6 @@ function utilityBarsFromSamples(samples: ProjectGatewaySample[], key: string, la
     kwh: Number(buckets[index].toFixed(4)),
   }));
 }
-
-// Màu điểm đo theo thứ tự cố định; các màu cạnh nhau phân biệt được cả với người mù màu.
-const POINT_COLORS = ["#12a26c", "#2563eb", "#f97316", "#8b5cf6", "#0ea5b7", "#db2777", "#a16207"];
 
 /** Màu chip và quầng sáng của thẻ lọc theo loại năng lượng (cùng bộ màu với trang chủ dự án). */
 const ENERGY_KIND_META: Record<string, "bolt" | "heat" | "air" | "water" | "steam"> = {
@@ -2198,7 +2196,7 @@ function IconBtn({
       aria-busy={busy || undefined}
       disabled={busy}
       onClick={onClick}
-      className={`flex h-9 w-9 items-center justify-center rounded-control transition-colors disabled:cursor-wait ${
+      className={`flex h-9 w-9 items-center justify-center rounded-control transition-colors ${
         busy || active ? "bg-ok-soft text-brand" : "text-ink-2 hover:bg-subtle hover:text-ink"
       }`}
     >

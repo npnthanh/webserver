@@ -1,4 +1,5 @@
 /** Tính các con số hiển thị trên trang chủ dự án từ cấu hình + dữ liệu server đã tổng hợp. */
+import { CHART_GOLD, CHART_ORANGE } from "@/lib/chart-colors";
 import { isConnectivityEvent, type AlertEvent } from "@/lib/alert-events";
 import type { ClientMeter } from "@/lib/client-meters";
 import {
@@ -39,9 +40,9 @@ export type DashContext = {
 export type Which = "cur" | "prev";
 export type Metric = { value: number | null; unit: string; money: boolean; at?: string; of?: number };
 
-const COLORS: Record<string, string> = { Điện: "#257de0", Nước: "#f47230", Nhiệt: "#00b894", Hơi: "#f2a600", "Khí nén": "#8b5cf6" };
-export const PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#8b5cf6", "#db2777", "#0e7490", "#65a30d"];
-export const BAND_COLORS: Record<string, string> = { peak: "#257de0", normal: "#f47230", off: "#00b894", none: "#94a3b8" };
+const COLORS: Record<string, string> = { Điện: "#257de0", Nước: CHART_ORANGE, Nhiệt: "#00b894", Hơi: CHART_GOLD, "Khí nén": "#8b5cf6" };
+export const PALETTE = ["#257de0", CHART_ORANGE, "#00b894", CHART_GOLD, "#8b5cf6", "#db2777", "#0e7490", "#65a30d"];
+export const BAND_COLORS: Record<string, string> = { peak: "#257de0", normal: CHART_ORANGE, off: "#00b894", none: "#94a3b8" };
 
 export function utilityColor(utility: string, index = 0) {
   return COLORS[utility] ?? (isElectricMeterType(utility) ? COLORS["Điện"] : PALETTE[(index + 4) % PALETTE.length]);

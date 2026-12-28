@@ -1,6 +1,7 @@
 "use client";
 
 import { ICON_DELETE, ICON_EDIT, TABLE_HEAD } from "@/components/ui/surfaces";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -163,6 +164,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
   const metersLoading = metersProjectId !== projectId;
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [sourceToDelete, setSourceToDelete] = useState<EmissionSource | null>(null);
   const [dropHover, setDropHover] = useState(false);
   const formulaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -1157,9 +1159,7 @@ export function GhgConfig({ projectId }: { projectId: string }) {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            persistSources(sources.filter((item) => item.id !== source.id))
-                          }
+                          onClick={() => setSourceToDelete(source)}
                           className={ICON_DELETE}
                           aria-label={`Xóa ${source.name}`}
                         >
@@ -1192,7 +1192,32 @@ export function GhgConfig({ projectId }: { projectId: string }) {
           />
         ) : null}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(sourceToDelete)}
+        title="Xóa nguồn phát thải"
+        description={`Xóa "${sourceToDelete?.name ?? ""}" khỏi dự án? ${
+          sourceToDelete && hasEnteredData(sourceToDelete)
+            ? "Số liệu đã nhập theo tháng của nguồn này cũng bị xóa. "
+            : ""
+        }Hành động này không thể hoàn tác.`}
+        onConfirm={() => {
+          if (sourceToDelete) persistSources(sources.filter((item) => item.id !== sourceToDelete.id));
+          setSourceToDelete(null);
+        }}
+        onCancel={() => setSourceToDelete(null)}
+      />
     </div>
+  );
+}
+
+/** Nguồn đã có số liệu nhập tay hoặc tải từ file: xoá nguồn là mất luôn các số này. */
+function hasEnteredData(source: EmissionSource) {
+  return (
+    source.method !== "meter" &&
+    ((source.manualValue ?? 0) > 0 ||
+      Object.keys(source.manualMonthly ?? {}).length > 0 ||
+      Object.keys(source.manualEntries ?? {}).length > 0)
   );
 }
 

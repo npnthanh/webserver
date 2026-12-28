@@ -74,6 +74,7 @@ import {
   inferSlotMs,
 } from "@/lib/industrial-electricity";
 import { walkEnergySlots } from "@/lib/energy-slots";
+import { CHART_ORANGE } from "@/lib/chart-colors";
 import { DEFAULT_SLOT_GROUPS, UNKNOWN_BAND_META, type BandMeta } from "@/lib/price-tiers";
 import { createElectricPricer, electricBandMeta, electricTieredBetween, monthStartOf } from "@/lib/tariff-engine";
 import { METER_PARAMETERS, readMeterValue, registerToKwh } from "@/lib/meter-parameters";
@@ -169,7 +170,7 @@ const bandMarker = (kind: "kwh" | "vnd") => `${BAND_FIELD_PREFIX}*:${kind}`;
 const TOU_BAND_METAS: BandMeta[] = [
   { id: "normal", label: "Giờ bình thường", color: "#27ae60" },
   { id: "off", label: "Giờ thấp điểm", color: "#7ec8e3" },
-  { id: "peak", label: "Giờ cao điểm", color: "#e67e22" },
+  { id: "peak", label: "Giờ cao điểm", color: CHART_ORANGE },
   { ...UNKNOWN_BAND_META, label: "Không xác định khung giờ" },
 ];
 /** Trường hiển thị ở ô chọn: trường chuẩn, hoặc cột con theo khung giờ / nhóm / bậc (parent = trường gốc). */
@@ -2136,7 +2137,7 @@ export function ClientReports({
                   onClick={() => void handleSaveFields()}
                   disabled={savingFields}
                   title="Lưu các trường đang tích để lần sau mở báo cáo không phải chọn lại"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-wait disabled:opacity-70"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 font-medium text-ink transition-colors hover:bg-subtle disabled:opacity-70"
                 >
                   <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
                     <path d="M5 4h11l3 3v13H5z" />

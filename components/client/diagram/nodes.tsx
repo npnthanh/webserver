@@ -298,7 +298,7 @@ export function MeterNode({ id, data, selected }: NodeProps<MeterFlowNode>) {
           <div className="absolute top-2 right-1.5 flex items-center gap-0.5 text-[var(--sld-muted)]">
             <button
               type="button"
-              className={`nodrag rounded-md p-1 hover:bg-[var(--sld-soft)] hover:text-[var(--sld-amber-text)] disabled:cursor-wait ${
+              className={`nodrag rounded-md p-1 hover:bg-[var(--sld-soft)] hover:text-[var(--sld-amber-text)] ${
                 refreshing ? "text-[var(--sld-amber-text)]" : ""
               }`}
               aria-label={refreshing ? "Đang làm mới số liệu" : "Làm mới số liệu"}

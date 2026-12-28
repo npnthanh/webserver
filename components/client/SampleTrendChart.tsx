@@ -960,7 +960,7 @@ export function SampleTrendChart({
                   aria-busy={refreshing || undefined}
                   disabled={refreshing}
                   onClick={onRefresh}
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface transition-colors hover:bg-subtle disabled:cursor-wait ${
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface transition-colors hover:bg-subtle ${
                     refreshing ? "text-brand" : "text-ink-2"
                   }`}
                 >

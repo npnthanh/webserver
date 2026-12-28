@@ -21,6 +21,16 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "3.0.4",
+    date: "2026-12-29",
+    changes: [
+      improve("Biểu đồ, Chi phí, Cảnh báo và các trang có biểu đồ khác: màu cam, vàng và đỏ chuyển sang tông trầm, nhìn lâu không chói mắt."),
+      improve("Khi cấu hình dự án: thêm nút \"← Dự án\" ở góc trên để quay về danh sách dự án; tên mục cha ở thanh vị trí phía trên bấm vào được."),
+      improve("Con trỏ chuột thống nhất ở mọi trang: nút bấm được hiện hình bàn tay, nút đang khoá hoặc đang xử lý hiện dấu cấm."),
+      fix("Cấu hình khí nhà kính: xoá nguồn phát thải có hộp hỏi lại trước khi xoá, tránh mất số liệu đã nhập vì bấm nhầm."),
+    ],
+  },
+  {
     version: "3.0.3",
     date: "2026-12-28",
     changes: [

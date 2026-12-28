@@ -273,7 +273,7 @@ export function GatewayConsole() {
               onClick={() => void refresh()}
               disabled={refreshing}
               aria-busy={refreshing}
-              className={`${BTN_WHITE} disabled:cursor-wait disabled:opacity-80`}
+              className={`${BTN_WHITE} disabled:opacity-80`}
             >
               <svg
                 className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}

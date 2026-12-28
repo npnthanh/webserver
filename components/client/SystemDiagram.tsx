@@ -1196,7 +1196,7 @@ function NodeSettingsPanel({
               await onRefresh();
               setRefreshing(false);
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-xs font-semibold text-brand shadow-xs ring-1 ring-brand/30 hover:bg-brand-soft disabled:cursor-wait disabled:opacity-80"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-surface px-2.5 py-1.5 text-xs font-semibold text-brand shadow-xs ring-1 ring-brand/30 hover:bg-brand-soft disabled:opacity-80"
           >
             <svg className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
               <path d="M20 12a8 8 0 1 1-2.3-5.7" />

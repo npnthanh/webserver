@@ -49,8 +49,8 @@ export function CardTitle({
 
 /** Màu theo loại năng lượng: nút đang chọn và vệt màu góc thẻ. */
 export const KIND_TONE = {
-  bolt: { chip: "bg-caution-soft text-caution", glow: "from-caution-soft" },
-  heat: { chip: "bg-bad-soft text-bad", glow: "from-bad-soft" },
+  bolt: { chip: "bg-caution-soft text-caution", glow: "from-caution-soft/40" },
+  heat: { chip: "bg-bad-soft text-bad", glow: "from-bad-soft/40" },
   air: { chip: "bg-nav-admin-soft text-nav-admin", glow: "from-nav-admin-soft" },
   water: { chip: "bg-info-soft text-info", glow: "from-info-soft" },
   steam: { chip: "bg-ok-soft text-ok", glow: "from-ok-soft" },

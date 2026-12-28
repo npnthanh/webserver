@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/useAuth";
 import { logout } from "@/lib/auth";
 import { useSite } from "@/components/site/SiteProvider";
+import { ProjectsButton } from "@/components/layout/ProjectsButton";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { hydrateProjects, type Project } from "@/lib/projects";
 import { vietnamNow } from "@/lib/vietnam-time";
@@ -115,17 +116,7 @@ export function ClientShell({
           </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {session?.portal === "admin" ? (
-            <Link
-              href="/"
-              title="Quay lại danh sách dự án"
-              aria-label="Quay lại danh sách dự án"
-              className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-control border border-line/70 bg-surface px-2 sm:px-3 text-[13px] font-medium text-ink shadow-xs transition-colors hover:bg-brand-soft hover:text-brand"
-            >
-              <ArrowLeftIcon className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden md:inline">Dự án</span>
-            </Link>
-          ) : null}
+          {session?.portal === "admin" ? <ProjectsButton /> : null}
 
           <ThemeToggle className="h-9 w-9 shadow-xs" />
 
@@ -257,14 +248,6 @@ function HomeIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-5H10v5H5a1 1 0 0 1-1-1v-8Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-function ArrowLeftIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M19 12H5M11 18l-6-6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

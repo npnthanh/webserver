@@ -1327,7 +1327,7 @@ function MetersPanel({
                       <CustomSelect
                         value={item.parentId ?? ""}
                         onChange={(e) => changeParent(item.id, e.target.value || null)}
-                        className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink outline-none focus:border-brand shadow-2xs cursor-pointer"
+                        className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink outline-none focus:border-brand shadow-2xs"
                       >
                         <option value="">Không có điểm đo cha (Gốc)</option>
                         {meters
@@ -2180,7 +2180,7 @@ function ElectricSlotEditor({
                         aria-label={`${WEEKDAY_LABELS[check.day]} dùng ${slot.name || "khung chưa đặt tên"}`}
                         checked={slotDays(slot).includes(check.day)}
                         onChange={(e) => toggleDay(index, check.day, e.target.checked)}
-                        className="cursor-pointer check-box"
+                        className="check-box"
                       />
                     </td>
                   ))}
@@ -2785,7 +2785,7 @@ function AlertsPanel({
                               return (
                                 <tr key={meter.id} className={applied ? (violated ? "bg-bad-soft" : "") : "bg-canvas/60 text-muted"}>
                                   <td className="px-3 py-2">
-                                    <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-ink-2">
+                                    <label className="inline-flex items-center gap-2 font-semibold text-ink-2">
                                       <input
                                         type="checkbox"
                                         checked={applied}
@@ -3366,7 +3366,7 @@ function DateInput({ value, onChange }: { value: string; onChange: (v: string) =
       align="right"
       placeholder="Từ hôm nay"
       ariaLabel="Ngày bắt đầu áp dụng"
-      triggerClassName="inline-flex h-10 min-w-[150px] cursor-pointer items-center justify-between gap-2 rounded-control border border-line bg-surface px-3 text-sm text-ink-2 outline-none hover:border-line-strong focus:border-brand"
+      triggerClassName="inline-flex h-10 min-w-[150px] items-center justify-between gap-2 rounded-control border border-line bg-surface px-3 text-sm text-ink-2 outline-none hover:border-line-strong focus:border-brand"
     />
   );
 }

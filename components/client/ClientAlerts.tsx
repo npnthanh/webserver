@@ -75,8 +75,8 @@ function alertState(item: Pick<AlertItem, "parameter" | "cleared">): AlertState 
   return item.parameter === "Kết nối trở lại" || item.cleared ? "normal" : "exceeded";
 }
 
-/** Dòng đang vượt ngưỡng tô nền đỏ rất nhạt. */
-const ROW_BAD = "bg-bad-soft/45";
+/** Dòng đang vượt ngưỡng chỉ phớt đỏ (nhiều dòng liền nhau, nền đậm nhìn bị chói); đã có nhãn và số màu đỏ. */
+const ROW_BAD = "bg-bad-soft/20";
 
 const FILTER_SELECT =
   "h-10 w-full rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-ink outline-none hover:border-line-strong focus:border-brand sm:w-auto";
@@ -710,7 +710,7 @@ export function ClientAlerts({ project }: { project: Project }) {
                 ) : (
                   alertPaging.rows.map((item) => (
                     <tr key={item.id} title={item.message} className={`transition-colors ${
-                        alertState(item) === "exceeded" ? `${ROW_BAD} hover:bg-bad-soft/70` : "hover:bg-canvas/80"
+                        alertState(item) === "exceeded" ? `${ROW_BAD} hover:bg-bad-soft/40` : "hover:bg-canvas/80"
                       }`}>
                       {/* Thời điểm phát sinh */}
                       <td className="py-3.5 pr-3 pl-5 whitespace-nowrap text-ink tabular-nums">

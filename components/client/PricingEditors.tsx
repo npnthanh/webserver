@@ -202,7 +202,7 @@ export function SlotGroupEditor({
                 value={group.color}
                 aria-label="Màu nhóm"
                 onChange={(e) => patch(group.id, { color: e.target.value })}
-                className="h-7 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                className="h-7 w-7 rounded border-0 bg-transparent p-0"
               />
               <input
                 value={group.name}

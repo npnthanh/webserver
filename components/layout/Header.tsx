@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/components/auth/useAuth";
 import { navCrumb, ShellBrand } from "@/components/layout/Sidebar";
+import { ProjectsButton } from "@/components/layout/ProjectsButton";
 import { useSidebar } from "@/components/layout/SidebarContext";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { matchProjectConfig } from "@/lib/project-config";
 
 export function Header() {
   const { session } = useAuth();
@@ -40,7 +43,17 @@ export function Header() {
         {collapsed ? <CollapseButton collapsed onClick={toggleCollapsed} /> : null}
         {crumb ? (
           <nav aria-label="Vị trí trang" className="hidden min-w-0 items-center gap-1.5 text-sm sm:flex">
-            <span className="truncate text-shell-muted">{crumb.group}</span>
+            {crumb.href ? (
+              <Link
+                href={crumb.href}
+                title={crumb.href === "/" ? "Về danh sách dự án" : "Về thông tin dự án"}
+                className="shrink-[9999] truncate rounded-sm py-1 text-shell-muted underline-offset-4 transition-colors hover:text-brand hover:underline"
+              >
+                {crumb.group}
+              </Link>
+            ) : (
+              <span className="shrink-[9999] truncate text-shell-muted">{crumb.group}</span>
+            )}
             <span className="text-shell-muted" aria-hidden>/</span>
             <span className="truncate font-semibold text-brand" aria-current="page">{crumb.page}</span>
           </nav>
@@ -49,6 +62,8 @@ export function Header() {
 
       {/* Right Actions & Status */}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+        {/* Máy tính bảng chỉ hiện mũi tên để dòng vị trí trang không bị cắt chữ. */}
+        {matchProjectConfig(pathname) ? <ProjectsButton labelClass="hidden lg:inline" /> : null}
         <ThemeToggle variant="ghost" className="h-10 w-10" />
         {/* Thông báo: dự án khởi tạo / yêu cầu xoá cần Admin khác duyệt / dự án đã xoá */}
         {session?.portal === "admin" ? <NotificationBell /> : null}

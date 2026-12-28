@@ -439,6 +439,24 @@ body {
   color: var(--foreground);
 }
 
+/* Con trỏ chuột thống nhất toàn web: thứ gì bấm được thì hiện bàn tay, đang khoá thì hiện dấu cấm (Tailwind 4 mặc định để mũi tên cho button).
+   Nút tự khoá lúc đang lưu / đang tải cũng hiện dấu cấm, không dùng cursor-wait. Đặt ở layer base nên class riêng (cursor-grab...) vẫn đè được. */
+@layer base {
+  button,
+  summary,
+  select,
+  [role="button"],
+  input:is([type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="button"], [type="submit"]),
+  label:has(input:is([type="checkbox"], [type="radio"], [type="file"])) {
+    cursor: pointer;
+  }
+  :is(button, select, input, textarea):disabled,
+  [aria-disabled="true"],
+  label:has(input:is([type="checkbox"], [type="radio"], [type="file"]):disabled) {
+    cursor: not-allowed;
+  }
+}
+
 /* Khung chữ L: một dải màu chung cho đầu trang và thanh bên nên hai phần liền nhau, không có đường kẻ. */
 .app-shell {
   background: linear-gradient(180deg, var(--shell-from) 0%, var(--shell-to) 100%);
@@ -502,6 +520,9 @@ body {
   border-radius: 5px;
   background: var(--surface) center / 14px no-repeat;
   cursor: pointer;
+  &:disabled {
+    cursor: not-allowed;
+  }
   &:checked {
     border-color: var(--check, var(--brand));
     background-color: var(--check, var(--brand));

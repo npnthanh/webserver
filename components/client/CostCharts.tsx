@@ -1,6 +1,7 @@
 "use client";
 
 import { PointSelectionBar, SaveSelectionButton } from "@/components/client/ChartSelectionContext";
+import { POINT_COLORS } from "@/lib/chart-colors";
 import { readChartSelections, saveChartSelections } from "@/lib/chart-selections";
 import { useParams } from "next/navigation";
 import { CARD, CardTitle, KIND_TONE, TABLE_HEAD } from "@/components/ui/surfaces";
@@ -62,8 +63,6 @@ type CostPoint = {
   color: string;
   deviceId?: string;
 };
-
-const POINT_COLORS = ["#12a26c", "#2563eb", "#f97316", "#8b5cf6", "#0ea5b7", "#db2777", "#a16207"]; // cùng bộ màu với trang Biểu đồ
 
 const ENERGY_KIND_META: Record<string, "bolt" | "heat" | "air" | "steam" | "water"> = {
   Điện: "bolt",
@@ -1276,7 +1275,7 @@ function IconBtn({
       aria-busy={busy || undefined}
       disabled={busy}
       onClick={onClick}
-      className={`flex h-8 w-8 items-center justify-center rounded-md disabled:cursor-wait ${
+      className={`flex h-8 w-8 items-center justify-center rounded-md ${
         busy ? "bg-brand-soft text-brand" : active ? "bg-subtle text-ink-2" : "text-muted hover:bg-subtle hover:text-ink-2"
       }`}
     >

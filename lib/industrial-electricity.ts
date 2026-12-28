@@ -1,3 +1,4 @@
+import { CHART_ORANGE } from "@/lib/chart-colors";
 import { formatAppNumber, parseAppNumber } from "@/lib/number-format";
 import {
   DEFAULT_SLOT_GROUPS,
@@ -129,7 +130,7 @@ export function slotsForWeekday<T extends CustomTariffSlot>(slots: T[], weekday:
 }
 
 /** Màu mặc định theo nhóm khung giờ. */
-export const SLOT_GROUP_COLORS: Record<TouBand, string> = { normal: "#27ae60", off: "#7ec8e3", peak: "#e67e22" };
+export const SLOT_GROUP_COLORS: Record<TouBand, string> = { normal: "#27ae60", off: "#7ec8e3", peak: CHART_ORANGE };
 
 /**
  * 4 khung giờ theo lịch EVN (Thấp điểm 0h–6h, Bình thường 6h–17h30 và 22h30–24h, Cao điểm 17h30–22h30 trừ Chủ nhật)

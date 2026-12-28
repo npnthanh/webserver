@@ -146,12 +146,18 @@ function isNavActive(href: string, pathname: string) {
     : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Vị trí trang hiện tại theo menu (nhóm / trang), hiện trên đầu trang. Không khớp mục nào thì trả null. */
-export function navCrumb(pathname: string): { group: string; page: string } | null {
+/**
+ * Vị trí trang hiện tại theo menu (nhóm / trang), hiện trên đầu trang. Không khớp mục nào thì trả null.
+ * `href` là trang cấp trên để bấm về; nhóm menu thường không có trang riêng nên không có.
+ */
+export function navCrumb(pathname: string): { group: string; page: string; href?: string } | null {
   const config = matchProjectConfig(pathname);
   if (config) {
     const item = configItems.find((entry) => entry.module === config.module);
-    return item ? { group: config.module === "project-info" ? "Quản lý dự án" : "Cấu hình dự án", page: item.label } : null;
+    if (!item) return null;
+    return config.module === "project-info"
+      ? { group: "Quản lý dự án", page: item.label, href: "/" }
+      : { group: "Cấu hình dự án", page: item.label, href: projectConfigPath(config.projectId, "project-info") };
   }
   for (const group of navGroups) {
     const item = group.items.find((entry) => isNavActive(entry.href, pathname));

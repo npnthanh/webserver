@@ -11,4 +11,4 @@ export const BTN_ADD_SM =
 
 /** Nút phụ cỡ thường (cao 40px, nền xanh nhạt) đặt cạnh tiêu đề trang: Làm mới, Xuất file… */
 export const BTN_SOFT =
-  "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control border border-brand/30 bg-brand-soft px-4 text-sm font-semibold text-brand shadow-xs transition-colors hover:border-brand/60 hover:bg-brand/10 disabled:cursor-wait disabled:opacity-80";
+  "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control border border-brand/30 bg-brand-soft px-4 text-sm font-semibold text-brand shadow-xs transition-colors hover:border-brand/60 hover:bg-brand/10 disabled:opacity-80";

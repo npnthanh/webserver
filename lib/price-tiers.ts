@@ -1,3 +1,4 @@
+import { CHART_DARK_RED, CHART_GOLD, CHART_ORANGE, CHART_RED, currentColor } from "@/lib/chart-colors";
 import { parseAppNumber } from "@/lib/number-format";
 
 /**
@@ -22,11 +23,11 @@ export const UNKNOWN_BAND_META: BandMeta = { id: "none", label: "Không xác đ�
 export const DEFAULT_SLOT_GROUPS: SlotGroup[] = [
   { id: "normal", name: "Bình thường", color: "#27ae60" },
   { id: "off", name: "Thấp điểm", color: "#7ec8e3" },
-  { id: "peak", name: "Cao điểm", color: "#e67e22" },
+  { id: "peak", name: "Cao điểm", color: CHART_ORANGE },
 ];
 
-export const GROUP_COLORS = ["#27ae60", "#7ec8e3", "#e67e22", "#8b5cf6", "#ef4444", "#0ea5e9", "#eab308", "#ec4899"];
-const TIER_COLORS = ["#22c55e", "#84cc16", "#eab308", "#f97316", "#ef4444", "#b91c1c", "#7c3aed", "#0f766e"];
+export const GROUP_COLORS = ["#27ae60", "#7ec8e3", CHART_ORANGE, "#8b5cf6", CHART_RED, "#0ea5e9", CHART_GOLD, "#ec4899"];
+const TIER_COLORS = ["#22c55e", "#84cc16", CHART_GOLD, CHART_ORANGE, CHART_RED, CHART_DARK_RED, "#7c3aed", "#0f766e"];
 
 export function readPricingMode(value: unknown): PricingMode {
   return value === "tiered" ? "tiered" : "tou";
@@ -50,7 +51,7 @@ export function normalizeGroups(raw: unknown): SlotGroup[] {
     .map((item, index) => ({
       id: text(item.id),
       name: text(item.name) || `Nhóm ${index + 1}`,
-      color: text(item.color) || GROUP_COLORS[index % GROUP_COLORS.length],
+      color: currentColor(text(item.color)) || GROUP_COLORS[index % GROUP_COLORS.length],
     }));
 }
 

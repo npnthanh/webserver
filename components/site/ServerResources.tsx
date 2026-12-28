@@ -252,7 +252,7 @@ function Verdict({
           {error ? <span className="ml-1 text-danger">Lần cập nhật gần nhất bị lỗi: {error}</span> : null}
         </p>
       </div>
-      <button type="button" className={`${BTN_WHITE} disabled:cursor-wait disabled:opacity-80`} onClick={onRefresh} disabled={loading}>
+      <button type="button" className={`${BTN_WHITE} disabled:opacity-80`} onClick={onRefresh} disabled={loading}>
         <LineIcon d={ICON.refresh} className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
         {loading ? "Đang đo…" : "Làm mới"}
       </button>
