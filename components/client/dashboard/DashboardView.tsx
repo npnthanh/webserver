@@ -863,7 +863,9 @@ function AlertBlock({ list, base, href }: { list: DashList; base: DashboardBase;
           value: alertValueText(event),
           severity: String(event.severity),
         })),
-    ].map((row) => ({ ...row, time: formatStoredVietnam(row.at) ?? row.at, name: paramName(row.param) }));
+    ]
+      .map((row) => ({ ...row, time: formatStoredVietnam(row.at) ?? row.at, name: paramName(row.param) }))
+      .sort((a, b) => b.at.replace("T", " ").localeCompare(a.at.replace("T", " ")));
   }, [base.live, base.alerts, list.points]);
   const names = Array.from(new Set(rows.map((row) => row.point))).sort((a, b) => a.localeCompare(b, "vi"));
   const needle = query.trim().toLowerCase();

@@ -38,7 +38,14 @@ import { UiWaveform } from "@/components/client/UiWaveform";
 import { UnbalanceChart } from "@/components/client/UnbalanceChart";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { POINT_COLORS } from "@/lib/chart-colors";
-import { hydrateClientMeters, loadClientMeters, orderMetersByTree } from "@/lib/client-meters";
+import {
+  containingMeters,
+  hydrateClientMeters,
+  loadClientMeters,
+  orderMetersByTree,
+  ownShares,
+  type ClientMeter,
+} from "@/lib/client-meters";
 import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
 import { formatAppNumber } from "@/lib/number-format";
@@ -527,6 +534,8 @@ export function EnergyCharts() {
   const [range, setRange] = useState({ start: 0, end: 30 });
   const [slotInterval, setSlotIntervalState] = useState<SlotInterval>(30);
   const [allPoints, setAllPoints] = useState<MeterPoint[]>([]);
+  /** Cây điểm đo của dự án: để không cộng trùng điểm cha và điểm con. */
+  const [meterTree, setMeterTree] = useState<ClientMeter[]>([]);
   const [devices, setDevices] = useState<CatalogDevice[]>(loadDevices);
 
   useEffect(() => {
@@ -622,6 +631,7 @@ export function EnergyCharts() {
         setEnergyKinds(types);
         setEnergy((current) => (types.includes(current) ? current : types[0] ?? "Điện"));
         const meters = orderMetersByTree(meterRows.length ? meterRows : loadClientMeters(projectId));
+        setMeterTree(meters);
         if (!meters.length) {
           setAllPoints([]);
           return;
@@ -781,6 +791,12 @@ export function EnergyCharts() {
   const selectedPoints = useMemo(
     () => pointsForEnergy.filter((p) => selectedIds.includes(p.id)),
     [pointsForEnergy, selectedIds],
+  );
+
+  /** Điểm đo đang chọn nằm trong một điểm cha cũng đang chọn: vẫn hiện riêng nhưng không cộng vào tổng. */
+  const inside = useMemo(
+    () => containingMeters(meterTree, selectedPoints.map((point) => point.id)),
+    [meterTree, selectedPoints],
   );
 
   const values = useMemo(
@@ -982,7 +998,9 @@ export function EnergyCharts() {
   const visibleBars = primaryBars.slice(range.start, range.end + 1);
   const barSum = multiBars.reduce(
     (sum, series) =>
-      sum + series.bars.slice(range.start, range.end + 1).reduce((s, p) => s + p.kwh, 0),
+      inside.has(series.point.id)
+        ? sum
+        : sum + series.bars.slice(range.start, range.end + 1).reduce((s, p) => s + p.kwh, 0),
     0,
   );
 
@@ -995,7 +1013,7 @@ export function EnergyCharts() {
     [multiBars],
   );
 
-  const grandTotal = pointTotals.reduce((s, item) => s + item.total, 0);
+  const grandTotal = pointTotals.reduce((s, item) => (inside.has(item.point.id) ? s : s + item.total), 0);
 
   const { bandSpan, bandTiered } = useMemo(() => {
     const range = timeFilterSpan(timeFilter);
@@ -1022,6 +1040,7 @@ export function EnergyCharts() {
     };
     const length = getTimeFilterPeriods(timeFilter).length;
     for (const point of selectedPoints) {
+      if (inside.has(point.id)) continue;
       const pricer = createElectricPricer(costConfig);
       const slots = energySlots.filter((slot) => slot.meterPointId === point.id);
       if (slots.length > 0) {
@@ -1066,7 +1085,7 @@ export function EnergyCharts() {
       }
     }
     return Object.fromEntries(Object.entries(result).map(([band, value]) => [band, Math.round(value * 100) / 100]));
-  }, [energySlots, leadSlots, leadTo, gatewayByPoint, selectedPoints, timeFilter, costConfig]);
+  }, [energySlots, leadSlots, leadTo, gatewayByPoint, inside, selectedPoints, timeFilter, costConfig]);
   /** Cột của biểu đồ theo khung giờ: nhóm / bậc của biểu giá; "Không xác định" chỉ hiện khi có. */
   const touItems = useMemo(() => {
     const metas = electricBandMeta(costConfig, bandSpan);
@@ -1442,11 +1461,11 @@ export function EnergyCharts() {
                     <div className="mt-3 flex w-full min-w-0 flex-col gap-3">
                       <MultiConsumptionBarChart
                         series={multiBars}
+                        inside={inside}
                         range={range}
                         hover={hover}
                         onHover={setHover}
                         unit={consumptionUnit}
-                        yMaxHint={260}
                       />
                       <ChartTimeline
                         labels={primaryBars.map((item) => item.label)}
@@ -1547,6 +1566,7 @@ export function EnergyCharts() {
                       value={grandTotal}
                       unit={consumptionUnit}
                       segments={pointTotals}
+                      inside={inside}
                     />
                     <ul className="max-h-44 w-full min-w-0 flex-1 space-y-1 overflow-y-auto">
                       {pointTotals.map((item) => {
@@ -1742,28 +1762,34 @@ export function EnergyCharts() {
 
 function MultiConsumptionBarChart({
   series,
+  inside,
   range,
   hover,
   onHover,
   unit = "kWh",
-  yMaxHint = 260,
 }: {
   series: { point: MeterPoint; bars: BarPoint[] }[];
+  /** Điểm con → điểm cha đã gồm nó (xem containingMeters). */
+  inside: Map<string, string>;
   range: { start: number; end: number };
   hover: number | null;
   onHover: (index: number | null) => void;
   unit?: string;
-  yMaxHint?: number;
 }) {
   const { ref, width: W, height: H } = useChartSize();
   const base = series[0]?.bars ?? [];
   const visibleLen = Math.max(range.end - range.start + 1, 1);
-  // Cột xếp chồng: mỗi mốc thời gian là một cột, mỗi điểm đo là một đoạn của cột.
+  // Cột xếp chồng: mỗi mốc thời gian là một cột, mỗi điểm đo là một đoạn của cột (điểm cha: phần chưa có điểm con đo).
   const valueAt = (item: { bars: BarPoint[] }, index: number) => Math.max(0, item.bars[index]?.kwh ?? 0);
-  const totalAt = (index: number) => series.reduce((sum, item) => sum + valueAt(item, index), 0);
-  const rawMax = Math.max(0, ...Array.from({ length: visibleLen }, (_, i) => totalAt(range.start + i)));
+  const totalAt = (index: number) =>
+    series.reduce((sum, item) => (inside.has(item.point.id) ? sum : sum + valueAt(item, index)), 0);
+  const columns = Array.from({ length: visibleLen }, (_, i) =>
+    ownShares(new Map(series.map((item) => [item.point.id, valueAt(item, range.start + i)])), inside),
+  );
+  const rawMax = Math.max(0, ...columns.map((column) => [...column.values()].reduce((sum, value) => sum + value, 0)));
   // Trục tung ~5 vạch "tròn" (số lớn tới hàng tỷ không vẽ hàng trăm nhãn chồng nhau); lề trái theo nhãn dài nhất.
-  const axis = niceAxis(rawMax > 0 && rawMax < 50 ? rawMax * 1.1 : Math.max(yMaxHint, rawMax * 1.05));
+  // Đỉnh trục theo cột cao nhất; chưa có số liệu thì vẽ khung trống tới 300.
+  const axis = niceAxis(rawMax > 0 ? rawMax * 1.05 : 260);
   const yMax = axis.max;
   const yTicks = axis.ticks;
   const pad = { l: axisLabelPad(yTicks.map(axis.format), 48), r: 16, t: 28, b: 32 };
@@ -1810,7 +1836,8 @@ function MultiConsumptionBarChart({
           const x = pad.l + i * groupW + (groupW - colW) / 2;
           let stacked = 0;
           // Đoạn trên cùng của cột bo góc trên, các đoạn dưới để vuông.
-          const topId = series.findLast((item) => valueAt(item, globalIndex) > 0)?.point.id;
+          const column = columns[i];
+          const topId = series.findLast((item) => (column.get(item.point.id) ?? 0) > 0)?.point.id;
           return (
             <g
               key={`col-${globalIndex}`}
@@ -1820,7 +1847,7 @@ function MultiConsumptionBarChart({
               {/* Vùng bắt hover cả chiều cao để rê vào cột thấp vẫn hiện chi tiết. */}
               <rect x={pad.l + i * groupW} y={pad.t} width={groupW} height={innerH} fill="transparent" />
               {series.map((item) => {
-                const value = valueAt(item, globalIndex);
+                const value = column.get(item.point.id) ?? 0;
                 if (value <= 0) return null;
                 const y0 = yAt(stacked);
                 stacked += value;
@@ -1924,21 +1951,26 @@ function ConsumptionDonut({
   value,
   unit,
   segments,
+  inside,
 }: {
   value: number;
   unit: string;
   segments: { point: MeterPoint; total: number }[];
+  /** Điểm con → điểm cha đã gồm nó: phần của cha trên vòng chỉ còn phần chưa có điểm con đo. */
+  inside: Map<string, string>;
 }) {
   const r = 58;
   const c = 2 * Math.PI * r;
   let offset = 0;
+  const shares = ownShares(new Map(segments.map((item) => [item.point.id, item.total])), inside);
+  const whole = Math.max(value, [...shares.values()].reduce((sum, share) => sum + share, 0));
 
   return (
     <div className="relative my-3 h-[168px] w-[168px] shrink-0">
       <svg viewBox="0 0 160 160" className="h-full w-full">
         <circle cx="80" cy="80" r={r} fill="none" stroke="var(--line)" strokeWidth="22" />
         {segments.map((item) => {
-          const portion = value > 0 ? item.total / value : 0;
+          const portion = whole > 0 ? (shares.get(item.point.id) ?? 0) / whole : 0;
           const dash = portion * c;
           const el = (
             <circle
@@ -1949,7 +1981,7 @@ function ConsumptionDonut({
               fill="none"
               stroke={item.point.color}
               strokeWidth="22"
-              strokeDasharray={`${dash} ${c - dash}`}
+              strokeDasharray={`${dash} ${c}`}
               strokeDashoffset={-offset}
               strokeLinecap="butt"
               transform="rotate(-90 80 80)"

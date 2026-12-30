@@ -265,9 +265,16 @@ export function filterForSession(resource: string, session: AuthSession | null, 
     case "customer-accounts": {
       const visible = rows.filter((row) => canReadProject(session, text(row.projectId)));
       if (session.portal === "admin") return visible;
-      // Khách hàng không thấy tài khoản cấp cao hơn mình (VD Xem và chỉnh sửa không thấy Admin).
+      // Khách hàng không thấy tài khoản cấp cao hơn mình (VD Xem và chỉnh sửa không thấy Admin), cũng không thấy
+      // tài khoản nào còn dùng mật khẩu ban đầu.
       const mine = sessionCustomerLevel(session);
-      return visible.filter((row) => customerLevel(row.role, text(row.id), text(row.projectId)) <= mine);
+      return visible
+        .filter((row) => customerLevel(row.role, text(row.id), text(row.projectId)) <= mine)
+        .map((row) => {
+          const shown = { ...row };
+          delete shown.defaultPassword;
+          return shown;
+        });
     }
     case "project-telemetry":
       return rows.filter((row) => canReadProject(session, text(row.projectId)));

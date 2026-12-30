@@ -62,7 +62,8 @@ export async function exceededLongEnough(
 }
 
 const TTL_MS = 60_000;
-let cache: { at: number; byMeter: Map<string, AlertDelay> } | null = null;
+type DelayCache = { at: number; byProject: Map<string, AlertDelay>; byMeter: Map<string, AlertDelay> };
+let cache: DelayCache | null = null;
 let version = 0;
 
 /** Gọi sau khi lưu cấu hình dự án để thời gian chờ mới có hiệu lực ngay. */
@@ -71,27 +72,52 @@ export function forgetAlertDelays() {
   version += 1;
 }
 
+/** Thời gian chờ và thời gian xác định ngoại tuyến của mọi dự án, tra được theo dự án hoặc theo đồng hồ. Nhớ 60 giây. */
+async function loadDelays(): Promise<DelayCache> {
+  if (cache && Date.now() - cache.at <= TTL_MS) return cache;
+  const started = version;
+  const [settings, points] = await Promise.all([
+    queryRows<{ projectId: string; payload: unknown } & Record<string, unknown>>(
+      `SELECT project_id AS projectId,
+              JSON_OBJECT('projectConfig', JSON_EXTRACT(payload, '$.projectConfig'),
+                          'alertConfig', JSON_OBJECT('commLossMinutes', JSON_EXTRACT(payload, '$.alertConfig.commLossMinutes'))) AS payload
+         FROM project_settings`,
+    ).catch(() => []),
+    queryRows<{ projectId: string; serial: string | null } & Record<string, unknown>>(
+      `SELECT mp.project_id AS projectId, COALESCE(NULLIF(TRIM(mp.serial_number), ''), TRIM(d.serial_number)) AS serial
+         FROM meter_points mp
+         LEFT JOIN devices d ON d.id = mp.device_id`,
+    ).catch(() => []),
+  ]);
+  const byProject = new Map(
+    settings.map((row) => [row.projectId, alertDelayMinutes(jsonField<Record<string, unknown>>(row.payload, {}))]),
+  );
+  const byMeter = new Map<string, AlertDelay>();
+  for (const { projectId, serial } of points) {
+    const delay = byProject.get(projectId);
+    const key = bareSerial(serial);
+    if (key && delay) byMeter.set(key, delay);
+  }
+  const current = { at: Date.now(), byProject, byMeter };
+  if (started === version) cache = current;
+  return current;
+}
+
 /** Thời gian chờ của dự án đang gắn đồng hồ này; null = báo ngay. */
 export async function alertDelayOfMeter(meterId: string): Promise<AlertDelay | null> {
-  let current = cache;
-  if (!current || Date.now() - current.at > TTL_MS) {
-    const started = version;
-    const rows = await queryRows<{ serial: string | null; payload: unknown } & Record<string, unknown>>(
-      `SELECT COALESCE(NULLIF(TRIM(mp.serial_number), ''), TRIM(d.serial_number)) AS serial,
-              JSON_OBJECT('projectConfig', JSON_EXTRACT(ps.payload, '$.projectConfig'),
-                          'alertConfig', JSON_OBJECT('commLossMinutes', JSON_EXTRACT(ps.payload, '$.alertConfig.commLossMinutes'))) AS payload
-         FROM project_settings ps
-         JOIN meter_points mp ON mp.project_id = ps.project_id
-         LEFT JOIN devices d ON d.id = mp.device_id
-        WHERE JSON_EXTRACT(ps.payload, '$.projectConfig.alertDelayMinutes') > 0`,
-    ).catch(() => []);
-    const byMeter = new Map<string, AlertDelay>();
-    for (const row of rows) {
-      const serial = bareSerial(row.serial);
-      if (serial) byMeter.set(serial, alertDelayMinutes(jsonField<Record<string, unknown>>(row.payload, {})));
-    }
-    current = { at: Date.now(), byMeter };
-    if (started === version) cache = current;
-  }
-  return current.byMeter.get(bareSerial(meterId)) ?? null;
+  const delay = (await loadDelays()).byMeter.get(bareSerial(meterId));
+  return delay && delay.delayMinutes > 0 ? delay : null;
+}
+
+/**
+ * Hai lần đo vượt ngưỡng cách nhau không quá chừng này phút thì là cùng một lần vượt
+ * ("Thời gian xác định ngoại tuyến" của dự án: thưa hơn nữa thì không biết ở giữa có còn vượt không).
+ */
+export async function alertGapOfMeter(meterId: string) {
+  return ((await loadDelays()).byMeter.get(bareSerial(meterId)) ?? alertDelayMinutes({})).timeoutMinutes;
+}
+
+/** Như alertGapOfMeter, theo mã dự án. */
+export async function alertGapOfProject(projectId: string) {
+  return ((await loadDelays()).byProject.get(projectId) ?? alertDelayMinutes({})).timeoutMinutes;
 }

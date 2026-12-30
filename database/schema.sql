@@ -256,8 +256,10 @@ CREATE TABLE IF NOT EXISTS alert_events (
   threshold_value DECIMAL(18,6) NULL,
   acknowledged_by VARCHAR(150) NULL,
   acknowledged_at DATETIME NULL,
+  last_at DATETIME NULL,
   PRIMARY KEY (id),
   KEY idx_alert_events_project_time (project_id, occurred_at),
+  KEY idx_alert_events_point (meter_point_id, parameter_name, occurred_at),
   CONSTRAINT fk_alert_events_project
     FOREIGN KEY (project_id) REFERENCES projects (id)
     ON DELETE CASCADE ON UPDATE CASCADE,
@@ -271,6 +273,9 @@ ALTER TABLE alert_events ADD COLUMN IF NOT EXISTS message VARCHAR(500) NULL AFTE
 ALTER TABLE alert_events ADD COLUMN IF NOT EXISTS threshold_value DECIMAL(18,6) NULL AFTER message;
 ALTER TABLE alert_events ADD COLUMN IF NOT EXISTS acknowledged_by VARCHAR(150) NULL AFTER threshold_value;
 ALTER TABLE alert_events ADD COLUMN IF NOT EXISTS acknowledged_at DATETIME NULL AFTER acknowledged_by;
+-- Một lần vượt ngưỡng = một dòng: occurred_at là lúc bắt đầu, last_at là lần đo vượt gần nhất (trống = mới một lần đo).
+ALTER TABLE alert_events ADD COLUMN IF NOT EXISTS last_at DATETIME NULL AFTER acknowledged_at;
+ALTER TABLE alert_events ADD INDEX IF NOT EXISTS idx_alert_events_point (meter_point_id, parameter_name, occurred_at);
 
 CREATE TABLE IF NOT EXISTS meter_readings (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -466,11 +471,13 @@ CREATE TABLE IF NOT EXISTS gateway_alarms (
   created_at VARCHAR(40) NOT NULL,
   alarm_type INT NULL,
   alarm_key VARCHAR(191) NULL,
+  last_at VARCHAR(64) NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_gateway_alarm_key (alarm_key),
   KEY idx_gateway_alarms_created (created_at),
   KEY idx_gateway_alarms_gateway (gateway_id, created_at),
-  KEY idx_gateway_alarms_source (source, created_at)
+  KEY idx_gateway_alarms_source (source, created_at),
+  KEY idx_gateway_alarms_meter (meter_id, parameter_name, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS gateway_thresholds (

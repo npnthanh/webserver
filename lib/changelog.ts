@@ -21,6 +21,26 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "3.0.5",
+    date: "2026-12-30",
+    changes: [
+      fix("Báo cáo, Biểu đồ và Chi phí: khi chọn cả điểm đo tổng lẫn các điểm đo nhánh, số tổng chỉ tính điểm tổng, không cộng trùng và khớp với Trang chủ."),
+      fix("Báo cáo so sánh: kỳ liền kề trước, cùng kỳ tháng trước và cùng kỳ năm trước lấy đúng số liệu của kỳ đó. Kỳ đang chạy chỉ so với phần thời gian tương ứng; kỳ đối chiếu chưa có số liệu thì ghi rõ."),
+      fix("Báo cáo cảnh báo và Báo cáo tổng hợp: chỉ tính cảnh báo trong kỳ đã chọn, của các điểm đo đang chọn. Cột trạng thái gửi ghi kết quả gửi thật."),
+      fix("Báo cáo tiêu hao: biểu đồ cộng đủ các điểm đo đang chọn, trước đây chỉ vẽ điểm đo đầu tiên."),
+      fix("Báo cáo với khoảng thời gian tùy chọn có chọn giờ: chỉ tính đúng các giờ đã chọn, khớp với trang Chi phí."),
+      fix("Nhật ký cảnh báo: mỗi lần vượt ngưỡng chỉ còn một dòng, ghi lúc bắt đầu và giá trị vượt xa ngưỡng nhất; danh sách xếp theo giờ, mới nhất ở trên."),
+      fix("Lưu danh sách điểm đo: các cảnh báo đã ghi vẫn gắn với điểm đo của nó, lọc theo điểm đo không còn thiếu cảnh báo cũ."),
+      fix("Thông báo mất kết nối và kết nối trở lại chỉ gửi một lần cho mỗi lần mất kết nối."),
+      fix("Cấu hình điểm đo: cột Giá trị hiện tại hiện chỉ số mới nhất của đồng hồ."),
+      fix("Nút sao chép tài khoản khách hàng: khi khách đã đổi mật khẩu thì không ghi mật khẩu cũ nữa."),
+      fix("Dự án tạm dừng: dòng nhắc trên trang khách hàng ghi đúng là hệ thống không ghi số liệu mới."),
+      improve("Dự án chưa cài ngưỡng cảnh báo: bỏ hai ngưỡng có sẵn trên chỉ số điện năng cộng dồn vì sớm muộn cũng báo vượt liên tục. Vẫn tự thêm được khi cần."),
+      improve("Biểu đồ điện năng: trục số tự co theo số liệu, cột không còn bị lùn khi số liệu nhỏ."),
+      improve("Máy chủ cài mới chỉ nhận số liệu từ gateway của mình; muốn đồng bộ từ máy chủ khác thì phải khai báo."),
+    ],
+  },
+  {
     version: "3.0.4",
     date: "2026-12-29",
     changes: [

@@ -103,6 +103,48 @@ export function orderMetersByTree(meters: ClientMeter[]): ClientMeter[] {
   return ordered;
 }
 
+/**
+ * Điểm đo đang chọn → điểm cha gần nhất cũng đang chọn mà số của cha đã gồm số của nó (cùng loại, cha có gắn đồng hồ).
+ * Quy tắc cộng chung cho Trang chủ, Biểu đồ, Chi phí và Báo cáo: điểm đo có trong bảng này không cộng vào tổng nữa.
+ */
+export function containingMeters(meters: ClientMeter[], selectedIds: string[]): Map<string, string> {
+  const byId = new Map(meters.map((meter) => [meter.id, meter]));
+  const chosen = new Set(selectedIds);
+  const inside = new Map<string, string>();
+  for (const id of selectedIds) {
+    const meter = byId.get(id);
+    if (!meter) continue;
+    const seen = new Set<string>([id]);
+    let parent = meter.parentId ? byId.get(meter.parentId) : undefined;
+    while (parent && !seen.has(parent.id)) {
+      if (chosen.has(parent.id) && parent.utility === meter.utility && (parent.deviceId || parent.serialNumber)) {
+        inside.set(id, parent.id);
+        break;
+      }
+      seen.add(parent.id);
+      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
+    }
+  }
+  return inside;
+}
+
+/** Điểm đo được cộng vào tổng: bỏ điểm con khi điểm cha đã gồm nó cũng được chọn. */
+export function countedMeters<T extends { id: string }>(meters: ClientMeter[], selected: T[]): T[] {
+  const inside = containingMeters(meters, selected.map((meter) => meter.id));
+  return selected.filter((meter) => !inside.has(meter.id));
+}
+
+/**
+ * Phần của từng điểm đo khi vẽ cột xếp chồng / vòng tròn: điểm cha chỉ còn phần chưa có điểm con nào đo, để cả cột
+ * bằng đúng số của điểm cha mà vẫn thấy từng điểm con bên trong.
+ */
+export function ownShares(values: Map<string, number>, inside: Map<string, string>): Map<string, number> {
+  const shares = new Map(values);
+  for (const [child, parent] of inside) shares.set(parent, (shares.get(parent) ?? 0) - (values.get(child) ?? 0));
+  for (const [id, value] of shares) shares.set(id, Math.max(0, value));
+  return shares;
+}
+
 export function buildMeterDepthMap(meters: ClientMeter[]) {
   const map = new Map(meters.map((meter) => [meter.id, meter]));
   const depths = new Map<string, number>();

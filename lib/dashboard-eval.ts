@@ -1,7 +1,7 @@
 /** Tính các con số hiển thị trên trang chủ dự án từ cấu hình + dữ liệu server đã tổng hợp. */
 import { CHART_GOLD, CHART_ORANGE } from "@/lib/chart-colors";
 import { isConnectivityEvent, type AlertEvent } from "@/lib/alert-events";
-import type { ClientMeter } from "@/lib/client-meters";
+import { countedMeters, type ClientMeter } from "@/lib/client-meters";
 import {
   ALL_UTILITIES,
   calcMeta,
@@ -56,24 +56,6 @@ export function pickMeters(meters: ClientMeter[], pick: DashPick): ClientMeter[]
     (meter) =>
       (pick.utility === ALL_UTILITIES || meter.utility === pick.utility) && (pick.points === null || pick.points.includes(meter.id)),
   );
-}
-
-/**
- * Khi cộng: bỏ điểm đo con nếu điểm đo cha (có gắn đồng hồ, cùng loại) cũng được chọn, vì số của cha đã gồm số của con.
- */
-export function countedMeters(meters: ClientMeter[], selected: ClientMeter[]): ClientMeter[] {
-  const byId = new Map(meters.map((meter) => [meter.id, meter]));
-  const chosen = new Set(selected.map((meter) => meter.id));
-  return selected.filter((meter) => {
-    const seen = new Set<string>([meter.id]);
-    let parent = meter.parentId ? byId.get(meter.parentId) : undefined;
-    while (parent && !seen.has(parent.id)) {
-      seen.add(parent.id);
-      if (chosen.has(parent.id) && parent.utility === meter.utility && (parent.deviceId || parent.serialNumber)) return false;
-      parent = parent.parentId ? byId.get(parent.parentId) : undefined;
-    }
-    return true;
-  });
 }
 
 const peakKey = (ids: string[]) => [...ids].sort().join("|");
@@ -165,9 +147,12 @@ export function amountUnit(ctx: Pick<DashContext, "devices">, utility: string) {
   return isElectricMeterType(utility) ? "kWh" : consumptionUnitWith(utility, declaredParamsForType(ctx.devices, utility));
 }
 
-function sameMonth(at: string, year: number, month: number) {
-  const parts = vietnamFromStored(at);
-  return parts !== null && parts.year === year && parts.month === month;
+/** Cảnh báo có xảy ra trong tháng không; cảnh báo kéo dài qua nhiều tháng thì tính ở mọi tháng nó đi qua. */
+function inMonth(event: AlertEvent, year: number, month: number) {
+  const from = vietnamFromStored(event.occurredAt);
+  const to = vietnamFromStored(event.lastAt) ?? from;
+  const key = `${year}-${String(month).padStart(2, "0")}`;
+  return from !== null && to !== null && from.monthKey <= key && to.monthKey >= key;
 }
 
 export function alertsInMonth(ctx: DashContext, meters: ClientMeter[] | null, which: Which) {
@@ -178,7 +163,7 @@ export function alertsInMonth(ctx: DashContext, meters: ClientMeter[] | null, wh
   const ids = meters ? new Set(meters.map((meter) => meter.id)) : null;
   return ctx.alerts.filter(
     (event) =>
-      sameMonth(event.occurredAt, year, month) &&
+      inMonth(event, year, month) &&
       (!until || event.occurredAt.replace(" ", "T").slice(0, 19) < until) &&
       !(isConnectivityEvent(event) && event.parameter === "Kết nối trở lại") &&
       !event.cleared &&

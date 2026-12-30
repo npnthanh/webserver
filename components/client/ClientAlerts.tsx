@@ -49,7 +49,9 @@ export interface AlertItem {
   id: string;
   code: string;
   rawOccurredAt: string;
+  /** Tháng bắt đầu và tháng còn vượt gần nhất (cảnh báo kéo dài qua nhiều tháng). */
   monthKey: string;
+  lastMonthKey: string;
   timestamp: string;
   pointCode: string;
   pointName: string;
@@ -190,6 +192,7 @@ function dbAlertToItem(event: AlertEvent, config: AlertConfig): AlertItem {
     code: event.parameter,
     rawOccurredAt: event.occurredAt,
     monthKey: extractMonthKey(event.occurredAt),
+    lastMonthKey: extractMonthKey(event.lastAt ?? event.occurredAt),
     timestamp: formatStoredVietnam(event.occurredAt) ?? event.occurredAt,
     pointCode: event.pointCode ?? event.meterPointId ?? "--",
     pointName: event.pointName ?? "Điểm đo dự án",
@@ -296,6 +299,7 @@ export function ClientAlerts({ project }: { project: Project }) {
               code: rule.parameterKey,
               rawOccurredAt: sample.at,
               monthKey: extractMonthKey(sample.at),
+              lastMonthKey: extractMonthKey(sample.at),
               timestamp: formatStoredVietnam(sample.at) ?? sample.at,
               pointCode: meter?.code ?? meterPointId,
               pointName: meter?.name ?? "Điểm đo Gateway",
@@ -314,10 +318,13 @@ export function ClientAlerts({ project }: { project: Project }) {
           }
         }
 
-        const merged = [...liveItems, ...dbItems];
+        // Mới nhất lên đầu.
+        const merged = [...liveItems, ...dbItems].sort((a, b) =>
+          b.rawOccurredAt.replace("T", " ").localeCompare(a.rawOccurredAt.replace("T", " ")),
+        );
         setAlerts(merged);
         if (!monthAligned && merged.length > 0) {
-          const months = Array.from(new Set(merged.map((a) => a.monthKey))).sort();
+          const months = Array.from(new Set(merged.map((a) => a.lastMonthKey))).sort();
           const latestMonth = months[months.length - 1];
           if (latestMonth) setSelectedMonth(latestMonth);
           setMonthAligned(true);
@@ -346,6 +353,7 @@ export function ClientAlerts({ project }: { project: Project }) {
     }
     for (const a of alerts) {
       if (a.monthKey) set.add(a.monthKey);
+      if (a.lastMonthKey) set.add(a.lastMonthKey);
     }
     return Array.from(set).sort().reverse();
   }, [alerts]);
@@ -360,7 +368,7 @@ export function ClientAlerts({ project }: { project: Project }) {
   // Cảnh báo thuộc tháng đang chọn (dùng cho thống kê KPI trong tháng)
   const monthlyAlerts = useMemo(() => {
     if (selectedMonth === "all") return alerts;
-    return alerts.filter((item) => item.monthKey === selectedMonth);
+    return alerts.filter((item) => item.monthKey <= selectedMonth && item.lastMonthKey >= selectedMonth);
   }, [alerts, selectedMonth]);
 
   // Thống kê số lượng cảnh báo trong tháng (vượt ngưỡng / bình thường) và trạng thái gửi

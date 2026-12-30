@@ -1,11 +1,18 @@
 import { createHash } from "node:crypto";
-import { forgetAlertDelays } from "@/lib/server-alert-delay";
+import { alertGapOfProject, forgetAlertDelays } from "@/lib/server-alert-delay";
 import { alarmCodeDef, alarmTimeOr, alarmTypeDef, alarmTypeName } from "@/lib/alarm-codes";
+import { directionOfMessage, durationText, hourlyRecordStart, mergeExceedances, type ExceedRecord } from "@/lib/alert-merge";
 import { getAlarmCodeConfig, saveAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { NextRequest } from "next/server";
 import { normalizeAccountRole } from "@/lib/accounts";
-import { getProjectMeterSegments, getProjectsListTelemetry, invalidateMeterRegistry } from "@/lib/gateway-store";
+import { DEFAULT_PASSWORD } from "@/lib/auth-constants";
+import {
+  ensureGatewaySchema,
+  getProjectMeterSegments,
+  getProjectsListTelemetry,
+  invalidateMeterRegistry,
+} from "@/lib/gateway-store";
 import { compressedJson } from "@/lib/server-json";
 import { PROTOCOL_VERSION } from "@/lib/gateway-protocol";
 import {
@@ -56,6 +63,7 @@ import {
   type NotificationChannel,
 } from "@/lib/server-notifier";
 import {
+  ensureAlertEventsSchema,
   ensureProjectSettingsTable,
   evaluateProjectAlerts,
   resetAlertEvalThrottle,
@@ -751,12 +759,15 @@ async function getResource(resource: string, request: NextRequest) {
   }
   if (resource === "customer-accounts") {
     await ensureCustomerAccountsSchema();
-    return queryRows<Row>(
-      `SELECT id, username, email, display_name AS displayName, COALESCE(role, 'Admin') AS role, project_id AS projectId
+    const rows = await queryRows<Row>(
+      `SELECT id, username, email, display_name AS displayName, COALESCE(role, 'Admin') AS role, project_id AS projectId,
+              password_hash = SHA2(?, 256) AS defaultPassword
          FROM customer_accounts ${projectId ? "WHERE project_id = ?" : ""}
         ORDER BY CASE WHEN COALESCE(role, 'Admin') = 'Admin' THEN 0 ELSE 1 END, id`,
-      projectId ? [projectId] : [],
+      projectId ? [DEFAULT_PASSWORD, projectId] : [DEFAULT_PASSWORD],
     );
+    // Còn dùng mật khẩu ban đầu hay không: nút sao chép thông tin đăng nhập ở danh sách dự án cần biết (chỉ trang quản trị).
+    return rows.map((row) => ({ ...row, defaultPassword: Boolean(Number(row.defaultPassword)) }));
   }
   if (resource === "project-public") {
     // Trang đăng nhập của dự án (chưa có phiên): chỉ mã và tên dự án.
@@ -952,9 +963,11 @@ async function getResource(resource: string, request: NextRequest) {
   if (resource === "alert-events") {
     // Bộ lập lịch nền đánh giá cảnh báo mỗi phút: không bắt người dùng chờ.
     void evaluateProjectAlerts(projectId);
+    await ensureAlertEventsSchema();
     const rows = await queryRows<Row>(
       `SELECT a.id, a.project_id AS projectId, a.meter_point_id AS meterPointId,
               DATE_FORMAT(a.occurred_at, '%Y-%m-%d %H:%i:%s') AS occurredAt,
+              DATE_FORMAT(a.last_at, '%Y-%m-%d %H:%i:%s') AS lastAt,
               a.parameter_name AS parameter, a.value, a.unit, a.severity, a.status, a.note,
               a.category, a.message, a.threshold_value AS thresholdValue,
               a.acknowledged_by AS acknowledgedBy,
@@ -966,18 +979,45 @@ async function getResource(resource: string, request: NextRequest) {
         ORDER BY occurred_at DESC`,
       projectId ? [projectId] : [],
     );
-    const mappedEvents: Record<string, unknown>[] = rows.map((row) => ({
-      ...row,
-      // Điểm đo đã bị xóa / tạo lại (FK ON DELETE SET NULL) => lấy lại tên đã ghi trong nội dung cảnh báo.
-      pointName: asString(row.pointName) || pointNameFromAlertMessage(asString(row.message)) || undefined,
-      value: asNumber(row.value),
-      thresholdValue: row.thresholdValue == null ? undefined : asNumber(row.thresholdValue),
-    }));
+    const mappedEvents: Record<string, unknown>[] = [];
+    /** Bản ghi vượt ngưỡng: gộp theo từng lần vượt rồi mới thành dòng của nhật ký. */
+    const exceeded: (ExceedRecord & { event: Record<string, unknown> })[] = [];
+    for (const row of rows) {
+      const id = asString(row.id);
+      const message = asString(row.message);
+      const event = {
+        ...row,
+        // Điểm đo đã bị xóa / tạo lại (FK ON DELETE SET NULL) => lấy lại tên đã ghi trong nội dung cảnh báo.
+        pointName: asString(row.pointName) || pointNameFromAlertMessage(message) || undefined,
+        value: asNumber(row.value),
+        thresholdValue: row.thresholdValue == null ? undefined : asNumber(row.thresholdValue),
+      };
+      if (!id.startsWith("THR-")) {
+        mappedEvents.push(event);
+        continue;
+      }
+      const start = asString(row.occurredAt);
+      exceeded.push({
+        id,
+        // Điểm đo đã xoá: phân biệt theo phần mã điểm đo nằm trong id.
+        point: asString(row.meterPointId) || id.split("-")[1],
+        parameter: asString(row.parameter),
+        direction: directionOfMessage(message),
+        start,
+        end: asString(row.lastAt) || start,
+        joinFrom: hourlyRecordStart(id),
+        value: event.value,
+        threshold: event.thresholdValue ?? null,
+        evaluated: true,
+        event,
+      });
+    }
 
     // Bổ sung các bản ghi cảnh báo thực tế từ bảng gateway_alarms của các đồng hồ thuộc dự án
     try {
+      await ensureGatewaySchema();
       const alarmColumns = `ga.id, ga.source, ga.gateway_id AS gatewayId, ga.meter_model AS meterModel,
-                ga.meter_id AS meterId, ga.occurred_at AS occurredAt, ga.created_at AS createdAt,
+                ga.meter_id AS meterId, ga.occurred_at AS occurredAt, ga.last_at AS lastAt, ga.created_at AS createdAt,
                 ga.alarm_code AS alarmCode, ga.alarm_name AS alarmName, ga.alarm_value AS alarmValue,
                 ga.alarm_type AS alarmType,
                 ga.parameter_name AS parameterName, ga.parameter_value AS parameterValue,
@@ -989,35 +1029,50 @@ async function getResource(resource: string, request: NextRequest) {
         const segments = await getProjectMeterSegments(projectId);
         const meterIds = [...new Set(segments.map((seg) => seg.meterId))];
         if (meterIds.length) {
-          const [alarmRows, pointRows] = await Promise.all([
+          const marks = meterIds.map(() => "?").join(", ");
+          const [hardwareRows, thresholdRows, pointRows] = await Promise.all([
             queryRows<Row>(
               `SELECT ${alarmColumns} FROM gateway_alarms ga
-                WHERE ga.meter_id IN (${meterIds.map(() => "?").join(", ")})
+                WHERE ga.source = 'gateway' AND ga.meter_id IN (${marks})
+                ORDER BY ga.created_at DESC, ga.id DESC
+                LIMIT 200`,
+              meterIds,
+            ),
+            queryRows<Row>(
+              `SELECT ${alarmColumns} FROM gateway_alarms ga
+                WHERE ga.source = 'threshold' AND ga.meter_id IN (${marks})
                 ORDER BY ga.id DESC
                 LIMIT 400`,
               meterIds,
             ),
             queryRows<Row>("SELECT id, code, name, utility FROM meter_points WHERE project_id = ?", [projectId]),
           ]);
-          for (const row of alarmRows) {
-            const at = asString(row.createdAt).replace("T", " ").replace(/Z$/, "").slice(0, 19);
-            const seg = segments.find(
-              (item) =>
-                item.meterId === asString(row.meterId) &&
-                (!item.validFrom || at >= item.validFrom) &&
-                (!item.validTo || at < item.validTo),
-            );
-            if (!seg) continue;
-            const point = pointRows.find((item) => asString(item.id) === seg.pointId);
-            gwRows.push({
-              ...row,
-              meterPointId: seg.pointId,
-              projectId,
-              pointCode: point?.code ?? null,
-              pointName: point?.name ?? null,
-              utility: point?.utility ?? null,
-            });
-            if (gwRows.length >= 200) break;
+          for (const row of [...hardwareRows, ...thresholdRows]) {
+            const own = segments.filter((item) => item.meterId === asString(row.meterId));
+            const during = (from: string, to: string) =>
+              own.filter((item) => (!item.validFrom || to >= item.validFrom) && (!item.validTo || from < item.validTo));
+            const created = storedKey(row.createdAt);
+            const start = storedKey(row.occurredAt) || created;
+            const end = storedKey(row.lastAt) || start;
+            // Lần vượt ngưỡng kéo dài qua lúc chuyển đồng hồ: mỗi điểm đo chỉ nhận phần thời gian của mình.
+            const spans = row.source === "threshold" ? during(start, end) : [];
+            for (const seg of spans.length ? spans : during(created, created).slice(0, 1)) {
+              const point = pointRows.find((item) => asString(item.id) === seg.pointId);
+              gwRows.push({
+                ...row,
+                ...(spans.length
+                  ? {
+                      occurredAt: seg.validFrom && seg.validFrom > start ? seg.validFrom : start,
+                      lastAt: seg.validTo && seg.validTo < end ? seg.validTo : end,
+                    }
+                  : {}),
+                meterPointId: seg.pointId,
+                projectId,
+                pointCode: point?.code ?? null,
+                pointName: point?.name ?? null,
+                utility: point?.utility ?? null,
+              });
+            }
           }
         }
       } else {
@@ -1049,11 +1104,12 @@ async function getResource(resource: string, request: NextRequest) {
         const val = isGatewayHw ? asNumber(gw.alarmValue) : asNumber(gw.parameterValue);
         const minVal = gw.minValue == null ? null : asNumber(gw.minValue);
         const maxVal = gw.maxValue == null ? null : asNumber(gw.maxValue);
-        const thresh = maxVal ?? minVal ?? undefined;
-        const rawTime = alarmTimeOr(asString(gw.occurredAt), asString(gw.createdAt));
-        const normalizedTime = rawTime.replace("T", " ").replace("Z", "").slice(0, 19);
-        mappedEvents.push({
-          id: `GW-ALM-${gw.id}`,
+        const direction = gw.alarmName === "Thấp hơn Min" ? "low" : "high";
+        const thresh = (direction === "low" ? (minVal ?? maxVal) : (maxVal ?? minVal)) ?? undefined;
+        const normalizedTime = storedKey(alarmTimeOr(asString(gw.occurredAt), asString(gw.createdAt)));
+        const id = `GW-ALM-${gw.id}`;
+        const event = {
+          id,
           projectId: asString(gw.projectId) || projectId || "default",
           meterPointId: asString(gw.meterPointId) || undefined,
           occurredAt: normalizedTime,
@@ -1072,6 +1128,22 @@ async function getResource(resource: string, request: NextRequest) {
           pointCode: asString(gw.pointCode) || asString(gw.meterId) || `GW-${gw.gatewayId}`,
           pointName: asString(gw.pointName) || `${asString(gw.meterModel) || "Đồng hồ"} (${asString(gw.meterId)})`,
           utility: asString(gw.utility) || "Điện",
+        };
+        if (isGatewayHw) {
+          mappedEvents.push(event);
+          continue;
+        }
+        exceeded.push({
+          id,
+          point: asString(gw.meterPointId) || `serial:${asString(gw.meterId)}`,
+          parameter: param,
+          direction,
+          start: normalizedTime,
+          end: storedKey(gw.lastAt) || normalizedTime,
+          value: val,
+          threshold: thresh ?? null,
+          evaluated: false,
+          event,
         });
       }
     } catch (error) {
@@ -1079,11 +1151,43 @@ async function getResource(resource: string, request: NextRequest) {
       console.error("[alert-events] không đọc được cảnh báo gateway", error);
     }
 
+    // Một lần vượt ngưỡng = một dòng: giờ bắt đầu, giá trị vượt xa ngưỡng nhất, thời gian kéo dài ghi trong nội dung.
+    const sourceIds = new Map<string, string[]>();
+    for (const { main, records, start, end, value } of mergeExceedances(exceeded, await alertGapOfProject(projectId ?? ""))) {
+      const lasted = durationText(start, end);
+      const message = asString(main.event.message).replace(
+        main.evaluated ? /giá trị đo \S+/ : / = \S+(?= vượt ngưỡng)/,
+        main.evaluated ? `giá trị đo ${value}` : ` = ${value}`,
+      );
+      sourceIds.set(main.id, records.filter((record) => record.evaluated).map((record) => record.id));
+      mappedEvents.push({
+        ...main.event,
+        occurredAt: start,
+        lastAt: end,
+        value,
+        status: records.some((record) => record.event.status === "active") ? "active" : main.event.status,
+        message: lasted ? `${message}, kéo dài ${lasted}` : message,
+      });
+    }
+    mappedEvents.sort((a, b) => {
+      const [from, to] = [asString(b.occurredAt), asString(a.occurredAt)];
+      return from < to ? -1 : from > to ? 1 : 0;
+    });
+
     // Trạng thái gửi thông báo thật (notification_log) thay cho dữ liệu mẫu.
-    const deliveries = await listDeliveries(
-      mappedEvents.map((event) => asString(event.id)).filter(Boolean),
-    ).catch(() => new Map());
-    return mappedEvents.map((event) => ({ ...event, deliveries: deliveries.get(asString(event.id)) ?? [] }));
+    const idsOf = (event: Record<string, unknown>) => sourceIds.get(asString(event.id)) ?? [asString(event.id)];
+    const deliveries = await listDeliveries(mappedEvents.flatMap(idsOf).filter(Boolean)).catch(
+      () => new Map() as Awaited<ReturnType<typeof listDeliveries>>,
+    );
+    return mappedEvents.map((event) => {
+      // Dữ liệu cũ có thể gửi nhiều lần cho cùng một lần vượt: mỗi kênh + người nhận một nhãn, gửi được là "đã gửi".
+      const sent = new Map<string, { channel: string; recipient: string; delivered: boolean; error?: string }>();
+      for (const item of idsOf(event).flatMap((id) => deliveries.get(id) ?? [])) {
+        const key = `${item.channel}|${item.recipient}`;
+        if (!sent.get(key)?.delivered) sent.set(key, item);
+      }
+      return { ...event, deliveries: [...sent.values()] };
+    });
   }
   if (resource === "meter-readings") {
     const meterPointId = request.nextUrl.searchParams.get("meterPointId") || undefined;
@@ -1393,8 +1497,13 @@ async function saveResource(resource: string, body: Row) {
   }
   if (resource === "customer-accounts") {
     await ensureCustomerAccountsSchema();
+    // Tạo tài khoản mặc định cho dự án chưa có: đã có thì giữ nguyên, không ghi đè tên đăng nhập / mật khẩu của khách.
+    if (body.onlyIfMissing === true) {
+      const [existing] = await queryRows<Row>("SELECT id FROM customer_accounts WHERE id = ? LIMIT 1", [asString(body.id)]);
+      if (existing) return getResource(resource, new NextRequest("http://localhost/api/ems/customer-accounts"));
+    }
     const rawPassword = asString(body.password).trim();
-    const insertPassword = rawPassword || "123456";
+    const insertPassword = rawPassword || DEFAULT_PASSWORD;
     const role = asString(body.role).trim() || "Admin";
     // Trùng username / email với tài khoản khác: ON DUPLICATE KEY bên dưới sẽ ghi đè (chiếm) tài khoản đó.
     const [clash] = await queryRows<Row>(
@@ -1808,19 +1917,45 @@ async function saveResource(resource: string, body: Row) {
         }
       }
 
-      await connection.execute("DELETE FROM meter_points WHERE project_id = ?", [projectId]);
-      const parents = meters.filter((meter) => !meter.parentId);
-      const children = meters.filter((meter) => meter.parentId);
-      for (const meter of [...parents, ...children]) {
+      // Điểm đo đang có thì cập nhật tại chỗ, chỉ xoá điểm không còn trong danh sách: xoá hết rồi tạo lại sẽ làm mọi
+      // dòng nhật ký cảnh báo mất liên kết với điểm đo (alert_events.meter_point_id, ON DELETE SET NULL).
+      const [savedPoints] = await connection.query<RowDataPacket[]>(
+        "SELECT id FROM meter_points WHERE project_id = ? FOR UPDATE",
+        [projectId],
+      );
+      const savedIds = new Set(savedPoints.map((row) => asString(row.id)));
+      const removedIds = [...savedIds].filter((id) => !keptIds.has(id));
+      if (removedIds.length) {
+        await connection.query(
+          `DELETE FROM meter_points WHERE project_id = ? AND id IN (${removedIds.map(() => "?").join(",")})`,
+          [projectId, ...removedIds],
+        );
+      }
+      // Mã tạm: hai điểm đo đổi mã cho nhau không vướng khoá (project_id, code). Điểm cha đặt sau khi đã đủ điểm đo.
+      await connection.execute(
+        "UPDATE meter_points SET parent_id = NULL, code = CONCAT('~', id) WHERE project_id = ?",
+        [projectId],
+      );
+      for (const meter of meters) {
         const dev = meter.deviceId ? deviceById.get(asString(meter.deviceId)) : undefined;
         const resolvedSerial = asString(meter.serialNumber).trim() || asString(dev?.sn).trim() || null;
         await connection.execute(
-          `INSERT INTO meter_points
-             (id, project_id, name, code, device_type, parent_id, utility, device_id, serial_number)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [meter.id, projectId, meter.name, meter.code, meter.type, meter.parentId || null,
-            meter.utility, meter.deviceId || null, resolvedSerial],
+          savedIds.has(asString(meter.id))
+            ? `UPDATE meter_points
+                  SET name = ?, code = ?, device_type = ?, utility = ?, device_id = ?, serial_number = ?
+                WHERE project_id = ? AND id = ?`
+            : `INSERT INTO meter_points (name, code, device_type, utility, device_id, serial_number, project_id, id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [meter.name, meter.code, meter.type, meter.utility, meter.deviceId || null, resolvedSerial, projectId, meter.id],
         );
+      }
+      for (const meter of meters) {
+        if (!meter.parentId) continue;
+        await connection.execute("UPDATE meter_points SET parent_id = ? WHERE project_id = ? AND id = ?", [
+          meter.parentId,
+          projectId,
+          meter.id,
+        ]);
       }
     });
     return getResource(resource, new NextRequest(`http://localhost/api/ems/client-meters?projectId=${encodeURIComponent(projectId)}`));
@@ -2016,6 +2151,11 @@ async function deleteResource(resource: string, request: NextRequest) {
   }
   await emsDb.execute(`DELETE FROM ${table} WHERE ${key} = ?`, [id]);
   return { ok: true };
+}
+
+/** Giờ lưu dạng ISO hoặc "YYYY-MM-DD HH:MM:SS" → "YYYY-MM-DD HH:MM:SS"; trống → "". */
+function storedKey(value: unknown) {
+  return asString(value).replace("T", " ").replace(/Z$/, "").slice(0, 19);
 }
 
 /** Tên điểm đo trong nội dung cảnh báo: "... tại <tên>" (vượt ngưỡng) hoặc "Node <tên> (SN: ...)" (kết nối). */

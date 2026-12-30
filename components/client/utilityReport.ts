@@ -4,6 +4,7 @@
  * - sản lượng tiêu thụ: từ thông số đánh dấu "Cộng dồn" (chỉ số tích lũy);
  * - các thông số còn lại: trung bình / nhỏ nhất / lớn nhất theo kỳ.
  */
+import { changePercent, missingBaselineText, trendText, type BaselineAmount } from "@/components/client/reportPeriod";
 import type { ClientMeter } from "@/lib/client-meters";
 import type { CatalogDevice } from "@/lib/devices";
 import type { ExcelCellValue } from "@/lib/excel-export";
@@ -39,6 +40,12 @@ function emptyIndex(): Index {
   return { first: null, last: null, delta: 0 };
 }
 
+/** Mã thông số cộng dồn (chỉ số tích lũy) khai báo ở đồng hồ của điểm đo. */
+export function indexKeyOf(meter: ClientMeter, devices: CatalogDevice[]) {
+  const device = meter.deviceId ? devices.find((item) => item.id === meter.deviceId) : undefined;
+  return device?.registers?.find((row) => row.cumulative && row.address?.trim())?.address.trim();
+}
+
 /** Cộng dồn phần tăng; chỉ số giảm (thay / reset đồng hồ) thì bắt đầu lại từ giá trị mới, không trừ ra âm. */
 function pushIndex(index: Index, value: number) {
   if (index.first === null) index.first = value;
@@ -65,14 +72,21 @@ export function computeUtilityCalcs(input: {
   params: DeclaredReportParam[];
   periods: { key: string | number; label: string }[];
   periodIndex: (at: string) => number;
+  /** Kỳ báo cáo [from, until) theo giờ lưu UTC: dữ liệu tải theo ngày, khoảng tùy chọn có thể chỉ lấy vài giờ. */
+  from: string;
+  until: string;
 }): UtilityMeterCalc[] {
   const statKeys = input.params.filter((param) => !param.cumulative).map((param) => param.key);
   return input.meters.map((meter) => {
-    const device = meter.deviceId ? input.devices.find((item) => item.id === meter.deviceId) : undefined;
-    const indexKey = device?.registers?.find((row) => row.cumulative && row.address?.trim())?.address.trim();
-    const rows = input.samples
-      .filter((sample) => sample.meterPointId === meter.id)
+    const indexKey = indexKeyOf(meter, input.devices);
+    const loaded = input.samples
+      .filter((sample) => sample.meterPointId === meter.id && sample.at < input.until)
       .sort((a, b) => a.at.localeCompare(b.at));
+    const rows = loaded.filter((sample) => sample.at >= input.from);
+    // Mẫu cùng ngày nhưng trước giờ bắt đầu: chỉ để nối tiếp chỉ số đầu kỳ.
+    const carry = indexKey
+      ? loaded.filter((sample) => sample.at < input.from && Number.isFinite(sample.values[indexKey])).at(-1)?.values[indexKey]
+      : undefined;
 
     const index = emptyIndex();
     const stats: Record<string, Stat> = {};
@@ -89,6 +103,7 @@ export function computeUtilityCalcs(input: {
       if (indexKey) {
         const value = sample.values[indexKey];
         if (typeof value === "number" && Number.isFinite(value)) {
+          if (index.first === null && carry !== undefined && value >= carry) pushIndex(index, carry);
           const previous = index.last;
           pushIndex(index, value);
           if (bucket) {
@@ -159,14 +174,19 @@ export function buildUtilityReport(input: {
   unit: string;
   params: DeclaredReportParam[];
   calcs: UtilityMeterCalc[];
+  /** Điểm đo được cộng vào tổng (không cộng trùng điểm cha và điểm con). */
+  countedIds: Set<string>;
   periodLabel: string;
   alertCountFor: (meter: ClientMeter) => number;
   totalAlerts: number;
-  betweenMeters: boolean;
+  /** Báo cáo so sánh: tên cách đối chiếu và số của kỳ đối chiếu (null = so với trung bình các điểm đo). */
+  baselineLabel: string;
+  baseline: { loading: boolean; amounts: Map<string, BaselineAmount> } | null;
 }): BuiltReport {
   const { calcs, unit, params, utility } = input;
   const anyIndex = calcs.some((calc) => calc.hasIndex);
-  const grandTotal = calcs.reduce((sum, calc) => sum + (calc.hasIndex ? calc.index.delta : 0), 0);
+  const amountOf = (calc: UtilityMeterCalc) => (calc.hasIndex ? calc.index.delta : 0);
+  const grandTotal = calcs.reduce((sum, calc) => (input.countedIds.has(calc.meter.id) ? sum + amountOf(calc) : sum), 0);
   const totalText = anyIndex ? withUnit(num(grandTotal), unit) : "Chưa có chỉ số cộng dồn";
   const firstStatParam = params.find((param) => !param.cumulative);
 
@@ -247,12 +267,19 @@ export function buildUtilityReport(input: {
         };
       });
     const first = calcs[0];
+    /** Tổng của các điểm đo được cộng, theo từng kỳ con (khớp với tổng tiêu hao ở trên). */
+    const counted = calcs.filter((calc) => input.countedIds.has(calc.meter.id));
     const periodBars = (first?.byPeriod ?? [])
-      .filter((period) => period.samples > 0)
+      .map((period, index) => ({ period, own: counted.map((calc) => calc.byPeriod[index]) }))
+      .filter(({ period, own }) => (anyIndex ? own.some((item) => item.samples > 0) : period.samples > 0))
       .slice(0, 31)
-      .map((period) =>
+      .map(({ period, own }) =>
         anyIndex
-          ? { label: period.label, value: Number(period.index.delta.toFixed(3)), unit }
+          ? {
+              label: period.label,
+              value: Number(own.reduce((sum, item) => sum + item.index.delta, 0).toFixed(3)),
+              unit,
+            }
           : firstStatParam && period.stats[firstStatParam.key]
             ? {
                 label: period.label,
@@ -271,8 +298,9 @@ export function buildUtilityReport(input: {
     };
   }
 
-  // comparison: đối chiếu sản lượng (nửa sau so với nửa đầu kỳ, hoặc so với trung bình các điểm đo)
-  const avg = calcs.length ? grandTotal / calcs.length : 0;
+  // comparison: đối chiếu sản lượng với kỳ trước, hoặc với trung bình các điểm đo có chỉ số cộng dồn
+  const measured = calcs.filter((calc) => calc.hasIndex);
+  const avg = measured.length ? measured.reduce((sum, calc) => sum + calc.index.delta, 0) / measured.length : 0;
   const rows: ReportRow[] = calcs.map((calc) => {
     if (!calc.hasIndex) {
       return {
@@ -284,21 +312,28 @@ export function buildUtilityReport(input: {
         trend: { display: "Chưa có chỉ số cộng dồn", raw: "" },
       };
     }
-    const withData = calc.byPeriod.filter((period) => period.index.first !== null);
-    const half = Math.max(1, Math.floor(withData.length / 2));
-    const firstHalf = withData.slice(0, half).reduce((sum, period) => sum + period.index.delta, 0);
     const current = calc.index.delta;
-    const base = input.betweenMeters ? avg : withData.length >= 2 && firstHalf > 0 ? firstHalf : current;
-    const diff = current - base;
-    const pct = base > 0 ? (diff / base) * 100 : 0;
-    const trend =
-      Math.abs(pct) < 1 ? "Ổn định (~0%)" : pct > 0 ? `Tăng +${num(pct, 1)}%` : `Giảm ${num(pct, 1)}%`;
+    const base = input.baseline ? input.baseline.amounts.get(calc.meter.id) : { amount: avg, cost: 0 };
+    if (!base) {
+      const note = missingBaselineText(Boolean(input.baseline?.loading));
+      return {
+        target: pointCell(calc.meter),
+        currentKwh: amountCell(current, unit),
+        baseKwh: EMPTY,
+        diffKwh: EMPTY,
+        diffPct: EMPTY,
+        trend: { display: note, raw: note },
+      };
+    }
+    const diff = current - base.amount;
+    const pct = changePercent(current, base.amount);
+    const trend = trendText(pct, base.since, (value) => num(value, 1));
     return {
       target: pointCell(calc.meter),
       currentKwh: amountCell(current, unit),
-      baseKwh: amountCell(base, unit),
+      baseKwh: amountCell(base.amount, unit),
       diffKwh: { display: `${diff >= 0 ? "+" : ""}${withUnit(num(diff), unit)}`, raw: Number(diff.toFixed(3)) },
-      diffPct: { display: `${pct >= 0 ? "+" : ""}${num(pct, 1)}%`, raw: Number(pct.toFixed(1)) },
+      diffPct: pct === null ? EMPTY : { display: `${pct >= 0 ? "+" : ""}${num(pct, 1)}%`, raw: Number(pct.toFixed(1)) },
       trend: { display: trend, raw: trend },
     };
   });
@@ -306,7 +341,7 @@ export function buildUtilityReport(input: {
     kpis: [
       { label: "Sản lượng kỳ báo cáo", value: totalText },
       { label: "Số điểm đo đối chiếu", value: `${calcs.length} điểm đo` },
-      { label: "Chế độ đối chiếu", value: input.betweenMeters ? "Giữa các điểm đo" : "Nửa sau so với nửa đầu kỳ" },
+      { label: "Chế độ đối chiếu", value: input.baselineLabel },
     ],
     chartBars: calcs.map((calc) => barFor(calc, calc.meter.name)),
     summaryRows: rows,

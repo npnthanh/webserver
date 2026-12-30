@@ -224,6 +224,16 @@ export function timeFilterSpan(value: TimeFilterValue): { from: string; to: stri
   };
 }
 
+/** Khoảng [fromMs, untilMs) của kỳ đang chọn; khoảng tùy chọn tính cả giờ ở hai đầu. */
+export function timeFilterBounds(value: TimeFilterValue): { fromMs: number; untilMs: number } {
+  if (value.mode === "custom_date") {
+    const { fromMs, toMs } = orderedRange(value);
+    return { fromMs, untilMs: toMs + 60 * 1000 };
+  }
+  const span = timeFilterSpan(value);
+  return { fromMs: filterInstantMs(span.from), untilMs: filterInstantMs(span.to) + 24 * 60 * 60 * 1000 };
+}
+
 export function shiftTimeFilter(value: TimeFilterValue, step: number): TimeFilterValue {
   if (value.mode === "day") return withCivilDate(value, shiftCivilDate(value.date, step));
   if (value.mode === "year") return { ...value, year: value.year + step };

@@ -108,32 +108,8 @@ export const DEFAULT_USER_ALERT_CATEGORIES: UserAlertCategoryTab[] = [
 ];
 
 export const DEFAULT_USER_ALERT_RULES: Record<string, UserAlertRule[]> = {
-  energy: [
-    {
-      id: "rule-energy-epaed",
-      groupId: "energy",
-      name: "Điện năng tác dụng nhận vượt ngưỡng",
-      parameterKey: "EPaed",
-      minValue: "",
-      maxValue: "10000",
-      unit: "kWh",
-      severity: "warning",
-      enabled: true,
-      description: "Cảnh báo khi chỉ số điện năng tác dụng nhận (EPaed) vượt ngưỡng cài đặt",
-    },
-    {
-      id: "rule-energy-eqred",
-      groupId: "energy",
-      name: "Điện năng phản kháng nhận vượt ngưỡng",
-      parameterKey: "EQred",
-      minValue: "",
-      maxValue: "5000",
-      unit: "kVARh",
-      severity: "info",
-      enabled: true,
-      description: "Theo dõi điện năng phản kháng nhận (EQred) để kiểm soát bù công suất phản kháng",
-    },
-  ],
+  // Không đặt sẵn ngưỡng cho điện năng: đây là chỉ số cộng dồn, chỉ tăng nên ngưỡng nào rồi cũng bị vượt mãi.
+  energy: [],
   ui: [
     {
       id: "rule-ui-van",

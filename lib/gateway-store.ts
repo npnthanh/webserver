@@ -2,7 +2,7 @@ import "server-only";
 import { alarmCodeName, alarmTimeOr, alarmTimeToStored, alarmTypeName } from "@/lib/alarm-codes";
 import { getAlarmCodeConfig } from "@/lib/server-alarm-codes";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
-import { alertDelayOfMeter, exceededLongEnough } from "@/lib/server-alert-delay";
+import { alertDelayOfMeter, alertGapOfMeter, exceededLongEnough } from "@/lib/server-alert-delay";
 import { serverCache } from "@/lib/server-cache";
 import { emsDb, jsonField, queryRows } from "@/lib/server-db";
 import { isPartitioned } from "@/lib/server-gateway-storage";
@@ -287,10 +287,12 @@ const STATEMENTS = [
     max_value DECIMAL(20,6) NULL,
     packet_id BIGINT UNSIGNED NULL,
     created_at VARCHAR(40) NOT NULL,
+    last_at VARCHAR(64) NULL,
     PRIMARY KEY (id),
     KEY idx_gateway_alarms_created (created_at),
     KEY idx_gateway_alarms_gateway (gateway_id, created_at),
-    KEY idx_gateway_alarms_source (source, created_at)
+    KEY idx_gateway_alarms_source (source, created_at),
+    KEY idx_gateway_alarms_meter (meter_id, parameter_name, id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS gateway_thresholds (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -380,10 +382,9 @@ function setCachedQuery<T>(key: string, data: T, ttlMs = 6000): T {
   return serverCache.set(`${QUERY_PREFIX}${queryEpoch}:${key}`, data, ttlMs);
 }
 
-const DEFAULT_UPSTREAM_GATEWAY_URL = "https://webserver.demopage.top";
-
+/** Máy chủ khác để kéo số liệu gateway về (GATEWAY_UPSTREAM_URL). Không đặt = không kéo từ đâu cả. */
 function upstreamBaseUrl() {
-  const raw = (process.env.GATEWAY_UPSTREAM_URL ?? DEFAULT_UPSTREAM_GATEWAY_URL).trim();
+  const raw = (process.env.GATEWAY_UPSTREAM_URL ?? "").trim();
   if (!raw || raw.toLowerCase() === "none" || raw.toLowerCase() === "off") return "";
   return raw.replace(/\/+$/, "");
 }
@@ -420,6 +421,11 @@ async function createSchema() {
   await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN alarm_type INT NULL").catch(() => undefined);
   await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN alarm_key VARCHAR(191) NULL").catch(() => undefined);
   await emsDb.query("ALTER TABLE gateway_alarms ADD UNIQUE KEY uq_gateway_alarm_key (alarm_key)").catch(() => undefined);
+  // Một lần vượt ngưỡng = một dòng: occurred_at là lúc bắt đầu, last_at là lần đo vượt gần nhất (trống = mới một lần đo).
+  await emsDb.query("ALTER TABLE gateway_alarms ADD COLUMN last_at VARCHAR(64) NULL").catch(() => undefined);
+  await emsDb.query(
+    "ALTER TABLE gateway_alarms ADD KEY idx_gateway_alarms_meter (meter_id, parameter_name, id)",
+  ).catch(() => undefined);
   // Bảng đã chia theo ngày dùng khoá chính (đồng hồ, giờ, PN, gateway) để chống trùng, không cần khoá này.
   if (!(await isPartitioned("gateway_samples"))) {
     await emsDb.query(
@@ -1077,6 +1083,7 @@ export async function ingestGateway(rawInput: string, headers?: Headers) {
   } finally {
     connection.release();
   }
+  if (alarmRules && disposition === "accepted") await extendOpenAlarms(alarmRules);
 
   if (disposition !== "accepted") {
     await recordReject({
@@ -1408,6 +1415,7 @@ async function syncFromUpstreamGateway() {
                 } finally {
                   conn.release();
                 }
+                await extendOpenAlarms(rules);
               }
             }
           }
@@ -1994,14 +2002,25 @@ async function thresholdsFor(packet: NormalizedPacket) {
 }
 
 type AlarmRules = {
+  /** Giờ đo của bản tin, "YYYY-MM-DD HH:MM:SS" (UTC). */
+  at: string;
   /** Ngưỡng đang bị vượt và đã vượt đủ thời gian chờ cảnh báo của dự án. */
-  exceeded: Array<{ name: string; value: number; min: number | null; max: number | null; below: boolean }>;
+  exceeded: Array<{
+    name: string;
+    value: number;
+    min: number | null;
+    max: number | null;
+    below: boolean;
+    /** Dòng cảnh báo của lần vượt đang kéo dài; null = lần vượt mới. */
+    openId: number | null;
+  }>;
   /** Bảng tên mã cảnh báo; null = bản tin không kèm cảnh báo của gateway. */
   codes: Awaited<ReturnType<typeof getAlarmCodeConfig>> | null;
 };
 
 /** Gọi TRƯỚC khi mở giao dịch (truy vấn qua pool). */
 async function loadAlarmRules(packet: NormalizedPacket, sampleAt: string): Promise<AlarmRules> {
+  const at = toUtcKey(sampleAt);
   const hasGatewayAlarm = packet.dateTimeAlarm != null || packet.idAlarm != null || packet.valueAlarm != null;
   const best = new Map<string, { score: number; row: ThresholdRow }>();
   for (const row of await thresholdsFor(packet)) {
@@ -2022,9 +2041,53 @@ async function loadAlarmRules(packet: NormalizedPacket, sampleAt: string): Promi
     const delay = await alertDelayOfMeter(packet.meterId);
     // Không kiểm tra được thời gian chờ thì vẫn báo: thà báo sớm còn hơn bỏ sót.
     if (delay && !(await exceededLongEnough(packet.meterId, sampleAt, name, { min, max }, delay).catch(() => true))) continue;
-    exceeded.push({ name, value, min, max, below });
+    // Không tra được lần vượt đang kéo dài thì ghi dòng mới: thà thừa một dòng còn hơn mất cảnh báo.
+    const openId = await openAlarmId(packet.meterId, name, below, at).catch(() => null);
+    exceeded.push({ name, value, min, max, below, openId });
   }
-  return { exceeded, codes: hasGatewayAlarm ? await getAlarmCodeConfig() : null };
+  return { at, exceeded, codes: hasGatewayAlarm ? await getAlarmCodeConfig() : null };
+}
+
+const thresholdAlarmName = (below: boolean) => (below ? "Thấp hơn Min" : "Cao hơn Max");
+
+/**
+ * Dòng cảnh báo của lần vượt đang kéo dài (cùng đồng hồ, thông số và chiều vượt) mà lần đo này nối vào được.
+ * Bản tin gửi bù có giờ đo cũ nên xét cả hai đầu: có thể nối vào trước lúc bắt đầu đã ghi.
+ */
+async function openAlarmId(meterId: string, name: string, below: boolean, at: string) {
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT id, occurred_at, last_at FROM gateway_alarms
+      WHERE meter_id = ? AND parameter_name = ? AND alarm_name = ? AND source = 'threshold'
+      ORDER BY id DESC
+      LIMIT 5`,
+    [meterId, name, thresholdAlarmName(below)],
+  );
+  if (!rows.length) return null;
+  const ms = (value: unknown) => Date.parse(`${toUtcKey(value).replace(" ", "T")}Z`);
+  const gapMs = (await alertGapOfMeter(meterId)) * 60_000;
+  const atMs = ms(at);
+  const open = rows.find(
+    (row) => atMs >= ms(row.occurred_at) - gapMs && atMs <= ms(row.last_at ?? row.occurred_at) + gapMs,
+  );
+  return open ? Number(open.id) : null;
+}
+
+/** Sau khi bản tin đã lưu xong: kéo dài lần vượt đang mở (giờ đầu / cuối, giá trị vượt xa ngưỡng nhất). Lỗi thì bỏ qua. */
+async function extendOpenAlarms(rules: AlarmRules) {
+  for (const { value, min, max, below, openId } of rules.exceeded) {
+    if (openId == null) continue;
+    await emsDb
+      .execute(
+        `UPDATE gateway_alarms
+            SET last_at = GREATEST(REPLACE(LEFT(COALESCE(last_at, occurred_at), 19), 'T', ' '), ?),
+                occurred_at = LEAST(REPLACE(LEFT(occurred_at, 19), 'T', ' '), ?),
+                parameter_value = ${below ? "LEAST" : "GREATEST"}(parameter_value, ?),
+                min_value = ?, max_value = ?
+          WHERE id = ?`,
+        [rules.at, rules.at, value, min, max, openId],
+      )
+      .catch((error) => console.error("[gateway] không cập nhật được lần vượt ngưỡng đang kéo dài", error));
+  }
 }
 
 /** Chạy trong giao dịch: chỉ dùng `connection`, không truy vấn qua pool. */
@@ -2064,7 +2127,9 @@ async function insertAcceptedAlarms(
     );
   }
 
-  for (const { name, value, min, max, below } of rules.exceeded) {
+  for (const { name, value, min, max, below, openId } of rules.exceeded) {
+    // Lần vượt đang kéo dài đã có dòng: extendOpenAlarms cập nhật dòng đó sau khi lưu xong bản tin.
+    if (openId != null) continue;
     await connection.execute(
       `INSERT INTO gateway_alarms (
         source, gateway_id, meter_model, meter_id, occurred_at, alarm_name,
@@ -2074,8 +2139,8 @@ async function insertAcceptedAlarms(
         packet.gatewayId,
         packet.meterModel,
         packet.meterId,
-        readingAt,
-        below ? "Thấp hơn Min" : "Cao hơn Max",
+        rules.at,
+        thresholdAlarmName(below),
         name,
         value,
         min,

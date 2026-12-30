@@ -97,9 +97,10 @@ CREATE TABLE `alert_events` (
   `threshold_value` decimal(18,6) DEFAULT NULL,
   `acknowledged_by` varchar(150) DEFAULT NULL,
   `acknowledged_at` datetime DEFAULT NULL,
+  `last_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_alert_events_project_time` (`project_id`,`occurred_at`),
-  KEY `fk_alert_events_meter_point` (`meter_point_id`),
+  KEY `idx_alert_events_point` (`meter_point_id`,`parameter_name`,`occurred_at`),
   CONSTRAINT `fk_alert_events_meter_point` FOREIGN KEY (`meter_point_id`) REFERENCES `meter_points` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_alert_events_project` FOREIGN KEY (`project_id`) REFERENCES `projects` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -322,11 +323,13 @@ CREATE TABLE `gateway_alarms` (
   `created_at` varchar(40) NOT NULL,
   `alarm_type` int(11) DEFAULT NULL,
   `alarm_key` varchar(191) DEFAULT NULL,
+  `last_at` varchar(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_gateway_alarm_key` (`alarm_key`),
   KEY `idx_gateway_alarms_created` (`created_at`),
   KEY `idx_gateway_alarms_gateway` (`gateway_id`,`created_at`),
-  KEY `idx_gateway_alarms_source` (`source`,`created_at`)
+  KEY `idx_gateway_alarms_source` (`source`,`created_at`),
+  KEY `idx_gateway_alarms_meter` (`meter_id`,`parameter_name`,`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 

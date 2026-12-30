@@ -13,8 +13,9 @@ import { resolveMeterTypes, type MeterType, type Project } from "@/lib/projects"
 import { hydrateClientMeters, orderMetersByTree, saveClientMeters, type ClientMeter } from "@/lib/client-meters";
 import { hydrateDevices, type CatalogDevice } from "@/lib/devices";
 import { hydrateAlertEvents } from "@/lib/alert-events";
-import { hydrateMeterReadings } from "@/lib/meter-readings";
+import { registerToKwh } from "@/lib/meter-parameters";
 import { formatAppNumber } from "@/lib/number-format";
+import { isElectricMeterType } from "@/lib/report-config";
 import { loadProjectGatewayLatest, type ProjectGatewaySample } from "@/lib/gateway-series";
 import { DIAGRAM_ONLINE_MS } from "@/components/client/diagram/metrics";
 import { MeterReplacementDialog, type ReplacementDeviceOption } from "@/components/MeterReplacementDialog";
@@ -83,11 +84,31 @@ function meterUnit(utility: string) {
   return "kWh";
 }
 
-function fromDbMeters(meters: ClientMeter[], devices: CatalogDevice[], readings: Awaited<ReturnType<typeof hydrateMeterReadings>>) {
-  const latest = new Map<string, number>();
-  for (const reading of readings.filter((row) => row.metric === "energy")) {
-    latest.set(reading.meterPointId, reading.value);
+/**
+ * Chỉ số ở bản tin mới nhất cho cột "Giá trị hiện tại". Điện: điện năng nhận. Loại khác: chỉ số cộng dồn khai báo ở
+ * "Hàm nhận dữ liệu" của đồng hồ, không có thì thông số khai báo đầu tiên có trong bản tin.
+ */
+function currentReading(
+  meter: ClientMeter,
+  device: CatalogDevice | undefined,
+  values: Record<string, number> | undefined,
+): Pick<MeterPoint, "value" | "unit"> {
+  const read = (key: string) => {
+    const value = values?.[key];
+    return typeof value === "number" && Number.isFinite(value) ? value : null;
+  };
+  if (isElectricMeterType(meter.utility)) {
+    const register = read("EPaed");
+    return { value: register == null ? null : registerToKwh(register), unit: "kWh" };
   }
+  const readable = (device?.registers ?? []).filter((row) => read(row.address?.trim() ?? "") != null);
+  const row = readable.find((item) => item.cumulative) ?? readable[0];
+  return row
+    ? { value: read(row.address.trim()), unit: row.unit?.trim() ?? "" }
+    : { value: null, unit: meterUnit(meter.utility) };
+}
+
+function fromDbMeters(meters: ClientMeter[], devices: CatalogDevice[]) {
   return orderMetersByTree(meters).map((meter) => {
     const device = devices.find((item) => item.id === meter.deviceId);
     return {
@@ -100,7 +121,7 @@ function fromDbMeters(meters: ClientMeter[], devices: CatalogDevice[], readings:
       energy: meter.utility,
       kind: meterKind(meter),
       status: meter.deviceId || meter.serialNumber ? "disconnected" : "disabled",
-      value: latest.get(meter.id) ?? null,
+      value: null,
       unit: meterUnit(meter.utility),
       ...(meter.parentId ? { parentId: meter.parentId } : {}),
     } satisfies MeterPoint;
@@ -134,15 +155,14 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
     void Promise.all([
       hydrateClientMeters(project.id),
       hydrateDevices(),
-      hydrateMeterReadings(project.id),
       hydrateAlertEvents(project.id),
       loadProjectGatewayLatest(project.id),
-    ]).then(([meters, devices, readings, alerts, latest]) => {
+    ]).then(([meters, devices, alerts, latest]) => {
       if (!active) return;
       setRawMeters(meters);
       setDevices(devices);
       setLatestSamples(latest);
-      setBasePoints(fromDbMeters(meters, devices, readings));
+      setBasePoints(fromDbMeters(meters, devices));
       setOnlineIds(onlinePointIds(latest));
       setMeterDataReady(true);
       setAlertCount(alerts.filter((event) => event.status !== "resolved").length);
@@ -173,7 +193,7 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
     };
   }, [project.id]);
 
-  // Làm mới trạng thái kết nối định kỳ.
+  // Làm mới trạng thái kết nối và giá trị hiện tại định kỳ.
   useEffect(() => {
     let active = true;
     const timer = window.setInterval(() => {
@@ -189,15 +209,20 @@ export function ProjectMeterConfig({ project }: { project: Project }) {
     };
   }, [project.id]);
 
-  const allPoints = useMemo(
-    () =>
-      basePoints.map((point) =>
-        point.status === "disabled"
-          ? point
-          : { ...point, status: (onlineIds.has(point.id) ? "connected" : "disconnected") as Status },
-      ),
-    [basePoints, onlineIds],
-  );
+  const allPoints = useMemo(() => {
+    const meterById = new Map(rawMeters.map((meter) => [meter.id, meter]));
+    const valuesById = new Map(latestSamples.map((sample) => [sample.meterPointId, sample.values]));
+    return basePoints.map((point) => {
+      const meter = meterById.get(point.id);
+      if (point.status === "disabled" || !meter) return point;
+      const device = devices.find((item) => item.id === meter.deviceId);
+      return {
+        ...point,
+        ...currentReading(meter, device, valuesById.get(point.id)),
+        status: (onlineIds.has(point.id) ? "connected" : "disconnected") as Status,
+      };
+    });
+  }, [basePoints, devices, latestSamples, onlineIds, rawMeters]);
 
   /** Xóa điểm đo: các điểm đo con chuyển lên làm con của điểm cha trên một cấp (hoặc thành điểm gốc). */
   async function deletePoint(point: MeterPoint) {

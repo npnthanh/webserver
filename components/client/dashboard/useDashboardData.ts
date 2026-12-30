@@ -34,6 +34,9 @@ export type DashboardBase = {
 
 const POLL_MS = 15_000;
 
+/** Lần cuối còn thấy cảnh báo này: cảnh báo kéo dài thì lấy lần đo vượt gần nhất, không phải lúc bắt đầu. */
+const lastSeenMs = (event: AlertEvent) => Date.parse(`${(event.lastAt ?? event.occurredAt).replace(" ", "T")}Z`);
+
 function buildBase(
   project: Project,
   meters: ClientMeter[],
@@ -68,7 +71,7 @@ function buildBase(
       // Dự án có "Thời gian chờ cảnh báo": chỉ tính là cảnh báo khi máy chủ đã ghi nhận (vượt ngưỡng đủ lâu).
       if (
         delayMinutes > 0 &&
-        !logs.some((event) => Date.now() - Date.parse(`${event.occurredAt.replace(" ", "T")}Z`) <= timeoutMs)
+        !logs.some((event) => Date.now() - lastSeenMs(event) <= timeoutMs)
       ) {
         continue;
       }
@@ -93,7 +96,7 @@ function buildBase(
   for (const event of alerts) {
     if (!event.meterPointId || alertStatus(event.status) !== "active") continue;
     if (event.category === "connectivity" || event.parameter === "Mất kết nối" || event.parameter === "Kết nối trở lại") continue;
-    const at = Date.parse(`${event.occurredAt.replace(" ", "T")}Z`);
+    const at = lastSeenMs(event);
     if (Number.isFinite(at) && nowMs - at <= timeoutMs) warning.add(event.meterPointId);
   }
 

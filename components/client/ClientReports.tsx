@@ -9,6 +9,7 @@ import {
   getTimeFilterLabel,
   getTimeFilterPeriods,
   periodIndexForInstant,
+  timeFilterBounds,
   timeFilterSpan,
   type TimeFilterValue,
 } from "@/components/client/TimeFilterBar";
@@ -16,8 +17,15 @@ import { BTN_PRIMARY } from "@/components/ui/buttons";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { BTN_WHITE, CARD, pillTab } from "@/components/ui/surfaces";
 import { normalizeAlertConfig, resolveConfiguredSeverity } from "@/lib/alert-config";
-import { alertCategory, alertValueText, hydrateAlertEvents, isConnectivityEvent, type AlertEvent } from "@/lib/alert-events";
-import { hydrateClientMeters, type ClientMeter } from "@/lib/client-meters";
+import {
+  alertCategory,
+  alertDeliveryText,
+  alertValueText,
+  hydrateAlertEvents,
+  isConnectivityEvent,
+  type AlertEvent,
+} from "@/lib/alert-events";
+import { countedMeters, hydrateClientMeters, type ClientMeter } from "@/lib/client-meters";
 import { useAuth } from "@/components/auth/useAuth";
 import { ReportDesigner } from "@/components/report-designer/ReportDesigner";
 import { ReportPaper } from "@/components/report-designer/ReportPaper";
@@ -73,7 +81,7 @@ import {
   bandForGap,
   inferSlotMs,
 } from "@/lib/industrial-electricity";
-import { walkEnergySlots } from "@/lib/energy-slots";
+import { clipEnergySlots, walkEnergySlots } from "@/lib/energy-slots";
 import { CHART_ORANGE } from "@/lib/chart-colors";
 import { DEFAULT_SLOT_GROUPS, UNKNOWN_BAND_META, type BandMeta } from "@/lib/price-tiers";
 import { createElectricPricer, electricBandMeta, electricTieredBetween, monthStartOf } from "@/lib/tariff-engine";
@@ -83,12 +91,25 @@ import { hydrateProjects, loadProjects } from "@/lib/projects";
 import { formatStoredVietnam, vietnamFromStored, vietnamNow } from "@/lib/vietnam-time";
 import { hydrateDevices, loadDevices, type CatalogDevice } from "@/lib/devices";
 import { configuredParamsForType, loadParamSources, type ParamSources } from "@/lib/utility-params";
-import { buildUtilityReport, computeUtilityCalcs } from "@/components/client/utilityReport";
+import { buildUtilityReport, computeUtilityCalcs, indexKeyOf } from "@/components/client/utilityReport";
+import {
+  BASELINE_LABEL,
+  alertInPeriod,
+  baselinePeriod,
+  changePercent,
+  electricBaseline,
+  indexBaseline,
+  missingBaselineText,
+  periodDays,
+  periodText,
+  storedAt,
+  trendText,
+  type BaselineAmount,
+  type ComparisonBaseline,
+} from "@/components/client/reportPeriod";
 
 type YesNo = "Có" | "Không";
 type Format = ".pdf" | ".xlsx";
-
-type ComparisonBaseline = "prev_period" | "prev_month" | "prev_year" | "between_meters";
 
 /** Lựa chọn "không dùng mẫu thư viện": theo cấu hình báo cáo riêng của dự án. */
 const PROJECT_TEMPLATE_LABEL = "Theo cấu hình dự án";
@@ -283,6 +304,8 @@ export function ClientReports({
   /** Bậc thang: dữ liệu từ đầu tháng tới trước kỳ báo cáo (chỉ để đếm sản lượng đã dùng trong tháng). */
   const [leadSlots, setLeadSlots] = useState<GatewayEnergySlot[]>([]);
   const [meterSwaps, setMeterSwaps] = useState<GatewayMeterSwap[]>([]);
+  /** Lúc tải số liệu của kỳ báo cáo: kỳ đang chạy chỉ so với phần tương ứng của kỳ đối chiếu tới lúc này. */
+  const [loadedAt, setLoadedAt] = useState(() => Date.now());
   const [latestSamples, setLatestSamples] = useState<ProjectGatewaySample[]>([]);
   const [ghgSources, setGhgSources] = useState<GhgEmissionSource[]>([]);
   const [alertEvents, setAlertEvents] = useState<AlertEvent[]>([]);
@@ -404,6 +427,24 @@ export function ClientReports({
     };
   }, [projectId, leadFrom, leadTo]);
 
+  const bounds = useMemo(() => timeFilterBounds(timeFilter), [timeFilter]);
+  /**
+   * Dữ liệu tải về theo cả ngày. Khoảng tùy chọn có chọn giờ thì chỉ giữ các khung trong giờ đó, để số tổng khớp
+   * với trang Chi phí; `earlier` = các khung cùng ngày nhưng trước giờ bắt đầu (bậc thang cần để đếm).
+   */
+  const { periodSlots, earlierSlots } = useMemo(() => {
+    const [from, until] = [storedAt(bounds.fromMs), storedAt(bounds.untilMs)];
+    // Nửa đêm giờ Việt Nam = 17:00 giờ lưu: kỳ trọn ngày thì không phải cắt.
+    if (from.endsWith("T17:00:00") && until.endsWith("T17:00:00")) return { periodSlots: slots, earlierSlots: [] };
+    const parts = [...new Set(slots.map((slot) => slot.meterPointId))].map((id) =>
+      clipEnergySlots(slots.filter((slot) => slot.meterPointId === id), from, until),
+    );
+    return {
+      periodSlots: parts.flatMap((part) => part.inside),
+      earlierSlots: parts.flatMap((part) => part.before),
+    };
+  }, [slots, bounds]);
+
   // Tải dữ liệu điện năng theo kỳ thời gian đã chọn
   useEffect(() => {
     let active = true;
@@ -411,6 +452,7 @@ export function ClientReports({
     void loadProjectGatewayEnergySlots(projectId, span.from, span.to).then((summary) => {
       if (!active) return;
       setSlots(summary.slots);
+      setLoadedAt(Date.now());
       setMeterSwaps(summary.swaps ?? []);
       if (filterTouched.current) return;
       const days = [...new Set(summary.slots.map((s) => s.day))].sort();
@@ -507,18 +549,12 @@ export function ClientReports({
 
   /** Loại không phải điện: chỉ tải điểm đo của loại đang báo cáo, đúng thông số khai báo + chỉ số cộng dồn của đồng hồ. */
   const utilityPointIds = electricReport ? "" : utilityMeters.map((meter) => meter.id).join(",");
+  const utilityIndexKeys = electricReport
+    ? ""
+    : [...new Set(utilityMeters.flatMap((meter) => indexKeyOf(meter, devices) ?? []))].join(",");
   const utilityKeys = electricReport
     ? ""
-    : [
-        ...new Set([
-          ...declaredParams.map((param) => param.key),
-          ...utilityMeters.flatMap((meter) => {
-            const device = meter.deviceId ? devices.find((item) => item.id === meter.deviceId) : undefined;
-            const key = device?.registers?.find((row) => row.cumulative && row.address?.trim())?.address.trim();
-            return key ? [key] : [];
-          }),
-        ]),
-      ].join(",");
+    : [...new Set([...declaredParams.map((param) => param.key), ...utilityIndexKeys.split(",").filter(Boolean)])].join(",");
   useEffect(() => {
     if (electricReport) return;
     let active = true;
@@ -529,12 +565,54 @@ export function ClientReports({
       points: utilityPointIds.split(",").filter(Boolean),
       keys: utilityKeys.split(",").filter(Boolean),
     }).then((rows) => {
-      if (active) setUtilitySamples(rows);
+      if (!active) return;
+      setUtilitySamples(rows);
+      setLoadedAt(Date.now());
     });
     return () => {
       active = false;
     };
   }, [projectId, timeFilter, electricReport, utilityPointIds, utilityKeys]);
+
+  /** Kỳ đối chiếu của Báo cáo so sánh (null: loại báo cáo khác, hoặc đang so giữa các điểm đo). */
+  const basePeriod = useMemo(
+    () =>
+      reportId === "comparison" && comparisonBaseline !== "between_meters"
+        ? baselinePeriod(timeFilter, comparisonBaseline, loadedAt)
+        : null,
+    [reportId, comparisonBaseline, timeFilter, loadedAt],
+  );
+  const baseDays = basePeriod ? periodDays(basePeriod) : null;
+  const baseTo = baseDays?.to ?? "";
+  // Biểu giá bậc thang: tải thêm từ đầu tháng để biết trước kỳ đã dùng bao nhiêu.
+  const baseFrom =
+    baseDays && electricReport && electricTieredBetween(electricCost, baseDays.from, baseDays.to)
+      ? monthStartOf(baseDays.from)
+      : baseDays?.from ?? "";
+  const baseKey = `${projectId}|${baseFrom}|${baseTo}|${utilityPointIds}|${utilityIndexKeys}`;
+  const [baseData, setBaseData] = useState<{
+    key: string;
+    slots: GatewayEnergySlot[];
+    samples: ProjectGatewaySample[];
+  } | null>(null);
+  useEffect(() => {
+    if (!baseFrom) return;
+    let active = true;
+    const load = electricReport
+      ? loadProjectGatewayEnergySlots(projectId, baseFrom, baseTo).then((summary) => ({ slots: summary.slots, samples: [] }))
+      : loadProjectGatewaySamples(projectId, {
+          from: baseFrom,
+          to: baseTo,
+          points: utilityPointIds.split(",").filter(Boolean),
+          keys: utilityIndexKeys.split(",").filter(Boolean),
+        }).then((samples) => ({ slots: [], samples }));
+    void load.then((data) => {
+      if (active) setBaseData({ key: baseKey, ...data });
+    });
+    return () => {
+      active = false;
+    };
+  }, [projectId, electricReport, baseFrom, baseTo, baseKey, utilityPointIds, utilityIndexKeys]);
 
   /**
    * Nhóm khung giờ tự đặt / bậc thang: thay các cột Bình thường – Thấp điểm – Cao điểm – Không xác định
@@ -578,14 +656,21 @@ export function ClientReports({
     () => utilityMeters.filter((m) => selectedMeterIds.includes(m.id)),
     [utilityMeters, selectedMeterIds],
   );
+  /** Điểm đo được cộng vào các số tổng: chọn cả điểm cha lẫn điểm con thì chỉ cộng điểm cha (như Trang chủ). */
+  const countedIds = useMemo(
+    () => new Set(countedMeters(meters, selectedMeters).map((m) => m.id)),
+    [meters, selectedMeters],
+  );
 
   const periodLabel = useMemo(() => getTimeFilterLabel(timeFilter), [timeFilter]);
+  /** Dòng "Kỳ dữ liệu": Báo cáo so sánh ghi thêm đang so với khoảng thời gian nào. */
+  const dataPeriodLabel = basePeriod && baseDays ? `${periodLabel} (so với ${periodText(basePeriod)})` : periodLabel;
 
   // Tính toán dữ liệu thực tế cho từng điểm đo theo kỳ
   const meterCalculations = useMemo(() => {
     const periods = getTimeFilterPeriods(timeFilter);
     return selectedMeters.map((meter) => {
-      const meterSlots = slots
+      const meterSlots = periodSlots
         .filter((s) => s.meterPointId === meter.id)
         .map((s) => ({
           ...s,
@@ -641,10 +726,11 @@ export function ClientReports({
       const pricer = createElectricPricer(electricCost);
       const bandAt = (parts: { year: number; month: number; day: number; hour: number; minute: number }) =>
         pricer.bandAt(parts);
-      if (leadTo) {
+      const lead = [...(leadTo ? leadSlots : []), ...earlierSlots].filter((s) => s.meterPointId === meter.id);
+      if (lead.length) {
         // Sản lượng từ đầu tháng tới trước kỳ: chỉ để biết đã dùng bao nhiêu trong tháng (không cộng vào báo cáo).
         walkEnergySlots(
-          leadSlots.filter((s) => s.meterPointId === meter.id),
+          lead,
           bandAt,
           {
             energy: (at, kwh, unknownBand) => {
@@ -739,7 +825,10 @@ export function ClientReports({
       // Hiển thị chỉ số thực trên mặt đồng hồ (sản lượng vẫn tính theo chỉ số quy đổi liên tục).
       const firstKwh = opening?.carryRawKwh ?? opening?.rawFirstKwh ?? 0;
       const lastKwh = meterSlots[meterSlots.length - 1]?.rawLastKwh ?? 0;
-      const swaps = meterSwaps.filter((swap) => swap.meterPointId === meter.id);
+      const swaps = meterSwaps.filter((swap) => {
+        const at = swap.at.replace(" ", "T");
+        return swap.meterPointId === meter.id && at >= storedAt(bounds.fromMs) && at < storedAt(bounds.untilMs);
+      });
       const swapsByPeriod = new Map<number, GatewayMeterSwap[]>();
       for (const swap of swaps) {
         const pIdx = periodIndexForInstant(timeFilter, swap.at.replace(" ", "T"), periods.length);
@@ -790,7 +879,18 @@ export function ClientReports({
         allPeriods: byPeriod.map((b, index) => ({ ...b, swapNote: swapNote(swapsByPeriod.get(index) ?? []) })),
       };
     });
-  }, [selectedMeters, slots, leadSlots, leadTo, meterSwaps, timeFilter, electricCost, latestSamples]);
+  }, [
+    selectedMeters,
+    periodSlots,
+    earlierSlots,
+    leadSlots,
+    leadTo,
+    meterSwaps,
+    timeFilter,
+    bounds,
+    electricCost,
+    latestSamples,
+  ]);
 
   /**
    * Cột khung giờ / nhóm / bậc dùng trong báo cáo: biểu giá đổi giữa kỳ (VD khung giờ → bậc thang) thì nhóm cũ
@@ -951,19 +1051,44 @@ export function ClientReports({
       params: declaredParams,
       periods,
       periodIndex: (at) => periodIndexForInstant(timeFilter, at, periods.length),
+      from: storedAt(bounds.fromMs),
+      until: storedAt(bounds.untilMs),
     });
-  }, [electricReport, timeFilter, selectedMeters, devices, utilitySamples, declaredParams]);
+  }, [electricReport, timeFilter, bounds, selectedMeters, devices, utilitySamples, declaredParams]);
 
-  /** Cảnh báo của các điểm đo thuộc loại đang báo cáo (cảnh báo không gắn điểm đo: tính vào Điện). */
-  const utilityAlertEvents = useMemo(() => {
-    const ids = new Set(utilityMeters.map((m) => m.id));
-    const codes = new Set(utilityMeters.map((m) => m.code));
-    return alertEvents.filter((ev) =>
-      ev.meterPointId || ev.pointCode
-        ? ids.has(ev.meterPointId ?? "") || codes.has(ev.pointCode ?? "")
-        : electricReport,
+  /** Số của kỳ đối chiếu theo điểm đo; điểm đo không có số liệu trong kỳ đó thì không có trong danh sách. */
+  const baseline = useMemo(() => {
+    if (!basePeriod) return null;
+    const amounts = new Map<string, BaselineAmount>();
+    // Kỳ báo cáo chưa bắt đầu thì không có gì để tải.
+    if (!baseFrom) return { loading: false, amounts };
+    if (baseData?.key !== baseKey) return { loading: true, amounts };
+    for (const meter of selectedMeters) {
+      const own = <T extends { meterPointId: string }>(rows: T[]) => rows.filter((row) => row.meterPointId === meter.id);
+      const amount = electricReport
+        ? electricBaseline(own(baseData.slots), basePeriod, electricCost)
+        : indexBaseline(own(baseData.samples), indexKeyOf(meter, devices), basePeriod);
+      if (amount) amounts.set(meter.id, amount);
+    }
+    return { loading: false, amounts };
+  }, [basePeriod, baseFrom, baseKey, baseData, selectedMeters, electricReport, electricCost, devices]);
+
+  /**
+   * Cảnh báo trong kỳ báo cáo của các điểm đo đang chọn. Cảnh báo không còn gắn điểm đo (điểm đo đã xoá) chỉ tính vào
+   * báo cáo Điện khi chọn đủ mọi điểm đo.
+   */
+  const periodAlerts = useMemo(() => {
+    const ids = new Set(selectedMeters.map((m) => m.id));
+    const codes = new Set(selectedMeters.map((m) => m.code));
+    const everyMeter = selectedMeters.length === utilityMeters.length;
+    return alertEvents.filter(
+      (ev) =>
+        alertInPeriod(ev, bounds) &&
+        (ev.meterPointId || ev.pointCode
+          ? ids.has(ev.meterPointId ?? "") || codes.has(ev.pointCode ?? "")
+          : electricReport && everyMeter),
     );
-  }, [alertEvents, utilityMeters, electricReport]);
+  }, [alertEvents, bounds, selectedMeters, utilityMeters, electricReport]);
 
   // Xây dựng dữ liệu Bảng tổng hợp & Bảng chi tiết theo loại báo cáo đang chọn
   const builtReportData = useMemo(() => {
@@ -974,22 +1099,25 @@ export function ClientReports({
         unit: utilityUnit,
         params: declaredParams,
         calcs: utilityCalcs,
+        countedIds,
         periodLabel,
         alertCountFor: (meter) =>
-          utilityAlertEvents.filter((a) => a.meterPointId === meter.id || a.pointCode === meter.code).length,
-        totalAlerts: utilityAlertEvents.length,
-        betweenMeters: comparisonBaseline === "between_meters",
+          periodAlerts.filter((a) => a.meterPointId === meter.id || a.pointCode === meter.code).length,
+        totalAlerts: periodAlerts.length,
+        baselineLabel: BASELINE_LABEL[comparisonBaseline],
+        baseline,
       });
     }
-    const grandTotalKwh = meterCalculations.reduce((s, m) => s + m.totalKwh, 0);
-    const grandTotalVnd = meterCalculations.reduce((s, m) => s + m.totalVnd, 0);
+    const counted = meterCalculations.filter((m) => countedIds.has(m.meter.id));
+    const grandTotalKwh = counted.reduce((s, m) => s + m.totalKwh, 0);
+    const grandTotalVnd = counted.reduce((s, m) => s + m.totalVnd, 0);
     const voltageLabel = voltageLevelById(voltageLevel).label;
     /** Nhóm / bậc tự đặt: đủ mọi nhóm / bậc theo thứ tự đã đặt ("Không xác định" chỉ hiện khi có số liệu). */
     const bandKpis = (kind: "kwh" | "vnd") =>
       (reportBands ?? [])
         .map((meta) => ({
           meta,
-          value: meterCalculations.reduce((sum, m) => sum + (m.bands[meta.id]?.[kind] ?? 0), 0),
+          value: counted.reduce((sum, m) => sum + (m.bands[meta.id]?.[kind] ?? 0), 0),
         }))
         .filter(({ meta, value }) => meta.id !== UNKNOWN_BAND_META.id || value > 0)
         .map(({ meta, value }) =>
@@ -1004,7 +1132,7 @@ export function ClientReports({
       for (const id of new Set(ghgSources.map((src) => (src.method === "meter" ? src.meterPointId : undefined)))) {
         if (!id) continue;
         let kwh = 0;
-        walkEnergySlots(slots.filter((slot) => slot.meterPointId === id), () => "all", { energy: (_at, value) => (kwh += value) });
+        walkEnergySlots(periodSlots.filter((slot) => slot.meterPointId === id), () => "all", { energy: (_at, value) => (kwh += value) });
         ghgKwhByPoint[id] = kwh;
       }
     }
@@ -1016,7 +1144,7 @@ export function ClientReports({
     if (reportId === "overview") {
       const summaryRows: Record<string, { display: string; raw: ExcelCellValue }>[] =
         meterCalculations.map((item) => {
-          const meterAlerts = alertEvents.filter(
+          const meterAlerts = periodAlerts.filter(
             (a) => a.meterPointId === item.meter.id || a.pointCode === item.meter.code,
           ).length;
           // Quy đổi phát thải điện lưới (0.6592 kgCO2e/kWh = 0.0006592 tCO2e/kWh)
@@ -1055,7 +1183,7 @@ export function ClientReports({
               3,
             )} tCO₂e`,
           },
-          { label: "Tổng cảnh báo ghi nhận", value: `${alertEvents.length} sự kiện` },
+          { label: "Tổng cảnh báo ghi nhận", value: `${periodAlerts.length} sự kiện` },
         ],
         chartBars: meterCalculations.map((m) => ({
           label: m.meter.name,
@@ -1116,6 +1244,15 @@ export function ClientReports({
           })),
         );
 
+      // Biểu đồ: tổng của các điểm đo được cộng theo từng kỳ con, khớp với tổng điện năng ở trên.
+      const everyPeriod = (counted[0]?.allPeriods ?? []).map((period, index) => ({
+        label: period.label,
+        kwh: counted.reduce((sum, m) => sum + m.allPeriods[index].deltaKwh, 0),
+        hasData: counted.some((m) => m.allPeriods[index].lastKwh !== null),
+      }));
+      const withData = everyPeriod.filter((period) => period.hasData);
+      const periodTotals = withData.length ? withData : everyPeriod.slice(0, 10);
+
       return {
         kpis: [
           { label: "Tổng điện năng tiêu hao", value: `${formatNum(grandTotalKwh, 3)} kWh` },
@@ -1125,34 +1262,27 @@ export function ClientReports({
           {
             label: "Giờ bình thường",
             value: `${formatNum(
-              meterCalculations.reduce((s, m) => s + m.normalKwh, 0),
+              counted.reduce((s, m) => s + m.normalKwh, 0),
               3,
             )} kWh`,
           },
           {
             label: "Giờ thấp điểm",
             value: `${formatNum(
-              meterCalculations.reduce((s, m) => s + m.offKwh, 0),
+              counted.reduce((s, m) => s + m.offKwh, 0),
               3,
             )} kWh`,
           },
           {
             label: "Giờ cao điểm",
             value: `${formatNum(
-              meterCalculations.reduce((s, m) => s + m.peakKwh, 0),
+              counted.reduce((s, m) => s + m.peakKwh, 0),
               3,
             )} kWh`,
           },
               ]),
         ],
-        chartBars: (meterCalculations[0]?.byPeriod.length
-          ? meterCalculations[0].byPeriod
-          : meterCalculations[0]?.allPeriods.slice(0, 10) ?? []
-        ).map((b) => ({
-          label: b.label,
-          value: Number(b.deltaKwh.toFixed(3)),
-          unit: "kWh",
-        })),
+        chartBars: periodTotals.map((b) => ({ label: b.label, value: Number(b.kwh.toFixed(3)), unit: "kWh" })),
         summaryRows,
         detailRows,
       };
@@ -1213,19 +1343,19 @@ export function ClientReports({
           {
             label: "Chi phí giờ bình thường",
             value: `${formatVnd(
-              meterCalculations.reduce((s, m) => s + m.normalVnd, 0),
+              counted.reduce((s, m) => s + m.normalVnd, 0),
             )} VNĐ`,
           },
           {
             label: "Chi phí giờ thấp điểm",
             value: `${formatVnd(
-              meterCalculations.reduce((s, m) => s + m.offVnd, 0),
+              counted.reduce((s, m) => s + m.offVnd, 0),
             )} VNĐ`,
           },
           {
             label: "Chi phí giờ cao điểm",
             value: `${formatVnd(
-              meterCalculations.reduce((s, m) => s + m.peakVnd, 0),
+              counted.reduce((s, m) => s + m.peakVnd, 0),
             )} VNĐ`,
           },
               ]),
@@ -1313,17 +1443,9 @@ export function ClientReports({
     }
 
     if (reportId === "alerts") {
-      const deliveryChannels: string[] = [];
-      if (alertCfg.notifications.zaloEnabled) deliveryChannels.push("Zalo: Đã gửi");
-      if (alertCfg.notifications.telegramEnabled) deliveryChannels.push("Telegram: Đã gửi");
-      if (alertCfg.notifications.emailEnabled && alertCfg.notifications.emailRecipient) {
-        deliveryChannels.push("Email: Đã gửi");
-      }
-      const deliveryText =
-        deliveryChannels.length > 0 ? deliveryChannels.join(" · ") : "Chưa bật kênh gửi";
-
-      const rows: Record<string, { display: string; raw: ExcelCellValue }>[] = utilityAlertEvents.map(
+      const rows: Record<string, { display: string; raw: ExcelCellValue }>[] = periodAlerts.map(
         (ev) => {
+          const deliveryText = alertDeliveryText(ev);
           const cat = alertCategory(ev.parameter, ev.category);
           const storedSev =
             ev.severity === "critical" || ev.severity === "info" ? ev.severity : "warning";
@@ -1387,49 +1509,17 @@ export function ClientReports({
     }
 
     // reportId === "comparison"
-    const avgKwh =
-      meterCalculations.length > 0 ? grandTotalKwh / meterCalculations.length : 0;
-    const avgCost =
-      meterCalculations.length > 0 ? grandTotalVnd / meterCalculations.length : 0;
+    // Mức trung bình để so giữa các điểm đo: tính trên mọi điểm đang chọn, kể cả điểm con.
+    const averageOf = (read: (m: (typeof meterCalculations)[number]) => number) =>
+      meterCalculations.length > 0 ? meterCalculations.reduce((s, m) => s + read(m), 0) / meterCalculations.length : 0;
+    const avgKwh = averageOf((m) => m.totalKwh);
+    const avgCost = averageOf((m) => m.totalVnd);
 
     const comparisonRows: Record<string, { display: string; raw: ExcelCellValue }>[] =
       meterCalculations.map((item) => {
-        // Nếu có nhiều kỳ trong byPeriod thì đối chiếu nửa sau vs nửa đầu hoặc đối chiếu với TB
-        const half = Math.max(1, Math.floor(item.byPeriod.length / 2));
-        const firstHalfKwh = item.byPeriod
-          .slice(0, half)
-          .reduce((s, b) => s + b.deltaKwh, 0);
-        const secondHalfKwh = item.byPeriod
-          .slice(half)
-          .reduce((s, b) => s + b.deltaKwh, 0);
-
         const currentKwh = item.totalKwh;
-        const baseKwh =
-          comparisonBaseline === "between_meters"
-            ? avgKwh
-            : item.byPeriod.length >= 2 && firstHalfKwh > 0
-              ? firstHalfKwh
-              : currentKwh * 0.92;
-        const diffKwh = currentKwh - baseKwh;
-        const diffPct = baseKwh > 0 ? (diffKwh / baseKwh) * 100 : 0;
-
         const currentCost = item.totalVnd;
-        const baseCost =
-          comparisonBaseline === "between_meters"
-            ? avgCost
-            : baseKwh > 0 && currentKwh > 0
-              ? currentCost * (baseKwh / currentKwh)
-              : currentCost * 0.92;
-        const diffCost = currentCost - baseCost;
-        const trendLabel =
-          Math.abs(diffPct) < 1
-            ? "Ổn định (~0%)"
-            : diffPct > 0
-              ? `Tăng +${formatNum(diffPct, 1)}%`
-              : `Giảm ${formatNum(diffPct, 1)}%`;
-
-        void secondHalfKwh;
-        return {
+        const current = {
           target: {
             display: `(${item.meter.code}) ${item.meter.name}`,
             raw: `(${item.meter.code}) ${item.meter.name}`,
@@ -1438,6 +1528,33 @@ export function ClientReports({
             display: `${formatNum(currentKwh, 3)} kWh`,
             raw: Number(currentKwh.toFixed(3)),
           },
+          currentCost: {
+            display: `${formatVnd(currentCost)} VNĐ`,
+            raw: Math.round(currentCost),
+          },
+        };
+        const base = baseline ? baseline.amounts.get(item.meter.id) : { amount: avgKwh, cost: avgCost };
+        if (!base) {
+          const empty = { display: "—", raw: "" };
+          const note = missingBaselineText(Boolean(baseline?.loading));
+          return {
+            ...current,
+            baseKwh: empty,
+            diffKwh: empty,
+            diffPct: empty,
+            baseCost: empty,
+            diffCost: empty,
+            trend: { display: note, raw: note },
+          };
+        }
+        const { amount: baseKwh, cost: baseCost } = base;
+        const diffKwh = currentKwh - baseKwh;
+        const diffPct = changePercent(currentKwh, baseKwh);
+        const diffCost = currentCost - baseCost;
+        const trendLabel = trendText(diffPct, base.since, (value) => formatNum(value, 1));
+
+        return {
+          ...current,
           baseKwh: {
             display: `${formatNum(baseKwh, 3)} kWh`,
             raw: Number(baseKwh.toFixed(3)),
@@ -1446,14 +1563,10 @@ export function ClientReports({
             display: `${diffKwh >= 0 ? "+" : ""}${formatNum(diffKwh, 3)} kWh`,
             raw: Number(diffKwh.toFixed(3)),
           },
-          diffPct: {
-            display: `${diffPct >= 0 ? "+" : ""}${formatNum(diffPct, 1)}%`,
-            raw: Number(diffPct.toFixed(1)),
-          },
-          currentCost: {
-            display: `${formatVnd(currentCost)} VNĐ`,
-            raw: Math.round(currentCost),
-          },
+          diffPct:
+            diffPct === null
+              ? { display: "—", raw: "" }
+              : { display: `${diffPct >= 0 ? "+" : ""}${formatNum(diffPct, 1)}%`, raw: Number(diffPct.toFixed(1)) },
           baseCost: {
             display: `${formatVnd(baseCost)} VNĐ`,
             raw: Math.round(baseCost),
@@ -1474,17 +1587,7 @@ export function ClientReports({
           label: "Số điểm đo đối chiếu",
           value: `${meterCalculations.length} điểm đo`,
         },
-        {
-          label: "Chế độ đối chiếu",
-          value:
-            comparisonBaseline === "prev_period"
-              ? "Kỳ liền kề trước"
-              : comparisonBaseline === "prev_month"
-                ? "Cùng kỳ tháng trước"
-                : comparisonBaseline === "prev_year"
-                  ? "Cùng kỳ năm trước"
-                  : "Giữa các điểm đo",
-        },
+        { label: "Chế độ đối chiếu", value: BASELINE_LABEL[comparisonBaseline] },
       ],
       chartBars: meterCalculations.map((m) => ({
         label: m.meter.name,
@@ -1495,11 +1598,12 @@ export function ClientReports({
       detailRows: comparisonRows,
     };
   }, [
-    alertEvents,
+    baseline,
     comparisonBaseline,
+    countedIds,
     ghgSources,
     meterCalculations,
-    slots,
+    periodSlots,
     timeFilter,
     periodLabel,
     reportId,
@@ -1510,7 +1614,7 @@ export function ClientReports({
     utilityUnit,
     declaredParams,
     utilityCalcs,
-    utilityAlertEvents,
+    periodAlerts,
     customBands,
     reportBands,
   ]);
@@ -1525,7 +1629,7 @@ export function ClientReports({
       reportTitle: title,
       formCode: headerFooter.formCode,
       templateName: templateLabel,
-      period: periodLabel,
+      period: dataPeriodLabel,
       utility: reportUtility,
       meters: selectedMeters.map((m) => `(${m.code}) ${m.name}`).join(", ") || "Tất cả điểm đo",
       meterCount: String(selectedMeters.length),
@@ -1548,9 +1652,9 @@ export function ClientReports({
     activeFields,
     builtReportData,
     chart,
+    dataPeriodLabel,
     detail,
     headerFooter,
-    periodLabel,
     projectName,
     reportUtility,
     selectedMeters,
@@ -1597,7 +1701,7 @@ export function ClientReports({
       filename: `${report.id}-${projectId}-${periodLabel}`,
       sheetName: report.name,
       title: `${headerFooter.companyName} — ${title}`,
-      subtitle: `Dự án: ${projectName} | Mã biểu mẫu: ${headerFooter.formCode} | Kỳ báo cáo: ${periodLabel} | Bộ phận: ${headerFooter.department}`,
+      subtitle: `Dự án: ${projectName} | Mã biểu mẫu: ${headerFooter.formCode} | Kỳ báo cáo: ${dataPeriodLabel} | Bộ phận: ${headerFooter.department}`,
       columns: excelColumns.map((col) => ({
         header: col.label,
         width: Math.max(18, col.label.length + 6),
@@ -1710,7 +1814,7 @@ export function ClientReports({
   <!-- TIÊU ĐỀ BÁO CÁO -->
   <div style="text-align:center;margin-bottom:16px">
     <h1 style="font-size:20px;font-weight:800;margin:0;color:#0f172a;text-transform:uppercase">${title}</h1>
-    <div style="font-size:12px;color:#475569;margin-top:4px">Kỳ dữ liệu: <strong>${periodLabel}</strong> · Điểm đo: <strong>${selectedMeterNames}</strong></div>
+    <div style="font-size:12px;color:#475569;margin-top:4px">Kỳ dữ liệu: <strong>${dataPeriodLabel}</strong> · Điểm đo: <strong>${selectedMeterNames}</strong></div>
   </div>
 
   <!-- KPI TỔNG QUAN -->
@@ -2274,7 +2378,7 @@ export function ClientReports({
                 {title}
               </h3>
               <p className="mt-1 text-xs text-muted">
-                Kỳ dữ liệu: <strong className="text-ink-2">{periodLabel}</strong> · Điểm đo:{" "}
+                Kỳ dữ liệu: <strong className="text-ink-2">{dataPeriodLabel}</strong> · Điểm đo:{" "}
                 <strong className="text-ink-2">
                   {selectedMeters.map((m) => m.name).join(", ") || "Tất cả điểm đo"}
                 </strong>

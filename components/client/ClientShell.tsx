@@ -229,7 +229,7 @@ export function ClientShell({
           data-project-paused
           className="shrink-0 border-b border-warning/30 bg-warning-soft px-3 py-2 text-[13px] font-medium text-warning sm:px-6 lg:px-8"
         >
-          Dự án đang tạm dừng: hệ thống vẫn ghi số liệu nhưng không phát sinh cảnh báo mới và không gửi thông báo.
+          Dự án đang tạm dừng: hệ thống không ghi số liệu mới, không phát sinh cảnh báo và không gửi thông báo.
         </div>
       ) : null}
       <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</main>

@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormModal } from "@/components/ui/FormModal";
 import { PAGE_CONTAINER, PageHeader } from "@/components/ui/PageHeader";
 import { AddProjectForm } from "@/components/AddProjectForm";
-import { customerPassword, ensureCustomerAccount, hydrateCustomerAccounts } from "@/lib/customer-accounts";
+import { loadCustomerLogin } from "@/lib/customer-accounts";
 import { canAccessAdminProject, hasPermission } from "@/lib/permissions";
 import {
   emptyTelemetry,
@@ -20,6 +20,7 @@ import {
 } from "@/lib/project-telemetry";
 import { hydrateProjects, loadProjects, removeProject, type Project, type ProjectStatus } from "@/lib/projects";
 import { decideProjectDeletion } from "@/lib/notifications";
+import { toast } from "@/lib/toast";
 import { normalizeAccountRole } from "@/lib/accounts";
 import { modalButton } from "@/components/ui/FormModal";
 import { SelectChevron } from "@/components/ui/SelectChevron";
@@ -90,9 +91,6 @@ export function ProjectList() {
       .catch(() => {
         if (active) setItems(loadProjects());
       });
-    // Nạp sẵn tài khoản khách hàng để nút "Sao chép thông tin đăng nhập" dùng đúng tài khoản đã có
-    // (ensureCustomerAccount sẽ tạo tài khoản mặc định nếu bộ nhớ đệm còn trống).
-    void hydrateCustomerAccounts().catch(() => undefined);
     void loadProjectsTelemetry().then((rows) => {
       if (active) setTelemetry(rows);
     });
@@ -368,7 +366,7 @@ export function ProjectList() {
                               </div>
                               <button
                                 type="button"
-                                onClick={() => copyCustomerInvite(project, setCopiedId)}
+                                onClick={() => void copyCustomerInvite(project, setCopiedId)}
                                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-muted hover:border-brand/30 hover:bg-brand-soft hover:text-brand transition-colors"
                                 title="Sao chép link dự án và tài khoản đăng nhập của khách hàng"
                               >
@@ -683,19 +681,32 @@ function MeterBar({ telem }: { telem: ProjectTelemetry }) {
   );
 }
 
-function copyCustomerInvite(project: Project, setCopiedId: (id: string) => void) {
-  const account = ensureCustomerAccount(project);
-  const link = `${window.location.origin}/du-an/${project.id}`;
-  const text = [
-    `Link dự án: ${link}`,
-    `Tài khoản: ${account.username}`,
-    `Mật khẩu: ${customerPassword(account)}`,
-  ].join("\n");
-
-  void navigator.clipboard.writeText(text).then(() => {
+async function copyCustomerInvite(project: Project, setCopiedId: (id: string) => void) {
+  const text = loadCustomerLogin(project).then((login) =>
+    [
+      `Link dự án: ${window.location.origin}/du-an/${project.id}`,
+      `Tài khoản: ${login.username}`,
+      `Mật khẩu: ${login.password ?? "dùng mật khẩu đã đặt trước đó"}`,
+    ].join("\n"),
+  );
+  try {
+    await copyLater(text);
     setCopiedId(project.id);
     window.setTimeout(() => setCopiedId(""), 2500);
-  });
+  } catch {
+    const reason = await text.then(
+      () => "Trình duyệt không cho phép ghi vào bộ nhớ tạm.",
+      (error: unknown) => (error instanceof Error ? error.message : undefined),
+    );
+    toast.error("Không sao chép được tài khoản khách hàng", reason);
+  }
+}
+
+/** Sao chép nội dung còn phải chờ máy chủ: Safari chỉ cho ghi khi gọi ngay lúc bấm nên truyền thẳng lời hứa vào. */
+async function copyLater(text: Promise<string>) {
+  if (typeof ClipboardItem === "undefined") return navigator.clipboard.writeText(await text);
+  const blob = text.then((value) => new Blob([value], { type: "text/plain" }));
+  return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
 }
 
 function FilterSelect({

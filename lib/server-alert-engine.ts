@@ -3,6 +3,7 @@ import type { ResultSetHeader } from "mysql2";
 import { alertDelayMinutes } from "@/lib/alert-delay";
 import { normalizeAlertConfig, ruleThresholdsForPoint } from "@/lib/alert-config";
 import { alertCategory } from "@/lib/alert-events";
+import { directionOfMessage } from "@/lib/alert-merge";
 import { currentAttachTimes, getProjectGatewayLatest } from "@/lib/gateway-store";
 import { METER_PARAMETERS, readMeterValue } from "@/lib/meter-parameters";
 import { exceededLongEnough } from "@/lib/server-alert-delay";
@@ -12,7 +13,7 @@ import { notifyAlertEvent } from "@/lib/server-notifier";
 /**
  * Động cơ đánh giá cảnh báo (ngưỡng thông số + mất / có lại kết nối) dùng chung cho
  * route API (khi người dùng mở trang) và bộ lập lịch nền (lib/server-alert-scheduler.ts).
- * Thông báo chỉ gửi khi một sự kiện cảnh báo được TẠO MỚI (affectedRows = 1), nên nhiều tiến trình
+ * Thông báo chỉ gửi khi một sự kiện cảnh báo được TẠO MỚI (INSERT IGNORE thêm được dòng), nên nhiều tiến trình
  * cùng đánh giá cũng không gửi trùng.
  */
 
@@ -31,13 +32,10 @@ function asNumber(value: unknown, fallback = 0) {
 
 let projectSettingsReady: Promise<void> | null = null;
 
-/** "YYYYMMDDHH" của giờ liền trước (theo giờ UTC đang lưu). */
-function previousHourKey(hourKey: string) {
-  const match = /^(\d{4})(\d{2})(\d{2})(\d{2})/.exec(hourKey);
-  if (!match) return null;
-  const prev = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4]) - 3600_000);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${prev.getUTCFullYear()}${pad(prev.getUTCMonth() + 1)}${pad(prev.getUTCDate())}${pad(prev.getUTCHours())}`;
+/** Đầu giờ liền trước của một thời điểm đang lưu, "YYYY-MM-DD HH:00:00". */
+function previousHourStart(at: string) {
+  const hour = Math.floor(storedUtcMs(at) / 3600_000) - 1;
+  return new Date(hour * 3600_000).toISOString().slice(0, 19).replace("T", " ");
 }
 
 function storedUtcMs(value: string) {
@@ -45,9 +43,64 @@ function storedUtcMs(value: string) {
   return Number.isFinite(ms) ? ms : 0;
 }
 
+/** Phần mã điểm đo nằm trong id của sự kiện: THR-<mã>-<thông số>-<giờ>, OFF-<mã>-<giờ>, ONL-<mã>-<giờ>. */
+function shortPointId(pointId: string) {
+  return pointId.replace(/[^a-zA-Z0-9]/g, "").slice(-14) || "pt";
+}
+
+/** Câu INSERT IGNORE vừa thêm dòng mới (dòng đã có thì affectedRows = 0). */
 function isNewRow(result: unknown) {
   const header = Array.isArray(result) ? (result[0] as ResultSetHeader | undefined) : undefined;
   return header?.affectedRows === 1;
+}
+
+/**
+ * Ghi sự kiện mất / có lại kết nối (giá trị là số phút gián đoạn). Trả về true khi sự kiện vừa được TẠO MỚI.
+ * Không dùng ON DUPLICATE KEY UPDATE để biết việc này: dòng đã có mà ghi lại y nguyên thì affectedRows cũng là 1
+ * như khi thêm mới, nên thông báo bị gửi lặp.
+ */
+async function saveConnectivityEvent(event: {
+  id: string;
+  projectId: string;
+  pointId: string;
+  at: string;
+  parameter: "Mất kết nối" | "Kết nối trở lại";
+  minutes: number;
+  severity: "critical" | "info";
+  status: "active" | "resolved";
+  message: string;
+  timeoutMinutes: number;
+}) {
+  try {
+    const [updated] = await emsDb.execute<ResultSetHeader>(
+      `UPDATE alert_events
+          SET value = ?, status = IF(status = 'acknowledged', status, ?), message = ?, threshold_value = ?
+        WHERE id = ?`,
+      [event.minutes, event.status, event.message, event.timeoutMinutes, event.id],
+    );
+    if (updated.affectedRows > 0) return false;
+    return isNewRow(
+      await emsDb.execute<ResultSetHeader>(
+        `INSERT IGNORE INTO alert_events
+           (id, project_id, meter_point_id, occurred_at, parameter_name, value, unit, severity, status, category, message, threshold_value)
+         VALUES (?, ?, ?, ?, ?, ?, 'phút', ?, ?, 'connectivity', ?, ?)`,
+        [
+          event.id,
+          event.projectId,
+          event.pointId,
+          event.at,
+          event.parameter,
+          event.minutes,
+          event.severity,
+          event.status,
+          event.message,
+          event.timeoutMinutes,
+        ],
+      ),
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function resetAlertEvalThrottle(projectId: string) {
@@ -112,9 +165,58 @@ function fixMisclassifiedAlertCategories() {
   return alertCategoryFixReady;
 }
 
+/**
+ * Trước 3.0.5, mỗi lần lưu danh sách điểm đo là xoá hết rồi tạo lại nên các cảnh báo đã ghi mất liên kết với điểm đo.
+ * Nối lại theo mã điểm đo nằm trong id của sự kiện; điểm đo đã xoá hẳn thì vẫn để trống.
+ */
+async function relinkAlertEvents() {
+  const lost = await queryRows<Row>(
+    `SELECT DISTINCT project_id AS projectId, SUBSTRING_INDEX(id, '-', 2) AS prefix
+       FROM alert_events
+      WHERE meter_point_id IS NULL AND (id LIKE 'THR-%' OR id LIKE 'OFF-%' OR id LIKE 'ONL-%')`,
+  );
+  if (lost.length === 0) return;
+  const idsByKey = new Map<string, string[]>();
+  for (const point of await queryRows<Row>("SELECT id, project_id AS projectId FROM meter_points")) {
+    const key = `${asString(point.projectId)}|${shortPointId(asString(point.id))}`;
+    idsByKey.set(key, [...(idsByKey.get(key) ?? []), asString(point.id)]);
+  }
+  for (const row of lost) {
+    const prefix = asString(row.prefix);
+    const ids = idsByKey.get(`${asString(row.projectId)}|${prefix.slice(4)}`) ?? [];
+    if (ids.length !== 1) continue;
+    await emsDb.execute(
+      "UPDATE alert_events SET meter_point_id = ? WHERE meter_point_id IS NULL AND project_id = ? AND id LIKE ?",
+      [ids[0], row.projectId, `${prefix}-%`],
+    );
+  }
+}
+
+let alertEventsReady: Promise<void> | null = null;
+
+/** alert_events.last_at: lần đo vượt ngưỡng gần nhất của một lần vượt (occurred_at là lúc bắt đầu); trống = mới một lần đo. */
+export function ensureAlertEventsSchema() {
+  alertEventsReady ??= (async () => {
+    const check = () => queryRows<Row>("SELECT last_at FROM alert_events LIMIT 1");
+    if (!(await check().then(() => true, () => false))) {
+      await emsDb.query("ALTER TABLE alert_events ADD COLUMN last_at DATETIME NULL").catch(() => undefined);
+      await emsDb
+        .query("ALTER TABLE alert_events ADD KEY idx_alert_events_point (meter_point_id, parameter_name, occurred_at)")
+        .catch(() => undefined);
+      await check();
+    }
+    await relinkAlertEvents().catch((error) => console.error("[alert-engine] không nối lại được cảnh báo cũ", error));
+  })().catch((error) => {
+    alertEventsReady = null;
+    throw error;
+  });
+  return alertEventsReady;
+}
+
 export async function evaluateProjectAlerts(targetProjectId?: string) {
   try {
     await ensureProjectSettingsTable();
+    await ensureAlertEventsSchema();
     await fixMisclassifiedAlertCategories();
     // Dự án "Bảo trì" hoặc "Tạm dừng": không sinh cảnh báo mới. Bật lại "Hoạt động" là đánh giá tiếp.
     const projRows = await (targetProjectId
@@ -164,8 +266,8 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
       for (const sample of latestSamples) {
         const meter = meterRows.find((m) => asString(m.id) === sample.meterPointId);
         const pointName = asString(meter?.name) || sample.meterPointId;
-        const hourKey = sample.at.replace(/\D/g, "").slice(0, 10) || "0000000000";
-        const shortPoint = sample.meterPointId.replace(/[^a-zA-Z0-9]/g, "").slice(-14) || "pt";
+        const sampleAt = sample.at.replace("T", " ").slice(0, 19);
+        const shortPoint = shortPointId(sample.meterPointId);
 
         for (const rule of allRules) {
           // Ngưỡng riêng của điểm đo (hoặc ngưỡng mặc định); null = ngưỡng không áp cho điểm đo này.
@@ -197,9 +299,38 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
             if (!longEnough) continue;
           }
 
+          // Các lần vượt gần đây của đúng điểm đo + thông số này. Lần đo này cách lần vượt cùng chiều không quá
+          // "Thời gian xác định ngoại tuyến" thì vẫn là lần vượt đó: kéo dài dòng đã ghi, không thêm dòng mới.
+          const recent = await queryRows<Row>(
+            `SELECT id, value, message,
+                    DATE_FORMAT(occurred_at, '%Y-%m-%d %H:%i:%s') AS startAt,
+                    DATE_FORMAT(COALESCE(last_at, occurred_at), '%Y-%m-%d %H:%i:%s') AS endAt
+               FROM alert_events
+              WHERE meter_point_id = ? AND parameter_name = ? AND id LIKE 'THR-%'
+              ORDER BY occurred_at DESC
+              LIMIT 5`,
+            [sample.meterPointId, rule.parameterKey],
+          ).catch(() => [] as Row[]);
+          const sampleMs = storedUtcMs(sampleAt);
+          const gapMs = timeoutMinutes * 60_000;
+          const open = recent.find(
+            (row) =>
+              directionOfMessage(asString(row.message)) === (belowMin ? "low" : "high") &&
+              sampleMs >= storedUtcMs(asString(row.startAt)) - gapMs &&
+              sampleMs <= storedUtcMs(asString(row.endAt)) + gapMs,
+          );
+          // Bản tin này đã xét rồi (đồng hồ chưa gửi bản tin mới).
+          if (open && sampleAt <= asString(open.endAt)) continue;
+
           const shortParam = rule.parameterKey.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 16) || "param";
-          const eventId = `THR-${shortPoint}-${shortParam}-${hourKey}`.slice(0, 64);
+          const eventId = `THR-${shortPoint}-${shortParam}-${sampleAt.replace(/\D/g, "")}`.slice(0, 64);
           const thresholdVal = belowMin ? minNum : maxNum;
+          // Giá trị vượt xa ngưỡng nhất kể từ lúc bắt đầu.
+          const peak = !open
+            ? actual
+            : belowMin
+              ? Math.min(actual, asNumber(open.value, actual))
+              : Math.max(actual, asNumber(open.value, actual));
           const paramMeta = METER_PARAMETERS.find((p) => p.key === rule.parameterKey);
           const unit = (rule.unit || paramMeta?.unit || "").slice(0, 40);
           const category = alertCategory(
@@ -211,29 +342,33 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
                 : undefined,
           ).slice(0, 40);
           const boundText = belowMin ? `< Min ${minNum}` : `> Max ${maxNum}`;
-          const message = `${rule.name || paramMeta?.name || rule.parameterKey}: giá trị đo ${actual}${unit ? ` ${unit}` : ""} vượt ngưỡng cài đặt (${boundText}${unit ? ` ${unit}` : ""}) tại ${pointName}`.slice(
+          const message = `${rule.name || paramMeta?.name || rule.parameterKey}: giá trị đo ${peak}${unit ? ` ${unit}` : ""} vượt ngưỡng cài đặt (${boundText}${unit ? ` ${unit}` : ""}) tại ${pointName}`.slice(
             0,
             500,
           );
 
+          if (open) {
+            await emsDb
+              .execute(
+                `UPDATE alert_events
+                    SET last_at = ?, value = ?, unit = ?, severity = ?, category = ?, message = ?, threshold_value = ?
+                  WHERE id = ?`,
+                [sampleAt, peak, unit, rule.severity || "warning", category, message, thresholdVal, open.id],
+              )
+              .catch((error) => console.error("[alert-engine] không cập nhật được cảnh báo đang kéo dài", error));
+            continue;
+          }
+
           const thrResult = await emsDb
             .execute<ResultSetHeader>(
-              `INSERT INTO alert_events
+              `INSERT IGNORE INTO alert_events
                  (id, project_id, meter_point_id, occurred_at, parameter_name, value, unit, severity, status, category, message, threshold_value)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
-               ON DUPLICATE KEY UPDATE
-                 occurred_at = VALUES(occurred_at),
-                 value = VALUES(value),
-                 unit = VALUES(unit),
-                 severity = VALUES(severity),
-                 category = VALUES(category),
-                 message = VALUES(message),
-                 threshold_value = VALUES(threshold_value)`,
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
               [
                 eventId,
                 pid,
                 sample.meterPointId,
-                sample.at,
+                sampleAt,
                 rule.parameterKey,
                 actual,
                 unit,
@@ -244,15 +379,12 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
               ],
             )
             .catch(() => null);
-          // Chỉ báo khi cảnh báo BẮT ĐẦU: sự kiện mới và giờ liền trước không có cảnh báo cùng thông số
-          // (cảnh báo kéo dài nhiều giờ sẽ không gửi lặp lại mỗi giờ).
+          // Chỉ báo khi cảnh báo BẮT ĐẦU: lần vượt mới, và từ đầu giờ liền trước tới nay chưa có cảnh báo cùng thông số
+          // (giá trị dao động quanh ngưỡng thì không gửi lặp lại).
           if (isNewRow(thrResult)) {
-            const prevKey = previousHourKey(hourKey);
-            const prevId = prevKey ? `THR-${shortPoint}-${shortParam}-${prevKey}`.slice(0, 64) : "";
-            const ongoing = prevId
-              ? await queryRows<Row>("SELECT id FROM alert_events WHERE id = ? LIMIT 1", [prevId]).catch(() => [])
-              : [];
-            if (!ongoing.length) {
+            const since = previousHourStart(sampleAt);
+            const ongoing = recent.some((row) => asString(row.endAt) >= since && asString(row.startAt) < sampleAt);
+            if (!ongoing) {
               void notifyAlertEvent({
                 eventId,
                 projectId: pid,
@@ -260,7 +392,7 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
                 parameter: rule.name || paramMeta?.name || rule.parameterKey,
                 severity: rule.severity || "warning",
                 message,
-                occurredAt: sample.at,
+                occurredAt: sampleAt,
               });
             }
           }
@@ -275,7 +407,7 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
         const pointName = asString(meter.name) || pointId;
         const rawSerial = asString(meter.serialNumber).replace(/^SN:\s*/i, "").trim();
         if (!rawSerial) continue;
-        const shortPoint = pointId.replace(/[^a-zA-Z0-9]/g, "").slice(-14) || "pt";
+        const shortPoint = shortPointId(pointId);
 
         // 2a. Rà soát các khoảng gián đoạn lịch sử (GAP_SCAN_DAYS ngày gần nhất) vượt quá timeoutSeconds.
         const gapScanKey = `${pid}:${pointId}`;
@@ -321,34 +453,25 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
             500,
           );
 
-          await emsDb
-            .execute(
-              `INSERT INTO alert_events
-                 (id, project_id, meter_point_id, occurred_at, parameter_name, value, unit, severity, status, category, message, threshold_value)
-               VALUES (?, ?, ?, ?, 'Mất kết nối', ?, 'phút', 'critical', 'resolved', 'connectivity', ?, ?)
-               ON DUPLICATE KEY UPDATE
-                 value = VALUES(value),
-                 status = IF(status = 'acknowledged', 'acknowledged', 'resolved'),
-                 message = VALUES(message),
-                 threshold_value = VALUES(threshold_value)`,
-              [offId, pid, pointId, offlineAt, gapMinutes, offMsg, timeoutMinutes],
-            )
-            .catch(() => undefined);
-
-          const onlResult = await emsDb
-            .execute<ResultSetHeader>(
-              `INSERT INTO alert_events
-                 (id, project_id, meter_point_id, occurred_at, parameter_name, value, unit, severity, status, category, message, threshold_value)
-               VALUES (?, ?, ?, ?, 'Kết nối trở lại', ?, 'phút', 'info', 'resolved', 'connectivity', ?, ?)
-               ON DUPLICATE KEY UPDATE
-                 value = VALUES(value),
-                 message = VALUES(message),
-                 threshold_value = VALUES(threshold_value)`,
-              [onlId, pid, pointId, onlineAt, gapMinutes, onlMsg, timeoutMinutes],
-            )
-            .catch(() => null);
+          const gapEvent = { projectId: pid, pointId, minutes: gapMinutes, status: "resolved", timeoutMinutes } as const;
+          await saveConnectivityEvent({
+            ...gapEvent,
+            id: offId,
+            at: offlineAt,
+            parameter: "Mất kết nối",
+            severity: "critical",
+            message: offMsg,
+          });
+          const reconnected = await saveConnectivityEvent({
+            ...gapEvent,
+            id: onlId,
+            at: onlineAt,
+            parameter: "Kết nối trở lại",
+            severity: "info",
+            message: onlMsg,
+          });
           // Chỉ báo "kết nối trở lại" vừa xảy ra; khoảng gián đoạn cũ phát hiện khi rà lịch sử thì không gửi.
-          if (isNewRow(onlResult) && Date.now() - storedUtcMs(onlineAt) < 30 * 60_000) {
+          if (reconnected && Date.now() - storedUtcMs(onlineAt) < 30 * 60_000) {
             void notifyAlertEvent({
               eventId: onlId,
               projectId: pid,
@@ -398,20 +521,19 @@ export async function evaluateProjectAlerts(targetProjectId?: string) {
             0,
             500,
           );
-          const offResult = await emsDb
-            .execute<ResultSetHeader>(
-              `INSERT INTO alert_events
-                 (id, project_id, meter_point_id, occurred_at, parameter_name, value, unit, severity, status, category, message, threshold_value)
-               VALUES (?, ?, ?, ?, 'Mất kết nối', ?, 'phút', 'critical', 'active', 'connectivity', ?, ?)
-               ON DUPLICATE KEY UPDATE
-                 value = VALUES(value),
-                 status = IF(status = 'acknowledged', 'acknowledged', 'active'),
-                 message = VALUES(message),
-                 threshold_value = VALUES(threshold_value)`,
-              [offId, pid, pointId, offlineAt, idleMinutes, offMsg, timeoutMinutes],
-            )
-            .catch(() => null);
-          if (isNewRow(offResult)) {
+          const disconnected = await saveConnectivityEvent({
+            id: offId,
+            projectId: pid,
+            pointId,
+            at: offlineAt,
+            parameter: "Mất kết nối",
+            minutes: idleMinutes,
+            severity: "critical",
+            status: "active",
+            message: offMsg,
+            timeoutMinutes,
+          });
+          if (disconnected) {
             void notifyAlertEvent({
               eventId: offId,
               projectId: pid,

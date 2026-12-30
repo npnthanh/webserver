@@ -22,7 +22,14 @@ import {
   periodIndexForInstant,
   type TimeFilterValue,
 } from "@/components/client/TimeFilterBar";
-import { hydrateClientMeters, loadClientMeters, orderMetersByTree } from "@/lib/client-meters";
+import {
+  containingMeters,
+  hydrateClientMeters,
+  loadClientMeters,
+  orderMetersByTree,
+  ownShares,
+  type ClientMeter,
+} from "@/lib/client-meters";
 import {
   loadProjectGatewayEnergySlots,
   loadProjectGatewaySamples,
@@ -204,6 +211,8 @@ export function CostCharts() {
     mode: "day",
   }));
   const [allPoints, setAllPoints] = useState<CostPoint[]>([]);
+  /** Cây điểm đo của dự án: để không cộng trùng điểm cha và điểm con. */
+  const [meterTree, setMeterTree] = useState<ClientMeter[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [view, setView] = useState<ChartViewMode>("chart");
   const [showSum, setShowSum] = useState(false);
@@ -268,6 +277,7 @@ export function CostCharts() {
         setEnergyKinds(types);
         setEnergy((current) => (types.includes(current) ? current : types[0] ?? "Điện"));
         const meters = orderMetersByTree(meterRows.length ? meterRows : loadClientMeters(projectId));
+        setMeterTree(meters);
         if (!meters.length) {
           setAllPoints([]);
           return;
@@ -422,6 +432,12 @@ export function CostCharts() {
     [pointsForEnergy, selectedIds],
   );
 
+  /** Điểm đo đang chọn nằm trong một điểm cha cũng đang chọn: vẫn hiện riêng nhưng không cộng vào tổng. */
+  const inside = useMemo(
+    () => containingMeters(meterTree, selectedPoints.map((point) => point.id)),
+    [meterTree, selectedPoints],
+  );
+
   const { span, tiered, activeTariff } = useMemo(() => {
     const range = timeFilterSpan(timeFilter);
     return {
@@ -520,7 +536,8 @@ export function CostCharts() {
     const end = Math.max(start, Math.min(range.end, barCount - 1));
     return Array.from({ length: end - start + 1 }, (_, i) => start + i);
   }, [barCount, range.end, range.start]);
-  const grandTotal = series.reduce(
+  const counted = useMemo(() => series.filter((item) => !inside.has(item.point.id)), [inside, series]);
+  const grandTotal = counted.reduce(
     (sum, item) => sum + item.bars.reduce((s, b) => s + b.dark, 0),
     0,
   );
@@ -533,17 +550,17 @@ export function CostCharts() {
     [series],
   );
 
-  /** Tiền / sản lượng theo nhóm khung giờ / bậc, cộng mọi điểm đo đang chọn. */
+  /** Tiền / sản lượng theo nhóm khung giờ / bậc, cộng mọi điểm đo đang chọn (không cộng trùng điểm con). */
   const tou = useMemo(() => {
     const out: BandTotals = {};
-    for (const item of series) for (const [band, value] of Object.entries(item.cost)) out[band] = (out[band] ?? 0) + value;
+    for (const item of counted) for (const [band, value] of Object.entries(item.cost)) out[band] = (out[band] ?? 0) + value;
     return out;
-  }, [series]);
+  }, [counted]);
   const kwh = useMemo(() => {
     const out: BandTotals = {};
-    for (const item of series) for (const [band, value] of Object.entries(item.amount)) out[band] = (out[band] ?? 0) + value;
+    for (const item of counted) for (const [band, value] of Object.entries(item.amount)) out[band] = (out[band] ?? 0) + value;
     return out;
-  }, [series]);
+  }, [counted]);
   const totalAmount = sumValues(kwh);
 
   const customSlots = savedCostConfig?.slots ?? [];
@@ -857,7 +874,10 @@ export function CostCharts() {
                         return { raw: val, display: `${formatVnd(val)} VNĐ` };
                       });
                       if (series.length > 1) {
-                        const totalVal = values.reduce((sum, item) => sum + Number(item.raw ?? 0), 0);
+                        const totalVal = values.reduce(
+                          (sum, item, i) => (inside.has(series[i].point.id) ? sum : sum + Number(item.raw ?? 0)),
+                          0,
+                        );
                         values.push({ raw: totalVal, display: `${formatVnd(totalVal)} VNĐ` });
                       }
                       return {
@@ -867,7 +887,7 @@ export function CostCharts() {
                     })}
                   />
                 ) : (
-                  <MultiCostBarChart series={series} range={range} hover={hover} onHover={setHover} />
+                  <MultiCostBarChart series={series} inside={inside} range={range} hover={hover} onHover={setHover} />
                 )}
                 {/* Thanh thu phóng đặt dưới biểu đồ / bảng, giống biểu đồ điện năng. */}
                 <ChartTimeline
@@ -884,7 +904,7 @@ export function CostCharts() {
           <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
             <article className={`min-w-0 p-4 sm:p-5 ${CARD}`}>
               <CardTitle tone="caution">Tổng hợp chi phí theo điểm đo</CardTitle>
-              <Donut value={grandTotal} segments={pointTotals} />
+              <Donut value={grandTotal} segments={pointTotals} inside={inside} />
               <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
                 {pointTotals.map((item) => {
                   const pct = grandTotal > 0 ? Math.round((item.total / grandTotal) * 100) : 0;
@@ -981,6 +1001,7 @@ export function CostCharts() {
 
 function MultiCostBarChart({
   series,
+  inside,
   range,
   hover,
   onHover,
@@ -989,6 +1010,8 @@ function MultiCostBarChart({
     point: CostPoint;
     bars: CostBar[];
   }[];
+  /** Điểm con → điểm cha đã gồm nó (xem containingMeters). */
+  inside: Map<string, string>;
   range: { start: number; end: number };
   hover: number | null;
   onHover: (index: number | null) => void;
@@ -997,10 +1020,14 @@ function MultiCostBarChart({
   const all = series[0]?.bars ?? [];
   const visibleLen = Math.max(range.end - range.start + 1, 1);
   const base = all.slice(range.start, range.end + 1);
-  // Cột xếp chồng: mỗi kỳ một cột, mỗi điểm đo một đoạn.
+  // Cột xếp chồng: mỗi kỳ một cột, mỗi điểm đo một đoạn (điểm cha: phần chưa có điểm con đo).
   const costAt = (item: { bars: CostBar[] }, index: number) => Math.max(0, item.bars[index]?.dark ?? 0);
-  const totalAt = (index: number) => series.reduce((sum, item) => sum + costAt(item, index), 0);
-  const maxValue = Math.max(0, ...base.map((_, i) => totalAt(range.start + i)));
+  const totalAt = (index: number) =>
+    series.reduce((sum, item) => (inside.has(item.point.id) ? sum : sum + costAt(item, index)), 0);
+  const columns = base.map((_, i) =>
+    ownShares(new Map(series.map((item) => [item.point.id, costAt(item, range.start + i)])), inside),
+  );
+  const maxValue = Math.max(0, ...columns.map((column) => [...column.values()].reduce((sum, value) => sum + value, 0)));
   // Trục tung ~5 vạch "tròn"; lề trái đủ chỗ cho nhãn tiền lớn (hàng triệu / tỷ đồng).
   const axis = niceAxis(maxValue <= 0 ? 1000 : maxValue * 1.05);
   const yMax = axis.max;
@@ -1057,7 +1084,7 @@ function MultiCostBarChart({
               opacity={hover == null || hover === globalIndex ? 0.85 : 0.35}
             />
             {series.map((item) => {
-              const value = costAt(item, globalIndex);
+              const value = columns[i].get(item.point.id) ?? 0;
               if (value <= 0) return null;
               const y0 = yAt(stacked);
               stacked += value;
@@ -1148,20 +1175,25 @@ function MultiCostBarChart({
 function Donut({
   value,
   segments,
+  inside,
 }: {
   value: number;
   segments: { point: CostPoint; total: number }[];
+  /** Điểm con → điểm cha đã gồm nó: phần của cha trên vòng chỉ còn phần chưa có điểm con đo. */
+  inside: Map<string, string>;
 }) {
   const r = 58;
   const c = 2 * Math.PI * r;
   let offset = 0;
+  const shares = ownShares(new Map(segments.map((item) => [item.point.id, item.total])), inside);
+  const whole = Math.max(value, [...shares.values()].reduce((sum, share) => sum + share, 0));
 
   return (
     <div className="relative mx-auto my-3 h-[168px] w-[168px]">
       <svg viewBox="0 0 160 160" className="h-full w-full">
         <circle cx="80" cy="80" r={r} fill="none" stroke="var(--line)" strokeWidth="22" />
         {segments.map((item) => {
-          const portion = value > 0 ? item.total / value : 0;
+          const portion = whole > 0 ? (shares.get(item.point.id) ?? 0) / whole : 0;
           const dash = portion * c;
           const el = (
             <circle
@@ -1172,7 +1204,7 @@ function Donut({
               fill="none"
               stroke={item.point.color}
               strokeWidth="22"
-              strokeDasharray={`${dash} ${c - dash}`}
+              strokeDasharray={`${dash} ${c}`}
               strokeDashoffset={-offset}
               strokeLinecap="butt"
               transform="rotate(-90 80 80)"

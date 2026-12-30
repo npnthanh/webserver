@@ -58,6 +58,8 @@ export type CustomerAccount = {
   role?: CustomerAccountRole | string;
   projectId: string;
   password?: string;
+  /** Chỉ đọc (trang quản trị): tài khoản còn dùng mật khẩu ban đầu. */
+  defaultPassword?: boolean;
 };
 
 let customerAccountsCache: CustomerAccount[] = [];
@@ -127,10 +129,10 @@ export function hydrateCustomerAccounts(projectId?: string) {
   return request;
 }
 
-export async function upsertCustomerAccount(account: CustomerAccount) {
+export async function upsertCustomerAccount(account: CustomerAccount, options?: { onlyIfMissing?: boolean }) {
   const saved = await dbFetch<CustomerAccount[]>("customer-accounts", {
     method: "POST",
-    body: JSON.stringify(account),
+    body: JSON.stringify(options?.onlyIfMissing ? { ...account, onlyIfMissing: true } : account),
   });
   customerAccountsCache = saved;
   emitDbChange("customer-accounts");
@@ -174,12 +176,19 @@ export function ensureCustomerAccount(project: { id: string; customer: string })
     return existing;
   }
   const created = defaultCustomerAccount(project);
-  void upsertCustomerAccount(created).catch((error) =>
+  void upsertCustomerAccount(created, { onlyIfMissing: true }).catch((error) =>
     console.error("Không thể tạo tài khoản khách hàng mặc định", error),
   );
   return created;
 }
 
-export function customerPassword(account: CustomerAccount) {
-  return account.password || DEFAULT_PASSWORD;
+/**
+ * Tài khoản chính của dự án để gửi cho khách. Luôn đọc lại từ máy chủ vì khách có thể vừa đổi tên đăng nhập hay mật khẩu.
+ * password = null: khách đã đổi mật khẩu (máy chủ chỉ giữ mã băm nên không biết mật khẩu mới).
+ */
+export async function loadCustomerLogin(project: { id: string; customer: string }) {
+  let accounts = await dbFetch<CustomerAccount[]>("customer-accounts", { query: { projectId: project.id } });
+  if (!accounts.length) accounts = await upsertCustomerAccount(defaultCustomerAccount(project), { onlyIfMissing: true });
+  const account = getPrimaryCustomerAccount(project, accounts);
+  return { username: account.username, password: account.defaultPassword ? DEFAULT_PASSWORD : null };
 }

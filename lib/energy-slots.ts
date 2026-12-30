@@ -13,6 +13,30 @@ export function slotStoredAt(day: string, hour: number, minute: number) {
 }
 
 /**
+ * Các khung của MỘT điểm đo nằm trong [from, until) (giờ lưu UTC). Khung đầu tiên nối tiếp từ số đọc ngay trước kỳ;
+ * các khung trước kỳ trả riêng ở `before` (bậc thang cần để đếm sản lượng đã dùng trong tháng).
+ */
+export function clipEnergySlots(slots: GatewayEnergySlot[], from: string, until: string) {
+  const ordered = [...slots].sort((a, b) => a.day.localeCompare(b.day) || a.hour - b.hour || a.minute - b.minute);
+  const at = (slot: GatewayEnergySlot) => slotStoredAt(slot.day, slot.hour, slot.minute);
+  const before = ordered.filter((slot) => at(slot) < from);
+  const inside = ordered.filter((slot) => at(slot) >= from && at(slot) < until);
+  const last = before[before.length - 1];
+  const first = inside[0];
+  if (last && first) {
+    const lastRawWh = last.rawLastWh ?? last.lastWh;
+    const sameMeter = last.meterId === first.meterId && lastRawWh <= (first.rawFirstWh ?? first.firstWh);
+    inside[0] = {
+      ...first,
+      carryKwh: registerToKwh(last.lastWh),
+      carryRawKwh: sameMeter ? registerToKwh(lastRawWh) : undefined,
+      carryAt: at(last),
+    };
+  }
+  return { before, inside };
+}
+
+/**
  * Điện: ΔkWh của từng khung của MỘT điểm đo (xử lý thay đồng hồ, chỉ số tụt, khoảng mất dữ liệu).
  * - `slot`: mỗi khung có dữ liệu.
  * - `energy`: phần điện năng của khung; `unknownBand` = không xác định được khung giờ.

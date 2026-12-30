@@ -5,7 +5,10 @@ export type AlertEvent = {
   id: string;
   projectId: string;
   meterPointId?: string;
+  /** Lúc bắt đầu (một lần vượt ngưỡng là một cảnh báo). */
   occurredAt: string;
+  /** Lần đo vượt ngưỡng gần nhất của cảnh báo kéo dài. */
+  lastAt?: string | null;
   parameter: string;
   value: number;
   unit?: string;
@@ -112,6 +115,21 @@ export function isConnectivityEvent(event: Pick<AlertEvent, "parameter" | "categ
   return CONNECTIVITY_PARAMETERS.has(event.parameter.trim());
 }
 
+/** Kết quả gửi thông báo thật của một cảnh báo, gộp theo kênh: "Zalo: Đã gửi · Email: Gửi thất bại". */
+export function alertDeliveryText(event: Pick<AlertEvent, "deliveries">) {
+  const channels = new Map<string, { sent: number; total: number }>();
+  for (const { channel, delivered } of event.deliveries ?? []) {
+    const item = channels.get(channel) ?? { sent: 0, total: 0 };
+    channels.set(channel, { sent: item.sent + (delivered ? 1 : 0), total: item.total + 1 });
+  }
+  if (!channels.size) return "Chưa gửi";
+  return [...channels]
+    .map(([channel, { sent, total }]) =>
+      sent === total ? `${channel}: Đã gửi` : sent ? `${channel}: Đã gửi ${sent}/${total} người` : `${channel}: Gửi thất bại`,
+    )
+    .join(" · ");
+}
+
 /** Chuỗi hiển thị cột "Giá trị" của nhật ký cảnh báo. */
 export function alertValueText(event: Pick<AlertEvent, "parameter" | "category" | "value" | "unit" | "status">) {
   if (isConnectivityEvent(event)) {
@@ -125,5 +143,7 @@ export function alertValueText(event: Pick<AlertEvent, "parameter" | "category" 
       ? `Gián đoạn ${duration}`
       : `Đã mất ${duration}`;
   }
-  return `${event.value}${event.unit ? ` ${event.unit}` : ""}`;
+  // Bản tin gateway không ghi đơn vị: lấy theo mã thông số.
+  const unit = event.unit || METER_PARAMETERS.find((item) => item.key === event.parameter.trim())?.unit || "";
+  return `${event.value}${unit ? ` ${unit}` : ""}`;
 }
