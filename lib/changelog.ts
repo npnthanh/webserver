@@ -21,6 +21,13 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "3.0.7",
+    date: "2026-12-31",
+    changes: [
+      fix("Bản in và PDF của mẫu báo cáo chuẩn: tên điểm đo, tên đơn vị, tiêu đề có ký tự như \"<\" hoặc \"&\" in ra đúng như đã nhập."),
+    ],
+  },
+  {
     version: "3.0.6",
     date: "2026-12-31",
     changes: [

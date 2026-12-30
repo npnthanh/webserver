@@ -36,6 +36,7 @@ import type { ReportDesign } from "@/lib/report-design";
 import {
   chartBarsHtml,
   chartLayout,
+  escapeHtml,
   printReportHtml,
   renderReportHtml,
   resolveTableColumns,
@@ -1723,7 +1724,8 @@ export function ClientReports({
     });
   };
 
-  // Xuất / In PDF chuẩn A4 có Header, Biểu đồ, Bảng theo trường dữ liệu đã chọn và Footer chữ ký
+  // Xuất / In PDF chuẩn A4 có Header, Biểu đồ, Bảng theo trường dữ liệu đã chọn và Footer chữ ký.
+  // Trang in ghép từ chuỗi HTML: tên, tiêu đề, nội dung… đều phải qua escapeHtml.
   const handleExportPdf = () => {
     if (design) {
       printReportHtml(
@@ -1746,7 +1748,7 @@ export function ClientReports({
       const thHtml = visibleColumns
         .map(
           (col) =>
-            `<th style="border:1px solid #cbd5e1;background:#f1f5f9;padding:7px 9px;font-size:11px;text-align:${col.align === "right" ? "right" : "left"};color:#1e293b">${col.label}</th>`,
+            `<th style="border:1px solid #cbd5e1;background:#f1f5f9;padding:7px 9px;font-size:11px;text-align:${col.align === "right" ? "right" : "left"};color:#1e293b">${escapeHtml(col.label)}</th>`,
         )
         .join("");
       const trHtml = rows
@@ -1755,7 +1757,7 @@ export function ClientReports({
             `<tr>${visibleColumns
               .map(
                 (col) =>
-                  `<td style="border:1px solid #e2e8f0;padding:6px 9px;font-size:11.5px;text-align:${col.align === "right" ? "right" : "left"};color:#334155">${cellText(r, col.key)}</td>`,
+                  `<td style="border:1px solid #e2e8f0;padding:6px 9px;font-size:11.5px;text-align:${col.align === "right" ? "right" : "left"};color:#334155">${escapeHtml(cellText(r, col.key))}</td>`,
               )
               .join("")}</tr>`,
         )
@@ -1770,8 +1772,8 @@ export function ClientReports({
       .map(
         (k) =>
           `<div style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;background:#f8fafc">
-            <div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:600">${k.label}</div>
-            <div style="font-size:15px;font-weight:700;color:#059669;margin-top:4px">${keepNumbers(k.value)}</div>
+            <div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:600">${escapeHtml(k.label)}</div>
+            <div style="font-size:15px;font-weight:700;color:#059669;margin-top:4px">${escapeHtml(keepNumbers(k.value))}</div>
           </div>`,
       )
       .join("");
@@ -1789,7 +1791,7 @@ export function ClientReports({
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>${title} - ${projectName}</title>
+  <title>${escapeHtml(title)} - ${escapeHtml(projectName)}</title>
   <style>
     @page { size: A4 landscape; margin: 14mm; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -1800,21 +1802,21 @@ export function ClientReports({
   <!-- HEADER BÁO CÁO -->
   <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #059669;padding-bottom:12px;margin-bottom:16px">
     <div>
-      <div style="font-size:13px;font-weight:700;color:#059669">${headerFooter.companyName}</div>
-      <div style="font-size:12px;font-weight:600;color:#334155;margin-top:2px">Cơ sở / Dự án: ${projectName}</div>
-      <div style="font-size:11px;color:#64748b;margin-top:2px">Bộ phận: ${headerFooter.department}</div>
+      <div style="font-size:13px;font-weight:700;color:#059669">${escapeHtml(headerFooter.companyName)}</div>
+      <div style="font-size:12px;font-weight:600;color:#334155;margin-top:2px">Cơ sở / Dự án: ${escapeHtml(projectName)}</div>
+      <div style="font-size:11px;color:#64748b;margin-top:2px">Bộ phận: ${escapeHtml(headerFooter.department)}</div>
     </div>
     <div style="text-align:right;font-size:11px;color:#475569">
-      <div><strong>Mã biểu mẫu:</strong> ${headerFooter.formCode}</div>
-      <div style="margin-top:2px"><strong>Mẫu áp dụng:</strong> ${templateLabel}</div>
+      <div><strong>Mã biểu mẫu:</strong> ${escapeHtml(headerFooter.formCode)}</div>
+      <div style="margin-top:2px"><strong>Mẫu áp dụng:</strong> ${escapeHtml(templateLabel)}</div>
       <div style="margin-top:2px"><strong>Ngày trích xuất:</strong> ${exportedAt}</div>
     </div>
   </div>
 
   <!-- TIÊU ĐỀ BÁO CÁO -->
   <div style="text-align:center;margin-bottom:16px">
-    <h1 style="font-size:20px;font-weight:800;margin:0;color:#0f172a;text-transform:uppercase">${title}</h1>
-    <div style="font-size:12px;color:#475569;margin-top:4px">Kỳ dữ liệu: <strong>${dataPeriodLabel}</strong> · Điểm đo: <strong>${selectedMeterNames}</strong></div>
+    <h1 style="font-size:20px;font-weight:800;margin:0;color:#0f172a;text-transform:uppercase">${escapeHtml(title)}</h1>
+    <div style="font-size:12px;color:#475569;margin-top:4px">Kỳ dữ liệu: <strong>${escapeHtml(dataPeriodLabel)}</strong> · Điểm đo: <strong>${escapeHtml(selectedMeterNames)}</strong></div>
   </div>
 
   <!-- KPI TỔNG QUAN -->
@@ -1828,24 +1830,24 @@ export function ClientReports({
   <div style="margin-top:28px;border-top:1px solid #cbd5e1;padding-top:14px;page-break-inside:avoid">
     <div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:12px;color:#1e293b">
       <div>
-        <div style="font-weight:700">${headerFooter.preparedByTitle}</div>
+        <div style="font-weight:700">${escapeHtml(headerFooter.preparedByTitle)}</div>
         <div style="font-size:10.5px;color:#64748b;margin-top:2px">(Ký, ghi rõ họ tên)</div>
         <div style="height:56px"></div>
       </div>
       <div>
-        <div style="font-weight:700">${headerFooter.reviewedByTitle}</div>
+        <div style="font-weight:700">${escapeHtml(headerFooter.reviewedByTitle)}</div>
         <div style="font-size:10.5px;color:#64748b;margin-top:2px">(Ký, ghi rõ họ tên)</div>
         <div style="height:56px"></div>
       </div>
       <div>
-        <div style="font-weight:700">${headerFooter.approvedByTitle}</div>
+        <div style="font-weight:700">${escapeHtml(headerFooter.approvedByTitle)}</div>
         <div style="font-size:10.5px;color:#64748b;margin-top:2px">(Ký, đóng dấu)</div>
         <div style="height:56px"></div>
       </div>
     </div>
     <div style="margin-top:10px;font-size:10.5px;color:#64748b;display:flex;justify-content:space-between;border-top:1px dashed #e2e8f0;padding-top:6px">
-      <span>${headerFooter.footerNote}</span>
-      <span>${headerFooter.formCode} · ${exportedAt}</span>
+      <span>${escapeHtml(headerFooter.footerNote)}</span>
+      <span>${escapeHtml(headerFooter.formCode)} · ${exportedAt}</span>
     </div>
   </div>
 </body>
