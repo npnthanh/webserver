@@ -4,19 +4,26 @@
  * - sản lượng tiêu thụ: từ thông số đánh dấu "Cộng dồn" (chỉ số tích lũy);
  * - các thông số còn lại: trung bình / nhỏ nhất / lớn nhất theo kỳ.
  */
-import { changePercent, missingBaselineText, trendText, type BaselineAmount } from "@/components/client/reportPeriod";
+import {
+  changePercent,
+  missingBaselineText,
+  trendText,
+  trimChartBars,
+  type BaselineAmount,
+} from "@/components/client/reportPeriod";
 import type { ClientMeter } from "@/lib/client-meters";
 import type { CatalogDevice } from "@/lib/devices";
 import type { ExcelCellValue } from "@/lib/excel-export";
 import type { ProjectGatewaySample } from "@/lib/gateway-series";
 import { formatAppNumber } from "@/lib/number-format";
 import { PARAM_FIELD_PREFIX, type DeclaredReportParam, type ReportTypeId } from "@/lib/report-config";
+import type { ReportChartBar } from "@/lib/report-render";
 
 export type ReportCell = { display: string; raw: ExcelCellValue };
 export type ReportRow = Record<string, ReportCell>;
 export type BuiltReport = {
   kpis: { label: string; value: string }[];
-  chartBars: { label: string; value: number; unit: string }[];
+  chartBars: ReportChartBar[];
   summaryRows: ReportRow[];
   detailRows: ReportRow[];
 };
@@ -177,6 +184,8 @@ export function buildUtilityReport(input: {
   /** Điểm đo được cộng vào tổng (không cộng trùng điểm cha và điểm con). */
   countedIds: Set<string>;
   periodLabel: string;
+  /** Các thanh của biểu đồ theo kỳ; `indexes` là vị trí trong `byPeriod` của từng điểm đo. */
+  chartPeriods: { label: string; indexes: number[] }[];
   alertCountFor: (meter: ClientMeter) => number;
   totalAlerts: number;
   /** Báo cáo so sánh: tên cách đối chiếu và số của kỳ đối chiếu (null = so với trung bình các điểm đo). */
@@ -266,33 +275,24 @@ export function buildUtilityReport(input: {
           value: count ? withUnit(num(sum / count), param.unit) : "Chưa có dữ liệu",
         };
       });
-    const first = calcs[0];
-    /** Tổng của các điểm đo được cộng, theo từng kỳ con (khớp với tổng tiêu hao ở trên). */
+    // Biểu đồ theo kỳ: tổng của các điểm đo được cộng (khớp với tổng tiêu hao ở trên); không có chỉ số cộng dồn thì
+    // trung bình thông số đầu tiên của mọi điểm đo (như ô số liệu).
     const counted = calcs.filter((calc) => input.countedIds.has(calc.meter.id));
-    const periodBars = (first?.byPeriod ?? [])
-      .map((period, index) => ({ period, own: counted.map((calc) => calc.byPeriod[index]) }))
-      .filter(({ period, own }) => (anyIndex ? own.some((item) => item.samples > 0) : period.samples > 0))
-      .slice(0, 31)
-      .map(({ period, own }) =>
-        anyIndex
-          ? {
-              label: period.label,
-              value: Number(own.reduce((sum, item) => sum + item.index.delta, 0).toFixed(3)),
-              unit,
-            }
-          : firstStatParam && period.stats[firstStatParam.key]
-            ? {
-                label: period.label,
-                value: Number(
-                  (period.stats[firstStatParam.key].sum / period.stats[firstStatParam.key].count).toFixed(3),
-                ),
-                unit: firstStatParam.unit,
-              }
-            : { label: period.label, value: 0, unit },
-      );
+    const periodBars = input.chartPeriods.map(({ label, indexes }): ReportChartBar => {
+      const own = (anyIndex ? counted : calcs).flatMap((calc) => indexes.map((index) => calc.byPeriod[index]));
+      if (anyIndex) {
+        const total = own.reduce((sum, period) => sum + period.index.delta, 0);
+        const hasData = own.some((period) => period.index.first !== null);
+        return { label, value: hasData ? Number(total.toFixed(3)) : null, unit };
+      }
+      const stats = firstStatParam ? own.flatMap((period) => period.stats[firstStatParam.key] ?? []) : [];
+      const count = stats.reduce((sum, stat) => sum + stat.count, 0);
+      const total = stats.reduce((sum, stat) => sum + stat.sum, 0);
+      return { label, value: count ? Number((total / count).toFixed(3)) : null, unit: firstStatParam?.unit ?? unit };
+    });
     return {
       kpis: [{ label: `Tổng ${utility.toLowerCase()} tiêu hao`, value: totalText }, ...statKpis],
-      chartBars: periodBars,
+      chartBars: trimChartBars(periodBars),
       summaryRows,
       detailRows,
     };

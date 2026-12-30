@@ -21,6 +21,18 @@ const fix = (text: string) => ({ kind: "fix" as const, text });
 
 export const RELEASES: Release[] = [
   {
+    version: "3.0.6",
+    date: "2026-12-31",
+    changes: [
+      fix("Báo cáo tiêu hao: biểu đồ vẽ đủ các ngày trong tháng, xem theo ngày thì đủ 48 nửa giờ; trước đây chỉ vẽ 12 thanh đầu. Nhiều thanh thì xếp thành hai hoặc ba cột, ngày mất số liệu ở giữa kỳ ghi \"—\"."),
+      fix("Biểu đồ theo điểm đo trong các báo cáo khác: vẽ đủ mọi điểm đo, không còn dừng ở 12 điểm đầu."),
+      fix("Bảng trong khung xem trước báo cáo: con số và đơn vị luôn nằm trên một dòng, tên điểm đo không còn bị bẻ thành nhiều dòng ngắn. Màn hình hẹp thì kéo ngang để xem hết các cột."),
+      fix("Bản in và PDF của báo cáo: các thanh của biểu đồ in ra đủ màu mà không cần bật \"Đồ họa nền\"; con số trong bảng không bị gãy dòng; tiêu đề bảng luôn đi cùng bảng."),
+      fix("Trang chủ trên máy tính bảng và trang Chi phí trên điện thoại: con số dài không còn bị gãy thành hai dòng."),
+      improve("Thiết kế mẫu báo cáo: ô \"Số thanh tối đa\" đổi thành \"Số thanh mỗi cột\", biểu đồ luôn vẽ đủ."),
+    ],
+  },
+  {
     version: "3.0.5",
     date: "2026-12-30",
     changes: [

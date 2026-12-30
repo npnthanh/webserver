@@ -312,7 +312,7 @@ export function BlockSettings({
           <Setting label="Tiêu đề">
             <input value={block.title} maxLength={200} onChange={(event) => onChange({ ...block, title: event.target.value })} className={`${inputClass} w-56`} />
           </Setting>
-          <Setting label="Số thanh tối đa">
+          <Setting label="Số thanh mỗi cột">
             <NumberInput value={block.max} min={1} max={60} onChange={(max) => onChange({ ...block, max: Math.round(max) })} />
           </Setting>
           <Setting label="Màu">

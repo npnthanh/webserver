@@ -1,4 +1,4 @@
-import { formatAppNumber } from "@/lib/number-format";
+import { formatAppNumber, keepNumbers } from "@/lib/number-format";
 import {
   paperSize,
   type BlockBorder,
@@ -15,12 +15,14 @@ import {
  */
 
 type Cell = { display: string };
+/** Một thanh của biểu đồ; `value` null = kỳ con chưa có số liệu (ghi "—", không phải 0). */
+export type ReportChartBar = { label: string; value: number | null; unit: string };
 export type ReportRenderField = { key: string; label: string; align?: "left" | "right" };
 export type ReportRenderData = {
   title: string;
   tokens: Record<string, string>;
   kpis: { label: string; value: string }[];
-  chartBars: { label: string; value: number; unit: string }[];
+  chartBars: ReportChartBar[];
   summaryRows: Record<string, Cell>[];
   detailRows: Record<string, Cell>[];
   /** Trường đang tích ở trang Báo cáo (bảng không tự chọn cột). */
@@ -35,11 +37,6 @@ const ACCENT = "#059669";
 
 export function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
-}
-
-/** Giữ liền số có dấu cách hàng nghìn ("2 413,79") để không bị gãy dòng trong ô hẹp. */
-function keepNumbers(value: string) {
-  return value.replace(/(\d) (?=\d)/g, "$1\u00a0");
 }
 
 function runHtml(run: RichRun, tokens: Record<string, string>) {
@@ -95,6 +92,42 @@ export function resolveTableColumns(
   return picked.length ? picked : byTick();
 }
 
+/**
+ * Bố trí biểu đồ thanh, dùng chung cho khung xem trước, bản in và mẫu tự thiết kế. Thanh nào cũng được vẽ: nhiều hơn
+ * `perColumn` thanh thì xếp thành các cột cạnh nhau (tối đa 3), chỗ hẹp thì trình duyệt tự giảm số cột.
+ */
+export function chartLayout(bars: ReportChartBar[], perColumn = 12) {
+  const max = Math.max(0, ...bars.map((bar) => bar.value ?? 0)) || 1;
+  const rows = bars.map(({ label, value, unit }) => ({
+    label,
+    pct: value !== null && value > 0 ? Math.max(1, Math.round((value / max) * 100)) : 0,
+    text: value === null ? "—" : `${formatAppNumber(value, { maxDecimals: 4 })} ${unit}`,
+  }));
+  // Tính theo `ch` (bề ngang một chữ số); chữ hoa rộng hơn chữ số nên nhãn có chữ cộng thêm 20%.
+  const wide = (text: string) => Math.ceil(text.length * (/\p{L}/u.test(text) ? 1.2 : 1));
+  const label = Math.min(28, Math.max(0, ...rows.map((row) => wide(row.label))));
+  const value = Math.max(0, ...rows.map((row) => row.text.length));
+  const count = Math.min(3, Math.max(1, Math.ceil(bars.length / perColumn)));
+  return {
+    rows,
+    labelWidth: `min(${label}ch, 35%)`,
+    valueWidth: `${value}ch`,
+    columns: `${count} calc(${label + value}ch + 114px)`,
+  };
+}
+
+/** Các thanh của biểu đồ trong bản in. */
+export function chartBarsHtml(bars: ReportChartBar[], perColumn?: number, color = ACCENT) {
+  const { rows, labelWidth, valueWidth, columns } = chartLayout(bars, perColumn);
+  const items = rows
+    .map(
+      (row) =>
+        `<div style="display:flex;align-items:center;gap:10px;padding:2px 0;break-inside:avoid"><div style="flex:none;width:${labelWidth};overflow-wrap:anywhere">${escapeHtml(row.label)}</div><div style="flex:1;height:1.15em;background:#f1f5f9;border-radius:3px;overflow:hidden"><div style="width:${row.pct}%;height:100%;background:${color};border-radius:3px"></div></div><div style="flex:none;width:${valueWidth};text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums">${escapeHtml(row.text)}</div></div>`,
+    )
+    .join("");
+  return `<div style="columns:${columns};column-gap:28px">${items}</div>`;
+}
+
 function blockHtml(block: DesignBlock, data: ReportRenderData): string {
   switch (block.type) {
     case "text":
@@ -121,15 +154,7 @@ function blockHtml(block: DesignBlock, data: ReportRenderData): string {
     }
     case "chart": {
       if (data.hide?.chart || !data.chartBars.length) return "";
-      const bars = data.chartBars.slice(0, block.max);
-      const max = Math.max(...bars.map((bar) => bar.value), 0) || 1;
-      const rows = bars
-        .map((bar) => {
-          const pct = bar.value > 0 ? Math.max(1, Math.round((bar.value / max) * 100)) : 0;
-          return `<tr><td class="bl">${escapeHtml(bar.label)}</td><td><div class="bt"><div style="width:${pct}%;background:${block.color ?? ACCENT}"></div></div></td><td class="bv">${escapeHtml(formatAppNumber(bar.value, { maxDecimals: 4 }))} ${escapeHtml(bar.unit)}</td></tr>`;
-        })
-        .join("");
-      return `<div class="chart">${block.title ? `<div class="h">${escapeHtml(block.title)}</div>` : ""}<table class="bars">${rows}</table></div>`;
+      return `<div class="chart">${block.title ? `<div class="h">${escapeHtml(block.title)}</div>` : ""}<div class="bars">${chartBarsHtml(data.chartBars, block.max, block.color)}</div></div>`;
     }
     case "table": {
       if (data.hide?.[block.source]) return "";
@@ -200,8 +225,7 @@ table{border-collapse:collapse;width:100%}
 .kpis{display:flex;flex-wrap:wrap;gap:8px;break-inside:avoid}.kpi{box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:7px 10px;background:#f8fafc}
 .kl{font-size:.8em;color:#64748b;text-transform:uppercase;font-weight:600}.kv{font-size:1.25em;font-weight:700;margin-top:2px}
 .h{font-weight:700;text-transform:uppercase;margin-bottom:6px;font-size:.95em;break-after:avoid}
-.chart{border:1px solid #e2e8f0;border-radius:6px;padding:10px;break-inside:avoid}.bars td{padding:2px 4px;font-size:.85em}
-.bl{width:24%}.bv{width:20%;text-align:right;white-space:nowrap;font-weight:600}.bt{background:#f1f5f9;height:11px;border-radius:3px;overflow:hidden}.bt div{height:100%}
+.chart{border:1px solid #e2e8f0;border-radius:6px;padding:10px;break-inside:avoid}.bars{font-size:.85em}
 .data th,.data td{border:1px solid #cbd5e1;padding:4px 7px;overflow-wrap:break-word}.data tr{break-inside:avoid}
 .empty{color:#64748b;border:1px dashed #cbd5e1;padding:10px;text-align:center}
 .sign{break-inside:avoid;text-align:center}.sn{font-size:.85em;color:#64748b}

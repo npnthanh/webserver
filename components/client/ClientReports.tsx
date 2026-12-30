@@ -33,9 +33,16 @@ import { canEditCustomerConfig } from "@/lib/customer-accounts";
 import { exportToExcel, type ExcelCellValue } from "@/lib/excel-export";
 import { hasPermission } from "@/lib/permissions";
 import type { ReportDesign } from "@/lib/report-design";
-import { printReportHtml, renderReportHtml, resolveTableColumns, type ReportRenderData } from "@/lib/report-render";
+import {
+  chartBarsHtml,
+  chartLayout,
+  printReportHtml,
+  renderReportHtml,
+  resolveTableColumns,
+  type ReportRenderData,
+} from "@/lib/report-render";
 import { exportTimeTokens, headerFooterTokens } from "@/lib/report-sample";
-import { formatAppNumber } from "@/lib/number-format";
+import { formatAppNumber, keepNumbers } from "@/lib/number-format";
 import {
   DEFAULT_HEADER_FOOTER,
   BAND_FIELD_PREFIX,
@@ -97,6 +104,7 @@ import {
   alertInPeriod,
   baselinePeriod,
   changePercent,
+  chartPeriods,
   electricBaseline,
   indexBaseline,
   missingBaselineText,
@@ -104,6 +112,7 @@ import {
   periodText,
   storedAt,
   trendText,
+  trimChartBars,
   type BaselineAmount,
   type ComparisonBaseline,
 } from "@/components/client/reportPeriod";
@@ -1101,6 +1110,7 @@ export function ClientReports({
         calcs: utilityCalcs,
         countedIds,
         periodLabel,
+        chartPeriods: chartPeriods(timeFilter),
         alertCountFor: (meter) =>
           periodAlerts.filter((a) => a.meterPointId === meter.id || a.pointCode === meter.code).length,
         totalAlerts: periodAlerts.length,
@@ -1245,13 +1255,14 @@ export function ClientReports({
         );
 
       // Biểu đồ: tổng của các điểm đo được cộng theo từng kỳ con, khớp với tổng điện năng ở trên.
-      const everyPeriod = (counted[0]?.allPeriods ?? []).map((period, index) => ({
-        label: period.label,
-        kwh: counted.reduce((sum, m) => sum + m.allPeriods[index].deltaKwh, 0),
-        hasData: counted.some((m) => m.allPeriods[index].lastKwh !== null),
-      }));
-      const withData = everyPeriod.filter((period) => period.hasData);
-      const periodTotals = withData.length ? withData : everyPeriod.slice(0, 10);
+      const chartBars = trimChartBars(
+        chartPeriods(timeFilter).map(({ label, indexes }) => {
+          const own = counted.flatMap((m) => indexes.map((index) => m.allPeriods[index]));
+          const kwh = own.reduce((sum, period) => sum + period.deltaKwh, 0);
+          const hasData = own.some((period) => period.lastKwh !== null);
+          return { label, value: hasData ? Number(kwh.toFixed(3)) : null, unit: "kWh" };
+        }),
+      );
 
       return {
         kpis: [
@@ -1282,7 +1293,7 @@ export function ClientReports({
           },
               ]),
         ],
-        chartBars: periodTotals.map((b) => ({ label: b.label, value: Number(b.kwh.toFixed(3)), unit: "kWh" })),
+        chartBars,
         summaryRows,
         detailRows,
       };
@@ -1744,13 +1755,13 @@ export function ClientReports({
             `<tr>${visibleColumns
               .map(
                 (col) =>
-                  `<td style="border:1px solid #e2e8f0;padding:6px 9px;font-size:11.5px;text-align:${col.align === "right" ? "right" : "left"};color:#334155">${r[col.key]?.display ?? "—"}</td>`,
+                  `<td style="border:1px solid #e2e8f0;padding:6px 9px;font-size:11.5px;text-align:${col.align === "right" ? "right" : "left"};color:#334155">${cellText(r, col.key)}</td>`,
               )
               .join("")}</tr>`,
         )
         .join("");
       return `<div style="margin-top:18px">
-        <h3 style="font-size:13px;margin:0 0 8px;color:#0f172a;text-transform:uppercase">${sectionTitle}</h3>
+        <h3 style="font-size:13px;margin:0 0 8px;color:#0f172a;text-transform:uppercase;break-after:avoid">${sectionTitle}</h3>
         <table style="width:100%;border-collapse:collapse">${`<thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody>`}</table>
       </div>`;
     };
@@ -1760,32 +1771,20 @@ export function ClientReports({
         (k) =>
           `<div style="flex:1;min-width:140px;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;background:#f8fafc">
             <div style="font-size:10px;color:#64748b;text-transform:uppercase;font-weight:600">${k.label}</div>
-            <div style="font-size:15px;font-weight:700;color:#059669;margin-top:4px">${k.value}</div>
+            <div style="font-size:15px;font-weight:700;color:#059669;margin-top:4px">${keepNumbers(k.value)}</div>
           </div>`,
       )
       .join("");
 
-    const maxBar = Math.max(...builtReportData.chartBars.map((b) => b.value), 1);
     const chartHtml =
       chart === "Có" && builtReportData.chartBars.length > 0
-        ? `<div style="margin-top:18px;border:1px solid #e2e8f0;border-radius:8px;padding:14px">
-            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:10px;text-transform:uppercase">Biểu đồ trực quan theo kỳ báo cáo</div>
-            ${builtReportData.chartBars
-              .slice(0, 12)
-              .map((b) => {
-                const pct = Math.max(2, Math.round((b.value / maxBar) * 100));
-                return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:11px">
-                  <div style="width:130px;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.label}</div>
-                  <div style="flex:1;background:#f1f5f9;height:14px;border-radius:4px;overflow:hidden">
-                    <div style="width:${pct}%;background:#059669;height:100%"></div>
-                  </div>
-                  <div style="width:110px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#0f172a">${formatAppNumber(b.value, { maxDecimals: 4 })} ${b.unit}</div>
-                </div>`;
-              })
-              .join("")}
+        ? `<div style="margin-top:18px;border:1px solid #e2e8f0;border-radius:8px;padding:14px;font-size:11px">
+            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:10px;text-transform:uppercase;break-after:avoid">Biểu đồ trực quan theo kỳ báo cáo</div>
+            ${chartBarsHtml(builtReportData.chartBars)}
           </div>`
         : "";
 
+    // print-color-adjust: không có thì trình duyệt bỏ màu nền khi in, biểu đồ mất hết các thanh.
     const html = `<!doctype html>
 <html>
 <head>
@@ -1793,6 +1792,7 @@ export function ClientReports({
   <title>${title} - ${projectName}</title>
   <style>
     @page { size: A4 landscape; margin: 14mm; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { font-family: Inter, "Segoe UI", Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; }
   </style>
 </head>
@@ -1868,7 +1868,7 @@ export function ClientReports({
     }
   };
 
-  const maxPreviewBar = Math.max(...builtReportData.chartBars.map((b) => b.value), 1);
+  const previewChart = chartLayout(builtReportData.chartBars);
 
   // Dự án mới: quản trị viên chưa chọn mẫu báo cáo → chưa có loại báo cáo / trường dữ liệu nào.
   if (reportConfigured === false) {
@@ -2395,37 +2395,38 @@ export function ClientReports({
                   <p className="text-xs font-medium text-ink-2">
                     {kpi.label}
                   </p>
-                  <p className="mt-1 text-sm font-semibold text-ink tabular-nums sm:text-base">{kpi.value}</p>
+                  <p className="mt-1 text-sm font-semibold text-ink tabular-nums sm:text-base">{keepNumbers(kpi.value)}</p>
                 </div>
               ))}
             </div>
 
             {/* BIỂU ĐỒ TRONG BẢN XEM TRƯỚC */}
-            {chart === "Có" && builtReportData.chartBars.length > 0 ? (
+            {chart === "Có" && previewChart.rows.length > 0 ? (
               <div className="mt-5 rounded-xl border border-line bg-ok-soft/25 p-3 sm:p-4">
                 <p className="mb-3 text-[17px] leading-6 font-semibold text-ink">
                   Biểu đồ trực quan theo kỳ báo cáo
                 </p>
-                <div className="space-y-2">
-                  {builtReportData.chartBars.slice(0, 12).map((bar, idx) => {
-                    const pct = Math.max(2, Math.round((bar.value / maxPreviewBar) * 100));
-                    return (
-                      <div key={`${bar.label}-${idx}`} className="flex items-center gap-2 sm:gap-3 text-xs">
-                        <span className="w-24 sm:w-36 shrink-0 truncate font-medium text-ink-2">
-                          {bar.label}
-                        </span>
-                        <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-meter-track">
-                          <div
-                            className="h-full rounded-md bg-brand transition-all"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <span className="w-20 sm:w-28 shrink-0 text-right tabular-nums text-xs sm:text-xs font-semibold text-ink">
-                          {formatAppNumber(bar.value, { maxDecimals: 4 })} {bar.unit}
-                        </span>
+                <div className="text-xs" style={{ columns: previewChart.columns, columnGap: 28 }}>
+                  {previewChart.rows.map((row, idx) => (
+                    <div
+                      key={`${row.label}-${idx}`}
+                      className="flex items-center gap-2 py-1 sm:gap-3"
+                      style={{ breakInside: "avoid" }}
+                    >
+                      <span className="shrink-0 truncate font-medium text-ink-2" style={{ width: previewChart.labelWidth }}>
+                        {row.label}
+                      </span>
+                      <div className="h-3.5 flex-1 overflow-hidden rounded-md bg-meter-track">
+                        <div className="h-full rounded-md bg-brand transition-all" style={{ width: `${row.pct}%` }} />
                       </div>
-                    );
-                  })}
+                      <span
+                        className="shrink-0 whitespace-nowrap text-right font-semibold tabular-nums text-ink"
+                        style={{ width: previewChart.valueWidth }}
+                      >
+                        {row.text}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : null}
@@ -2503,6 +2504,25 @@ export function ClientReports({
   );
 }
 
+/** Cột thời điểm cảnh báo: được xuống dòng giữa ngày và giờ, nhường chỗ cho nội dung cảnh báo. */
+const ALERT_TIME = "timestamp";
+
+/** Chữ trong một ô của mẫu chuẩn (khung xem trước và bản in): con số không bị gãy dòng. */
+function cellText(row: Record<string, { display: string }>, key: string) {
+  const text = row[key]?.display ?? "—";
+  return key === ALERT_TIME ? text : keepNumbers(text);
+}
+
+/**
+ * Bề ngang tối thiểu của một cột (px): tiêu đề gọn trong khoảng ba dòng; cột chữ đủ một dòng cho tên ngắn, tên dài và
+ * cả câu thì xuống vài dòng. Ô số không xuống dòng nên tự giữ đủ chỗ.
+ */
+function columnMinWidth({ label, align, key }: ReportFieldDef, rows: Record<string, { display: string }>[]) {
+  const longest = align === "right" ? 0 : rows.reduce((max, row) => Math.max(max, row[key]?.display.length ?? 0), 0);
+  const text = Math.min(longest, key === ALERT_TIME ? "31/12/2026".length : longest > 60 ? 36 : 22);
+  return Math.max((label.length / 3) * 7, text * 6.5 + 13) + 20;
+}
+
 function PreviewDataTable({
   columns,
   rows,
@@ -2519,15 +2539,17 @@ function PreviewDataTable({
   }
   return (
     <div className="max-h-[380px] overflow-auto rounded-xl border border-line">
-      <table className="w-full min-w-[640px] text-left text-[13px]">
+      {/* Khung hẹp thì bảng trượt ngang, số với đơn vị luôn nằm trên một dòng. */}
+      <table className="w-full text-left text-[13px]">
         <thead className="sticky top-0 bg-table-head text-xs font-semibold text-table-head-ink">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`border-b border-line px-3 py-2.5 ${
+                className={`border-b border-line px-2.5 py-2.5 ${
                   col.align === "right" ? "text-right" : "text-left"
                 }`}
+                style={{ minWidth: columnMinWidth(col, rows) }}
               >
                 {col.label}
               </th>
@@ -2540,11 +2562,11 @@ function PreviewDataTable({
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`px-3 py-2 text-ink-2 ${
-                    col.align === "right" ? "text-right tabular-nums" : ""
+                  className={`px-2.5 py-2 text-ink-2 ${
+                    col.align === "right" ? "text-right whitespace-nowrap tabular-nums" : ""
                   }`}
                 >
-                  {row[col.key]?.display ?? "—"}
+                  {cellText(row, col.key)}
                 </td>
               ))}
             </tr>

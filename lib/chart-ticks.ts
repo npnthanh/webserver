@@ -32,11 +32,15 @@ export function axisLabelPad(labels: string[], min = 40) {
   return Math.max(min, Math.ceil(longest * 6.6) + 14);
 }
 
+/** Bề ngang ước tính của một con số in đậm, tính theo cỡ chữ (em), tối thiểu 1. */
+export function textEm(text: string) {
+  return Math.max(1, [...text].reduce((sum, ch) => sum + (/\d/.test(ch) ? 0.62 : /[\s.,]/.test(ch) ? 0.3 : 0.68), 0));
+}
+
 /**
  * Cỡ chữ (px) để số nằm gọn trong lỗ biểu đồ tròn rộng `width` px: số càng dài (hàng trăm triệu, tỷ) chữ càng nhỏ,
  * không tràn ra ngoài vòng tròn. Tối đa `maxSize`, tối thiểu 11px.
  */
 export function fitTextSize(text: string, maxSize: number, width: number) {
-  const em = [...text].reduce((sum, ch) => sum + (/\d/.test(ch) ? 0.62 : /[\s.,]/.test(ch) ? 0.3 : 0.68), 0);
-  return Math.max(11, Math.min(maxSize, Math.floor(width / Math.max(em, 1))));
+  return Math.max(11, Math.min(maxSize, Math.floor(width / textEm(text))));
 }

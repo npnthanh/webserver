@@ -68,6 +68,11 @@ export function formatAppNumber(
   return frac.length > 0 ? `${sign}${intFormatted},${frac}` : `${sign}${intFormatted}`;
 }
 
+/** Giữ liền các dấu cách hàng nghìn trong một đoạn chữ ("2 413,79 kWh") để con số không bị gãy thành hai dòng ở chỗ hẹp. */
+export function keepNumbers(text: string): string {
+  return text.replace(/(\d) (?=\d)/g, "$1\u00a0");
+}
+
 /**
  * Phân tích chuỗi số từ người dùng nhập hoặc từ file Excel/CSV về kiểu number chuẩn.
  * Hỗ trợ:

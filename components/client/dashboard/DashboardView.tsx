@@ -2,14 +2,14 @@
 
 import { KPI_BAR, KPI_HUE, KPI_NUMBER } from "@/components/ui/surfaces";
 import Link from "next/link";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useChartSize } from "@/components/client/useChartSize";
 import type { DashboardBase } from "@/components/client/dashboard/useDashboardData";
 import { MeterTypeIcon } from "@/components/ui/MeterTypeIcon";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CHART_GOLD, CHART_ORANGE } from "@/lib/chart-colors";
 import { alertValueText } from "@/lib/alert-events";
-import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
+import { axisLabelPad, fitTextSize, niceAxis, textEm } from "@/lib/chart-ticks";
 import { ALL_UTILITIES, donutDisplayTitle, type DashboardConfig, type DashCard, type DashList } from "@/lib/dashboard-config";
 import {
   evalCard,
@@ -82,7 +82,13 @@ export function DashboardView({
     ) : null;
   // Từ 5 thẻ trở lên: hai thẻ đầu to như bản vẽ, các thẻ sau nhỏ hơn ở hàng dưới. Ít hơn thì một hàng đều nhau.
   const bigCount = config.cards.length >= 5 ? 2 : 0;
-  const kpi = (card: DashCard, big: boolean) => {
+  // Số dài nhất trong hàng quyết định cỡ chữ của cả hàng: thẻ hẹp thì chữ nhỏ lại đều nhau, con số không gãy dòng.
+  const values = context ? config.cards.map((card) => evalCard(context, card)) : [];
+  const widest = (items: typeof values) => Math.max(1, ...items.map((item) => textEm(item.text)));
+  const bigEm = widest(values.slice(0, bigCount));
+  const smallEm = widest(values.slice(bigCount));
+  const kpi = (card: DashCard, index: number) => {
+    const big = index < bigCount;
     const { tone, icon } = cardStyle(card);
     const chip = (className: string) => (
       <span aria-hidden className={`h-12 w-12 shrink-0 items-center justify-center rounded-xl kpi-chip ${className}`}>
@@ -98,12 +104,12 @@ export function DashboardView({
           big ? "items-start p-5 sm:gap-3.5 sm:p-6" : "items-start justify-between p-3.5 max-sm:last:odd:col-span-2 sm:px-5 sm:py-[18px]"
         }`}
       >
-        <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-3.5">
           <span aria-hidden className={`mt-1 ${big ? "h-12" : "h-11"} ${KPI_BAR}`} />
           {big ? chip("flex") : null}
-          <div className="min-w-0">
+          <div className="@container min-w-0 flex-1">
             <p className={`font-semibold text-ink ${big ? "text-[15px]" : "text-[13px] leading-[18px] sm:text-sm"}`}>{card.title || "Chưa đặt tên"}</p>
-            {context ? <CardValue {...evalCard(context, card)} big={big} /> : <Skeleton className="mt-1.5 h-8 w-28" />}
+            {values[index] ? <CardValue {...values[index]} big={big} em={big ? bigEm : smallEm} /> : <Skeleton className="mt-1.5 h-8 w-28" />}
           </div>
         </div>
         {big ? null : chip("hidden md:flex")}
@@ -117,11 +123,11 @@ export function DashboardView({
       {config.cards.length || edit ? (
         <div role="group" aria-label="Chỉ số chính" className="flex flex-col gap-4">
           {bigCount ? (
-            <div className="grid gap-4 sm:grid-cols-2">{config.cards.slice(0, bigCount).map((card) => kpi(card, true))}</div>
+            <div className="grid gap-4 sm:grid-cols-2">{config.cards.slice(0, bigCount).map(kpi)}</div>
           ) : null}
           {config.cards.length > bigCount || edit ? (
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(190px,1fr))] sm:gap-4">
-              {config.cards.slice(bigCount).map((card) => kpi(card, false))}
+              {config.cards.slice(bigCount).map((card, index) => kpi(card, bigCount + index))}
               {edit?.footer}
             </div>
           ) : null}
@@ -219,14 +225,18 @@ function ChipView({ chip }: { chip: Chip }) {
   );
 }
 
-function CardValue({ text, unit, chips, big }: { text: string; unit: string; chips: Chip[]; big: boolean }) {
+/** `em`: bề ngang số dài nhất trong hàng thẻ; `100cqi` là bề ngang phần chữ của thẻ. */
+function CardValue({ text, unit, chips, big, em }: { text: string; unit: string; chips: Chip[]; big: boolean; em: number }) {
   return (
     <>
       <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
         <span
-          className={`break-words ${KPI_NUMBER} ${
-            big ? "text-[38px] leading-11 sm:text-[44px] sm:leading-[50px]" : "text-[26px] leading-8 sm:text-[30px] sm:leading-9"
+          className={`whitespace-nowrap ${KPI_NUMBER} ${
+            big
+              ? "text-[min(38px,calc(100cqi/var(--em)))] leading-11 sm:text-[min(44px,calc(100cqi/var(--em)))] sm:leading-[50px]"
+              : "text-[min(26px,calc(100cqi/var(--em)))] leading-8 sm:text-[min(30px,calc(100cqi/var(--em)))] sm:leading-9"
           }`}
+          style={{ "--em": em } as CSSProperties}
         >
           {text}
         </span>

@@ -2,11 +2,17 @@
  * Kỳ báo cáo và kỳ đối chiếu của trang Báo cáo. Mọi khoảng là [fromMs, untilMs) theo mili giây UTC,
  * ngày tháng tính theo giờ Việt Nam.
  */
-import { timeFilterBounds, type TimeFilterValue } from "@/components/client/TimeFilterBar";
+import {
+  getTimeFilterPeriods,
+  timeFilterBounds,
+  timeFilterSpan,
+  type TimeFilterValue,
+} from "@/components/client/TimeFilterBar";
 import type { AlertEvent } from "@/lib/alert-events";
 import { clipEnergySlots, slotStoredAt, walkEnergySlots, walkIndexSamples } from "@/lib/energy-slots";
 import type { GatewayEnergySlot, ProjectGatewaySample } from "@/lib/gateway-series";
 import type { SavedElectricityCostConfig, VietnamClockParts } from "@/lib/industrial-electricity";
+import type { ReportChartBar } from "@/lib/report-render";
 import { createElectricPricer } from "@/lib/tariff-engine";
 import { vietnamFromDate, vietnamFromStored, type VietnamParts } from "@/lib/vietnam-time";
 
@@ -98,6 +104,43 @@ export function periodText({ fromMs, untilMs }: ReportPeriod) {
     if (from.year === last.year && from.month === 1 && last.month === 12) return `Năm ${from.year}`;
   }
   return from.date === last.date ? day(from) : `${day(from)} → ${day(last)}`;
+}
+
+/**
+ * Các thanh của biểu đồ theo kỳ: mỗi nửa giờ, ngày hoặc tháng trong kỳ một thanh. Khoảng tùy chọn dài thì gộp cho dễ
+ * đọc: quá 24 giờ thì theo giờ, quá hai tháng thì theo tháng. `indexes`: các kỳ con (getTimeFilterPeriods) của thanh.
+ */
+export function chartPeriods(filter: TimeFilterValue): { label: string; indexes: number[] }[] {
+  const periods = getTimeFilterPeriods(filter);
+  const { hourly } = timeFilterSpan(filter);
+  if (filter.mode !== "custom_date" || periods.length <= (hourly ? 48 : 62)) {
+    return periods.map(({ label }, index) => ({ label, indexes: [index] }));
+  }
+  const { fromMs } = timeFilterBounds(filter);
+  const at = (index: number) => partsOf(fromMs + index * (hourly ? SLOT : DAY));
+  const groups = new Map<string, number[]>();
+  periods.forEach((_, index) => {
+    const { date, hour, monthKey } = at(index);
+    const key = hourly ? `${date} ${hour}` : monthKey;
+    groups.set(key, [...(groups.get(key) ?? []), index]);
+  });
+  return [...groups.values()].map((indexes) => {
+    if (hourly) return { label: periods[indexes[0]].label, indexes };
+    const { year, month, day } = at(indexes[0]);
+    if (indexes.length === daysInMonth(year, month)) return { label: `${pad(month)}/${year}`, indexes };
+    // Tháng chỉ có một phần trong khoảng: ghi rõ từ ngày nào tới ngày nào ("15–30/09").
+    const days = indexes.length > 1 ? `${pad(day)}–${pad(at(indexes[indexes.length - 1]).day)}` : pad(day);
+    return { label: `${days}/${pad(month)}`, indexes };
+  });
+}
+
+/**
+ * Bỏ các kỳ con chưa có số liệu ở hai đầu (chưa lắp đồng hồ, ngày chưa tới); kỳ con trống ở giữa vẫn giữ để thấy
+ * chỗ thiếu. Cả kỳ không có số liệu thì danh sách rỗng.
+ */
+export function trimChartBars(bars: ReportChartBar[]) {
+  const filled = bars.map((bar) => bar.value !== null);
+  return bars.slice(Math.max(0, filled.indexOf(true)), filled.lastIndexOf(true) + 1);
 }
 
 /** Cảnh báo thuộc kỳ: bắt đầu trong kỳ, hoặc bắt đầu trước đó và còn vượt ngưỡng sang kỳ này (như trang Cảnh báo). */

@@ -39,6 +39,7 @@ export type DesignBlock =
   | (BlockBase & { type: "text"; text: RichText; border?: BlockBorder; bg?: string })
   | (BlockBase & { type: "columns"; cells: ColumnCell[]; bg?: string })
   | (BlockBase & { type: "kpis"; perRow: number; color?: string })
+  /** `max`: số thanh mỗi cột; nhiều hơn thì thêm cột bên cạnh, không cắt bớt. */
   | (BlockBase & { type: "chart"; title: string; color?: string; max: number })
   | (BlockBase & {
       type: "table";

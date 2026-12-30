@@ -12,7 +12,7 @@ import { useRefreshFeedback } from "@/components/client/RefreshFeedback";
 import { useChartSize } from "@/components/client/useChartSize";
 import { exportToExcel } from "@/lib/excel-export";
 import { axisLabelPad, fitTextSize, niceAxis } from "@/lib/chart-ticks";
-import { formatAppNumber } from "@/lib/number-format";
+import { formatAppNumber, keepNumbers } from "@/lib/number-format";
 import {
   DEFAULT_TIME_FILTER,
   TimeFilterBar,
@@ -990,7 +990,7 @@ export function CostCharts() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
           <p className="inline-flex items-center gap-2">
             <span className={`h-2.5 w-2.5 rounded-full ${grandTotal > 0 ? "bg-ok-bar" : "bg-line-strong"}`} />
-            {`Tổng chi phí kỳ lọc: ${formatVnd(grandTotal)} VNĐ · Tổng sản lượng: ${formatKwh(totalAmount)} ${amountUnit}`}
+            {keepNumbers(`Tổng chi phí kỳ lọc: ${formatVnd(grandTotal)} VNĐ · Tổng sản lượng: ${formatKwh(totalAmount)} ${amountUnit}`)}
           </p>
         </div>
       </div>
